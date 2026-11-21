@@ -57,6 +57,7 @@
     [view]="view()"
     [period]="period()"
     [areaKey]="areaKey()"
+    [areaLabel]="areaCommunityName()"
     [categoryOptions]="categoryFilterOptions()"
     [seriesOptions]="seriesFilterOptions()"
     [listingTierOptions]="listingTierFilterOptions()"
@@ -73,6 +74,7 @@
     (listingTierToggled)="toggleListingTier($event)"
     (regionToggled)="toggleRegion($event)"
     (countryToggled)="toggleCountry($event)"
+    (areaCleared)="onAreaChange(null)"
     (subscribeRequested)="openSubscribeDialog()"
     (filtersCleared)="clearFilters()"
   />

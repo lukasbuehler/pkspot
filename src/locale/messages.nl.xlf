@@ -11170,6 +11170,12 @@
         <target>Nog <ph id="0" equiv="eventCount" disp="day.hiddenEventCount"/> evenementen op <ph id="1" equiv="localDate" disp="date"/> tonen</target>
       </segment>
     </unit>
+    <unit id="events.community_filter_label">
+      <segment state="translated">
+        <source>Community</source>
+        <target>Community</target>
+      </segment>
+    </unit>
     <unit id="events.count_many">
       <segment state="initial">
         <source><ph id="0" equiv="eventCount" disp="count"/> events</source>
@@ -12577,6 +12583,12 @@
       <segment state="translated">
         <source>Total Spots</source>
         <target>Totaal aantal Spots</target>
+      </segment>
+    </unit>
+    <unit id="community.subscribe_events_tooltip">
+      <segment state="translated">
+        <source>Subscribe to this community&apos;s events</source>
+        <target>Abonneer je op de evenementen van deze community</target>
       </segment>
     </unit>
     <unit id="community_activity.invalid_times">

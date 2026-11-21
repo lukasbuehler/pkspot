@@ -44,6 +44,7 @@ import {
   eventCountryName,
   readEventCalendarFilters,
 } from "../../../shared/event-calendar-filters";
+import { isCommunityKey } from "../../../../db/schemas/EventCommunities";
 import { EVENT_COUNTRY_CODES } from "../../../../db/schemas/EventGeography";
 import {
   EVENT_REGION_KEYS,
@@ -158,6 +159,7 @@ export class EmbedPageComponent {
   /** Filters for the event calendar embed, shared with the iCal feed. */
   eventFilters = signal<EventCalendarFilters>(EMPTY_EVENT_CALENDAR_FILTERS);
   showSubscribeButton = signal(true);
+  readonly eventCommunityKey = computed(() => this.eventFilters().communities[0] ?? "");
   readonly countryOptions = EVENT_COUNTRY_CODES.map((code) => ({
     code,
     label: `${eventCountryFlag(code)} ${eventCountryName(code, this._locale)}`,
@@ -310,6 +312,17 @@ export class EmbedPageComponent {
         value,
       });
     }
+  }
+
+  onEventCommunitySelection(option: EntityReferenceOption | null): void {
+    const key = option?.communityPreview?.communityKey ?? option?.id ?? "";
+    const communities = isCommunityKey(key) ? [key] : [];
+    this.eventFilters.update((filters) => ({ ...filters, communities }));
+    this._analytics.trackEvent("embed_option_changed", {
+      ...this.embedAnalyticsProperties(),
+      option: "event_community",
+      value: communities.join(","),
+    });
   }
 
   onEventCountriesChange(countries: string[]): void {

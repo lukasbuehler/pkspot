@@ -65,6 +65,7 @@ describe("embed page helpers", () => {
         embedType: "events",
         language: "auto",
         eventFilters: {
+          communities: ["locality:ch:zh:zuerich"],
           countries: ["CH"],
           regions: ["europe"],
           categories: [],
@@ -74,6 +75,7 @@ describe("embed page helpers", () => {
         showSubscribe: false,
       }),
     ).toEqual({
+      area: "locality:ch:zh:zuerich",
       country: "ch",
       region: "europe",
       showSubscribe: "false",

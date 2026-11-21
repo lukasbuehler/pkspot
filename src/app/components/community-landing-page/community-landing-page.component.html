@@ -160,6 +160,17 @@
             >
               <mat-icon>share</mat-icon>
             </button>
+            <button
+              mat-icon-button
+              type="button"
+              matTooltip="Subscribe to this community's events"
+              i18n-matTooltip="@@community.subscribe_events_tooltip"
+              aria-label="Subscribe to this community's events"
+              i18n-aria-label="@@community.subscribe_events_tooltip"
+              (click)="openEventCalendarSubscribe(); $event.stopPropagation()"
+            >
+              <mat-icon>event_repeat</mat-icon>
+            </button>
           </div>
 
           <div class="collapsible">
@@ -362,6 +373,7 @@
               <a
                 matButton
                 routerLink="/events"
+                [queryParams]="eventsQueryParams()"
                 class="mat-label-large"
                 i18n="@@community.discover_more_events"
               >

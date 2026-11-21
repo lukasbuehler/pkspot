@@ -12,6 +12,22 @@
       </mat-button-toggle-group>
     }
 
+    @if (areaChips().length > 0) {
+      <app-filter-chips-bar
+        ngSkipHydration
+        class="area-filters"
+        [presetFilters]="areaChips()"
+        [selectedFilters]="selectedAreas()"
+        [showFiltersChip]="false"
+        [showClearChip]="false"
+        appearance="solid"
+        selectionRole="primary"
+        ariaLabel="Community"
+        i18n-ariaLabel="@@events.community_filter_label"
+        (filterToggled)="areaCleared.emit()"
+      />
+    }
+
     @if (detailChips().length > 0) {
       <!-- These lists shrink to the selected chips while hydrating; reusing the server chips scrambled their order. -->
       <app-filter-chips-bar

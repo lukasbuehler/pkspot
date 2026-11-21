@@ -15,6 +15,8 @@ import type {
 } from "../../../db/schemas/EventSchema";
 import type { EventsDiscoveryView } from "./event-discovery-view-toggle.component";
 import { FilterChipsBarComponent } from "../filter-chips-bar/filter-chips-bar.component";
+import { communityKeyFallbackName } from "../../../db/schemas/EventCommunities";
+
 export type EventsListPeriod = "upcoming" | "past";
 
 export interface EventCategoryFilterOption {
@@ -69,6 +71,21 @@ export class EventDiscoveryToolbarComponent {
   readonly view = input.required<EventsDiscoveryView>();
   readonly period = input<EventsListPeriod>("upcoming");
   readonly areaKey = input("");
+  /** Name of the community in `areaKey`, once it has loaded. */
+  readonly areaLabel = input("");
+  /** The selected community, shown as one selected chip that clears it. */
+  readonly areaChips = computed(() =>
+    this.areaKey()
+      ? [
+          {
+            urlParam: this.areaKey(),
+            label: this.areaLabel() || communityKeyFallbackName(this.areaKey()),
+            icon: "groups",
+          },
+        ]
+      : [],
+  );
+  readonly selectedAreas = computed(() => (this.areaKey() ? [this.areaKey()] : []));
   readonly categoryOptions = input<readonly EventCategoryFilterOption[]>([]);
   readonly seriesOptions = input<readonly EventSeriesFilterOption[]>([]);
   readonly listingTierOptions = input<readonly EventListingTierFilterOption[]>(
@@ -135,6 +152,7 @@ export class EventDiscoveryToolbarComponent {
   readonly listingTierToggled = output<EventListingTier>();
   readonly regionToggled = output<EventRegionKey>();
   readonly countryToggled = output<string>();
+  readonly areaCleared = output<void>();
   readonly filtersCleared = output<void>();
   readonly subscribeRequested = output<void>();
 

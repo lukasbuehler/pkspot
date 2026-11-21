@@ -101,6 +101,7 @@ import {
   deriveEventCountryCode,
   eventRegionsForCountry,
 } from "../../../db/schemas/EventGeography";
+import { isCommunityKey } from "../../../db/schemas/EventCommunities";
 import {
   EventCalendarSubscribeDialogComponent,
   type EventCalendarSubscribeDialogData,
@@ -305,13 +306,34 @@ export class EventsPageComponent {
     }
     return defaultDayForMonth(this.month());
   });
-  readonly discoveryAreaKeys = computed(() =>
-    this.areaAliases().length
-      ? this.areaAliases()
-      : this.areaKey()
-        ? [this.areaKey()]
-        : [],
+  /** The community in the `area` parameter, for its name and merged keys. */
+  readonly areaCommunityResource = resource({
+    params: () => (isCommunityKey(this.areaKey()) ? [this.areaKey()] : undefined),
+    loader: async ({ params, abortSignal }) =>
+      (await this._search.getCommunityPreviewsByKeys(params, abortSignal))[0] ?? null,
+  });
+  private readonly _areaCommunity = computed(() =>
+    this.areaCommunityResource.hasValue() ? this.areaCommunityResource.value() : null,
   );
+  /** Country communities use the localized country name, like the country chips. */
+  readonly areaCommunityName = computed(() => {
+    const country = /^country:([a-z]{2})$/u.exec(this.areaKey())?.[1];
+    return country
+      ? eventCountryName(country, this._locale)
+      : (this._areaCommunity()?.displayName ?? "");
+  });
+  readonly discoveryAreaKeys = computed(() => {
+    const key = this.areaKey();
+    if (!key) return [];
+    // A link from a community page only carries its key; add the communities
+    // merged into it, like the picker does, so their events are listed too.
+    return [
+      ...new Set([
+        ...(this.areaAliases().length ? this.areaAliases() : [key]),
+        ...(this._areaCommunity()?.mergedCommunityKeys ?? []),
+      ]),
+    ];
+  });
   readonly usesContinuousCalendar = computed(
     () => this.view() === "calendar" && this.continuousCalendarEnabled,
   );
@@ -556,6 +578,7 @@ export class EventsPageComponent {
 
   /** Filters shared with the iCal feed and the calendar embed. */
   readonly calendarFilters = computed<EventCalendarFilters>(() => ({
+    communities: isCommunityKey(this.areaKey()) ? [this.areaKey()] : [],
     countries: this.selectedCountries(),
     regions: this.selectedRegions(),
     categories: this.selectedCategories(),
@@ -812,9 +835,20 @@ export class EventsPageComponent {
     this.availableFiltersResource.reload();
   }
 
-  openSubscribeDialog(): void {
+  async openSubscribeDialog(): Promise<void> {
     const filters = this.calendarFilters();
+    // The chip's name, or a lookup when the dialog opens before it loaded.
+    const communityNames =
+      filters.communities.length === 0
+        ? []
+        : this.areaCommunityName()
+          ? [this.areaCommunityName()]
+          : (await this._search
+              .getCommunityPreviewsByKeys(filters.communities)
+              .catch(() => []))
+              .map((community) => community.displayName);
     const summary = [
+      ...communityNames,
       ...filters.countries.map((code) => eventCountryName(code, this._locale)),
       ...filters.regions.map(regionLabel),
       ...filters.categories.map(categoryLabel),
@@ -834,7 +868,7 @@ export class EventsPageComponent {
         links: eventCalendarSubscribeLinks(
           environment.baseUrl || "https://pkspot.app",
           filters,
-          eventCalendarFeedName(filters, language),
+          eventCalendarFeedName(filters, language, communityNames),
           language,
         ),
         filterSummary: summary,

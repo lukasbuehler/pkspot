@@ -1,7 +1,9 @@
 import {
   eventCalendarTypesenseFilters,
+  eventCountryName,
   type EventCalendarFilters,
   readEventCalendarFilters,
+  typesenseArrayFilter,
 } from "./app/shared/event-calendar-filters";
 import { eventCalendarFeedName } from "./app/shared/event-calendar-feed-name";
 import { buildIcsCalendar, type IcsEvent } from "./app/shared/event-ics";
@@ -17,6 +19,7 @@ import { buildIcsCalendar, type IcsEvent } from "./app/shared/event-ics";
 export const EVENT_CALENDAR_FEED_PATH = "/calendar/events.ics";
 
 const TYPESENSE_EVENTS_COLLECTION = "events_v1";
+const TYPESENSE_COMMUNITIES_COLLECTION = "communities_v1";
 /** Keep recently finished events so subscribers do not see them vanish at once. */
 const FEED_PAST_DAYS = 60;
 const FEED_FUTURE_DAYS = 2 * 365;
@@ -55,8 +58,22 @@ export async function handleEventCalendarFeed(
   }
 
   let hits: TypesenseEventHit[];
+  let communityNames: string[] = [];
   try {
-    hits = await searchFeedEvents(fetcher, config.typesense, filters, now);
+    const communities = await lookupFeedCommunities(
+      fetcher,
+      config.typesense,
+      filters.communities,
+      locale,
+    );
+    communityNames = communities.names;
+    hits = await searchFeedEvents(
+      fetcher,
+      config.typesense,
+      filters,
+      communities.keys,
+      now,
+    );
   } catch (error) {
     console.error("Event calendar feed search failed", {
       message: error instanceof Error ? error.message : String(error),
@@ -69,7 +86,7 @@ export async function handleEventCalendarFeed(
     .map((hit) => icsEventFromDocument(hit.document, url.origin))
     .filter((event): event is IcsEvent => !!event);
   const body = buildIcsCalendar(events, {
-    name: eventCalendarFeedName(filters, locale),
+    name: eventCalendarFeedName(filters, locale, communityNames),
     description: "Parkour events from PK Spot",
     refreshHours: FEED_REFRESH_HOURS,
     now,
@@ -86,10 +103,80 @@ export async function handleEventCalendarFeed(
   });
 }
 
+async function typesenseSearch<T>(
+  fetcher: typeof fetch,
+  typesense: EventCalendarFeedConfig["typesense"],
+  collection: string,
+  params: URLSearchParams,
+): Promise<T[]> {
+  const host = typesense.host.replace(/^https?:\/\//u, "").replace(/\/+$/u, "");
+  const response = await fetcher(
+    `https://${host}/collections/${collection}/documents/search?${params}`,
+    {
+      headers: { "X-TYPESENSE-API-KEY": typesense.apiKey },
+      signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
+    },
+  );
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error(`Typesense responded with ${response.status}`);
+  }
+  const result = (await response.json()) as { hits?: T[] };
+  return result.hits ?? [];
+}
+
+/**
+ * Names of the selected communities, and their keys together with the keys of
+ * communities merged into them, so events tagged before a merge stay listed.
+ */
+async function lookupFeedCommunities(
+  fetcher: typeof fetch,
+  typesense: EventCalendarFeedConfig["typesense"],
+  communityKeys: readonly string[],
+  locale: string,
+): Promise<{ keys: string[]; names: string[] }> {
+  if (communityKeys.length === 0) return { keys: [], names: [] };
+  const hits = await typesenseSearch<{ document?: Record<string, unknown> }>(
+    fetcher,
+    typesense,
+    TYPESENSE_COMMUNITIES_COLLECTION,
+    new URLSearchParams({
+      q: "*",
+      query_by: "displayName",
+      filter_by: typesenseArrayFilter("communityKey", communityKeys) ?? "",
+      per_page: String(communityKeys.length),
+      include_fields: "communityKey,displayName,merged_community_keys",
+    }),
+  );
+  const byKey = new Map(
+    hits.flatMap((hit) => {
+      const key = hit.document?.["communityKey"];
+      return typeof key === "string" ? [[key, hit.document ?? {}] as const] : [];
+    }),
+  );
+  const keys = new Set(communityKeys);
+  const names: string[] = [];
+  for (const key of communityKeys) {
+    const community = byKey.get(key);
+    // Country pages are named in English; use the feed language like the app.
+    const country = /^country:([a-z]{2})$/u.exec(key)?.[1];
+    const name = country ? eventCountryName(country, locale) : community?.["displayName"];
+    if (typeof name === "string" && name.trim()) names.push(name.trim());
+    const merged = community?.["merged_community_keys"];
+    if (Array.isArray(merged)) {
+      for (const mergedKey of merged) {
+        if (typeof mergedKey === "string") keys.add(mergedKey);
+      }
+    }
+  }
+  return { keys: [...keys], names };
+}
+
 async function searchFeedEvents(
   fetcher: typeof fetch,
   typesense: EventCalendarFeedConfig["typesense"],
   filters: EventCalendarFilters,
+  communityKeys: readonly string[],
   now: Date,
 ): Promise<TypesenseEventHit[]> {
   const nowSeconds = Math.floor(now.getTime() / 1000);
@@ -97,7 +184,7 @@ async function searchFeedEvents(
     "published:=true",
     `end_seconds:>=${nowSeconds - FEED_PAST_DAYS * 86400}`,
     `start_seconds:<=${nowSeconds + FEED_FUTURE_DAYS * 86400}`,
-    ...eventCalendarTypesenseFilters(filters),
+    ...eventCalendarTypesenseFilters(filters, communityKeys),
   ]
     .filter(Boolean)
     .join(" && ");
@@ -119,20 +206,12 @@ async function searchFeedEvents(
       "lifecycle_status",
     ].join(","),
   });
-  const host = typesense.host.replace(/^https?:\/\//u, "").replace(/\/+$/u, "");
-  const response = await fetcher(
-    `https://${host}/collections/${TYPESENSE_EVENTS_COLLECTION}/documents/search?${params}`,
-    {
-      headers: { "X-TYPESENSE-API-KEY": typesense.apiKey },
-      signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
-    },
+  return typesenseSearch<TypesenseEventHit>(
+    fetcher,
+    typesense,
+    TYPESENSE_EVENTS_COLLECTION,
+    params,
   );
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error(`Typesense responded with ${response.status}`);
-  }
-  const result = (await response.json()) as { hits?: TypesenseEventHit[] };
-  return result.hits ?? [];
 }
 
 export function icsEventFromDocument(

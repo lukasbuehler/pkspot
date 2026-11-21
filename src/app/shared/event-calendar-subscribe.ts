@@ -25,8 +25,9 @@ export function eventCalendarFeedUrl(
     url.searchParams.set(key, value);
   }
   if (language && language !== "en") url.searchParams.set("lang", language);
-  // Keep commas readable in the copied URL; they are valid query characters.
-  return url.toString().replace(/%2C/giu, ",");
+  // Keep commas and the colons of community keys readable in the copied URL;
+  // both are valid query characters.
+  return url.toString().replace(/%2C/giu, ",").replace(/%3A/giu, ":");
 }
 
 export function eventCalendarSubscribeLinks(

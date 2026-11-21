@@ -5,6 +5,7 @@ import type {
 } from "../../db/schemas/EventSchema";
 import { EVENT_REGION_KEYS } from "../../db/schemas/EventSchema";
 import { normalizeEventCountryCode } from "../../db/schemas/EventGeography";
+import { isCommunityKey } from "../../db/schemas/EventCommunities";
 
 /**
  * Public event-calendar filters shared by the Events page, the calendar embed
@@ -15,6 +16,11 @@ import { normalizeEventCountryCode } from "../../db/schemas/EventGeography";
  * Cloudflare Worker uses it outside the Angular application.
  */
 export interface EventCalendarFilters {
+  /**
+   * Community keys such as `locality:ch:zh:zuerich`, in the `area` URL
+   * parameter like the Events page community picker.
+   */
+  communities: string[];
   /** Uppercase ISO 3166-1 alpha-2 codes. */
   countries: string[];
   regions: EventRegionKey[];
@@ -43,6 +49,7 @@ const SERIES_ID_PATTERN = /^[\w-]{1,80}$/u;
 const MAX_VALUES_PER_FILTER = 20;
 
 export const EMPTY_EVENT_CALENDAR_FILTERS: EventCalendarFilters = {
+  communities: [],
   countries: [],
   regions: [],
   categories: [],
@@ -71,6 +78,7 @@ export function readEventCalendarFilters(
   const list = (key: string) =>
     readEventCalendarList(getAll, key).slice(0, MAX_VALUES_PER_FILTER);
   return {
+    communities: list("area").filter(isCommunityKey),
     countries: parseEventCountryCodes(list("country")),
     regions: list("region").filter((value): value is EventRegionKey =>
       REGION_SET.has(value),
@@ -107,6 +115,7 @@ export function eventCalendarFilterParams(
   const set = (key: string, values: readonly string[]) => {
     if (values.length > 0) params[key] = values.join(",");
   };
+  set("area", filters.communities);
   set("country", filters.countries.map((code) => code.toLowerCase()));
   set("region", filters.regions);
   set("category", filters.categories);
@@ -155,11 +164,17 @@ export function eventCountryTypesenseFilter(
   )} || ${typesenseArrayFilter("country_code", codes)})`;
 }
 
-/** Typesense filter clauses for the calendar filters, excluding time ranges. */
+/**
+ * Typesense filter clauses for the calendar filters, excluding time ranges.
+ * `communityKeys` replaces `filters.communities` when the caller has added
+ * the keys of communities merged into the selected ones.
+ */
 export function eventCalendarTypesenseFilters(
   filters: EventCalendarFilters,
+  communityKeys: readonly string[] = filters.communities,
 ): (string | undefined)[] {
   return [
+    typesenseArrayFilter("community_keys", communityKeys),
     eventCountryTypesenseFilter(filters.countries),
     typesenseArrayFilter("region_keys", filters.regions),
     typesenseArrayFilter("event_categories", filters.categories),

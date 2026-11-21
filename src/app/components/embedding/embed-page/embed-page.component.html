@@ -25,6 +25,13 @@
           (selectionChange)="onCommunitySelection($event)" />
       }
       @if (tab() === "events") {
+        <div class="mb-3">
+          <app-entity-reference-autocomplete
+            kind="community"
+            [value]="eventCommunityKey()"
+            (selectionChange)="onEventCommunitySelection($event)"
+          />
+        </div>
         <mat-form-field class="w-100 mb-3" appearance="outline">
           <mat-label i18n>Countries</mat-label>
           <mat-select

@@ -2624,6 +2624,11 @@
         <source>Total Spots</source>
       </segment>
     </unit>
+    <unit id="community.subscribe_events_tooltip">
+      <segment>
+        <source>Subscribe to this community&apos;s events</source>
+      </segment>
+    </unit>
     <unit id="community_activity.invalid_times">
       <segment>
         <source>Choose an end time after the start time.</source>
@@ -6812,6 +6817,11 @@
     <unit id="events.calendar_more_aria">
       <segment>
         <source>Show <ph id="0" equiv="eventCount" disp="day.hiddenEventCount"/> more events on <ph id="1" equiv="localDate" disp="date"/></source>
+      </segment>
+    </unit>
+    <unit id="events.community_filter_label">
+      <segment>
+        <source>Community</source>
       </segment>
     </unit>
     <unit id="events.count_many">

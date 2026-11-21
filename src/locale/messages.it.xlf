@@ -10996,6 +10996,12 @@
         <target>Mostra altri <ph id="0" equiv="eventCount" disp="day.hiddenEventCount"/> eventi il <ph id="1" equiv="localDate" disp="date"/></target>
       </segment>
     </unit>
+    <unit id="events.community_filter_label">
+      <segment state="translated">
+        <source>Community</source>
+        <target>Community</target>
+      </segment>
+    </unit>
     <unit id="events.count_many">
       <segment state="initial">
         <source><ph id="0" equiv="eventCount" disp="count"/> events</source>
@@ -12403,6 +12409,12 @@
       <segment state="translated">
         <source>Total Spots</source>
         <target>Spots totali</target>
+      </segment>
+    </unit>
+    <unit id="community.subscribe_events_tooltip">
+      <segment state="translated">
+        <source>Subscribe to this community&apos;s events</source>
+        <target>Iscriviti agli eventi di questa community</target>
       </segment>
     </unit>
     <unit id="community_activity.invalid_times">

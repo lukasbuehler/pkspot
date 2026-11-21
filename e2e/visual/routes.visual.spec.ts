@@ -24,6 +24,8 @@ interface RouteVisualCase {
   maxDiffPixels?: number;
   eventMapLayout?: "full" | "embedded";
   eventIndexFixture?: boolean;
+  /** Community documents for the browser's community lookups; defaults to none with `eventIndexFixture`. */
+  communityFixture?: Record<string, unknown>[];
   liveEventFixture?: boolean;
   myEventsDialogFixture?: boolean;
   trainFixture?: boolean;
@@ -812,6 +814,37 @@ test.describe("Route visual regression @visual", () => {
     await expect(page).toHaveScreenshot("embed-event-calendar.png", { maxDiffPixels: 2_000 });
   });
 
+  test("filters the Events page by a community and subscribes to its calendar", async ({ page }) => {
+    // Community pages link here with only the key; the page loads the name.
+    await prepareRoute(page, {
+      name: "events-filtered-community", path: "/events?view=list&area=locality:ch:bs:basel",
+      viewport: mobileViewport, eventIndexFixture: true, fixedTime: "2026-07-20T12:00:00.000Z",
+    });
+
+    const chip = page.locator("app-event-discovery-toolbar .area-filters");
+    await expect(chip).toContainText("Basel");
+    await expect(page.locator("app-event-discovery-toolbar")).toHaveScreenshot(
+      "events-filtered-community-toolbar.png", { maxDiffPixels: 500 },
+    );
+
+    await expect(page.locator("[ngh]")).toHaveCount(0);
+    await page.locator("app-event-discovery-toolbar button", { hasText: "Abonnieren" }).click();
+    const dialog = page.locator("mat-dialog-container");
+    await expect(dialog).toContainText("Basel");
+    await expect(dialog.getByRole("textbox")).toHaveValue(
+      "https://pkspot.app/calendar/events.ics?area=locality:ch:bs:basel&lang=de",
+    );
+    await expect(dialog.locator('a[href*="/embed"]')).toHaveAttribute(
+      "href", /embedType=events&area=locality(%3A|:)ch(%3A|:)bs(%3A|:)basel/u,
+    );
+
+    // Removing the chip clears the community from the URL.
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await chip.locator("mat-chip-option, mat-chip, button").first().click();
+    await expect(page).not.toHaveURL(/area=/u);
+  });
+
   for (const route of routeVisualCases) {
     test(`matches ${route.name} route`, async ({ page }) => {
       test.skip(route.path === "/finances" && !financesFeatureEnabled, "Finance view is disabled in every environment.");
@@ -1478,6 +1511,26 @@ test.describe("Route visual regression @visual", () => {
   });
 });
 
+const visualCommunityDocuments: Record<string, unknown>[] = [
+  {
+    id: "country:ch", communityKey: "country:ch", displayName: "Switzerland", scope: "country",
+    preferredSlug: "switzerland", canonicalPath: "/map/communities/switzerland",
+    geography: { countryCode: "CH", countryName: "Switzerland", countryLocalName: "Switzerland" },
+    counts: { totalSpots: 555 }, image: { url: "/assets/banner_1200x630.png" },
+  },
+  {
+    id: "locality:ch:bs:basel", communityKey: "locality:ch:bs:basel", displayName: "Basel", scope: "locality",
+    preferredSlug: "basel", canonicalPath: "/map/communities/basel",
+    geography: {
+      countryCode: "CH", countryName: "Switzerland", countryLocalName: "Switzerland",
+      regionCode: "BS", regionName: "Basel-Stadt", regionLocalName: "Basel-Stadt",
+      localityName: "Basel", localityLocalName: "Basel",
+    },
+    counts: { totalSpots: 41 }, image: { url: "/assets/banner_1200x630.png" },
+    place_localization: { names: { de: "Basel", en: "Basel", fr: "Bâle", it: "Basilea" } },
+  },
+];
+
 async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
   await page.setViewportSize(route.viewport ?? desktopViewport);
   if (route.trainFixture) {
@@ -1496,6 +1549,20 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
       latitude: 47.3769,
       longitude: 8.5417,
       accuracy: 20,
+    });
+  }
+  if (route.eventIndexFixture || route.communityFixture) {
+    // Community names and Spot counts come from search; keep them off the network.
+    const documents = route.communityFixture ?? visualCommunityDocuments;
+    await page.route("https://search.pkspot.app/collections/communities_v1/documents/search?**", (request) => {
+      const filter = new URL(request.request().url()).searchParams.get("filter_by") ?? "";
+      const hits = documents
+        .filter((document) => !filter.includes("communityKey:") || filter.includes(`\`${document["communityKey"]}\``))
+        .map((document) => ({ document }));
+      return request.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ found: hits.length, page: 1, hits }),
+      });
     });
   }
   if (route.fixedTime) {

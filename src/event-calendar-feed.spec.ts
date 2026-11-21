@@ -61,10 +61,38 @@ describe("event calendar feed", () => {
     expect(request.searchParams.get("sort_by")).toBe("start_seconds:asc");
   });
 
+  it("names community calendars and includes communities merged into them", async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      new URL(url).pathname.includes("communities_v1")
+        ? typesenseResponse([
+            {
+              communityKey: "locality:ch:zh:zuerich",
+              displayName: "Zürich",
+              merged_community_keys: ["locality:ch:zh:oerlikon"],
+            },
+          ])
+        : typesenseResponse([swissJam]),
+    );
+    const response = await handleEventCalendarFeed(
+      new Request("https://pkspot.app/calendar/events.ics?area=locality:ch:zh:zuerich"),
+      { typesense, fetch: fetchMock as unknown as typeof fetch, now: () => NOW },
+    );
+
+    expect(await response.text()).toContain("X-WR-CALNAME:PK Spot events · Zürich");
+    const [communityUrl] = fetchMock.mock.calls[0] as unknown as [string];
+    expect(new URL(communityUrl).searchParams.get("filter_by")).toBe(
+      "communityKey:=[`locality:ch:zh:zuerich`]",
+    );
+    const [eventsUrl] = fetchMock.mock.calls[1] as unknown as [string];
+    expect(new URL(eventsUrl).searchParams.get("filter_by")).toContain(
+      "community_keys:=[`locality:ch:zh:zuerich`,`locality:ch:zh:oerlikon`]",
+    );
+  });
+
   it("ignores invalid filter values instead of passing them to Typesense", async () => {
     const fetchMock = vi.fn(async () => typesenseResponse([]));
     await handleEventCalendarFeed(
-      new Request("https://pkspot.app/calendar/events.ics?country=`x`]||published:=false&series=a%60b"),
+      new Request("https://pkspot.app/calendar/events.ics?country=`x`]||published:=false&series=a%60b&area=locality:ch`]||x"),
       { typesense, fetch: fetchMock, now: () => NOW },
     );
     const [url] = fetchMock.mock.calls[0] as unknown as [string];

@@ -19,9 +19,10 @@ describe("event calendar filters", () => {
   it("reads, validates and de-duplicates URL filters", () => {
     expect(
       read(
-        "country=ch,DE,xx,ch&country=fr&region=europe,mars&category=jam,unknown&tier=formal,secret&series=swiss-tour,bad%20id",
+        "area=locality:ch:zh:zuerich,locality:`]&country=ch,DE,xx,ch&country=fr&region=europe,mars&category=jam,unknown&tier=formal,secret&series=swiss-tour,bad%20id",
       ),
     ).toEqual({
+      communities: ["locality:ch:zh:zuerich"],
       countries: ["CH", "DE", "FR"],
       regions: ["europe"],
       categories: ["jam"],
@@ -35,6 +36,21 @@ describe("event calendar filters", () => {
       country: "ch,de",
       region: "europe",
     });
+  });
+
+  it("serializes and filters communities through the area parameter", () => {
+    const filters = read("area=locality:ch:zh:zuerich");
+    expect(eventCalendarFilterParams(filters)).toEqual({ area: "locality:ch:zh:zuerich" });
+    expect(eventCalendarTypesenseFilters(filters).filter(Boolean)).toEqual([
+      "community_keys:=[`locality:ch:zh:zuerich`]",
+    ]);
+    expect(
+      eventCalendarTypesenseFilters(filters, [
+        "locality:ch:zh:zuerich",
+        "locality:ch:zh:oerlikon",
+      ]).filter(Boolean),
+    ).toEqual(["community_keys:=[`locality:ch:zh:zuerich`,`locality:ch:zh:oerlikon`]"]);
+    expect(eventCalendarFeedName(filters, "de", ["Zürich"])).toBe("PK Spot events · Zürich");
   });
 
   it("matches a country through either the community key or country_code", () => {

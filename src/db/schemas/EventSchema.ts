@@ -735,6 +735,15 @@ export interface EventSchema {
   community_keys?: string[];
 
   /**
+   * Server-owned. `community_keys` resolved through community merges, plus
+   * the communities of the event's linked Spots, place and country. The
+   * discovery projection lists these together with `community_keys`, so
+   * search, community pages and follower notifications reach the event's
+   * local community without an organizer picking it.
+   */
+  resolved_community_keys?: string[];
+
+  /**
    * Series the event belongs to (e.g. `swiss-parkour-tour`,
    * `parkour-earth`). Each id maps to a doc under `/series/{id}` carrying
    * the series' name, logo, organizer, etc. Multiple entries allowed

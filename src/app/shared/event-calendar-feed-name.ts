@@ -6,17 +6,22 @@ import {
 
 /**
  * Calendar name shown in calendar apps, for example
- * "PK Spot events · Switzerland". Country names follow `locale`; the rest
- * stays English because the Worker that serves the feed has no translations.
+ * "PK Spot events · Zürich" or "PK Spot events · Switzerland". Community
+ * names come from the community pages and country names follow `locale`;
+ * continent names stay English because the Worker that serves the feed has
+ * no translations.
  */
 export function eventCalendarFeedName(
   filters: EventCalendarFilters,
   locale: string,
+  communityNames: readonly string[] = [],
 ): string {
   const places =
-    filters.countries.length > 0
-      ? filters.countries.map((code) => eventCountryName(code, locale))
-      : filters.regions.map((region) => EVENT_REGION_LABELS[region]);
+    communityNames.length > 0
+      ? communityNames
+      : filters.countries.length > 0
+        ? filters.countries.map((code) => eventCountryName(code, locale))
+        : filters.regions.map((region) => EVENT_REGION_LABELS[region]);
   return places.length > 0
     ? `PK Spot events · ${places.join(", ")}`
     : "PK Spot events";

@@ -34,9 +34,10 @@ const PAGE_SIZE = 12;
 
 /**
  * Upcoming-events list for partner websites, such as a national association
- * embedding its country's calendar. It reads the same filter parameters as the
- * Events page and the iCal feed (`country`, `region`, `category`, `tier`,
- * `series`), so all three always agree.
+ * embedding its country's calendar or a local community embedding its city's.
+ * It reads the same filter parameters as the Events page and the iCal feed
+ * (`area`, `country`, `region`, `category`, `tier`, `series`), so all three
+ * always agree.
  */
 @Component({
   selector: "app-embedded-events-page",
@@ -64,10 +65,39 @@ export class EmbeddedEventsPageComponent {
   );
   readonly limit = signal(PAGE_SIZE);
 
+  /** Names of the selected communities and the communities merged into them. */
+  readonly communitiesResource = resource({
+    params: () => {
+      const keys = this.filters().communities;
+      return keys.length > 0 ? keys : undefined;
+    },
+    loader: ({ params, abortSignal }) =>
+      this._search.getCommunityPreviewsByKeys(params, abortSignal),
+  });
+  private readonly _communities = computed(() =>
+    this.communitiesResource.hasValue() ? this.communitiesResource.value() : [],
+  );
+  private readonly _communityKeys = computed(() => {
+    const keys = this.filters().communities;
+    return keys.length === 0
+      ? []
+      : [
+          ...new Set([
+            ...keys,
+            ...this._communities().flatMap((community) => community.mergedCommunityKeys ?? []),
+          ]),
+        ];
+  });
+
   readonly eventsResource = resource({
-    params: () => ({ filters: this.filters(), limit: this.limit() }),
+    params: () => ({
+      filters: this.filters(),
+      communityKeys: this._communityKeys(),
+      limit: this.limit(),
+    }),
     loader: ({ params, abortSignal }) =>
       this._search.searchEventDiscovery({
+        areaKeys: params.communityKeys,
         countryCodes: params.filters.countries,
         regionKeys: params.filters.regions,
         categories: params.filters.categories,
@@ -103,6 +133,7 @@ export class EmbeddedEventsPageComponent {
   openSubscribe(): void {
     const filters = this.filters();
     const language = this._locale.split("-")[0];
+    const communityNames = this._communities().map((community) => community.displayName);
     this._analytics.trackEvent("event_calendar_subscribe_opened", {
       filtered: Object.keys(eventCalendarFilterParams(filters)).length > 0,
       surface: "embed",
@@ -115,11 +146,12 @@ export class EmbeddedEventsPageComponent {
         links: eventCalendarSubscribeLinks(
           environment.baseUrl || "https://pkspot.app",
           filters,
-          eventCalendarFeedName(filters, language),
+          eventCalendarFeedName(filters, language, communityNames),
           language,
         ),
         // Partner sites mostly filter by place; name it so subscribers know what they get.
         filterSummary: [
+          ...communityNames,
           ...filters.countries.map((code) => eventCountryName(code, this._locale)),
           ...filters.regions.map((region) => EVENT_REGION_LABELS[region]),
         ].join(" · "),
