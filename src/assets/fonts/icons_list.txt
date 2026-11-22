@@ -260,3 +260,5 @@ military_tech
 insights
 arrow_forward
 visibility
+pentagon
+add_location_alt

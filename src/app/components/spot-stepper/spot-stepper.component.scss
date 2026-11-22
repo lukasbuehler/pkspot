@@ -1,0 +1,472 @@
+:host {
+  display: block;
+  --spot-stepper-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.stepper {
+  display: grid;
+  gap: 0;
+  padding: 4px 16px 16px;
+}
+
+// -- Header ------------------------------------------------------------------
+
+.stepper__header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+}
+
+.stepper__back.is-hidden {
+  visibility: hidden;
+}
+
+.stepper__title {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+}
+
+.stepper__eyebrow {
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-label-large);
+}
+
+.stepper__count {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+}
+
+.stepper__progress {
+  margin-block: 4px 12px;
+  border-radius: 4px;
+
+  // The bar fills smoothly between questions.
+  ::ng-deep .mdc-linear-progress__primary-bar {
+    transition-duration: 420ms;
+    transition-timing-function: var(--spot-stepper-ease);
+  }
+}
+
+// -- Steps -------------------------------------------------------------------
+
+// Leaving and entering questions share one grid cell, so they cross-slide
+// instead of stacking.
+.stepper__stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-x: clip;
+}
+
+.step {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+.step__question {
+  margin: 0;
+  font: var(--mat-sys-headline-small);
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+.step__hint {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+.step__hint-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  .step__hint {
+    flex: 1 1 12em;
+  }
+}
+
+.step__field {
+  width: 100%;
+}
+
+.step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.step__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-end: auto;
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-label-large);
+  animation: spot-stepper-pop 360ms var(--spot-stepper-ease) both;
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.step__peek {
+  display: grid;
+  gap: 12px;
+  // Room below the actions when the sheet peeks over the map.
+  padding-block-end: 8px;
+}
+
+// Outline prompt: outlined card with a separate 40px icon tile.
+.step__card {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 4px 14px;
+  align-items: center;
+  padding: 12px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 18px;
+}
+
+.step__card-tile,
+.thanks__review-tile {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 13px;
+}
+
+.step__card-tile {
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container-highest);
+}
+
+.step__card-text,
+.thanks__review-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    font: var(--mat-sys-title-small);
+  }
+
+  span {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+  }
+}
+
+.step__card-action {
+  grid-column: 2;
+  justify-self: start;
+  margin-inline-start: -12px;
+}
+
+// Single-choice lists: whole rows are the targets.
+.step__options {
+  padding: 0;
+
+  ::ng-deep .mat-mdc-list-option {
+    height: auto;
+    min-height: 48px;
+    padding-block: 8px;
+    border-radius: 14px;
+  }
+
+  // Names and descriptions wrap instead of being cut off, so the list's
+  // fixed-height baseline layout is replaced by a plain column.
+  ::ng-deep .mat-mdc-list-item .mdc-list-item__content {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    align-self: center;
+    padding-block: 4px;
+  }
+
+  ::ng-deep .mat-mdc-list-item .mdc-list-item__content .mdc-list-item__primary-text,
+  ::ng-deep .mat-mdc-list-item .mdc-list-item__content .mdc-list-item__secondary-text {
+    margin: 0;
+    line-height: 1.35;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    text-overflow: clip;
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+
+  ::ng-deep .mdc-list-item__start {
+    align-self: flex-start;
+    margin-block-start: 6px;
+  }
+
+  ::ng-deep .mdc-list-item--selected {
+    background: var(--mat-sys-primary-container);
+
+    .mdc-list-item__primary-text,
+    .mat-mdc-list-item-icon {
+      color: var(--mat-sys-on-primary-container);
+    }
+  }
+}
+
+.step__options--grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: 4px;
+}
+
+.step__amenities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.step__amenity mat-icon {
+  transition: transform 200ms var(--spot-stepper-ease);
+}
+
+.step__amenity.is-on mat-icon {
+  animation: spot-stepper-pop 280ms var(--spot-stepper-ease) both;
+}
+
+.step__more {
+  justify-self: start;
+}
+
+.step__save mat-progress-spinner {
+  margin-inline-end: 8px;
+}
+
+// -- Question transitions ----------------------------------------------------
+
+.step--enter-forward {
+  animation: spot-stepper-in-from-end 320ms var(--spot-stepper-ease) both;
+}
+
+.step--enter-back {
+  animation: spot-stepper-in-from-start 320ms var(--spot-stepper-ease) both;
+}
+
+.step--leave-forward {
+  animation: spot-stepper-out-to-start 200ms ease-in both;
+  pointer-events: none;
+}
+
+.step--leave-back {
+  animation: spot-stepper-out-to-end 200ms ease-in both;
+  pointer-events: none;
+}
+
+.step--enter-thanks {
+  animation: spot-stepper-rise 420ms var(--spot-stepper-ease) both;
+}
+
+@keyframes spot-stepper-in-from-end {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+@keyframes spot-stepper-in-from-start {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+
+@keyframes spot-stepper-out-to-start {
+  to {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+
+@keyframes spot-stepper-out-to-end {
+  to {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+@keyframes spot-stepper-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes spot-stepper-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+// -- Thank-you sheet ---------------------------------------------------------
+
+.thanks {
+  justify-items: center;
+  text-align: center;
+  padding-block-start: 8px;
+}
+
+.thanks__badge {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  border-radius: 24px;
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+  animation: spot-stepper-pop 520ms 120ms var(--spot-stepper-ease) both;
+
+  mat-icon {
+    font-size: 40px;
+    width: 40px;
+    height: 40px;
+  }
+}
+
+.thanks__title {
+  font: var(--mat-sys-headline-medium);
+}
+
+.thanks__lead {
+  max-width: 32em;
+}
+
+// The counter counts up from zero with a registered custom property.
+@property --spot-stepper-count {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.thanks__counter {
+  display: grid;
+  justify-items: center;
+}
+
+.thanks__number {
+  --spot-stepper-count: var(--count-target, 0);
+
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-display-medium);
+  font-variant-numeric: tabular-nums;
+  counter-reset: spot-stepper-count var(--spot-stepper-count);
+  animation: spot-stepper-count-up 900ms 300ms var(--spot-stepper-ease) both;
+
+  &::before {
+    content: counter(spot-stepper-count);
+  }
+}
+
+@keyframes spot-stepper-count-up {
+  from {
+    --spot-stepper-count: 0;
+  }
+}
+
+.thanks__number-label {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-title-small);
+}
+
+.thanks__list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thanks__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  animation: spot-stepper-rise 320ms calc(400ms + var(--item-index, 0) * 70ms)
+    var(--spot-stepper-ease) both;
+
+  mat-icon {
+    color: var(--mat-sys-primary);
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+}
+
+// Review offer: primary tonal card with a separate 40px icon tile.
+.thanks__review {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-block-start: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--mat-sys-primary);
+  border-radius: 18px;
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+  text-align: start;
+
+  .thanks__review-text span {
+    color: var(--mat-sys-on-primary-container);
+  }
+}
+
+.thanks__review-tile {
+  flex: 0 0 40px;
+  color: var(--mat-sys-on-primary);
+  background: var(--mat-sys-primary);
+}
+
+.thanks .step__actions {
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step--enter-forward,
+  .step--enter-back,
+  .step--leave-forward,
+  .step--leave-back,
+  .step--enter-thanks,
+  .step__status,
+  .step__amenity.is-on mat-icon,
+  .thanks__badge,
+  .thanks__number,
+  .thanks__item {
+    animation: none;
+  }
+}

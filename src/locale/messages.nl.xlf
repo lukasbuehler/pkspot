@@ -16833,6 +16833,240 @@
         <target>Rang niet beschikbaar</target>
       </segment>
     </unit>
+    <unit id="spotStepper.access.hint">
+      <segment state="initial">
+        <source>Tell others what to expect when they arrive.</source>
+        <target>Laat anderen weten wat ze kunnen verwachten als ze aankomen.</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.access.question">
+      <segment state="initial">
+        <source> Can anyone go there? </source>
+        <target> Kan iedereen erheen? </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.back">
+      <segment state="initial">
+        <source>Previous question</source>
+        <target>Vorige vraag</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.close">
+      <segment state="initial">
+        <source>Discard new Spot</source>
+        <target>Nieuwe Spot verwerpen</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.amenities">
+      <segment state="initial">
+        <source>Amenities</source>
+        <target>Voorzieningen</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.hint">
+      <segment state="initial">
+        <source> Tap what the Spot has. Leave anything you are not sure about. </source>
+        <target> Tik aan wat de Spot heeft. Laat weg waar je niet zeker van bent. </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.more">
+      <segment state="initial">
+        <source>More amenities</source>
+        <target>Meer voorzieningen</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.placeholder">
+      <segment state="initial">
+        <source>What makes it good for training? Walls, rails, bars, surfaces, the best time to go…</source>
+        <target>Wat maakt het goed om te trainen? Muren, rails, stangen, ondergrond, de beste tijd om te gaan…</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.question">
+      <segment state="initial">
+        <source> What do you know about it? </source>
+        <target> Wat weet je erover? </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.eyebrow">
+      <segment state="initial">
+        <source>New Spot</source>
+        <target>Nieuwe Spot</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.label">
+      <segment state="initial">
+        <source>New Spot</source>
+        <target>Nieuwe Spot</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.location.hint">
+      <segment state="initial">
+        <source> Drag the pin on the map to the meeting point or the centre of the Spot. </source>
+        <target> Sleep de pin op de kaart naar het ontmoetingspunt of het midden van de Spot. </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.location.moved">
+      <segment state="initial">
+        <source>Pin placed</source>
+        <target>Pin geplaatst</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.location.question">
+      <segment state="initial">
+        <source> Where exactly is it? </source>
+        <target> Waar ligt het precies? </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.name.hint">
+      <segment state="initial">
+        <source> Use the name people in your community use. You can change it later. </source>
+        <target> Gebruik de naam die mensen in je community gebruiken. Je kunt hem later aanpassen. </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.name.question">
+      <segment state="initial">
+        <source> What would you call this Spot? </source>
+        <target> Hoe zou je deze Spot noemen? </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.next">
+      <segment state="initial">
+        <source> Next </source>
+        <target> Volgende </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.outline.draw">
+      <segment state="initial">
+        <source> Draw outline </source>
+        <target> Omtrek tekenen </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.outline.editHint">
+      <segment state="initial">
+        <source> Drag its corners on the map around the whole Spot. Drag the middle points to add corners. </source>
+        <target> Sleep de hoeken op de kaart rond de hele Spot. Sleep de middenpunten om hoeken toe te voegen. </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.outline.editTitle">
+      <segment state="initial">
+        <source>Fit the outline</source>
+        <target>Omtrek aanpassen</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.outline.hint">
+      <segment state="initial">
+        <source> Draw its outline so people can see where it starts and ends. This is optional. </source>
+        <target> Teken de omtrek zodat mensen zien waar hij begint en eindigt. Dit is optioneel. </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.outline.remove">
+      <segment state="initial">
+        <source> Remove </source>
+        <target> Verwijderen </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.outline.title">
+      <segment state="initial">
+        <source>Is it a large Spot?</source>
+        <target>Is het een grote Spot?</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.save">
+      <segment state="initial">
+        <source>Add Spot</source>
+        <target>Spot toevoegen</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.saving">
+      <segment state="initial">
+        <source>Adding…</source>
+        <target>Toevoegen…</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.skip">
+      <segment state="initial">
+        <source>Skip</source>
+        <target>Overslaan</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.stepCount">
+      <segment state="initial">
+        <source> Question <ph id="0" equiv="INTERPOLATION" disp="{{ stepNumber() }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ steps.length }}"/> </source>
+        <target> Vraag <ph id="0" equiv="INTERPOLATION" disp="{{ stepNumber() }}"/> van <ph id="1" equiv="INTERPOLATION_1" disp="{{ steps.length }}"/> </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.summary.description">
+      <segment state="initial">
+        <source>Description</source>
+        <target>Beschrijving</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.summary.location">
+      <segment state="initial">
+        <source>Exact location</source>
+        <target>Exacte locatie</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.summary.outline">
+      <segment state="initial">
+        <source>Outline</source>
+        <target>Omtrek</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.count">
+      <segment state="initial">
+        <source>details added</source>
+        <target>details toegevoegd</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.done">
+      <segment state="initial">
+        <source> Not now </source>
+        <target> Niet nu </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.lead">
+      <segment state="initial">
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is on the map now, for everyone who trains nearby. </source>
+        <target> <ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> staat nu op de kaart, voor iedereen die in de buurt traint. </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.review">
+      <segment state="initial">
+        <source>Review Spot</source>
+        <target>Spot beoordelen</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.reviewHint">
+      <segment state="initial">
+        <source>Rate it while it is fresh in your mind.</source>
+        <target>Beoordeel hem nu je hem nog vers in je hoofd hebt.</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.reviewTitle">
+      <segment state="initial">
+        <source>Want to review your Spot?</source>
+        <target>Wil je je Spot beoordelen?</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.title">
+      <segment state="initial">
+        <source> Thank you! </source>
+        <target> Bedankt! </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.type.hint">
+      <segment state="initial">
+        <source>Pick the one that fits best.</source>
+        <target>Kies wat het best past.</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.type.question">
+      <segment state="initial">
+        <source> What kind of Spot is it? </source>
+        <target> Wat voor Spot is het? </target>
+      </segment>
+    </unit>
     <unit id="spotPersonalStats.since">
       <segment state="translated">
         <source>Training here since <ph id="0" equiv="INTERPOLATION" disp="{{ stats.since }}"/></source>
@@ -18853,6 +19087,24 @@
       <segment state="translated">
         <source>Save profile</source>
         <target>Profiel opslaan</target>
+      </segment>
+    </unit>
+    <unit id="settings.spotEditor.description">
+      <segment state="initial">
+        <source> New Spots open a guided set of questions. Turn this on to add them with the classic editor that shows every field at once. </source>
+        <target> Nieuwe Spots leiden je vraag voor vraag. Zet dit aan om ze toe te voegen met de klassieke editor die alle velden tegelijk toont. </target>
+      </segment>
+    </unit>
+    <unit id="settings.spotEditor.title">
+      <segment state="initial">
+        <source>Adding Spots</source>
+        <target>Spots toevoegen</target>
+      </segment>
+    </unit>
+    <unit id="settings.spotEditor.toggle">
+      <segment state="initial">
+        <source> Use the classic editor for new Spots </source>
+        <target> Klassieke editor gebruiken voor nieuwe Spots </target>
       </segment>
     </unit>
     <unit id="1697308124827757255">
