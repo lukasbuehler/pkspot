@@ -84,6 +84,13 @@ const routeVisualCases: RouteVisualCase[] = [
   { name: "session-community-link", path: "/events/session/visual-session", plannedSessionFixture: "community", viewport: mobileViewport, fullPage: true },
 
   { name: "map", path: "/map", maxDiffPixels: 80_000 },
+  // Every question of the new-Spot stepper and its thank-you sheet.
+  ...(["name", "location", "type", "access", "details", "thanks"] as const).flatMap(
+    (step): RouteVisualCase[] => [
+      { name: `spot-stepper-${step}-desktop`, path: `/__visual/spot-stepper?step=${step}`, viewport: desktopViewport },
+      { name: `spot-stepper-${step}-mobile`, path: `/__visual/spot-stepper?step=${step}`, viewport: mobileViewport },
+    ],
+  ),
   {
     name: "train",
     path: "/train",
@@ -1041,6 +1048,12 @@ test.describe("Route visual regression @visual", () => {
       if (route.name.startsWith('training-session-detail')) {
         await expect(page.locator('.future-grid')).toHaveCount(0);
         await expect(page.locator('.description')).toContainText('precision practice');
+      }
+      if (route.name.startsWith("spot-stepper-")) {
+        await expect(page.locator("app-spot-stepper .step")).toHaveCount(1);
+        expect(
+          await page.locator("app-spot-stepper").evaluate((element) => element.scrollWidth <= element.clientWidth),
+        ).toBe(true);
       }
       await expect(page).toHaveScreenshot(`${route.name}-route.png`, {
         animations: "disabled",
