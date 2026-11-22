@@ -75,8 +75,72 @@ export type AgeAssuranceMethodCategory =
   | "email_estimation"
   | "unknown";
 
+/** Age bands a person can declare. Under 13 blocks sign-up and is never stored. */
+export type DeclaredAgeBand = "13_to_15" | "16_to_17" | "18_plus";
+
+/**
+ * Server-owned self-declared age band. No birth date is collected. A
+ * declaration is never relabelled as verified; see `age_eligibility`.
+ */
+export interface UserAgeDeclarationSchema {
+  band: DeclaredAgeBand;
+  source: "pkspot_self_declaration";
+  declared_at?: Timestamp | Date;
+  declared_at_raw_ms: number;
+  version: 1;
+}
+
+/** State of one location signal at the last evaluation. */
+export type AgeLocationSignalState = "clear" | "restricted" | "missing";
+
+/** Why 18+ features are or are not available; stable codes for UI copy. */
+export type AgeEligibilityReason =
+  | "verified_adult"
+  | "self_declared_adult"
+  | "minor"
+  | "platform_requirement"
+  | "region_requires_verification"
+  | "location_signal_missing"
+  | "app_required"
+  | "no_declaration";
+
+/**
+ * Server-owned decision for every 18+ feature (public profile, community
+ * events). It has no time-based expiry: it changes when a signal, the
+ * declaration, a platform signal or the `age_regions` restrict list changes.
+ */
+export interface UserAgeEligibilitySchema {
+  adult_features: "allowed" | "suspended" | "not_allowed";
+  basis: "verified" | "self_declared" | "none";
+  reason: AgeEligibilityReason;
+  /** True once a native evaluation accepted the self-declaration. */
+  self_declaration_established: boolean;
+  /** Which kind of refresh last suspended a self-declared decision. */
+  suspended_by?: "native" | "web" | "action";
+  /** Region from the server-observed IP at the last evaluation. */
+  region?: { country: string; subdivision?: string };
+  signals: {
+    ip: AgeLocationSignalState;
+    store?: AgeLocationSignalState;
+    gps?: AgeLocationSignalState;
+    platform_requirement: boolean;
+  };
+  policy_version: number;
+  evaluated_at?: Timestamp | Date;
+  evaluated_at_raw_ms: number;
+}
+
 export interface UserAgePolicySchema {
   participation_state?: AgeParticipationState;
+  /**
+   * Platform says an age law applies to this user, so self-declaration is not
+   * accepted: Play `MANDATORY_SHARING`, or Apple `isEligibleForAgeFeatures` /
+   * `requiredRegulatoryFeatures`. Additive; older records omit it.
+   */
+  platform_age_requirement?:
+    | "mandatory_sharing"
+    | "regulatory_features"
+    | "eligible_for_age_features";
   source?:
     | "android_play_age_signals"
     | "ios_declared_age_range"
@@ -165,6 +229,10 @@ export interface UserSchema {
   home_city?: string;
   socials?: UserSocialsSchema;
   age_policy?: UserAgePolicySchema;
+  /** Server-owned self-declared age band. */
+  age_declaration?: UserAgeDeclarationSchema;
+  /** Server-owned 18+ feature decision; see UserAgeEligibilitySchema. */
+  age_eligibility?: UserAgeEligibilitySchema;
   /** Server-owned moderation state; clients cannot set or clear it. */
   moderation_state?: UserModerationStateSchema;
   account_privacy?: UserAccountPrivacy;
