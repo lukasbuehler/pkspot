@@ -22,6 +22,8 @@
       {{ statusText() }}
     </p>
 
+    <app-age-band-settings />
+
     @if (!ageAssurance.hasVerifiedAdultEligibility()) {
       <div class="age-assurance-card__actions">
         <button matButton="filled" type="button" (click)="openVerification()">

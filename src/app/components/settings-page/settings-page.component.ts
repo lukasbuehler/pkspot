@@ -1,4 +1,5 @@
 import { ExternalMediaPreferencesService } from "../../services/external-media-preferences.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import {
   confirmDiscardChanges,
   type HasUnsavedChanges,
@@ -117,6 +118,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
   readonly externalMedia = injectFeatureTelemetry(ExternalMediaPreferencesService);
   /** Device opt-in to analytics that remember this device; off by default. */
   readonly persistentAnalytics = injectFeatureTelemetry(AnalyticsService).persistentAnalytics;
+  readonly ageEligibility = injectFeatureTelemetry(AgeEligibilityService);
   private readonly isBrowser = isPlatformBrowser(injectFeatureTelemetry(PLATFORM_ID));
   private readonly changeDetector = injectFeatureTelemetry(ChangeDetectorRef);
   private readonly destroyRef = injectFeatureTelemetry(DestroyRef);
@@ -327,7 +329,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
   }
 
   get canSelectPublicProfile(): boolean {
-    return this.ageAssurance.hasVerifiedAdultEligibility();
+    return this.ageAssurance.hasAdultFeatureEligibility();
   }
 
   get isOAuthUser(): boolean {

@@ -8,6 +8,7 @@ import {
   AgeAssuranceCheckState,
   AgeAssuranceService,
 } from "../../services/age-assurance.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import { PlatformService } from "../../services/platform.service";
 import { AgeAssuranceStatusCardComponent } from "./age-assurance-status-card.component";
 
@@ -47,6 +48,15 @@ describe("AgeAssuranceStatusCardComponent", () => {
       providers: [
         provideRouter([]),
         { provide: AgeAssuranceService, useValue: ageAssurance },
+        {
+          provide: AgeEligibilityService,
+          useValue: {
+            declaration: signal(undefined),
+            selfDeclarationEnabled: signal(false),
+            gate: signal("unavailable"),
+            youngTeen: signal(false),
+          },
+        },
         {
           provide: PlatformService,
           useValue: {

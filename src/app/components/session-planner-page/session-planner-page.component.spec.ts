@@ -15,7 +15,7 @@ function setup() {
   const paramMap = convertToParamMap({});
   TestBed.configureTestingModule({ providers: [
     { provide: AuthenticationService, useValue: { authState$: new BehaviorSubject({ uid: "teen" }) } },
-    { provide: AgeAssuranceService, useValue: { hasVerifiedAdultEligibility: () => false } },
+    { provide: AgeAssuranceService, useValue: { hasAdultFeatureEligibility: () => false } },
     { provide: PlannedSessionsService, useValue: { create } },
     { provide: FeatureTelemetryService, useValue: { run: (_f: string, _a: string, action: () => Promise<unknown>) => action(), failure: vi.fn() } },
     { provide: MetaTagService, useValue: { setStaticPageMetaTags: vi.fn(), setRobotsContent: vi.fn() } },

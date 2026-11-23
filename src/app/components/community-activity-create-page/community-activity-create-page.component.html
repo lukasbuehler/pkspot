@@ -20,12 +20,13 @@
         <p class="mat-body-medium" i18n>Community events are created by verified adult community members.</p>
       </div>
     </section>
-  } @else if (!hasVerifiedAdultEligibility()) {
+  } @else if (!hasAdultFeatureEligibility()) {
     <section class="status-card" role="status">
       <mat-icon>verified_user</mat-icon>
       <div>
-        <h2 class="mat-title-medium" i18n>Verified 18+ status required</h2>
-        <p class="mat-body-medium" i18n>Your currently active server-confirmed adult assurance is required before publishing a community event.</p>
+        <h2 class="mat-title-medium" i18n="@@community_event.adult_required">18+ features required</h2>
+        <p class="mat-body-medium">{{ adultGateText() }}</p>
+        <a matButton="text" routerLink="/settings/account" i18n="@@community_event.open_age_settings">Open age settings</a>
       </div>
     </section>
   } @else if (!hasPublicProfile()) {

@@ -4,10 +4,12 @@ import {
   Component,
   OnDestroy,
   OnInit,
+  PLATFORM_ID,
+  afterNextRender,
   inject,
   signal,
 } from "@angular/core";
-import { DOCUMENT } from "@angular/common";
+import { DOCUMENT, isPlatformBrowser } from "@angular/common";
 import { MetaTagService } from "../../services/meta-tag.service";
 import {
   AbstractControl,
@@ -32,6 +34,16 @@ import { MatDividerModule } from "@angular/material/divider";
 import { Subscription } from "rxjs";
 import { AutoScrollOnFocusDirective } from "../../directives/auto-scroll-on-focus.directive";
 import { AnalyticsService } from "../../services/analytics.service";
+import { MatRadioButton, MatRadioGroup } from "@angular/material/radio";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
+import {
+  AgeBandChoice,
+  ageBandOptions,
+} from "../age-band-dialog/age-band-copy";
+
+/** Device-local marker after an "under 13" answer; no account is created. */
+export const SIGN_UP_AGE_BLOCK_STORAGE_KEY = "pkspot.signUpAgeBlock.v1";
+const SIGN_UP_AGE_BLOCK_MS = 24 * 60 * 60 * 1000;
 
 @Component({
   selector: "app-sign-up-page",
@@ -55,6 +67,8 @@ import { AnalyticsService } from "../../services/analytics.service";
     NgOptimizedImage,
     MatDividerModule,
     AutoScrollOnFocusDirective,
+    MatRadioGroup,
+    MatRadioButton,
   ],
 })
 export class SignUpPageComponent implements OnInit, OnDestroy {
@@ -70,6 +84,11 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
     ),
   };
   readonly signUpError = signal("");
+  readonly ageBandOptions = ageBandOptions();
+  /** The chosen band, for hiding the analytics opt-in for 13–15. */
+  readonly ageBand = signal<AgeBandChoice | null>(null);
+  /** An "under 13" answer replaces the form with an explanation. */
+  readonly ageBlocked = signal(false);
   readonly isSubmitting = signal(false);
   private _returnUrl: string = "/profile";
   private readonly _subscriptions = new Subscription();
@@ -79,11 +98,19 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
     private _formBuilder: UntypedFormBuilder,
     private _router: Router,
     private _route: ActivatedRoute,
-  ) {}
+  ) {
+    // The marker lives in browser storage, so read it after hydration; the
+    // server always renders the form.
+    afterNextRender(() => {
+      if (this._recentAgeBlock()) this.ageBlocked.set(true);
+    });
+  }
 
   private readonly _metaTagService = inject(MetaTagService);
   private readonly _analytics = inject(AnalyticsService);
   private readonly _document = inject(DOCUMENT);
+  private readonly _ageEligibility = inject(AgeEligibilityService);
+  private readonly _platformId = inject(PLATFORM_ID);
 
   /**
    * After an invalid submit, focus moves to the first field that needs
@@ -92,7 +119,7 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
    */
   private _focusFirstInvalidField(): void {
     const field = this._document.querySelector<HTMLElement>(
-      "app-sign-up-page input.ng-invalid, app-sign-up-page mat-checkbox.ng-invalid input",
+      "app-sign-up-page input.ng-invalid, app-sign-up-page mat-radio-group.ng-invalid input, app-sign-up-page mat-checkbox.ng-invalid input",
     );
     field?.focus();
   }
@@ -111,6 +138,8 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
         email: ["", [Validators.required, Validators.email]],
         password: ["", [Validators.required, Validators.minLength(6)]],
         repeatPassword: ["", [Validators.required]],
+        // Asked separately from the Terms, with no answer preselected.
+        ageBand: [null, [Validators.required]],
         agreeCheck: [false, [Validators.requiredTrue]],
         // Persistent analytics needs a separate, freely given opt-in.
         analyticsCheck: [false],
@@ -132,6 +161,18 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
       },
     );
 
+    this._subscriptions.add(
+      this.createAccountForm.controls["ageBand"].valueChanges.subscribe(
+        (band: AgeBandChoice | null) => {
+          this.ageBand.set(band);
+          // Consent-based processing is not offered to 13–15.
+          if (band === "13_to_15") {
+            this.createAccountForm?.controls["analyticsCheck"].setValue(false);
+          }
+        },
+      ),
+    );
+
     // Get the return URL from query params, default to profile page
     this._subscriptions.add(
       this._route.queryParams.subscribe((params) => {
@@ -151,6 +192,7 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
     repeatPassword: string;
     agreeCheck: boolean;
     analyticsCheck?: boolean;
+    ageBand?: AgeBandChoice | null;
   }) {
     // Guard against double submissions
     if (this.isSubmitting()) {
@@ -163,6 +205,11 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
     this._analytics.trackEvent("auth_sign_up_attempted", {
       agreed_terms: !!createAccountFormValue.agreeCheck,
     });
+
+    if (createAccountFormValue.ageBand === "under_13") {
+      this._blockUnder13();
+      return;
+    }
 
     const email = String(createAccountFormValue.email).toLowerCase().trim();
     if (this.createAccountForm?.controls["email"].value !== email) {
@@ -182,6 +229,7 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
         repeat_password_invalid:
           this.createAccountForm.controls["repeatPassword"].invalid,
         terms_invalid: this.createAccountForm.controls["agreeCheck"].invalid,
+        age_band_invalid: this.createAccountForm.controls["ageBand"].invalid,
       });
       this._focusFirstInvalidField();
       return;
@@ -213,12 +261,42 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
     }
 
     // only then create a new account
+    const ageBand = createAccountFormValue.ageBand as Exclude<
+      AgeBandChoice,
+      "under_13"
+    >;
     this._createAccount(
       email,
       password,
       displayName,
-      !!createAccountFormValue.analyticsCheck,
+      ageBand !== "13_to_15" && !!createAccountFormValue.analyticsCheck,
+      ageBand,
     );
+  }
+
+  /**
+   * PK Spot is 13+. Nothing is sent or created; a device-local marker keeps
+   * the explanation in place for a day instead of inviting a quick retry.
+   */
+  private _blockUnder13(): void {
+    this.ageBlocked.set(true);
+    this._analytics.trackEvent("auth_sign_up_age_blocked");
+    if (!isPlatformBrowser(this._platformId)) return;
+    try {
+      localStorage.setItem(SIGN_UP_AGE_BLOCK_STORAGE_KEY, String(Date.now()));
+    } catch {
+      // Storage may be unavailable; the block still applies to this visit.
+    }
+  }
+
+  private _recentAgeBlock(): boolean {
+    if (!isPlatformBrowser(this._platformId)) return false;
+    try {
+      const at = Number(localStorage.getItem(SIGN_UP_AGE_BLOCK_STORAGE_KEY));
+      return Number.isFinite(at) && at > 0 && Date.now() - at < SIGN_UP_AGE_BLOCK_MS;
+    } catch {
+      return false;
+    }
   }
 
   private _createAccount(
@@ -226,6 +304,7 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
     password: string,
     displayName: string,
     persistentAnalytics: boolean,
+    ageBand: Exclude<AgeBandChoice, "under_13">,
   ) {
     this.isSubmitting.set(true);
     this.signUpError.set("");
@@ -235,6 +314,10 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
       .then(() => {
         console.log("Created account!");
         if (persistentAnalytics) this._analytics.setPersistentAnalytics(true);
+        // The profile exists now; a failure here is asked again later.
+        void this._ageEligibility.declare(ageBand).catch((error) => {
+          console.warn("Could not record the age range", error);
+        });
         this._analytics.trackEvent("auth_sign_up_succeeded");
         this._router.navigateByUrl(this._returnUrl);
       })

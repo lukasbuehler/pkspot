@@ -1,4 +1,5 @@
 import { signal } from "@angular/core";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute, convertToParamMap, Router } from "@angular/router";
 import { MatDialog } from "@angular/material/dialog";
@@ -63,7 +64,16 @@ describe("SettingsPageComponent", () => {
         { provide: MetaTagService, useValue: { setStaticPageMetaTags: vi.fn() } },
         {
           provide: AgeAssuranceService,
-          useValue: { hasVerifiedAdultEligibility: () => true },
+          useValue: { hasAdultFeatureEligibility: () => true },
+        },
+        {
+          provide: AgeEligibilityService,
+          useValue: {
+            declaration: signal(undefined),
+            selfDeclarationEnabled: signal(false),
+            gate: signal("unavailable"),
+            youngTeen: signal(false),
+          },
         },
         {
           provide: FirebaseAppCheckService,

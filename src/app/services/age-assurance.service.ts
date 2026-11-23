@@ -2,9 +2,11 @@ import { AgeVerificationProvider } from "../../environments/age-verification";
 import { normalizeUiLocale } from "../config/ui-locales";
 import { hasApprovedOneIdAdultPolicy } from "../../db/utils/external-age-policy";
 import { FeatureTelemetryService } from "./feature-telemetry.service";
-import { Injectable, inject, signal, LOCALE_ID } from "@angular/core";
+import { AgeEligibilityService } from "./age-eligibility.service";
+import { Injectable, Injector, inject, signal, LOCALE_ID } from "@angular/core";
 import { isPlatformBrowser } from "@angular/common";
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor } from "@capacitor/core";
+import { nativeAgeAssurancePlugin } from "./native-age-assurance-plugin";
 import { PLATFORM_ID } from "@angular/core";
 import {
   AgeParticipationState,
@@ -123,13 +125,14 @@ interface NativeSyncInFlight {
   promise: Promise<AgeAssuranceCheckState>;
 }
 
-const NativeAgeAssurance = registerPlugin<AgeAssurancePlugin>("AgeAssurance");
+const NativeAgeAssurance = nativeAgeAssurancePlugin as AgeAssurancePlugin;
 
 @Injectable({
   providedIn: "root",
 })
 export class AgeAssuranceService {
   private readonly telemetry = inject(FeatureTelemetryService);
+  private readonly _injector = inject(Injector);
 
   static readonly mockPolicyStateStorageKey = "pkspot.mockAgePolicyState.v1";
 
@@ -390,6 +393,20 @@ export class AgeAssuranceService {
       (assurance.client_integrity === "play_integrity_request_bound" ||
         hasApprovedOneIdAdultPolicy(policy) ||
         (assurance.client_integrity === "apple_app_attest_request_bound" && strongEvidence));
+  }
+
+  /**
+   * The 18+ check for features (public profile, community events and
+   * sessions): verified platform or provider evidence, or a self-declared
+   * adult the server accepted for the current region.
+   */
+  hasAdultFeatureEligibility(): boolean {
+    // Resolved on use: the self-declared path is separate from the platform
+    // assurance flows this service owns.
+    return (
+      this.hasVerifiedAdultEligibility() ||
+      this._injector.get(AgeEligibilityService).hasAdultFeatures()
+    );
   }
 
   adultEvidenceStrength(): AgeEvidenceStrength {

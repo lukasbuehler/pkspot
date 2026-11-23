@@ -35,7 +35,7 @@ describe("EventCreatePageComponent", () => {
         { provide: EventAuthoringService, useValue: authoring },
         {
           provide: AgeAssuranceService,
-          useValue: { hasVerifiedAdultEligibility: () => !admin },
+          useValue: { hasAdultFeatureEligibility: () => !admin },
         },
         { provide: EventsService, useValue: events },
         {
