@@ -16928,13 +16928,13 @@
     <unit id="spotStepper.thanks.reach">
       <segment state="translated">
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is on the map now. Everyone who trains nearby can find it.</source>
-        <target><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> ist jetzt auf der Karte. Alle, die in der Nähe trainieren, können ihn finden.</target>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> ist jetzt auf der Karte. Alle, die in der Nähe trainieren, können den Spot ab jetzt finden.</target>
       </segment>
     </unit>
     <unit id="spotStepper.thanks.reachLocality">
       <segment state="translated">
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is on the map now. Everyone who trains around <ph id="1" equiv="INTERPOLATION_1" disp="{{ locality }}"/> can find it.</source>
-        <target><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> ist jetzt auf der Karte. Alle, die in <ph id="1" equiv="INTERPOLATION_1" disp="{{ locality }}"/> trainieren, können ihn finden.</target>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> ist jetzt auf der Karte. Alle, die in <ph id="1" equiv="INTERPOLATION_1" disp="{{ locality }}"/> trainieren, können den Spot ab jetzt finden.</target>
       </segment>
     </unit>
     <unit id="spotStepper.thanks.spotsAdded">
