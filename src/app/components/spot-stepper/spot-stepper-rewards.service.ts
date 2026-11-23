@@ -16,7 +16,10 @@ import type { CommunityPageSchema } from "../../../db/schemas/CommunityPageSchem
 import type { SpotSchema } from "../../../db/schemas/SpotSchema";
 import type { UserSchema } from "../../../db/schemas/UserSchema";
 import { getDisplayLocalityName } from "../../../scripts/AddressHelpers";
-import { getSpotCommunityCandidates } from "../../../scripts/CommunityHelpers";
+import {
+  type CommunityCandidate,
+  getSpotCommunityCandidates,
+} from "../../../scripts/CommunityHelpers";
 import { FirestoreAdapterService } from "../../services/firebase/firestore-adapter.service";
 import {
   LeaderboardEntryLike,
@@ -26,6 +29,7 @@ import {
   SpotStepperRewards,
   areaCommunityCandidates,
   countryDisplayName,
+  pickArea,
   leaderboardRank,
   leaderboardRankFor,
   spotCreatorBadgeProgress,
@@ -129,7 +133,7 @@ export class SpotStepperRewardsService {
       take(1),
       switchMap((spot) => {
         const locality = getDisplayLocalityName(spot.address) ?? null;
-        return this._area$(spot).pipe(map((area) => ({ area, locality })));
+        return this._area$(spot, spotId).pipe(map((area) => ({ area, locality })));
       }),
       timeout({ first: WAIT_MS, with: () => of(null) }),
       catchError(() => of(null)),
@@ -137,49 +141,29 @@ export class SpotStepperRewardsService {
   }
 
   /**
-   * The Spot total of the most local published community page. It stays
-   * live, because the page is rebuilt a moment after the new Spot lands.
+   * The most local published community page and its Spot total. The town
+   * and country pages are watched live: the server rebuilds them a moment
+   * after the new Spot lands, and a town's page may only appear then.
    */
-  private _area$(spot: SpotSchema): Observable<SpotAreaStats | null> {
-    return from(this._areaPage(spot)).pipe(
-      switchMap((found) =>
-        found
-          ? this._firestore
-              .documentSnapshots<CommunityPageSchema>(`community_pages/${found.key}`)
-              .pipe(
-                map((page) => {
-                  const totalSpots = page?.counts?.totalSpots ?? 0;
-                  return totalSpots > 0 ? { place: found.place, totalSpots } : null;
-                }),
-              )
-          : of(null),
+  private _area$(spot: SpotSchema, spotId: string): Observable<SpotAreaStats | null> {
+    const candidates = areaCommunityCandidates(getSpotCommunityCandidates(spot));
+    if (candidates.length === 0) return of(null);
+    return combineLatest(
+      candidates.map((candidate) =>
+        this._firestore
+          .documentSnapshots<CommunityPageSchema>(`community_pages/${candidate.communityKey}`)
+          .pipe(
+            catchError(() => of(null)),
+            map((page) => ({ candidate, place: this._placeName(candidate), page })),
+          ),
       ),
-    );
+    ).pipe(map((pages) => pickArea(pages, spotId)));
   }
 
-  private async _areaPage(
-    spot: SpotSchema,
-  ): Promise<{ key: string; place: string } | null> {
-    const candidates = areaCommunityCandidates(getSpotCommunityCandidates(spot));
-    for (const candidate of candidates) {
-      const page = await this._firestore
-        .getDocument<CommunityPageSchema>(`community_pages/${candidate.communityKey}`)
-        .catch(() => null);
-      if (page && page.published !== false && (page.counts?.totalSpots ?? 0) > 0) {
-        return {
-          key: candidate.communityKey,
-          place:
-            candidate.scope === "country"
-              ? countryDisplayName(
-                  candidate.geography.countryCode,
-                  this._locale,
-                  candidate.displayName,
-                )
-              : candidate.displayName,
-        };
-      }
-    }
-    return null;
+  private _placeName(candidate: CommunityCandidate): string {
+    return candidate.scope === "country"
+      ? countryDisplayName(candidate.geography.countryCode, this._locale, candidate.displayName)
+      : candidate.displayName;
   }
 
   private async _leaderboard(): Promise<LeaderboardEntryLike[]> {

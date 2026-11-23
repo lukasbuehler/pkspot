@@ -113,6 +113,28 @@
   margin: -8px;
 }
 
+// A new community: tertiary tonal card, so it stands apart from the badge.
+.thanks__stat--community {
+  border-color: var(--mat-sys-tertiary);
+  color: var(--mat-sys-on-tertiary-container);
+  background: var(--mat-sys-tertiary-container);
+
+  .thanks__stat-text span {
+    color: var(--mat-sys-on-tertiary-container);
+  }
+
+  .thanks__stat-tile {
+    color: var(--mat-sys-on-tertiary);
+    background: var(--mat-sys-tertiary);
+  }
+}
+
+.thanks__stat-link {
+  justify-self: start;
+  margin-inline-start: -12px;
+  --mat-button-text-label-text-color: var(--mat-sys-on-tertiary-container);
+}
+
 .thanks__stat-tile {
   display: grid;
   flex: 0 0 40px;

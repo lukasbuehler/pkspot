@@ -16905,6 +16905,24 @@
         <target>Tienes todas las insignias de creador de Spots</target>
       </segment>
     </unit>
+    <unit id="spotStepper.thanks.communityHint">
+      <segment state="translated">
+        <source>With your Spot, <ph id="0" equiv="INTERPOLATION" disp="{{ area.place }}"/> has <ph id="1" equiv="INTERPOLATION_1" disp="{{ area.totalSpots }}"/> Spots and its own community page.</source>
+        <target>Con tu Spot, <ph id="0" equiv="INTERPOLATION" disp="{{ area.place }}"/> tiene <ph id="1" equiv="INTERPOLATION_1" disp="{{ area.totalSpots }}"/> Spots y su propia página de comunidad.</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.communityOpen">
+      <segment state="translated">
+        <source> Open the community page </source>
+        <target> Abrir la página de la comunidad </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.communityStarted">
+      <segment state="translated">
+        <source>You started the <ph id="0" equiv="INTERPOLATION" disp="{{ area.place }}"/> community</source>
+        <target>Has iniciado la comunidad de <ph id="0" equiv="INTERPOLATION" disp="{{ area.place }}"/></target>
+      </segment>
+    </unit>
     <unit id="spotStepper.thanks.counting">
       <segment state="translated">
         <source>Counting your Spot…</source>

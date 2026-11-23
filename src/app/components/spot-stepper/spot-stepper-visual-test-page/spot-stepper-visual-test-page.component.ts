@@ -27,14 +27,31 @@ const FIXTURE_REWARDS: SpotStepperRewards = {
     previousRank: 15,
   },
   creatorPending: false,
-  area: { place: "Zürich", totalSpots: 43 },
+  area: { place: "Zürich", totalSpots: 43, path: "/map/communities/zurich", newCommunity: false },
   locality: "Zürich",
+};
+
+/** The same Spot as the fifth in a town, which gave the town its page. */
+const FIXTURE_COMMUNITY_REWARDS: SpotStepperRewards = {
+  ...FIXTURE_REWARDS,
+  area: {
+    place: "Rapperswil-Jona",
+    totalSpots: 5,
+    path: "/map/communities/rapperswil-jona",
+    newCommunity: true,
+  },
+  locality: "Rapperswil-Jona",
 };
 
 /** Serves the fixture numbers instead of reading Firestore. */
 const fixtureRewardsService: Pick<SpotStepperRewardsService, "baseline" | "rewards$"> = {
   baseline: async (uid) => ({ uid, createsCount: 4, rank: 15 }),
-  rewards$: () => of(FIXTURE_REWARDS),
+  rewards$: () =>
+    of(
+      new URLSearchParams(globalThis.location?.search ?? "").get("rewards") === "community"
+        ? FIXTURE_COMMUNITY_REWARDS
+        : FIXTURE_REWARDS,
+    ),
 };
 
 /** The draft as it looks once the person has reached `step`. */
@@ -69,7 +86,8 @@ function draftFor(step: SpotStepperPhase): SpotSchema {
 
 /**
  * Fixture page for the new-Spot stepper's visual tests:
- * `/__visual/spot-stepper?step=<name|location|type|access|details|media|rating|thanks>`.
+ * `/__visual/spot-stepper?step=<name|location|type|access|details|media|rating|thanks>`,
+ * plus `&rewards=community` for a Spot that started a town's community.
  */
 @Component({
   selector: "app-spot-stepper-visual-test-page",

@@ -13324,6 +13324,21 @@
         <source>You have every Spot Creator badge</source>
       </segment>
     </unit>
+    <unit id="spotStepper.thanks.communityHint">
+      <segment>
+        <source>With your Spot, <ph id="0" equiv="INTERPOLATION" disp="{{ area.place }}"/> has <ph id="1" equiv="INTERPOLATION_1" disp="{{ area.totalSpots }}"/> Spots and its own community page.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.communityOpen">
+      <segment>
+        <source> Open the community page </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.communityStarted">
+      <segment>
+        <source>You started the <ph id="0" equiv="INTERPOLATION" disp="{{ area.place }}"/> community</source>
+      </segment>
+    </unit>
     <unit id="spotStepper.thanks.counting">
       <segment>
         <source>Counting your Spot…</source>

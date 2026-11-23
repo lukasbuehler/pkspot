@@ -1,6 +1,7 @@
 import { Component, input, output } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatDialog } from "@angular/material/dialog";
+import { provideRouter } from "@angular/router";
 import { BehaviorSubject, of } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalSpot, Spot } from "../../../db/models/Spot";
@@ -21,6 +22,10 @@ import {
 import { SpotStepperRewardsService } from "./spot-stepper-rewards.service";
 import { SpotStepperComponent } from "./spot-stepper.component";
 import { SpotStepperPhase } from "./spot-stepper.model";
+
+/** Where links from the thank-you sheet land in these tests. */
+@Component({ selector: "app-empty-route", template: "" })
+class EmptyRoute {}
 
 /** Stands in for the real upload, which talks to Firebase Storage. */
 @Component({ selector: "app-media-upload", template: "" })
@@ -74,6 +79,7 @@ describe("SpotStepperComponent", () => {
     await TestBed.configureTestingModule({
       imports: [SpotStepperComponent],
       providers: [
+        provideRouter([{ path: "**", component: EmptyRoute }]),
         { provide: AnalyticsService, useValue: { trackEvent } },
         { provide: SpotEditLeaveService, useValue: { confirmDiscard } },
         { provide: MatDialog, useValue: { open: openDialog } },
@@ -320,7 +326,7 @@ describe("SpotStepperComponent", () => {
         previousRank: 15,
       },
       creatorPending: false,
-      area: { place: "Zürich", totalSpots: 43 },
+      area: { place: "Zürich", totalSpots: 43, path: "/map/communities/zurich", newCommunity: false },
       locality: "Zürich",
     });
     await fixture.whenStable();
@@ -332,6 +338,34 @@ describe("SpotStepperComponent", () => {
     expect(text).toContain("Up 3 places");
     expect(text).toContain("43 Spots in Zürich");
     expect(text).not.toContain("Counting your Spot");
+  });
+
+  it("celebrates a Spot that gave its town a community page", async () => {
+    const dones = vi.fn();
+    component.done.subscribe(dones);
+    fixture.componentRef.setInput("initialStep", "thanks");
+    await saveDraft();
+    rewards.next({
+      creator: null,
+      creatorPending: false,
+      area: {
+        place: "Rapperswil-Jona",
+        totalSpots: 5,
+        path: "/map/communities/rapperswil-jona",
+        newCommunity: true,
+      },
+      locality: "Rapperswil-Jona",
+    });
+    await fixture.whenStable();
+
+    const text = host().textContent ?? "";
+    expect(text).toContain("You started the Rapperswil-Jona community");
+    expect(text).toContain("Rapperswil-Jona has 5 Spots and its own community page");
+    expect(text).not.toContain("Each one is a place someone can train");
+    const link = host().querySelector<HTMLAnchorElement>(".thanks__stat-link");
+    expect(link?.getAttribute("href")).toContain("/map/communities/rapperswil-jona");
+    link!.click();
+    expect(dones).toHaveBeenCalled();
   });
 
   it("shows a medal for a top three place", async () => {

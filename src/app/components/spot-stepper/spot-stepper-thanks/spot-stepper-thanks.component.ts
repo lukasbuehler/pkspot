@@ -9,6 +9,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { NgOptimizedImage } from "@angular/common";
+import { RouterLink } from "@angular/router";
 import { MatButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
@@ -19,11 +20,19 @@ import { SpotStepperRewards } from "../spot-stepper-rewards";
  * The end of the new-Spot flow: thanks the person and shows what the Spot
  * did for them, using only numbers the server has confirmed: a Spot Creator
  * badge earned (or how far the next one is), their leaderboard place, and
- * the Spot total of the town the Spot is in.
+ * the Spot total of the town the Spot is in, or that the Spot was the one
+ * that gave its town a community page.
  */
 @Component({
   selector: "app-spot-stepper-thanks",
-  imports: [MatButton, MatIcon, MatProgressSpinner, NgOptimizedImage, SpotRankIconComponent],
+  imports: [
+    MatButton,
+    MatIcon,
+    MatProgressSpinner,
+    NgOptimizedImage,
+    RouterLink,
+    SpotRankIconComponent,
+  ],
   templateUrl: "./spot-stepper-thanks.component.html",
   styleUrl: "./spot-stepper-thanks.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

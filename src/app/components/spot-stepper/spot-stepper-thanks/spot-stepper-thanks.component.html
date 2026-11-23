@@ -70,6 +70,29 @@
       </li>
     }
     @if (rewards().area; as area) {
+      @if (area.newCommunity) {
+        <!-- This Spot was the town's fifth, so its community page just went live. -->
+        <li class="thanks__stat thanks__stat--community" [style.--item-index]="2">
+          <div class="thanks__stat-tile" aria-hidden="true">
+            <mat-icon>groups</mat-icon>
+          </div>
+          <div class="thanks__stat-text">
+            <strong i18n="@@spotStepper.thanks.communityStarted">You started the {{ area.place }} community</strong>
+            <span i18n="@@spotStepper.thanks.communityHint">With your Spot, {{ area.place }} has {{ area.totalSpots }} Spots and its own community page.</span>
+            @if (area.path; as path) {
+              <a
+                matButton
+                class="thanks__stat-link"
+                [routerLink]="path"
+                (click)="done.emit()"
+                i18n="@@spotStepper.thanks.communityOpen"
+              >
+                Open the community page
+              </a>
+            }
+          </div>
+        </li>
+      } @else {
       <li class="thanks__stat" [style.--item-index]="2">
         <div class="thanks__stat-tile" aria-hidden="true">
           <mat-icon>location_city</mat-icon>
@@ -79,6 +102,7 @@
           <span i18n="@@spotStepper.thanks.areaHint">Each one is a place someone can train.</span>
         </div>
       </li>
+      }
     }
   </ul>
 

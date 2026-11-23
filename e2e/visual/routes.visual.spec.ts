@@ -91,6 +91,9 @@ const routeVisualCases: RouteVisualCase[] = [
       { name: `spot-stepper-${step}-mobile`, path: `/__visual/spot-stepper?step=${step}`, viewport: mobileViewport },
     ],
   ),
+  // The thank-you sheet when the new Spot gave its town a community page.
+  { name: "spot-stepper-thanks-community-desktop", path: "/__visual/spot-stepper?step=thanks&rewards=community", viewport: desktopViewport },
+  { name: "spot-stepper-thanks-community-mobile", path: "/__visual/spot-stepper?step=thanks&rewards=community", viewport: mobileViewport },
   {
     name: "train",
     path: "/train",

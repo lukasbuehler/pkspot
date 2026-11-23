@@ -17151,6 +17151,24 @@
         <target>Je hebt alle badges voor Spot-makers</target>
       </segment>
     </unit>
+    <unit id="spotStepper.thanks.communityHint">
+      <segment state="translated">
+        <source>With your Spot, <ph id="0" equiv="INTERPOLATION" disp="{{ area.place }}"/> has <ph id="1" equiv="INTERPOLATION_1" disp="{{ area.totalSpots }}"/> Spots and its own community page.</source>
+        <target>Met jouw Spot heeft <ph id="0" equiv="INTERPOLATION" disp="{{ area.place }}"/> <ph id="1" equiv="INTERPOLATION_1" disp="{{ area.totalSpots }}"/> Spots en een eigen communitypagina.</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.communityOpen">
+      <segment state="translated">
+        <source> Open the community page </source>
+        <target> Communitypagina openen </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.communityStarted">
+      <segment state="translated">
+        <source>You started the <ph id="0" equiv="INTERPOLATION" disp="{{ area.place }}"/> community</source>
+        <target>Je hebt de community <ph id="0" equiv="INTERPOLATION" disp="{{ area.place }}"/> gestart</target>
+      </segment>
+    </unit>
     <unit id="spotStepper.thanks.counting">
       <segment state="translated">
         <source>Counting your Spot…</source>
