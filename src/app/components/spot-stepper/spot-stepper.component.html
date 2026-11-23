@@ -5,8 +5,8 @@
         matIconButton
         type="button"
         class="stepper__back"
-        [class.is-hidden]="isFirstStep()"
-        [disabled]="isFirstStep()"
+        [class.is-hidden]="!canGoBack()"
+        [disabled]="!canGoBack()"
         (click)="back()"
         i18n-aria-label="@@spotStepper.back"
         aria-label="Previous question"
@@ -14,20 +14,34 @@
         <mat-icon>arrow_back</mat-icon>
       </button>
       <div class="stepper__title">
-        <span class="stepper__eyebrow" i18n="@@spotStepper.eyebrow">New Spot</span>
-        <span class="stepper__count" i18n="@@spotStepper.stepCount">
-          Question {{ stepNumber() }} of {{ steps.length }}
-        </span>
+        @if (isSaved()) {
+          <span class="stepper__eyebrow stepper__eyebrow--saved">
+            <mat-icon aria-hidden="true">check_circle</mat-icon>
+            <span i18n="@@spotStepper.savedEyebrow">Spot added</span>
+          </span>
+          <span class="stepper__count" i18n="@@spotStepper.optionalCount">Optional extras</span>
+        } @else {
+          <span class="stepper__eyebrow" i18n="@@spotStepper.eyebrow">New Spot</span>
+          <span class="stepper__count" i18n="@@spotStepper.stepCount">
+            Question {{ stepNumber() }} of {{ steps.length }}
+          </span>
+        }
       </div>
-      <button
-        matIconButton
-        type="button"
-        (click)="close()"
-        i18n-aria-label="@@spotStepper.close"
-        aria-label="Discard new Spot"
-      >
-        <mat-icon>close</mat-icon>
-      </button>
+      @if (isSaved()) {
+        <button matIconButton type="button" (click)="close()" i18n-aria-label="@@spotStepper.finish" aria-label="Finish">
+          <mat-icon>close</mat-icon>
+        </button>
+      } @else {
+        <button
+          matIconButton
+          type="button"
+          (click)="close()"
+          i18n-aria-label="@@spotStepper.close"
+          aria-label="Close new Spot"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      }
     </header>
     <mat-progress-bar
       class="stepper__progress"
@@ -283,56 +297,129 @@
         </div>
       }
 
-      @case ("thanks") {
-        <div class="step thanks" animate.enter="step--enter-thanks">
-          <div class="thanks__badge" aria-hidden="true">
-            <mat-icon>celebration</mat-icon>
-          </div>
-          <h2 #question class="step__question thanks__title" tabindex="-1" i18n="@@spotStepper.thanks.title">
-            Thank you!
+      @case ("media") {
+        <div
+          class="step"
+          [animate.enter]="stepEnterClass()"
+          [animate.leave]="stepLeaveClass()"
+        >
+          <span class="step__optional" i18n="@@spotStepper.optional">Optional</span>
+          <h2 #question class="step__question" tabindex="-1" i18n="@@spotStepper.media.question">
+            Do you have photos of it?
           </h2>
-          <p class="step__hint thanks__lead" i18n="@@spotStepper.thanks.lead">
-            {{ name() }} is on the map now, for everyone who trains nearby.
+          <p class="step__hint" i18n="@@spotStepper.media.hint">
+            Photos help people recognise the Spot and decide to go. You can also add them later.
           </p>
-
-          <div class="thanks__counter" role="status">
-            <span
-              class="thanks__number"
-              aria-hidden="true"
-              [style.--count-target]="contributionCount()"
-            ></span>
-            <span class="visually-hidden">{{ contributionCount() }}</span>
-            <span class="thanks__number-label" i18n="@@spotStepper.thanks.count">details added</span>
-          </div>
-
-          <ul class="thanks__list">
-            @for (item of contribution(); track item.id; let index = $index) {
-              <li class="thanks__item" [style.--item-index]="index">
-                <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
-                <span>{{ item.label }}</span>
-              </li>
-            }
-          </ul>
-
-          <div class="thanks__review">
-            <div class="thanks__review-tile" aria-hidden="true">
-              <mat-icon>star</mat-icon>
-            </div>
-            <div class="thanks__review-text">
-              <strong i18n="@@spotStepper.thanks.reviewTitle">Want to review your Spot?</strong>
-              <span i18n="@@spotStepper.thanks.reviewHint">Rate it while it is fresh in your mind.</span>
-            </div>
-          </div>
+          <app-media-upload
+            class="step__media"
+            [allowedMimeTypes]="photoMimeTypes"
+            [multipleAllowed]="true"
+            [storageFolder]="photoFolder"
+            [imageCropPolicy]="photoCropPolicy"
+            [moderationTargetKind]="'spot'"
+            [moderationTargetId]="savedSpot()?.id ?? null"
+            [showUploadAction]="false"
+            (mediaBatchUploaded)="onPhotosUploaded($event)"
+            (isUploading)="photosUploading.set($event)"
+          ></app-media-upload>
           <div class="step__actions">
-            <button matButton type="button" (click)="doneClick()" i18n="@@spotStepper.thanks.done">
-              Not now
-            </button>
-            <button matButton="filled" type="button" (click)="reviewClick()">
-              <mat-icon>star</mat-icon>
-              <span i18n="@@spotStepper.thanks.review">Review Spot</span>
-            </button>
+            @if (photosAdded() > 0 && !hasStagedPhotos()) {
+              <span class="step__status" role="status">
+                <mat-icon aria-hidden="true">check_circle</mat-icon>
+                <span i18n="@@spotStepper.media.received">Photos received</span>
+              </span>
+            }
+            @if (hasStagedPhotos() || photosUploading()) {
+              <button
+                matButton="filled"
+                type="button"
+                class="step__upload"
+                [disabled]="photosUploading() || hasIncompletePhotoCrop()"
+                (click)="uploadPhotos()"
+              >
+                @if (photosUploading()) {
+                  <mat-progress-spinner mode="indeterminate" diameter="18"></mat-progress-spinner>
+                } @else {
+                  <mat-icon>upload</mat-icon>
+                }
+                @if (photosUploading()) {
+                  <span i18n="@@spotStepper.media.uploading">Uploading…</span>
+                } @else {
+                  <span i18n="@@spotStepper.media.upload">Upload</span>
+                }
+              </button>
+            } @else if (photosAdded() > 0) {
+              <button matButton="filled" type="button" (click)="next()" i18n="@@spotStepper.next">Next</button>
+            } @else {
+              <button matButton type="button" (click)="next()" i18n="@@spotStepper.skip">Skip</button>
+            }
           </div>
         </div>
+      }
+
+      @case ("rating") {
+        <div
+          class="step"
+          [animate.enter]="stepEnterClass()"
+          [animate.leave]="stepLeaveClass()"
+        >
+          <span class="step__optional" i18n="@@spotStepper.optional">Optional</span>
+          <h2 #question class="step__question" tabindex="-1" i18n="@@spotStepper.rating.question">
+            How would you rate it?
+          </h2>
+          <p class="step__hint" i18n="@@spotStepper.rating.hint">
+            Your stars help others decide where to train.
+          </p>
+          <div class="step__stars" role="group" i18n-aria-label="@@spotStepper.rating.question" aria-label="How would you rate it?">
+            @for (star of stars; track star) {
+              <button
+                matIconButton
+                type="button"
+                class="step__star"
+                [class.is-on]="shownRating() >= star"
+                [attr.aria-label]="starLabels[star - 1]"
+                [attr.aria-pressed]="rating() === star"
+                (click)="rating.set(star)"
+                (pointerenter)="hoverRating.set(star)"
+                (pointerleave)="hoverRating.set(0)"
+              >
+                <mat-icon>star</mat-icon>
+              </button>
+            }
+          </div>
+          @if (ratingFailed()) {
+            <p class="step__error" role="alert" i18n="@@spotStepper.rating.failed">
+              Your rating could not be saved. Try again.
+            </p>
+          }
+          <div class="step__actions">
+            @if (rating() > 0) {
+              <button
+                matButton="filled"
+                type="button"
+                [disabled]="isRatingSaving()"
+                (click)="saveRating()"
+              >
+                @if (isRatingSaving()) {
+                  <mat-progress-spinner mode="indeterminate" diameter="18"></mat-progress-spinner>
+                }
+                <span i18n="@@spotStepper.rating.save">Save rating</span>
+              </button>
+            } @else {
+              <button matButton type="button" (click)="next()" i18n="@@spotStepper.skip">Skip</button>
+            }
+          </div>
+        </div>
+      }
+
+      @case ("thanks") {
+        <app-spot-stepper-thanks
+          class="step"
+          animate.enter="step--enter-thanks"
+          [name]="name()"
+          [rewards]="rewards()"
+          (done)="finish()"
+        ></app-spot-stepper-thanks>
       }
     }
   </div>

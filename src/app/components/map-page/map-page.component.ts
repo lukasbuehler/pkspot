@@ -586,9 +586,6 @@ export class MapPageComponent
     }
     return closed;
   });
-  @ViewChild(MapSpotDetailsPanelComponent)
-  private _spotDetailsPanel?: MapSpotDetailsPanelComponent;
-
   async onSpotStepperSave(draft: LocalSpot): Promise<void> {
     if (!this.spotMap) return;
     this._spotStepperResult.set({ draft, saved: null });
@@ -652,14 +649,6 @@ export class MapPageComponent
   onSpotStepperDone(): void {
     this._spotStepperResult.set(null);
     this.spotStepperPhase.set(null);
-  }
-
-  /** Leaves the thank-you sheet and asks for a rating of the new Spot. */
-  onSpotStepperReview(): void {
-    this.onSpotStepperDone();
-    afterNextRender(() => this._spotDetailsPanel?.openReviewDialog(), {
-      injector: this.injector,
-    });
   }
 
   onSpotPanelReviewSubmitted(spot: Spot) {

@@ -1,18 +1,12 @@
-import { AmenityNames } from "../../../db/models/Amenities";
-import { AmenityIcons } from "../../../db/schemas/Amenities";
 import { LocaleCode, LocaleMap } from "../../../db/models/Interfaces";
 import { LocalSpot } from "../../../db/models/Spot";
 import { AmenitiesMap } from "../../../db/schemas/Amenities";
-import {
-  SpotAccess,
-  SpotAccessIcons,
-  SpotAccessNames,
-  SpotTypes,
-  SpotTypesIcons,
-  SpotTypesNames,
-} from "../../../db/schemas/SpotTypeAndAccess";
+import { SpotAccess, SpotTypes } from "../../../db/schemas/SpotTypeAndAccess";
 
-/** The questions of the new-Spot stepper, in the order they are asked. */
+/**
+ * The questions about the Spot, in the order they are asked. The Spot is
+ * saved once, after the last of them.
+ */
 export const SPOT_STEPPER_STEPS = [
   "name",
   "location",
@@ -23,16 +17,29 @@ export const SPOT_STEPPER_STEPS = [
 
 export type SpotStepperStep = (typeof SPOT_STEPPER_STEPS)[number];
 
-/** The whole flow: the questions, then the thank-you sheet. */
-export type SpotStepperPhase = SpotStepperStep | "thanks";
+/** Optional asks once the Spot is saved, since both need its ID. */
+export const SPOT_STEPPER_FOLLOW_UPS = ["media", "rating"] as const;
+
+export type SpotStepperFollowUp = (typeof SPOT_STEPPER_FOLLOW_UPS)[number];
+
+/** Everything after the save: the optional asks, then the thank-you sheet. */
+export type SpotStepperAfterSave = SpotStepperFollowUp | "thanks";
+
+/** The whole flow: the questions, the optional asks, the thank-you sheet. */
+export type SpotStepperPhase = SpotStepperStep | SpotStepperAfterSave;
 
 /** Longest name the stepper accepts, matching the classic editor's draft. */
 export const SPOT_NAME_MAX_LENGTH = 200;
 
+export function isSpotStepperStep(value: unknown): value is SpotStepperStep {
+  return (SPOT_STEPPER_STEPS as readonly unknown[]).includes(value);
+}
+
 export function isSpotStepperPhase(value: unknown): value is SpotStepperPhase {
   return (
     value === "thanks" ||
-    (SPOT_STEPPER_STEPS as readonly unknown[]).includes(value)
+    isSpotStepperStep(value) ||
+    (SPOT_STEPPER_FOLLOW_UPS as readonly unknown[]).includes(value)
   );
 }
 
@@ -116,64 +123,17 @@ export function draftSpotDescription(spot: LocalSpot): string {
   return spot.descriptions()?.[spot.locale]?.text ?? "";
 }
 
-/** One line on the thank-you sheet: something the person added. */
-export interface SpotContributionItem {
-  readonly id: string;
-  readonly icon: string;
-  readonly label: string;
-}
-
 /**
- * Lists what the person added to the new Spot, for the thank-you sheet and
- * its counter. Unknown answers ("Other", untouched amenities) do not count.
+ * How many answers the person gave, for analytics. Unknown answers ("Other",
+ * untouched amenities) do not count; the name and location always do.
  */
-export function summarizeSpotContribution(
-  spot: LocalSpot,
-): SpotContributionItem[] {
-  const items: SpotContributionItem[] = [];
-  const name = draftSpotName(spot);
-  if (name) {
-    items.push({ id: "name", icon: "badge", label: name });
-  }
-  items.push({
-    id: "location",
-    icon: "location_on",
-    label: $localize`:@@spotStepper.summary.location:Exact location`,
-  });
-  if (spot.hasBounds()) {
-    items.push({
-      id: "outline",
-      icon: "pentagon",
-      label: $localize`:@@spotStepper.summary.outline:Outline`,
-    });
-  }
-  const type = spot.type();
-  if (type !== SpotTypes.Other) {
-    items.push({ id: "type", icon: SpotTypesIcons[type], label: SpotTypesNames[type] });
-  }
-  const access = spot.access();
-  if (access !== SpotAccess.Other) {
-    items.push({
-      id: "access",
-      icon: SpotAccessIcons[access],
-      label: SpotAccessNames[access],
-    });
-  }
+export function countSpotContribution(spot: LocalSpot): number {
+  let count = draftSpotName(spot) ? 2 : 1;
+  if (spot.hasBounds()) count++;
+  if (spot.type() !== SpotTypes.Other) count++;
+  if (spot.access() !== SpotAccess.Other) count++;
   const amenities = spot.amenities() ?? {};
-  for (const key of Object.keys(amenities) as (keyof AmenitiesMap)[]) {
-    if (amenities[key] !== true) continue;
-    items.push({
-      id: `amenity:${key}`,
-      icon: AmenityIcons[key] ?? "check",
-      label: AmenityNames[key] ?? key,
-    });
-  }
-  if (draftSpotDescription(spot).trim()) {
-    items.push({
-      id: "description",
-      icon: "notes",
-      label: $localize`:@@spotStepper.summary.description:Description`,
-    });
-  }
-  return items;
+  count += Object.values(amenities).filter((value) => value === true).length;
+  if (draftSpotDescription(spot).trim()) count++;
+  return count;
 }

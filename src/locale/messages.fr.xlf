@@ -5774,6 +5774,12 @@
         <target>Ce Spot est une installation partagee orientee skate ou l&apos;etiquette locale et les regles affichees doivent etre suivies, avec respect des priorites de passage.</target>
       </segment>
     </unit>
+    <unit id="spot-type-description.sports-complex">
+      <segment state="translated">
+        <source>This spot is a sports facility such as a running track, courts or a grandstand that was built for other sports. Club training, events and bookings there come first, and opening hours and facility rules apply.</source>
+        <target>Ce Spot est une installation sportive, comme une piste d’athlétisme, des terrains ou une tribune, construite pour d’autres sports. Les entraînements de clubs, les événements et les réservations sont prioritaires, et les horaires et le règlement du site s’appliquent.</target>
+      </segment>
+    </unit>
     <unit id="spot-type-description.trampoline-park">
       <segment state="initial">
         <source>This spot is a commercial trampoline-focused venue with aerial training areas. On-site safety rules, booking terms, and staff instructions apply.</source>
@@ -5892,6 +5898,12 @@
       <segment state="initial">
         <source>Skate Park</source>
         <target>Skatepark</target>
+      </segment>
+    </unit>
+    <unit id="spot-type.sports-complex">
+      <segment state="translated">
+        <source>Sports Complex</source>
+        <target>Complexe sportif</target>
       </segment>
     </unit>
     <unit id="spot-type.trampoline-park">
@@ -16606,9 +16618,9 @@
       </segment>
     </unit>
     <unit id="spotStepper.close">
-      <segment state="initial">
-        <source>Discard new Spot</source>
-        <target>Abandonner le nouveau Spot</target>
+      <segment state="translated">
+        <source>Close new Spot</source>
+        <target>Fermer le nouveau Spot</target>
       </segment>
     </unit>
     <unit id="spotStepper.details.amenities">
@@ -16647,10 +16659,46 @@
         <target>Nouveau Spot</target>
       </segment>
     </unit>
+    <unit id="spotStepper.finish">
+      <segment state="translated">
+        <source>Finish</source>
+        <target>Terminer</target>
+      </segment>
+    </unit>
     <unit id="spotStepper.label">
       <segment state="initial">
         <source>New Spot</source>
         <target>Nouveau Spot</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.add">
+      <segment state="translated">
+        <source> Add Spot </source>
+        <target> Ajouter le Spot </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.body">
+      <segment state="translated">
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ data.name }}"/> already has a name and a place on the map. You can add it now with what you have told us, and fill in the rest later. </source>
+        <target> <ph id="0" equiv="INTERPOLATION" disp="{{ data.name }}"/> a déjà un nom et une place sur la carte. Tu peux l’ajouter maintenant avec ce que tu nous as dit et compléter le reste plus tard. </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.discard">
+      <segment state="translated">
+        <source> Discard </source>
+        <target> Supprimer </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.keep">
+      <segment state="translated">
+        <source> Keep going </source>
+        <target> Continuer </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.title">
+      <segment state="translated">
+        <source>Add this Spot now?</source>
+        <target>Ajouter ce Spot maintenant ?</target>
       </segment>
     </unit>
     <unit id="spotStepper.location.hint">
@@ -16671,6 +16719,36 @@
         <target> Où se trouve-t-il exactement ? </target>
       </segment>
     </unit>
+    <unit id="spotStepper.media.hint">
+      <segment state="translated">
+        <source> Photos help people recognise the Spot and decide to go. You can also add them later. </source>
+        <target> Les photos aident à reconnaître le Spot et à décider d’y aller. Tu peux aussi les ajouter plus tard. </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.media.question">
+      <segment state="translated">
+        <source> Do you have photos of it? </source>
+        <target> As-tu des photos de ce Spot ? </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.media.received">
+      <segment state="translated">
+        <source>Photos received</source>
+        <target>Photos reçues</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.media.upload">
+      <segment state="translated">
+        <source>Upload</source>
+        <target>Envoyer</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.media.uploading">
+      <segment state="translated">
+        <source>Uploading…</source>
+        <target>Envoi…</target>
+      </segment>
+    </unit>
     <unit id="spotStepper.name.hint">
       <segment state="initial">
         <source> Use the name people in your community use. You can change it later. </source>
@@ -16687,6 +16765,18 @@
       <segment state="initial">
         <source> Next </source>
         <target> Suivant </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.optional">
+      <segment state="translated">
+        <source>Optional</source>
+        <target>Facultatif</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.optionalCount">
+      <segment state="translated">
+        <source>Optional extras</source>
+        <target>Extras facultatifs</target>
       </segment>
     </unit>
     <unit id="spotStepper.outline.draw">
@@ -16725,10 +16815,40 @@
         <target>Est-ce un grand Spot ?</target>
       </segment>
     </unit>
+    <unit id="spotStepper.rating.failed">
+      <segment state="translated">
+        <source> Your rating could not be saved. Try again. </source>
+        <target> Ta note n’a pas pu être enregistrée. Réessaie. </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.rating.hint">
+      <segment state="translated">
+        <source> Your stars help others decide where to train. </source>
+        <target> Tes étoiles aident les autres à choisir où s’entraîner. </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.rating.question">
+      <segment state="translated">
+        <source> How would you rate it? </source>
+        <target> Quelle note lui donnes-tu ? </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.rating.save">
+      <segment state="translated">
+        <source>Save rating</source>
+        <target>Enregistrer la note</target>
+      </segment>
+    </unit>
     <unit id="spotStepper.save">
       <segment state="initial">
         <source>Add Spot</source>
         <target>Ajouter le Spot</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.savedEyebrow">
+      <segment state="translated">
+        <source>Spot added</source>
+        <target>Spot ajouté</target>
       </segment>
     </unit>
     <unit id="spotStepper.saving">
@@ -16749,58 +16869,88 @@
         <target> Question <ph id="0" equiv="INTERPOLATION" disp="{{ stepNumber() }}"/> sur <ph id="1" equiv="INTERPOLATION_1" disp="{{ steps.length }}"/> </target>
       </segment>
     </unit>
-    <unit id="spotStepper.summary.description">
-      <segment state="initial">
-        <source>Description</source>
-        <target>Description</target>
+    <unit id="spotStepper.thanks.area">
+      <segment state="translated">
+        <source>{VAR_PLURAL, plural, =1 {1 Spot in <ph id="0" equiv="INTERPOLATION"/>} other {<ph id="1" equiv="INTERPOLATION_1"/> Spots in <ph id="2" equiv="INTERPOLATION"/>}}</source>
+        <target>{VAR_PLURAL, plural, =1 {1 Spot à <ph id="0" equiv="INTERPOLATION"/>} other {<ph id="1" equiv="INTERPOLATION_1"/> Spots à <ph id="2" equiv="INTERPOLATION"/>}}</target>
       </segment>
     </unit>
-    <unit id="spotStepper.summary.location">
-      <segment state="initial">
-        <source>Exact location</source>
-        <target>Emplacement exact</target>
+    <unit id="spotStepper.thanks.areaHint">
+      <segment state="translated">
+        <source>Each one is a place someone can train.</source>
+        <target>Chacun est un endroit où quelqu’un peut s’entraîner.</target>
       </segment>
     </unit>
-    <unit id="spotStepper.summary.outline">
-      <segment state="initial">
-        <source>Outline</source>
-        <target>Contour</target>
+    <unit id="spotStepper.thanks.badgeEarned">
+      <segment state="translated">
+        <source>New badge: <ph id="0" equiv="INTERPOLATION" disp="{{ badge.name }}"/></source>
+        <target>Nouveau badge : <ph id="0" equiv="INTERPOLATION" disp="{{ badge.name }}"/></target>
       </segment>
     </unit>
-    <unit id="spotStepper.thanks.count">
-      <segment state="initial">
-        <source>details added</source>
-        <target>infos ajoutées</target>
+    <unit id="spotStepper.thanks.badgeNext">
+      <segment state="translated">
+        <source>{VAR_PLURAL, plural, =1 {One more Spot to the <ph id="0" equiv="INTERPOLATION"/> badge} other {<ph id="1" equiv="INTERPOLATION_1"/> more Spots to the <ph id="2" equiv="INTERPOLATION"/> badge}}</source>
+        <target>{VAR_PLURAL, plural, =1 {Encore un Spot pour le badge <ph id="0" equiv="INTERPOLATION"/>} other {Encore <ph id="1" equiv="INTERPOLATION_1"/> Spots pour le badge <ph id="2" equiv="INTERPOLATION"/>}}</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.badgeTop">
+      <segment state="translated">
+        <source>You have every Spot Creator badge</source>
+        <target>Tu as tous les badges de créateur de Spots</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.counting">
+      <segment state="translated">
+        <source>Counting your Spot…</source>
+        <target>Ton Spot est en cours de comptage…</target>
       </segment>
     </unit>
     <unit id="spotStepper.thanks.done">
-      <segment state="initial">
-        <source> Not now </source>
-        <target> Pas maintenant </target>
+      <segment state="translated">
+        <source> Done </source>
+        <target> Terminé </target>
       </segment>
     </unit>
-    <unit id="spotStepper.thanks.lead">
-      <segment state="initial">
-        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is on the map now, for everyone who trains nearby. </source>
-        <target> <ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> est maintenant sur la carte, pour tous ceux qui s’entraînent à proximité. </target>
+    <unit id="spotStepper.thanks.rank">
+      <segment state="translated">
+        <source>No. <ph id="0" equiv="INTERPOLATION" disp="{{ creator.rank }}"/> among Spot creators</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ creator.rank }}"/>e au classement des créateurs de Spots</target>
       </segment>
     </unit>
-    <unit id="spotStepper.thanks.review">
-      <segment state="initial">
-        <source>Review Spot</source>
-        <target>Évaluer le Spot</target>
+    <unit id="spotStepper.thanks.rankHeld">
+      <segment state="translated">
+        <source>You kept your place</source>
+        <target>Tu gardes ta place</target>
       </segment>
     </unit>
-    <unit id="spotStepper.thanks.reviewHint">
-      <segment state="initial">
-        <source>Rate it while it is fresh in your mind.</source>
-        <target>Évalue-le tant que tu l’as encore bien en tête.</target>
+    <unit id="spotStepper.thanks.rankNew">
+      <segment state="translated">
+        <source>New on the leaderboard</source>
+        <target>Nouveau dans le classement</target>
       </segment>
     </unit>
-    <unit id="spotStepper.thanks.reviewTitle">
-      <segment state="initial">
-        <source>Want to review your Spot?</source>
-        <target>Tu veux évaluer ton Spot ?</target>
+    <unit id="spotStepper.thanks.rankUp">
+      <segment state="translated">
+        <source>{VAR_PLURAL, plural, =1 {Up one place} other {Up <ph id="0" equiv="INTERPOLATION"/> places}}</source>
+        <target>{VAR_PLURAL, plural, =1 {Une place de gagnée} other {<ph id="0" equiv="INTERPOLATION"/> places de gagnées}}</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.reach">
+      <segment state="translated">
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is on the map now. Everyone who trains nearby can find it.</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> est maintenant sur la carte. Tous ceux qui s’entraînent près d’ici peuvent le trouver.</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.reachLocality">
+      <segment state="translated">
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is on the map now. Everyone who trains around <ph id="1" equiv="INTERPOLATION_1" disp="{{ locality }}"/> can find it.</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> est maintenant sur la carte. Tous ceux qui s’entraînent à <ph id="1" equiv="INTERPOLATION_1" disp="{{ locality }}"/> peuvent le trouver.</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.spotsAdded">
+      <segment state="translated">
+        <source>{VAR_PLURAL, plural, =1 {Your first Spot on the map} other {<ph id="0" equiv="INTERPOLATION"/> Spots added by you}}</source>
+        <target>{VAR_PLURAL, plural, =1 {Ton premier Spot sur la carte} other {<ph id="0" equiv="INTERPOLATION"/> Spots ajoutés par toi}}</target>
       </segment>
     </unit>
     <unit id="spotStepper.thanks.title">

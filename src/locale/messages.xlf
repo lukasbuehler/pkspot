@@ -13086,7 +13086,7 @@
     </unit>
     <unit id="spotStepper.close">
       <segment>
-        <source>Discard new Spot</source>
+        <source>Close new Spot</source>
       </segment>
     </unit>
     <unit id="spotStepper.details.amenities">
@@ -13119,9 +13119,39 @@
         <source>New Spot</source>
       </segment>
     </unit>
+    <unit id="spotStepper.finish">
+      <segment>
+        <source>Finish</source>
+      </segment>
+    </unit>
     <unit id="spotStepper.label">
       <segment>
         <source>New Spot</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.add">
+      <segment>
+        <source> Add Spot </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.body">
+      <segment>
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ data.name }}"/> already has a name and a place on the map. You can add it now with what you have told us, and fill in the rest later. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.discard">
+      <segment>
+        <source> Discard </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.keep">
+      <segment>
+        <source> Keep going </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.title">
+      <segment>
+        <source>Add this Spot now?</source>
       </segment>
     </unit>
     <unit id="spotStepper.location.hint">
@@ -13139,6 +13169,31 @@
         <source> Where exactly is it? </source>
       </segment>
     </unit>
+    <unit id="spotStepper.media.hint">
+      <segment>
+        <source> Photos help people recognise the Spot and decide to go. You can also add them later. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.media.question">
+      <segment>
+        <source> Do you have photos of it? </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.media.received">
+      <segment>
+        <source>Photos received</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.media.upload">
+      <segment>
+        <source>Upload</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.media.uploading">
+      <segment>
+        <source>Uploading…</source>
+      </segment>
+    </unit>
     <unit id="spotStepper.name.hint">
       <segment>
         <source> Use the name people in your community use. You can change it later. </source>
@@ -13152,6 +13207,16 @@
     <unit id="spotStepper.next">
       <segment>
         <source> Next </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.optional">
+      <segment>
+        <source>Optional</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.optionalCount">
+      <segment>
+        <source>Optional extras</source>
       </segment>
     </unit>
     <unit id="spotStepper.outline.draw">
@@ -13184,9 +13249,34 @@
         <source>Is it a large Spot?</source>
       </segment>
     </unit>
+    <unit id="spotStepper.rating.failed">
+      <segment>
+        <source> Your rating could not be saved. Try again. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.rating.hint">
+      <segment>
+        <source> Your stars help others decide where to train. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.rating.question">
+      <segment>
+        <source> How would you rate it? </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.rating.save">
+      <segment>
+        <source>Save rating</source>
+      </segment>
+    </unit>
     <unit id="spotStepper.save">
       <segment>
         <source>Add Spot</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.savedEyebrow">
+      <segment>
+        <source>Spot added</source>
       </segment>
     </unit>
     <unit id="spotStepper.saving">
@@ -13204,49 +13294,74 @@
         <source> Question <ph id="0" equiv="INTERPOLATION" disp="{{ stepNumber() }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ steps.length }}"/> </source>
       </segment>
     </unit>
-    <unit id="spotStepper.summary.description">
+    <unit id="spotStepper.thanks.area">
       <segment>
-        <source>Description</source>
+        <source>{VAR_PLURAL, plural, =1 {1 Spot in <ph id="0" equiv="INTERPOLATION"/>} other {<ph id="1" equiv="INTERPOLATION_1"/> Spots in <ph id="2" equiv="INTERPOLATION"/>}}</source>
       </segment>
     </unit>
-    <unit id="spotStepper.summary.location">
+    <unit id="spotStepper.thanks.areaHint">
       <segment>
-        <source>Exact location</source>
+        <source>Each one is a place someone can train.</source>
       </segment>
     </unit>
-    <unit id="spotStepper.summary.outline">
+    <unit id="spotStepper.thanks.badgeEarned">
       <segment>
-        <source>Outline</source>
+        <source>New badge: <ph id="0" equiv="INTERPOLATION" disp="{{ badge.name }}"/></source>
       </segment>
     </unit>
-    <unit id="spotStepper.thanks.count">
+    <unit id="spotStepper.thanks.badgeNext">
       <segment>
-        <source>details added</source>
+        <source>{VAR_PLURAL, plural, =1 {One more Spot to the <ph id="0" equiv="INTERPOLATION"/> badge} other {<ph id="1" equiv="INTERPOLATION_1"/> more Spots to the <ph id="2" equiv="INTERPOLATION"/> badge}}</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.badgeTop">
+      <segment>
+        <source>You have every Spot Creator badge</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.counting">
+      <segment>
+        <source>Counting your Spot…</source>
       </segment>
     </unit>
     <unit id="spotStepper.thanks.done">
       <segment>
-        <source> Not now </source>
+        <source> Done </source>
       </segment>
     </unit>
-    <unit id="spotStepper.thanks.lead">
+    <unit id="spotStepper.thanks.rank">
       <segment>
-        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is on the map now, for everyone who trains nearby. </source>
+        <source>No. <ph id="0" equiv="INTERPOLATION" disp="{{ creator.rank }}"/> among Spot creators</source>
       </segment>
     </unit>
-    <unit id="spotStepper.thanks.review">
+    <unit id="spotStepper.thanks.rankHeld">
       <segment>
-        <source>Review Spot</source>
+        <source>You kept your place</source>
       </segment>
     </unit>
-    <unit id="spotStepper.thanks.reviewHint">
+    <unit id="spotStepper.thanks.rankNew">
       <segment>
-        <source>Rate it while it is fresh in your mind.</source>
+        <source>New on the leaderboard</source>
       </segment>
     </unit>
-    <unit id="spotStepper.thanks.reviewTitle">
+    <unit id="spotStepper.thanks.rankUp">
       <segment>
-        <source>Want to review your Spot?</source>
+        <source>{VAR_PLURAL, plural, =1 {Up one place} other {Up <ph id="0" equiv="INTERPOLATION"/> places}}</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.reach">
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is on the map now. Everyone who trains nearby can find it.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.reachLocality">
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is on the map now. Everyone who trains around <ph id="1" equiv="INTERPOLATION_1" disp="{{ locality }}"/> can find it.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.spotsAdded">
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {Your first Spot on the map} other {<ph id="0" equiv="INTERPOLATION"/> Spots added by you}}</source>
       </segment>
     </unit>
     <unit id="spotStepper.thanks.title">
@@ -16948,6 +17063,11 @@
         <source>Skate Park</source>
       </segment>
     </unit>
+    <unit id="spot-type.sports-complex">
+      <segment>
+        <source>Sports Complex</source>
+      </segment>
+    </unit>
     <unit id="spot-type.calisthenics">
       <segment>
         <source>Calisthenics Park</source>
@@ -17056,6 +17176,11 @@
     <unit id="spot-type-description.skate-park">
       <segment>
         <source>This spot is a skate-focused shared facility where local etiquette and posted rules should be followed and right of way respected.</source>
+      </segment>
+    </unit>
+    <unit id="spot-type-description.sports-complex">
+      <segment>
+        <source>This spot is a sports facility such as a running track, courts or a grandstand that was built for other sports. Club training, events and bookings there come first, and opening hours and facility rules apply.</source>
       </segment>
     </unit>
     <unit id="spot-type-description.calisthenics">

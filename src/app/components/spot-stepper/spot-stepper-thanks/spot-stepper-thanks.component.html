@@ -1,0 +1,84 @@
+<div class="thanks">
+  @if (earnedBadge(); as badge) {
+    <div class="thanks__medal" aria-hidden="true">
+      <img [ngSrc]="badge.icon" width="112" height="112" alt="" />
+    </div>
+  } @else {
+    <div class="thanks__badge" aria-hidden="true">
+      <mat-icon>celebration</mat-icon>
+    </div>
+  }
+  <h2 #question class="thanks__title" tabindex="-1" i18n="@@spotStepper.thanks.title">
+    Thank you!
+  </h2>
+  <p class="thanks__lead">
+    @if (rewards().locality; as locality) {
+      <span i18n="@@spotStepper.thanks.reachLocality">{{ name() }} is on the map now. Everyone who trains around {{ locality }} can find it.</span>
+    } @else {
+      <span i18n="@@spotStepper.thanks.reach">{{ name() }} is on the map now. Everyone who trains nearby can find it.</span>
+    }
+  </p>
+
+  <ul class="thanks__stats" aria-live="polite">
+    @if (creator(); as creator) {
+      <li class="thanks__stat thanks__stat--primary" [style.--item-index]="0">
+        <div class="thanks__stat-tile" aria-hidden="true">
+          @if (earnedBadge(); as badge) {
+            <img [ngSrc]="badge.icon" width="32" height="32" alt="" />
+          } @else {
+            <mat-icon>workspace_premium</mat-icon>
+          }
+        </div>
+        <div class="thanks__stat-text">
+          @if (earnedBadge(); as badge) {
+            <strong i18n="@@spotStepper.thanks.badgeEarned">New badge: {{ badge.name }}</strong>
+          } @else if (nextBadge(); as next) {
+            <strong i18n="@@spotStepper.thanks.badgeNext">{next.remaining, plural, =1 {One more Spot to the {{ next.badge.name }} badge} other {{{ next.remaining }} more Spots to the {{ next.badge.name }} badge}}</strong>
+          } @else {
+            <strong i18n="@@spotStepper.thanks.badgeTop">You have every Spot Creator badge</strong>
+          }
+          <span i18n="@@spotStepper.thanks.spotsAdded">{creator.count, plural, =1 {Your first Spot on the map} other {{{ creator.count }} Spots added by you}}</span>
+        </div>
+      </li>
+      @if (creator.rank) {
+        <li class="thanks__stat" [style.--item-index]="1">
+          <div class="thanks__stat-tile" aria-hidden="true">
+            <mat-icon>{{ placesUp() > 0 || creator.previousRank === null ? "trending_up" : "leaderboard" }}</mat-icon>
+          </div>
+          <div class="thanks__stat-text">
+            <strong i18n="@@spotStepper.thanks.rank">No. {{ creator.rank }} among Spot creators</strong>
+            @if (creator.previousRank === null) {
+              <span i18n="@@spotStepper.thanks.rankNew">New on the leaderboard</span>
+            } @else if (placesUp() > 0) {
+              <span i18n="@@spotStepper.thanks.rankUp">{placesUp(), plural, =1 {Up one place} other {Up {{ placesUp() }} places}}</span>
+            } @else {
+              <span i18n="@@spotStepper.thanks.rankHeld">You kept your place</span>
+            }
+          </div>
+        </li>
+      }
+    } @else if (rewardsPending()) {
+      <li class="thanks__pending">
+        <mat-progress-spinner mode="indeterminate" diameter="18"></mat-progress-spinner>
+        <span i18n="@@spotStepper.thanks.counting">Counting your Spot…</span>
+      </li>
+    }
+    @if (rewards().area; as area) {
+      <li class="thanks__stat" [style.--item-index]="2">
+        <div class="thanks__stat-tile" aria-hidden="true">
+          <mat-icon>location_city</mat-icon>
+        </div>
+        <div class="thanks__stat-text">
+          <strong i18n="@@spotStepper.thanks.area">{area.totalSpots, plural, =1 {1 Spot in {{ area.place }}} other {{{ area.totalSpots }} Spots in {{ area.place }}}}</strong>
+          <span i18n="@@spotStepper.thanks.areaHint">Each one is a place someone can train.</span>
+        </div>
+      </li>
+    }
+  </ul>
+
+  <div class="thanks__actions">
+    <button matButton="filled" type="button" (click)="done.emit()" i18n="@@spotStepper.thanks.done">
+      Done
+    </button>
+  </div>
+</div>

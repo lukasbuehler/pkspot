@@ -1,21 +1,46 @@
 import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
+import { of } from "rxjs";
 import { ActivatedRoute } from "@angular/router";
 import { LocalSpot, Spot } from "../../../../db/models/Spot";
 import { SpotId, SpotSchema } from "../../../../db/schemas/SpotSchema";
 import { SpotAccess, SpotTypes } from "../../../../db/schemas/SpotTypeAndAccess";
 import { SpotStepperComponent } from "../spot-stepper.component";
+import { spotCreatorBadgeProgress } from "../spot-stepper-rewards";
+import type { SpotStepperRewards } from "../spot-stepper-rewards";
+import { SpotStepperRewardsService } from "../spot-stepper-rewards.service";
 import {
   SPOT_STEPPER_STEPS,
+  SpotStepperPhase,
   SpotStepperStep,
   isSpotStepperPhase,
+  isSpotStepperStep,
 } from "../spot-stepper.model";
 
 const START = { lat: 47.3769, lng: 8.5417 };
 
+/** Fixed numbers for the thank-you sheet's screenshot. */
+const FIXTURE_REWARDS: SpotStepperRewards = {
+  creator: {
+    count: 5,
+    badge: spotCreatorBadgeProgress(4, 5),
+    rank: 12,
+    previousRank: 15,
+  },
+  creatorPending: false,
+  area: { place: "Zürich", totalSpots: 43 },
+  locality: "Zürich",
+};
+
+/** Serves the fixture numbers instead of reading Firestore. */
+const fixtureRewardsService: Pick<SpotStepperRewardsService, "baseline" | "rewards$"> = {
+  baseline: async (uid) => ({ uid, createsCount: 4, rank: 15 }),
+  rewards$: () => of(FIXTURE_REWARDS),
+};
+
 /** The draft as it looks once the person has reached `step`. */
-function draftFor(step: SpotStepperStep | "thanks"): SpotSchema {
+function draftFor(step: SpotStepperPhase): SpotSchema {
   const reached = (target: SpotStepperStep) =>
-    step === "thanks" ||
+    !isSpotStepperStep(step) ||
     SPOT_STEPPER_STEPS.indexOf(step) > SPOT_STEPPER_STEPS.indexOf(target);
   const data: SpotSchema = {
     name: { de: { text: "Riverside Walls", provider: "user" } },
@@ -33,7 +58,7 @@ function draftFor(step: SpotStepperStep | "thanks"): SpotSchema {
   }
   if (reached("type")) data.type = SpotTypes.UrbanLandscape;
   if (reached("access")) data.access = SpotAccess.Public;
-  if (step === "details" || step === "thanks") {
+  if (!isSpotStepperStep(step) || step === "details") {
     data.amenities = { outdoor: true, lighting: true, drinking_water: true };
     data.description = {
       de: { text: "Low walls along the river with good landings.", provider: "user" },
@@ -44,7 +69,7 @@ function draftFor(step: SpotStepperStep | "thanks"): SpotSchema {
 
 /**
  * Fixture page for the new-Spot stepper's visual tests:
- * `/__visual/spot-stepper?step=<name|location|type|access|details|thanks>`.
+ * `/__visual/spot-stepper?step=<name|location|type|access|details|media|rating|thanks>`.
  */
 @Component({
   selector: "app-spot-stepper-visual-test-page",
@@ -52,15 +77,15 @@ function draftFor(step: SpotStepperStep | "thanks"): SpotSchema {
   templateUrl: "./spot-stepper-visual-test-page.component.html",
   styleUrl: "./spot-stepper-visual-test-page.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [{ provide: SpotStepperRewardsService, useValue: fixtureRewardsService }],
 })
 export class SpotStepperVisualTestPageComponent {
   private readonly _route = inject(ActivatedRoute);
 
-  readonly phase = (() => {
+  readonly phase: SpotStepperPhase = (() => {
     const value = this._route.snapshot.queryParamMap.get("step");
     return isSpotStepperPhase(value) ? value : "name";
   })();
-  readonly step: SpotStepperStep = this.phase === "thanks" ? "details" : this.phase;
   readonly draft = (() => {
     const data = draftFor(this.phase);
     const draft = new LocalSpot(data, "de", "visual-spot-stepper-submission");
@@ -69,7 +94,7 @@ export class SpotStepperVisualTestPageComponent {
     return draft;
   })();
   readonly saved =
-    this.phase === "thanks"
+    !isSpotStepperStep(this.phase)
       ? new Spot("visual-new-spot" as SpotId, this.draft.data(), "de")
       : null;
 }

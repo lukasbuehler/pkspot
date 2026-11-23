@@ -1,0 +1,177 @@
+:host {
+  display: block;
+  --spot-stepper-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.thanks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  justify-items: center;
+  padding-block-start: 8px;
+  text-align: center;
+}
+
+.thanks__badge {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  border-radius: 24px;
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+  animation: spot-stepper-pop 520ms 120ms var(--spot-stepper-ease) both;
+
+  mat-icon {
+    font-size: 40px;
+    width: 40px;
+    height: 40px;
+  }
+}
+
+// A newly earned badge replaces the celebration tile.
+.thanks__medal {
+  display: grid;
+  place-items: center;
+  animation: spot-stepper-medal 760ms 120ms var(--spot-stepper-ease) both;
+
+  img {
+    filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--mat-sys-primary) 35%, transparent));
+  }
+}
+
+@keyframes spot-stepper-medal {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-14deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.12) rotate(4deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+.thanks__title {
+  margin: 0;
+  font: var(--mat-sys-headline-medium);
+  outline: none;
+}
+
+.thanks__lead {
+  max-width: 32em;
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+.thanks__stats {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Stat cards: tonal card with a separate 40px icon tile.
+.thanks__stat {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 18px;
+  background: var(--mat-sys-surface-container);
+  text-align: start;
+  animation: spot-stepper-rise 360ms calc(240ms + var(--item-index, 0) * 90ms)
+    var(--spot-stepper-ease) both;
+}
+
+.thanks__stat--primary {
+  border-color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+
+  .thanks__stat-text span {
+    color: var(--mat-sys-on-primary-container);
+  }
+
+  .thanks__stat-tile {
+    color: var(--mat-sys-on-primary);
+    background: var(--mat-sys-primary);
+  }
+}
+
+.thanks__stat-tile {
+  display: grid;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 13px;
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container-highest);
+}
+
+.thanks__stat-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    font: var(--mat-sys-title-small);
+  }
+
+  span {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+  }
+}
+
+.thanks__pending {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-block: 12px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+.thanks__actions {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+@keyframes spot-stepper-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes spot-stepper-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thanks__badge,
+  .thanks__medal,
+  .thanks__stat {
+    animation: none;
+  }
+}

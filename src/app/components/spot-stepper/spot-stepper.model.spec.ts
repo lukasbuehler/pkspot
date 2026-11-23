@@ -5,7 +5,8 @@ import {
   amenityExamplesForType,
   draftSpotName,
   isSpotStepperPhase,
-  summarizeSpotContribution,
+  countSpotContribution,
+  isSpotStepperStep,
   toggleAmenity,
   withLocaleText,
 } from "./spot-stepper.model";
@@ -59,9 +60,12 @@ describe("spot stepper model", () => {
   });
 
   it("recognises every phase and nothing else", () => {
-    for (const phase of ["name", "location", "type", "access", "details", "thanks"]) {
+    for (const phase of ["name", "location", "type", "access", "details", "media", "rating", "thanks"]) {
       expect(isSpotStepperPhase(phase)).toBe(true);
     }
+    // Only the questions before the save are steps; the rest follow it.
+    expect(isSpotStepperStep("details")).toBe(true);
+    expect(isSpotStepperStep("media")).toBe(false);
     expect(isSpotStepperPhase("review")).toBe(false);
     expect(isSpotStepperPhase(null)).toBe(false);
   });
@@ -69,7 +73,7 @@ describe("spot stepper model", () => {
   it("counts only what the person actually added", () => {
     const spot = draft();
     // The location always counts: the pin is part of every new Spot.
-    expect(summarizeSpotContribution(spot).map((item) => item.id)).toEqual(["location"]);
+    expect(countSpotContribution(spot)).toBe(1);
 
     spot.names.set(withLocaleText(spot.names(), "en", "Riverside Walls"));
     spot.paths.set([[
@@ -82,16 +86,8 @@ describe("spot stepper model", () => {
     spot.amenities.set({ outdoor: true, lighting: true, wc: false, covered: null });
     spot.descriptions.set(withLocaleText(undefined, "en", "Low walls."));
 
-    expect(summarizeSpotContribution(spot).map((item) => item.id)).toEqual([
-      "name",
-      "location",
-      "outline",
-      "type",
-      "access",
-      "amenity:outdoor",
-      "amenity:lighting",
-      "description",
-    ]);
+    // Name, location, outline, type, access, two amenities, description.
+    expect(countSpotContribution(spot)).toBe(8);
   });
 
   it("does not count unknown type, access or a blank description", () => {
@@ -100,6 +96,6 @@ describe("spot stepper model", () => {
     spot.access.set(SpotAccess.Other);
     spot.descriptions.set(withLocaleText(undefined, "en", "   "));
 
-    expect(summarizeSpotContribution(spot)).toHaveLength(1);
+    expect(countSpotContribution(spot)).toBe(1);
   });
 });

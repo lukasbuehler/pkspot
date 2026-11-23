@@ -1,12 +1,40 @@
+import { Component, input, output } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { MatDialog } from "@angular/material/dialog";
+import { BehaviorSubject, of } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalSpot, Spot } from "../../../db/models/Spot";
 import { SpotId } from "../../../db/schemas/SpotSchema";
 import { SpotAccess, SpotTypes } from "../../../db/schemas/SpotTypeAndAccess";
 import { SpotEditLeaveService } from "../../guards/spot-edit-leave.guard";
 import { AnalyticsService } from "../../services/analytics.service";
+import { AuthenticationService } from "../../services/firebase/authentication.service";
+import { MediaUploadStatusService } from "../../services/firebase/firestore/media-upload-status.service";
+import { SpotReviewsService } from "../../services/firebase/firestore/spot-reviews.service";
+import { MediaUpload } from "../media-upload/media-upload.component";
+import type { SpotStepperLeaveChoice } from "./spot-stepper-leave-dialog/spot-stepper-leave-dialog.component";
+import {
+  NO_SPOT_STEPPER_REWARDS,
+  SpotStepperRewards,
+  spotCreatorBadgeProgress,
+} from "./spot-stepper-rewards";
+import { SpotStepperRewardsService } from "./spot-stepper-rewards.service";
 import { SpotStepperComponent } from "./spot-stepper.component";
 import { SpotStepperPhase } from "./spot-stepper.model";
+
+/** Stands in for the real upload, which talks to Firebase Storage. */
+@Component({ selector: "app-media-upload", template: "" })
+class MediaUploadStub {
+  readonly allowedMimeTypes = input<string[] | null>(null);
+  readonly multipleAllowed = input(false);
+  readonly storageFolder = input<unknown>(null);
+  readonly imageCropPolicy = input<unknown>(null);
+  readonly moderationTargetKind = input<unknown>(null);
+  readonly moderationTargetId = input<string | null>(null);
+  readonly showUploadAction = input(true);
+  readonly mediaBatchUploaded = output<unknown[]>();
+  readonly isUploading = output<boolean>();
+}
 
 const START = { lat: 47.3769, lng: 8.5417 };
 
@@ -24,6 +52,11 @@ describe("SpotStepperComponent", () => {
   let confirmDiscard: ReturnType<typeof vi.fn>;
   let trackEvent: ReturnType<typeof vi.fn>;
   let phases: SpotStepperPhase[];
+  let rewards: BehaviorSubject<SpotStepperRewards>;
+  let updateSpotReview: ReturnType<typeof vi.fn>;
+  let trackLocalUpload: ReturnType<typeof vi.fn>;
+  let leaveChoice: SpotStepperLeaveChoice;
+  let openDialog: ReturnType<typeof vi.fn>;
 
   const host = () => fixture.nativeElement as HTMLElement;
   const question = () => host().querySelector(".step:last-child .step__question")?.textContent?.trim();
@@ -33,13 +66,37 @@ describe("SpotStepperComponent", () => {
   beforeEach(async () => {
     confirmDiscard = vi.fn(async () => true);
     trackEvent = vi.fn();
+    rewards = new BehaviorSubject(NO_SPOT_STEPPER_REWARDS);
+    updateSpotReview = vi.fn(async () => undefined);
+    trackLocalUpload = vi.fn();
+    leaveChoice = "keep";
+    openDialog = vi.fn(() => ({ afterClosed: () => of(leaveChoice) }));
     await TestBed.configureTestingModule({
       imports: [SpotStepperComponent],
       providers: [
         { provide: AnalyticsService, useValue: { trackEvent } },
         { provide: SpotEditLeaveService, useValue: { confirmDiscard } },
+        { provide: MatDialog, useValue: { open: openDialog } },
+        {
+          provide: AuthenticationService,
+          useValue: { user: { uid: "me", data: { displayName: "Alex" } } },
+        },
+        { provide: SpotReviewsService, useValue: { updateSpotReview } },
+        { provide: MediaUploadStatusService, useValue: { trackLocalUpload } },
+        {
+          provide: SpotStepperRewardsService,
+          useValue: {
+            baseline: async (uid: string) => ({ uid, createsCount: 4, rank: 15 }),
+            rewards$: () => rewards,
+          },
+        },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(SpotStepperComponent, {
+        remove: { imports: [MediaUpload] },
+        add: { imports: [MediaUploadStub] },
+      })
+      .compileComponents();
 
     draft = newDraft();
     fixture = TestBed.createComponent(SpotStepperComponent);
@@ -152,27 +209,169 @@ describe("SpotStepperComponent", () => {
     expect(saves).toHaveBeenCalledWith(draft);
   });
 
-  it("shows the thank-you sheet with a counter and offers a review", async () => {
+  /** Saves the draft as the host would and returns the saved Spot. */
+  async function saveDraft(): Promise<Spot> {
     component.setName("Riverside Walls");
-    draft.type.set(SpotTypes.Park);
     const saved = new Spot("new-spot" as SpotId, draft.data(), "en");
-    const reviews = vi.fn();
-    component.review.subscribe(reviews);
-
     fixture.componentRef.setInput("savedSpot", saved);
     await fixture.whenStable();
+    return saved;
+  }
 
-    expect(component.phase()).toBe("thanks");
-    expect(component.contributionCount()).toBe(3);
-    expect(host().querySelector(".thanks__counter")?.textContent).toContain("3");
-    expect(host().textContent).toContain("Riverside Walls is on the map now");
+  it("asks for photos after the save, clearly as optional", async () => {
+    await saveDraft();
+
+    expect(component.phase()).toBe("media");
+    expect(question()).toBe("Do you have photos of it?");
+    expect(host().querySelector(".step__optional")?.textContent).toContain("Optional");
+    expect(host().querySelector(".stepper__eyebrow")?.textContent).toContain("Spot added");
     expect(trackEvent).toHaveBeenCalledWith(
       "spot_contribution_saved",
-      expect.objectContaining({ contribution_count: 3, is_new_spot: true }),
+      expect.objectContaining({ contribution_count: 2, is_new_spot: true }),
     );
 
-    button(/Review Spot/)!.click();
-    expect(reviews).toHaveBeenCalledWith(saved);
+    button(/Skip/)!.click();
+    await fixture.whenStable();
+    expect(component.phase()).toBe("rating");
+  });
+
+  it("tracks uploaded photos for the new Spot and moves on", async () => {
+    await saveDraft();
+
+    component.onPhotosUploaded([
+      { uploadId: "upload-1", type: "image", src: "", previewSrc: "" } as never,
+    ]);
+    await fixture.whenStable();
+
+    expect(trackLocalUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ uploadId: "upload-1", targetKind: "spot", targetId: "new-spot" }),
+    );
+    expect(component.photosAdded()).toBe(1);
+    expect(component.phase()).toBe("rating");
+  });
+
+  it("saves a rating for the new Spot before the thanks", async () => {
+    await saveDraft();
+    component.next();
+    await fixture.whenStable();
+
+    host().querySelectorAll<HTMLButtonElement>(".step__star")[3].click();
+    await fixture.whenStable();
+    button(/Save rating/)!.click();
+    await fixture.whenStable();
+
+    expect(updateSpotReview).toHaveBeenCalledWith({
+      spot: { id: "new-spot", name: "Riverside Walls" },
+      user: { uid: "me", display_name: "Alex" },
+      rating: 4,
+    });
+    expect(component.phase()).toBe("thanks");
+  });
+
+  it("keeps the rating step open when the rating cannot be saved", async () => {
+    updateSpotReview.mockRejectedValueOnce(new Error("offline"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    fixture.componentRef.setInput("initialStep", "rating");
+    await saveDraft();
+
+    component.rating.set(5);
+    await component.saveRating();
+    await fixture.whenStable();
+
+    expect(component.phase()).toBe("rating");
+    expect(host().querySelector(".step__error")).not.toBeNull();
+  });
+
+  it("thanks with the new badge, the leaderboard place and the area", async () => {
+    fixture.componentRef.setInput("initialStep", "thanks");
+    await saveDraft();
+
+    expect(component.phase()).toBe("thanks");
+    expect(host().textContent).toContain("Counting your Spot");
+    expect(host().textContent).not.toMatch(/details added/);
+
+    rewards.next({
+      creator: {
+        count: 5,
+        badge: spotCreatorBadgeProgress(4, 5),
+        rank: 12,
+        previousRank: 15,
+      },
+      creatorPending: false,
+      area: { place: "Zürich", totalSpots: 43 },
+      locality: "Zürich",
+    });
+    await fixture.whenStable();
+
+    const text = host().textContent ?? "";
+    expect(text).toContain("Everyone who trains around Zürich can find it");
+    expect(text).toContain("New badge: Pathfinder");
+    expect(text).toContain("No. 12 among Spot creators");
+    expect(text).toContain("Up 3 places");
+    expect(text).toContain("43 Spots in Zürich");
+    expect(text).not.toContain("Counting your Spot");
+  });
+
+  it("shows how far the next badge is when none was earned", async () => {
+    fixture.componentRef.setInput("initialStep", "thanks");
+    await saveDraft();
+    rewards.next({
+      creator: { count: 3, badge: spotCreatorBadgeProgress(2, 3), rank: null, previousRank: null },
+      creatorPending: false,
+      area: null,
+      locality: null,
+    });
+    await fixture.whenStable();
+
+    const text = host().textContent ?? "";
+    expect(text).toContain("2 more Spots to the Pathfinder badge");
+    expect(text).toContain("Everyone who trains nearby can find it");
+    expect(text).not.toContain("among Spot creators");
+  });
+
+  it("finishes with the saved Spot", async () => {
+    const dones = vi.fn();
+    component.done.subscribe(dones);
+    fixture.componentRef.setInput("initialStep", "thanks");
+    const saved = await saveDraft();
+
+    button(/Done/)!.click();
+    expect(dones).toHaveBeenCalledWith(saved);
+  });
+
+  it("offers to add a named, placed draft when closed early", async () => {
+    const saves = vi.fn();
+    component.save.subscribe(saves);
+    fixture.componentRef.setInput("initialStep", "type");
+    fixture.componentRef.setInput("spot", (draft = newDraft()));
+    component.setName("Riverside Walls");
+    leaveChoice = "add";
+
+    await component.close();
+    expect(openDialog).toHaveBeenCalledTimes(1);
+    expect(saves).toHaveBeenCalledWith(draft);
+
+    // Closing was a wish to be done, so the optional asks are skipped.
+    fixture.componentRef.setInput("savedSpot", new Spot("new-spot" as SpotId, draft.data(), "en"));
+    await fixture.whenStable();
+    expect(component.phase()).toBe("thanks");
+  });
+
+  it("keeps going or discards from the early close prompt", async () => {
+    const discards = vi.fn();
+    component.discard.subscribe(discards);
+    fixture.componentRef.setInput("initialStep", "access");
+    fixture.componentRef.setInput("spot", (draft = newDraft()));
+    component.setName("Riverside Walls");
+
+    await component.close();
+    expect(discards).not.toHaveBeenCalled();
+
+    leaveChoice = "discard";
+    await component.close();
+    expect(discards).toHaveBeenCalledTimes(1);
+    // The prompt already asked, so the generic discard check is not repeated.
+    expect(confirmDiscard).not.toHaveBeenCalled();
   });
 
   it("closes an untouched draft without asking", async () => {

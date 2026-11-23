@@ -85,7 +85,7 @@ const routeVisualCases: RouteVisualCase[] = [
 
   { name: "map", path: "/map", maxDiffPixels: 80_000 },
   // Every question of the new-Spot stepper and its thank-you sheet.
-  ...(["name", "location", "type", "access", "details", "thanks"] as const).flatMap(
+  ...(["name", "location", "type", "access", "details", "media", "rating", "thanks"] as const).flatMap(
     (step): RouteVisualCase[] => [
       { name: `spot-stepper-${step}-desktop`, path: `/__visual/spot-stepper?step=${step}`, viewport: desktopViewport },
       { name: `spot-stepper-${step}-mobile`, path: `/__visual/spot-stepper?step=${step}`, viewport: mobileViewport },

@@ -4,7 +4,6 @@ import {
   input,
   model,
   output,
-  viewChild,
 } from "@angular/core";
 import {
   LocalSpotChallenge,
@@ -42,11 +41,4 @@ export class MapSpotDetailsPanelComponent {
   saveClick = output<Spot | LocalSpot>();
   reviewSubmitted = output<Spot>();
   reportSubmitted = output<Spot>();
-
-  private readonly _details = viewChild(SpotDetailsComponent);
-
-  /** Opens the rating dialog for the shown Spot (after adding a new Spot). */
-  openReviewDialog(): void {
-    this._details()?.openSpotReviewDialog();
-  }
 }

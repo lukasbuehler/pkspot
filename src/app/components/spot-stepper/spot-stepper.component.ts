@@ -5,16 +5,18 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
-  effect,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   output,
+  resource,
   signal,
   untracked,
   viewChild,
 } from "@angular/core";
+import { rxResource } from "@angular/core/rxjs-interop";
 import { MatButton, MatIconButton } from "@angular/material/button";
 import { MatDialog } from "@angular/material/dialog";
 import { MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
@@ -35,6 +37,7 @@ import { AmenityNames } from "../../../db/models/Amenities";
 import { AmenityIcons } from "../../../db/schemas/Amenities";
 import { LocalSpot, Spot } from "../../../db/models/Spot";
 import { AmenitiesMap } from "../../../db/schemas/Amenities";
+import { StorageBucket } from "../../../db/schemas/Media";
 import {
   SpotAccess,
   SpotAccessDescriptions,
@@ -46,18 +49,33 @@ import {
 } from "../../../db/schemas/SpotTypeAndAccess";
 import { SpotEditLeaveService } from "../../guards/spot-edit-leave.guard";
 import { AnalyticsService } from "../../services/analytics.service";
+import { AuthenticationService } from "../../services/firebase/authentication.service";
+import { MediaUploadStatusService } from "../../services/firebase/firestore/media-upload-status.service";
+import { SpotReviewsService } from "../../services/firebase/firestore/spot-reviews.service";
 import { createLazyDialogOpener } from "../../utils/create-lazy-dialog-opener";
 import { ResizeObserverDirective } from "../../directives/resize-observer.directive";
+import { OPTIONAL_MEDIA_CROP_POLICY } from "../crop-image/image-crop-policy";
+import {
+  MediaUpload,
+  type MediaUploadEvent,
+} from "../media-upload/media-upload.component";
 import type { SpotAmenitiesDialogComponent } from "../spot-amenities-dialog/spot-amenities-dialog.component";
+import { askSpotStepperLeave } from "./spot-stepper-leave-dialog/spot-stepper-leave-dialog.component";
+import { SpotStepperRewardsService } from "./spot-stepper-rewards.service";
+import { SpotStepperThanksComponent } from "./spot-stepper-thanks/spot-stepper-thanks.component";
+import { NO_SPOT_STEPPER_REWARDS } from "./spot-stepper-rewards";
 import {
   SPOT_NAME_MAX_LENGTH,
+  SPOT_STEPPER_FOLLOW_UPS,
   SPOT_STEPPER_STEPS,
+  SpotStepperAfterSave,
   SpotStepperPhase,
   SpotStepperStep,
   amenityExamplesForType,
+  countSpotContribution,
   draftSpotDescription,
   draftSpotName,
-  summarizeSpotContribution,
+  isSpotStepperStep,
   toggleAmenity,
   withLocaleText,
 } from "./spot-stepper.model";
@@ -73,6 +91,7 @@ const TYPE_OPTIONS: readonly SpotTypes[] = [
   SpotTypes.Playground,
   SpotTypes.School,
   SpotTypes.UniversityCampus,
+  SpotTypes.SportsComplex,
   SpotTypes.ParkourGym,
   SpotTypes.Calisthenics,
   SpotTypes.NaturalLandscape,
@@ -98,13 +117,23 @@ const ACCESS_OPTIONS: readonly SpotAccess[] = [
   SpotAccess.Other,
 ];
 
+/** Image types the Spot photo upload accepts, as in the Spot details. */
+const PHOTO_MIME_TYPES = ["image/jpg", "image/jpeg", "image/png"];
+
+/** Questions plus optional asks, for the progress bar. */
+const PROGRESS_STEPS = SPOT_STEPPER_STEPS.length + SPOT_STEPPER_FOLLOW_UPS.length;
+
 /**
  * Guides someone through adding a new Spot, one question per step: name,
  * exact location (and optionally an outline), type, access, and what they
  * know about it. Every answer writes straight into the draft `LocalSpot` the
  * map shows, so the pin and outline the person moves on the map are the ones
- * that get saved. The host saves through the map's save path and then passes
- * the saved Spot back, which turns the last step into the thank-you sheet.
+ * that get saved.
+ *
+ * The Spot is saved once, after the last question, through the host's save
+ * path. The host then passes the saved Spot back, and the stepper asks for
+ * photos and a rating (both optional, as both need the Spot's ID) before it
+ * thanks the person with what the new Spot did for their standing.
  */
 @Component({
   selector: "app-spot-stepper",
@@ -124,7 +153,9 @@ const ACCESS_OPTIONS: readonly SpotAccess[] = [
     MatProgressBar,
     MatProgressSpinner,
     MatSelectionList,
+    MediaUpload,
     ResizeObserverDirective,
+    SpotStepperThanksComponent,
   ],
   templateUrl: "./spot-stepper.component.html",
   styleUrl: "./spot-stepper.component.scss",
@@ -135,19 +166,24 @@ const ACCESS_OPTIONS: readonly SpotAccess[] = [
 })
 export class SpotStepperComponent {
   private readonly _analytics = inject(AnalyticsService);
+  private readonly _auth = inject(AuthenticationService);
   private readonly _dialog = inject(MatDialog);
   private readonly _spotEditLeave = inject(SpotEditLeaveService);
+  private readonly _mediaUploadStatus = inject(MediaUploadStatusService);
+  private readonly _reviews = inject(SpotReviewsService);
+  private readonly _rewards = inject(SpotStepperRewardsService);
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly _destroyRef = inject(DestroyRef);
+  private readonly _injector = inject(Injector);
 
   /** The draft the map shows. Every answer writes into it. */
   readonly spot = input.required<LocalSpot>();
-  /** The Spot as saved. Setting it shows the thank-you sheet. */
+  /** The Spot as saved. Setting it moves on to the optional asks. */
   readonly savedSpot = input<Spot | null>(null);
   /** True while the host saves; locks the save button. */
   readonly isSaving = input(false);
   /** Where the flow starts (visual tests open a later step directly). */
-  readonly initialStep = input<SpotStepperStep>("name");
+  readonly initialStep = input<SpotStepperPhase>("name");
   /** Where the flow was started from, for analytics. */
   readonly entryPoint = input("map");
 
@@ -159,9 +195,7 @@ export class SpotStepperComponent {
   readonly phaseChange = output<SpotStepperPhase>();
   /** Start drawing an outline around the pin on the map. */
   readonly addOutline = output<void>();
-  /** Rate the new Spot right away. */
-  readonly review = output<Spot>();
-  /** Close the thank-you sheet and show the new Spot. */
+  /** The person is finished; show the new Spot. */
   readonly done = output<Spot>();
   /**
    * Height from the top of the stepper to the end of the location step's
@@ -180,25 +214,57 @@ export class SpotStepperComponent {
   protected readonly accessDescriptions = SpotAccessDescriptions;
   protected readonly amenityNames = AmenityNames;
   protected readonly amenityIcons = AmenityIcons;
+  protected readonly photoMimeTypes = PHOTO_MIME_TYPES;
+  protected readonly photoFolder = StorageBucket.SpotPictures;
+  protected readonly photoCropPolicy = OPTIONAL_MEDIA_CROP_POLICY;
+  protected readonly stars = [1, 2, 3, 4, 5] as const;
+  protected readonly starLabels = this.stars.map((count) =>
+    count === 1
+      ? $localize`:@@spot_review.star_one:1 star`
+      : $localize`:@@spot_review.star_many:${count}:count: stars`,
+  );
 
   // -- Steps -----------------------------------------------------------------
 
   /** The question on screen. Starts over when another draft is passed in. */
   readonly step = linkedSignal<LocalSpot, SpotStepperStep>({
     source: this.spot,
-    computation: () => untracked(this.initialStep),
+    computation: () => {
+      const initial = untracked(this.initialStep);
+      return isSpotStepperStep(initial) ? initial : "details";
+    },
+  });
+  /**
+   * What follows the save. Closing early with "Add Spot" goes straight to
+   * the thanks, since the person wanted to be done.
+   */
+  readonly afterSave = linkedSignal<Spot | null, SpotStepperAfterSave>({
+    source: this.savedSpot,
+    computation: () => {
+      if (this._skipFollowUps) return "thanks";
+      const initial = untracked(this.initialStep);
+      return isSpotStepperStep(initial) ? "media" : initial;
+    },
   });
   readonly phase = computed<SpotStepperPhase>(() =>
-    this.savedSpot() ? "thanks" : this.step(),
+    this.savedSpot() ? this.afterSave() : this.step(),
   );
+  readonly isSaved = computed(() => this.savedSpot() !== null);
   readonly stepIndex = computed(() => this.steps.indexOf(this.step()));
   readonly stepNumber = computed(() => this.stepIndex() + 1);
-  readonly progress = computed(() =>
-    this.phase() === "thanks"
-      ? 100
-      : Math.round((this.stepIndex() / this.steps.length) * 100),
-  );
-  readonly isFirstStep = computed(() => this.stepIndex() === 0);
+  readonly progress = computed(() => {
+    const phase = this.phase();
+    if (phase === "thanks") return 100;
+    const index = isSpotStepperStep(phase)
+      ? this.stepIndex()
+      : SPOT_STEPPER_STEPS.length + SPOT_STEPPER_FOLLOW_UPS.indexOf(phase);
+    return Math.round((index / PROGRESS_STEPS) * 100);
+  });
+  /** The back arrow: the first question and the photo ask have nothing before. */
+  readonly canGoBack = computed(() => {
+    const phase = this.phase();
+    return phase === "rating" || (!this.isSaved() && this.stepIndex() > 0);
+  });
   /** "forward" or "back", so the next question slides in from the right side. */
   readonly direction = signal<"forward" | "back">("forward");
 
@@ -215,6 +281,7 @@ export class SpotStepperComponent {
   private _stepShownAt = Date.now();
   private _autoAdvance: ReturnType<typeof setTimeout> | null = null;
   private _finished = false;
+  private _skipFollowUps = false;
 
   // -- Name ------------------------------------------------------------------
 
@@ -338,22 +405,108 @@ export class SpotStepperComponent {
       });
   }
 
-  // -- Thank-you sheet -------------------------------------------------------
+  // -- Photos (optional, after the save) -------------------------------------
 
-  readonly contribution = computed(() => summarizeSpotContribution(this.spot()));
-  readonly contributionCount = computed(() => this.contribution().length);
+  private readonly _mediaUpload = viewChild(MediaUpload);
+  readonly photosUploading = signal(false);
+  /** Photos sent for the new Spot in this flow. */
+  readonly photosAdded = signal(0);
+  readonly hasStagedPhotos = computed(
+    () => this._mediaUpload()?.hasPendingMedia() ?? false,
+  );
+  readonly hasIncompletePhotoCrop = computed(
+    () => this._mediaUpload()?.hasIncompleteRequiredCrop() ?? false,
+  );
 
-  reviewClick(): void {
-    const spot = this.savedSpot();
-    if (!spot) return;
-    this._track("spot_contribution_review_prompted", { accepted: true });
-    this.review.emit(spot);
+  uploadPhotos(): void {
+    const upload = this._mediaUpload();
+    if (!upload || this.photosUploading()) return;
+    void upload.uploadStaged();
   }
 
-  doneClick(): void {
+  onPhotosUploaded(events: MediaUploadEvent[]): void {
+    const spotId = this.savedSpot()?.id;
+    if (!spotId) return;
+    for (const event of events) {
+      if (!event.uploadId) continue;
+      this._mediaUploadStatus.trackLocalUpload({
+        uploadId: event.uploadId,
+        targetKind: event.targetKind ?? "spot",
+        targetId: event.targetId ?? spotId,
+        type: event.type,
+        publicUrl: event.src,
+        previewSrc: event.previewSrc,
+      });
+    }
+    this.photosAdded.update((count) => count + events.length);
+    this._track("spot_contribution_media_added", { media_count: events.length });
+    if (!this.hasStagedPhotos()) this.next();
+  }
+
+  // -- Rating (optional, after the save) -------------------------------------
+
+  readonly rating = signal(0);
+  readonly hoverRating = signal(0);
+  readonly shownRating = computed(() => this.hoverRating() || this.rating());
+  readonly isRatingSaving = signal(false);
+  readonly ratingFailed = signal(false);
+
+  async saveRating(): Promise<void> {
+    const spot = this.savedSpot();
+    const rating = this.rating();
+    const uid = this._auth.user.uid;
+    const displayName = this._auth.user.data?.displayName;
+    if (!spot || !rating || !uid || this.isRatingSaving()) return;
+    this.isRatingSaving.set(true);
+    this.ratingFailed.set(false);
+    try {
+      await this._reviews.updateSpotReview({
+        spot: { id: spot.id, name: this.name() },
+        user: { uid, display_name: displayName ?? "" },
+        rating,
+      });
+      this._track("spot_contribution_rated", { rating });
+      this.next();
+    } catch (error) {
+      console.error("Could not save the rating for the new Spot", error);
+      this.ratingFailed.set(true);
+    } finally {
+      this.isRatingSaving.set(false);
+    }
+  }
+
+  // -- Thank-you sheet -------------------------------------------------------
+
+  /** The person's standing before the save, to show what the Spot changed. */
+  private readonly _baseline = resource({
+    params: () => this._auth.user.uid ?? undefined,
+    loader: ({ params: uid }) => this._rewards.baseline(uid),
+  });
+
+  private readonly _rewardsResource = rxResource({
+    params: () => {
+      const saved = this.savedSpot();
+      if (!saved) return undefined;
+      const baseline = this._baseline.hasValue() ? this._baseline.value() : null;
+      return { spotId: saved.id, baseline };
+    },
+    stream: ({ params }) => this._rewards.rewards$(params.spotId, params.baseline),
+  });
+
+  readonly rewards = computed(() =>
+    this._rewardsResource.hasValue()
+      ? this._rewardsResource.value()
+      : NO_SPOT_STEPPER_REWARDS,
+  );
+
+  finish(): void {
     const spot = this.savedSpot();
     if (!spot) return;
-    this._track("spot_contribution_review_prompted", { accepted: false });
+    this._track("spot_contribution_finished", {
+      media_count: this.photosAdded(),
+      rated: this.rating() > 0,
+      earned_badge: this.rewards().creator?.badge.earned?.id ?? null,
+    });
     this.done.emit(spot);
   }
 
@@ -371,9 +524,21 @@ export class SpotStepperComponent {
 
   next(): void {
     this._cancelAutoAdvance();
+    const phase = this.phase();
+    if (this.isSaved()) {
+      if (phase === "thanks") return;
+      const skipped =
+        (phase === "media" && this.photosAdded() === 0) ||
+        (phase === "rating" && this.rating() === 0);
+      this._track(
+        skipped ? "spot_contribution_step_skipped" : "spot_contribution_step_completed",
+        { duration_ms: Date.now() - this._stepShownAt },
+      );
+      this._showAfterSave(phase === "media" ? "rating" : "thanks", "forward");
+      return;
+    }
     if (!this.canContinue()) return;
-    const step = this.step();
-    if (step === "details") {
+    if (phase === "details") {
       this.submit();
       return;
     }
@@ -388,22 +553,46 @@ export class SpotStepperComponent {
 
   back(): void {
     this._cancelAutoAdvance();
-    if (this.isFirstStep() || this.phase() === "thanks") return;
+    if (!this.canGoBack()) return;
     this._track("spot_contribution_step_back");
+    if (this.isSaved()) {
+      this._showAfterSave("media", "back");
+      return;
+    }
     this._goTo(this.steps[this.stepIndex() - 1], "back");
   }
 
   submit(): void {
-    if (this.isSaving() || !this.hasName()) return;
+    if (this.isSaving() || !this.hasName() || this.isSaved()) return;
     this._track("spot_contribution_step_completed", {
       duration_ms: Date.now() - this._stepShownAt,
     });
     this.save.emit(this.spot());
   }
 
+  /**
+   * Closes the stepper. A saved Spot just finishes. A draft that already has
+   * a name and a place (past the location question) is offered to be added
+   * as it is; an earlier draft is discarded after the usual check.
+   */
   async close(): Promise<void> {
     this._cancelAutoAdvance();
-    // Nothing typed yet: leave without asking.
+    if (this.isSaved()) {
+      this.finish();
+      return;
+    }
+    if (this.hasName() && this.stepIndex() > this.steps.indexOf("location")) {
+      const choice = await askSpotStepperLeave(this._dialog, { name: this.name() });
+      this._track("spot_contribution_leave_prompted", { choice });
+      if (choice === "keep") return;
+      if (choice === "add") {
+        this._skipFollowUps = true;
+        this.submit();
+        return;
+      }
+      this._discard();
+      return;
+    }
     const spot = this.spot();
     const untouched =
       !this.hasName() &&
@@ -414,6 +603,10 @@ export class SpotStepperComponent {
       !this.description() &&
       Object.keys(spot.amenities() ?? {}).length === 0;
     if (!untouched && !(await this._spotEditLeave.confirmDiscard())) return;
+    this._discard();
+  }
+
+  private _discard(): void {
     this._finished = true;
     this._track("spot_contribution_abandoned", {
       duration_ms: Date.now() - this._stepShownAt,
@@ -424,6 +617,15 @@ export class SpotStepperComponent {
   private _goTo(step: SpotStepperStep, direction: "forward" | "back"): void {
     this.direction.set(direction);
     this.step.set(step);
+    this._onPhaseShown();
+  }
+
+  private _showAfterSave(
+    phase: SpotStepperAfterSave,
+    direction: "forward" | "back",
+  ): void {
+    this.direction.set(direction);
+    this.afterSave.set(phase);
     this._onPhaseShown();
   }
 
@@ -447,8 +649,6 @@ export class SpotStepperComponent {
     );
   }
 
-  private readonly _injector = inject(Injector);
-
   private _track(event: string, properties: Record<string, unknown> = {}): void {
     this._analytics.trackEvent(event, {
       flow_id: this.spot().creationSubmissionId,
@@ -464,17 +664,18 @@ export class SpotStepperComponent {
       this._track("spot_contribution_started");
       this._onPhaseShown();
     });
-    // Analytics and focus for the thank-you sheet, which appears when the
-    // host passes the saved Spot in.
+    // Analytics and focus once the host passes the saved Spot in.
     effect(() => {
       if (!this.savedSpot()) return;
       untracked(() => {
         this._finished = true;
         this._cancelAutoAdvance();
         this._track("spot_contribution_saved", {
-          contribution_count: this.contributionCount(),
+          contribution_count: countSpotContribution(this.spot()),
           has_outline: this.hasOutline(),
+          via_leave_prompt: this._skipFollowUps,
         });
+        this.direction.set("forward");
         this._onPhaseShown();
       });
     });
