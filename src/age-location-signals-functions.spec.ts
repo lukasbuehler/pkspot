@@ -68,6 +68,17 @@ describe("parseAgeLocationSignals", () => {
     }, SECRET, NOW)).resolves.toEqual({});
   });
 
+  it.each([
+    [{ mandatorySharing: true }, "mandatory_sharing"],
+    [{ requiredRegulatoryFeatures: ["x"] }, "regulatory_features"],
+    [{ isEligibleForAgeFeatures: true }, "eligible_for_age_features"],
+    [{ mandatorySharing: false, isEligibleForAgeFeatures: false }, undefined],
+    [{ requiredRegulatoryFeatures: [] }, undefined],
+  ])("maps platform flags %o to %s", async (platform, expected) => {
+    const parsed = await parseAgeLocationSignals({ platform }, SECRET, NOW);
+    expect(parsed.platformRequirement).toBe(expected);
+  });
+
   it.each([null, "x", 42, [], { gps: "47,8" }, { storeCountry: "ZZZ" }])(
     "treats malformed input %# as missing signals",
     async (input) => {

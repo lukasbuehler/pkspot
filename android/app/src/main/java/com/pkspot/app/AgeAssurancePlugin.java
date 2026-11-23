@@ -16,6 +16,7 @@ import com.google.android.play.agesignals.model.AgeSignalsStatus;
 import com.google.android.play.core.integrity.IntegrityManagerFactory;
 import com.google.android.play.core.integrity.StandardIntegrityManager;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 @CapacitorPlugin(name = "AgeAssurance")
@@ -68,6 +69,30 @@ public class AgeAssurancePlugin extends Plugin {
         error -> call.reject(
             "The age signal could not be read securely.",
             error));
+  }
+
+  /**
+   * Region evidence for age eligibility: Play's mandatory-sharing flag, the
+   * Play billing country and a signed IP-region token. Every field is
+   * optional; a missing one means the source could not answer.
+   */
+  @PluginMethod
+  public void getRegionSignals(PluginCall call) {
+    CompletableFuture<Boolean> mandatory = AgeRegionSignals.mandatorySharing(getContext());
+    CompletableFuture<String> country = AgeRegionSignals.playBillingCountry(getContext());
+    CompletableFuture<String> token =
+        AgeRegionSignals.ipRegionToken(call.getString("geoTokenUrl"));
+    CompletableFuture.allOf(mandatory, country, token).whenComplete((ignored, error) -> {
+      JSObject result = new JSObject();
+      result.put("platform", "android");
+      Boolean mandatorySharing = mandatory.getNow(null);
+      if (mandatorySharing != null) result.put("mandatorySharing", mandatorySharing);
+      String storeCountry = country.getNow(null);
+      if (storeCountry != null) result.put("storeCountry", storeCountry);
+      String ipToken = token.getNow(null);
+      if (ipToken != null) result.put("ipToken", ipToken);
+      call.resolve(result);
+    });
   }
 
   @PluginMethod
