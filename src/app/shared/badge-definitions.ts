@@ -57,6 +57,14 @@ export interface Badge {
   category: string;
 }
 
+/** Path of a badge's sticker image, for example `assets/badges/spot_5.svg`. */
+export function badgeIconPath(
+  category: Pick<BadgeCategory, "iconPrefix">,
+  tier: BadgeTier["tier"],
+): string {
+  return `assets/badges/${category.iconPrefix}${tier}.svg`;
+}
+
 /**
  * All badge categories with their tier definitions.
  * Ordered by tier from highest (5) to lowest (1).

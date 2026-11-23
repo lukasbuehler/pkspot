@@ -12,7 +12,7 @@ describe("spot stepper rewards", () => {
   it("awards the first Spot Creator badge for the first Spot", () => {
     const progress = spotCreatorBadgeProgress(0, 1);
     expect(progress.earned?.id).toBe("pioneer_spot");
-    expect(progress.earned?.icon).toBe("assets/badges/spot_1.png");
+    expect(progress.earned?.icon).toBe("assets/badges/spot_1.svg");
     expect(progress.next).toEqual({
       badge: expect.objectContaining({ id: "pathfinder" }),
       remaining: 4,

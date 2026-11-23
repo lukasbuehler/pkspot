@@ -22,13 +22,14 @@
   <ul class="thanks__stats" aria-live="polite">
     @if (creator(); as creator) {
       <li class="thanks__stat thanks__stat--primary" [style.--item-index]="0">
-        <div class="thanks__stat-tile" aria-hidden="true">
-          @if (earnedBadge(); as badge) {
-            <img [ngSrc]="badge.icon" width="32" height="32" alt="" />
-          } @else {
+        @if (earnedBadge(); as badge) {
+          <!-- The sticker stands on the card itself, without a tile. -->
+          <img class="thanks__stat-sticker" [ngSrc]="badge.icon" width="56" height="56" alt="" />
+        } @else {
+          <div class="thanks__stat-tile" aria-hidden="true">
             <mat-icon>workspace_premium</mat-icon>
-          }
-        </div>
+          </div>
+        }
         <div class="thanks__stat-text">
           @if (earnedBadge(); as badge) {
             <strong i18n="@@spotStepper.thanks.badgeEarned">New badge: {{ badge.name }}</strong>

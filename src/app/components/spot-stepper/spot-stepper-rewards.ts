@@ -1,4 +1,4 @@
-import { BADGE_CATEGORIES } from "../../shared/badge-definitions";
+import { BADGE_CATEGORIES, badgeIconPath } from "../../shared/badge-definitions";
 import type { CommunityCandidate } from "../../../scripts/CommunityHelpers";
 
 /**
@@ -32,7 +32,7 @@ const SPOT_CREATOR_BADGES = (() => {
       badge: {
         id: tier.id,
         name: tier.name,
-        icon: `assets/badges/${category.iconPrefix}${tier.tier}.png`,
+        icon: badgeIconPath(category, tier.tier),
         tier: tier.tier,
       } satisfies SpotCreatorBadge,
     }))
