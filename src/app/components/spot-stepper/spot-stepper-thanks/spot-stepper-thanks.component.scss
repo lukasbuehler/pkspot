@@ -105,9 +105,12 @@
   }
 }
 
-// Same footprint as the icon tiles, so the cards' text lines up.
+// The sticker SVGs leave empty space around the art, so the image is drawn
+// larger and pulled in by a negative margin: the art is about as big as the
+// icon tiles below, and the footprint stays 40px so the cards' text lines up.
 .thanks__stat-sticker {
-  flex: 0 0 40px;
+  flex: 0 0 52px;
+  margin: -6px;
 }
 
 .thanks__stat-tile {
