@@ -3348,7 +3348,17 @@ export class GoogleMap2dComponent
     });
   }
 
+  /** Where the edited Spot's pin is while it is being dragged. */
+  readonly editingSpotDragPosition = signal<google.maps.LatLngLiteral | null>(null);
+  readonly defaultSpotAreaRadiusM = DEFAULT_SPOT_AREA_RADIUS_M;
+  /** Looks like any Spot's circle, but lets clicks through to the map. */
+  readonly editingSpotCircleOptions: google.maps.CircleOptions = {
+    ...this.spotCircleDarkOptions,
+    clickable: false,
+  };
+
   editingSpotPositionChanged(position: google.maps.LatLng) {
+    this.editingSpotDragPosition.set(null);
     const selectedSpot = this.selectedSpot();
     if (!selectedSpot) return;
 
