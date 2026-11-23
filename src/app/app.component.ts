@@ -108,6 +108,7 @@ import { SpotId } from "../db/schemas/SpotSchema";
 import { MetaTagService } from "./services/meta-tag.service";
 import { KeyboardService } from "./services/keyboard.service";
 import { AgeAssuranceService } from "./services/age-assurance.service";
+import { AgeEligibilityService } from "./services/age-eligibility.service";
 import type { ContentType } from "./resolvers/content.resolver";
 import { APP_LINKS } from "./shared/app-links";
 import { buildUnembeddedUrlFromHref } from "./shared/embedded-url";
@@ -270,6 +271,7 @@ export class AppComponent implements OnInit, AfterViewInit {
   private _backHandlingService = inject(BackHandlingService);
   private _keyboardService = inject(KeyboardService);
   private _ageAssuranceService = inject(AgeAssuranceService);
+  private _ageEligibility = inject(AgeEligibilityService);
   private _appSettings = inject(AppSettingsService);
   private _mapProfiler = inject(MapPerformanceProfilerService);
   private _appCheckFailureWarning = inject(AppCheckFailureWarningService);
@@ -457,6 +459,8 @@ export class AppComponent implements OnInit, AfterViewInit {
     this.authService.authState$.subscribe((authUser) => {
       if (authUser?.uid) {
         void this._ageAssuranceService.syncNativeAgePolicyForCurrentUser();
+        // App open or web session start: fresh region evidence for 18+ access.
+        void this._ageEligibility.refreshIfStale();
       }
     });
 

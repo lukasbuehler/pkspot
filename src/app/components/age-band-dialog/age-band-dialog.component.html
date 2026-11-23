@@ -1,0 +1,86 @@
+@switch (step()) {
+  @case ("choose") {
+    <h2 mat-dialog-title i18n="@@age_band.dialog.title">Your age range</h2>
+    <mat-dialog-content>
+      <p class="mat-body-medium" i18n="@@age_band.dialog.intro">
+        PK Spot asks for an age range, never your birthday. Some features are
+        only for people aged 18 or older.
+      </p>
+      <mat-radio-group
+        class="age-band-options"
+        aria-labelledby="age-band-question"
+        [value]="choice()"
+        (change)="choice.set($event.value)"
+      >
+        <span id="age-band-question" class="cdk-visually-hidden" i18n="@@age_band.question">How old are you?</span>
+        @for (option of options; track option.value) {
+          <mat-radio-button [value]="option.value">{{ option.label }}</mat-radio-button>
+        }
+      </mat-radio-group>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button matButton type="button" mat-dialog-close i18n="@@common.cancel">Cancel</button>
+      <button matButton="filled" type="button" [disabled]="!choice()" (click)="continue()" i18n="@@age_band.continue">Continue</button>
+    </mat-dialog-actions>
+  }
+  @case ("confirm") {
+    <h2 mat-dialog-title i18n="@@age_band.confirm.title">Confirm your age range</h2>
+    <mat-dialog-content>
+      <p class="mat-body-medium">
+        @if (data.current) {
+          <span i18n="@@age_band.confirm.change">Change from {{ currentLabel }} to {{ choiceLabel() }}?</span>
+        } @else {
+          <span i18n="@@age_band.confirm.set">Set your age range to {{ choiceLabel() }}?</span>
+        }
+      </p>
+      @if (closesAdultFeatures()) {
+        <p class="mat-body-medium" i18n="@@age_band.confirm.closes">
+          Your public profile and other 18+ features turn off right away.
+        </p>
+      }
+      <p class="mat-body-medium" i18n="@@age_band.confirm.cooldown">
+        You can lower your age range at any time. A higher range can be chosen
+        7 days after this change.
+      </p>
+      @if (raises()) {
+        <p class="mat-body-medium" i18n="@@age_band.confirm.raise">
+          Choose a higher range only if it is correct. Giving a false age
+          breaks the Terms of Service.
+        </p>
+      }
+      @if (failed()) {
+        <p class="age-band-error mat-body-medium" role="alert" i18n="@@age_band.confirm.failed">
+          Your age range could not be saved. Check your connection and try again.
+        </p>
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button matButton type="button" (click)="step.set('choose')" i18n="@@age_band.back">Back</button>
+      <button matButton="filled" type="button" [disabled]="saving()" (click)="confirm()" i18n="@@age_band.confirm.save">Confirm</button>
+    </mat-dialog-actions>
+  }
+  @case ("under_13") {
+    <h2 mat-dialog-title i18n="@@age_band.under_13.title">PK Spot is for people aged 13 and over</h2>
+    <mat-dialog-content>
+      <p class="mat-body-medium" i18n="@@age_band.under_13.body">
+        Please delete your account, or ask a parent or guardian to help you.
+        Until then, 18+ features stay off for this account.
+      </p>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button matButton type="button" mat-dialog-close i18n="@@common.close">Close</button>
+      <a matButton="filled" routerLink="/settings/account" mat-dialog-close i18n="@@age_band.under_13.delete">Delete my account</a>
+    </mat-dialog-actions>
+  }
+  @case ("cooldown") {
+    <h2 mat-dialog-title i18n="@@age_band.cooldown.title">Not yet</h2>
+    <mat-dialog-content>
+      <p class="mat-body-medium" i18n="@@age_band.cooldown.body">
+        A higher age range can be chosen from {{ retryAt() }}.
+      </p>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button matButton="filled" type="button" mat-dialog-close i18n="@@common.close">Close</button>
+    </mat-dialog-actions>
+  }
+}

@@ -1,4 +1,5 @@
 import { Injectable, inject } from "@angular/core";
+import { AgeEligibilityService } from "./age-eligibility.service";
 import { FunctionsAdapterService } from "./firebase/functions-adapter.service";
 
 export interface CommunityEventAuthoringInput {
@@ -41,24 +42,34 @@ export interface FormalEventAuthoringInput {
 @Injectable({ providedIn: "root" })
 export class EventAuthoringService {
   private readonly _functions = inject(FunctionsAdapterService);
+  private readonly _ageEligibility = inject(AgeEligibilityService);
 
-  createCommunityEvent(
+  // Publishing on a self-declared 18+ basis also sends a fresh signed IP
+  // region (`ipToken`); the server checks it against the restrict list.
+  async createCommunityEvent(
     input: CommunityEventAuthoringInput,
   ): Promise<{ eventId: string; slug: string }> {
     return this._functions.callAuthenticatedAppChecked<
-      CommunityEventAuthoringInput,
+      CommunityEventAuthoringInput & { ipToken?: string },
       { eventId: string; slug: string }
-    >("createCommunityEvent", input);
+    >("createCommunityEvent", {
+      ...input,
+      ...(await this._ageEligibility.actionEvidence()),
+    });
   }
 
-  updateCommunityEvent(
+  async updateCommunityEvent(
     eventId: string,
     event: CommunityEventAuthoringInput,
   ): Promise<{ ok: true }> {
     return this._functions.callAuthenticatedAppChecked<
-      { eventId: string; event: CommunityEventAuthoringInput },
+      { eventId: string; event: CommunityEventAuthoringInput; ipToken?: string },
       { ok: true }
-    >("updateCommunityEvent", { eventId, event });
+    >("updateCommunityEvent", {
+      eventId,
+      event,
+      ...(await this._ageEligibility.actionEvidence()),
+    });
   }
 
   cancelCommunityEvent(eventId: string): Promise<{ ok: true }> {
@@ -68,13 +79,16 @@ export class EventAuthoringService {
     >("cancelCommunityEvent", { eventId });
   }
 
-  createFormalEvent(
+  async createFormalEvent(
     input: FormalEventAuthoringInput,
   ): Promise<{ eventId: string; slug: string }> {
     return this._functions.callAuthenticatedAppChecked<
-      FormalEventAuthoringInput,
+      FormalEventAuthoringInput & { ipToken?: string },
       { eventId: string; slug: string }
-    >("createFormalEvent", input);
+    >("createFormalEvent", {
+      ...input,
+      ...(await this._ageEligibility.actionEvidence()),
+    });
   }
 
   submitFormalEventSuggestion(

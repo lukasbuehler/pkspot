@@ -28,6 +28,10 @@ interface RouteVisualCase {
    * animated) and opens the Spot Creator badge dialog.
    */
   openBadgeDialog?: boolean;
+  /** Opens the age range dialog from the Settings age section. */
+  openAgeBandDialog?: boolean;
+  /** Seeds the device-local marker an "under 13" sign-up answer leaves. */
+  signUpAgeBlocked?: boolean;
   invalidEventFixture?: boolean;
   expectedPath?: RegExp;
   fullPage?: boolean;
@@ -416,6 +420,21 @@ const routeVisualCases: RouteVisualCase[] = [
     maxDiffPixels: 1_500,
   },
   {
+    name: "settings-account-age-dialog",
+    path: "/settings/account",
+    signedIn: true,
+    openAgeBandDialog: true,
+    maxDiffPixels: 2_000,
+  },
+  {
+    name: "settings-account-age-dialog-mobile",
+    path: "/settings/account",
+    viewport: mobileViewport,
+    signedIn: true,
+    openAgeBandDialog: true,
+    maxDiffPixels: 2_000,
+  },
+  {
     name: "settings-account-alain",
     path: "/settings/account",
     viewport: alainMobileViewport,
@@ -679,6 +698,19 @@ const routeVisualCases: RouteVisualCase[] = [
     assertAlainClearance: { axis: "block", target: ".account-page .language-strip" },
   })),
   { name: "sign-up", path: "/sign-up", fullPage: true, maxDiffPixels: 1_000 },
+  {
+    name: "sign-up-age-blocked",
+    path: "/sign-up",
+    signUpAgeBlocked: true,
+    maxDiffPixels: 1_000,
+  },
+  {
+    name: "sign-up-age-blocked-mobile",
+    path: "/sign-up",
+    viewport: mobileViewport,
+    signUpAgeBlocked: true,
+    maxDiffPixels: 1_000,
+  },
   {
     name: "forgot-password",
     path: "/forgot-password",
@@ -2744,6 +2776,12 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
     });
   }
 
+  if (route.signUpAgeBlocked) {
+    await page.addInitScript(() => {
+      localStorage.setItem("pkspot.signUpAgeBlock.v1", String(Date.now()));
+    });
+  }
+
   if (route.path === "/finances") {
     await page.addInitScript(() => {
       (window as typeof window & { __PKSPOT_SCREENSHOT_FINANCES__?: unknown }).__PKSPOT_SCREENSHOT_FINANCES__ = {
@@ -2916,6 +2954,25 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
     await expect(options).toHaveCount(2);
     await expect(options.nth(0)).toContainText("Öffentlich");
     await expect(options.nth(1)).toContainText("Privat");
+  }
+
+  if (route.openAgeBandDialog) {
+    await page.locator("app-age-band-settings button").click();
+    const dialog = page.locator("app-age-band-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("mat-radio-button")).toHaveCount(4);
+    await page.locator(".cdk-overlay-container").evaluate(async (container) => {
+      await Promise.all(
+        container
+          .getAnimations({ subtree: true })
+          .filter((animation) => animation.timeline instanceof DocumentTimeline)
+          .map((animation) => animation.finished.catch(() => undefined)),
+      );
+    });
+  }
+
+  if (route.signUpAgeBlocked) {
+    await expect(page.locator("#sign-up-age-block-title")).toBeVisible();
   }
 
   if (route.ticketLayout) {

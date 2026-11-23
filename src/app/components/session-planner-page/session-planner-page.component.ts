@@ -39,7 +39,7 @@ export class SessionPlannerPageComponent {
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   readonly enabled = environment.features.plannedSessions || !!this.service.visualFixture;
   readonly signedIn = computed(() => !!this.authState()?.uid);
-  readonly adult = computed(() => { this.authState(); return this.age.hasVerifiedAdultEligibility(); });
+  readonly adult = computed(() => { this.authState(); return this.age.hasAdultFeatureEligibility(); });
   readonly id = computed(() => this.params().get("sessionId"));
   readonly listMode = this.route.snapshot.data["sessionList"] === true;
   private loadGeneration = 0;

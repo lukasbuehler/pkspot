@@ -1,3 +1,4 @@
+import { AgeBandSettingsComponent } from "../age-band-settings/age-band-settings.component";
 import { RouterLink } from "@angular/router";
 import {
   ChangeDetectionStrategy,
@@ -18,7 +19,7 @@ import { AdultVerificationDialogComponent } from "../adult-verification-dialog/a
 
 @Component({
   selector: "app-age-assurance-status-card",
-  imports: [MatButtonModule, MatIcon, MatProgressSpinner, RouterLink],
+  imports: [AgeBandSettingsComponent, MatButtonModule, MatIcon, MatProgressSpinner, RouterLink],
   templateUrl: "./age-assurance-status-card.component.html",
   styleUrl: "./age-assurance-status-card.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,7 +1,7 @@
 import { isPlatformBrowser } from "@angular/common";
 import { Injectable, PLATFORM_ID, inject } from "@angular/core";
-import { registerPlugin } from "@capacitor/core";
 import { GeolocationService } from "./geolocation.service";
+import { nativeAgeAssurancePlugin } from "./native-age-assurance-plugin";
 import { PlatformService } from "./platform.service";
 
 /**
@@ -44,7 +44,7 @@ interface AgeRegionPlugin {
   getRegionSignals(input: { geoTokenUrl: string }): Promise<NativeRegionSignals>;
 }
 
-const NativeAgeRegion = registerPlugin<AgeRegionPlugin>("AgeAssurance");
+const NativeAgeRegion = nativeAgeAssurancePlugin as AgeRegionPlugin;
 
 /** Rounds a coordinate before it leaves the device. */
 export function roundAgeRegionCoordinate(value: number): number {
@@ -99,6 +99,22 @@ export class AgeRegionSignalsService {
       ...(ipToken ? { ipToken } : {}),
       ...(position ? { gps: position } : {}),
     };
+  }
+
+  /**
+   * A fresh signed IP region for a protected action (publishing a community
+   * event or session on a self-declared basis). Undefined when unavailable.
+   */
+  async ipToken(): Promise<string | undefined> {
+    if (!isPlatformBrowser(this.platformId)) return undefined;
+    if (this.platform.isNative()) {
+      const native = await withTimeout(
+        NativeAgeRegion.getRegionSignals({ geoTokenUrl: NATIVE_GEO_TOKEN_URL }),
+        undefined,
+      );
+      return native?.ipToken || undefined;
+    }
+    return withTimeout(this.webIpToken(), undefined);
   }
 
   private async coarsePosition(): Promise<{ lat: number; lng: number } | undefined> {

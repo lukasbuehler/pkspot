@@ -22,6 +22,8 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { EVENT_COUNTRY_CODES } from "../../../db/schemas/EventGeography";
 import type { Event as PkEvent } from "../../../db/models/Event";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
+import { adultFeatureGateText } from "../age-band-dialog/age-band-copy";
 import { AnalyticsService } from "../../services/analytics.service";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { EventAuthoringService } from "../../services/event-authoring.service";
@@ -58,6 +60,7 @@ export class CommunityEventCreatePageComponent {
   private readonly _auth = inject(AuthenticationService);
   private readonly _ageAssurance = inject(AgeAssuranceService);
   private readonly _authoring = inject(EventAuthoringService);
+  private readonly _ageEligibility = inject(AgeEligibilityService);
   private readonly _eventPageData = inject(EventPageDataService);
   private readonly _analytics = inject(AnalyticsService);
   private readonly _meta = inject(MetaTagService);
@@ -74,8 +77,11 @@ export class CommunityEventCreatePageComponent {
     : $localize`:@@community_event.plan_heading:Plan a community event`;
   readonly description = $localize`:@@community_event.description:Bring your local parkour community together.`;
   readonly signedIn = computed(() => !!this._authState()?.uid);
-  readonly hasVerifiedAdultEligibility = computed(() =>
-    this._ageAssurance.hasVerifiedAdultEligibility(),
+  readonly hasAdultFeatureEligibility = computed(() =>
+    this._ageAssurance.hasAdultFeatureEligibility(),
+  );
+  readonly adultGateText = computed(() =>
+    adultFeatureGateText(this._ageEligibility.gate()),
   );
   readonly hasPublicProfile = computed(
     () => this._auth.user.data?.data?.public_profile_enabled === true,
@@ -83,7 +89,7 @@ export class CommunityEventCreatePageComponent {
   readonly canPublish = computed(
     () =>
       this.signedIn() &&
-      this.hasVerifiedAdultEligibility() &&
+      this.hasAdultFeatureEligibility() &&
       this.hasPublicProfile(),
   );
   readonly saving = signal(false);

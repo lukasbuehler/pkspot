@@ -60,7 +60,7 @@ export class EventCreatePageComponent implements OnInit {
   readonly canCreateFormalEvent = computed(
     () =>
       this.isAdmin() ||
-      (this._ageAssurance.hasVerifiedAdultEligibility() && this.managedOrganizationIds().size > 0),
+      (this._ageAssurance.hasAdultFeatureEligibility() && this.managedOrganizationIds().size > 0),
   );
 
   readonly saving = signal<boolean>(false);

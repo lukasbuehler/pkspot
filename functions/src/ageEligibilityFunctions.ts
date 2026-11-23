@@ -117,11 +117,12 @@ export const setAgeDeclaration = onCall(
       const nowMs = Date.now();
       const change = ageDeclarationChange(user.age_declaration, band, nowMs);
       if (!change.allowed) {
-        throw new HttpsError(
-          "failed-precondition",
-          "A higher age band can be chosen later.",
-          {reason: "cooldown", retry_at_ms: change.retryAtMs},
-        );
+        // A normal result, not an error: the app shows when to try again.
+        return {
+          ok: false as const,
+          reason: change.reason,
+          retry_at_ms: change.retryAtMs,
+        };
       }
 
       const declaration: UserAgeDeclarationSchema =
@@ -162,6 +163,7 @@ export const setAgeDeclaration = onCall(
         ...(becameMinor ? profileAccessFieldsForPrivacy("private", false) : {}),
       });
       return {
+        ok: true as const,
         declaration: {
           band: declaration.band,
           declared_at_raw_ms: declaration.declared_at_raw_ms,

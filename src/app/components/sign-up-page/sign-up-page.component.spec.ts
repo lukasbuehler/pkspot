@@ -9,11 +9,17 @@ import {
   AuthenticationService,
 } from "../../services/firebase/authentication.service";
 import { MetaTagService } from "../../services/meta-tag.service";
-import { SignUpPageComponent } from "./sign-up-page.component";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
+import type { AgeBandChoice } from "../age-band-dialog/age-band-copy";
+import {
+  SIGN_UP_AGE_BLOCK_STORAGE_KEY,
+  SignUpPageComponent,
+} from "./sign-up-page.component";
 
 describe("SignUpPageComponent", () => {
   let component: SignUpPageComponent;
   let createAccount: ReturnType<typeof vi.fn>;
+  let declare: ReturnType<typeof vi.fn>;
   let analytics: {
     trackEvent: ReturnType<typeof vi.fn>;
     setPersistentAnalytics: ReturnType<typeof vi.fn>;
@@ -21,6 +27,8 @@ describe("SignUpPageComponent", () => {
 
   beforeEach(() => {
     createAccount = vi.fn();
+    declare = vi.fn(async () => ({ ok: true }));
+    localStorage.removeItem(SIGN_UP_AGE_BLOCK_STORAGE_KEY);
     analytics = { trackEvent: vi.fn(), setPersistentAnalytics: vi.fn() };
 
     TestBed.configureTestingModule({
@@ -33,6 +41,7 @@ describe("SignUpPageComponent", () => {
           provide: AnalyticsService,
           useValue: analytics,
         },
+        { provide: AgeEligibilityService, useValue: { declare } },
       ],
     });
 
@@ -72,6 +81,7 @@ describe("SignUpPageComponent", () => {
       repeatPassword: "wrong-horse",
       agreeCheck: true,
       analyticsCheck: false,
+      ageBand: "18_plus" as AgeBandChoice | null,
     };
 
     component.createAccountForm?.setValue(formValue);
@@ -92,11 +102,13 @@ describe("SignUpPageComponent", () => {
       repeatPassword: "",
       agreeCheck: false,
       analyticsCheck: false,
+      ageBand: null,
     };
 
     component.createAccountForm?.setValue(formValue);
     component.tryCreateAccount(formValue);
 
+    expect(component.createAccountForm?.controls["ageBand"].invalid).toBe(true);
     expect(
       component.createAccountForm?.hasError("repeatedPasswordDoesNotMatchPassword"),
     ).toBe(false);
@@ -116,6 +128,7 @@ describe("SignUpPageComponent", () => {
       repeatPassword: "correct-horse",
       agreeCheck: false,
       analyticsCheck: false,
+      ageBand: "18_plus" as AgeBandChoice | null,
     };
 
     component.createAccountForm?.setValue(formValue);
@@ -136,6 +149,7 @@ describe("SignUpPageComponent", () => {
       repeatPassword: "correct-horse",
       agreeCheck: true,
       analyticsCheck: false,
+      ageBand: "18_plus" as AgeBandChoice | null,
     };
 
     component.createAccountForm?.setValue(formValue);
@@ -152,6 +166,51 @@ describe("SignUpPageComponent", () => {
     expect(analytics.trackEvent).toHaveBeenCalledWith(
       "auth_sign_up_succeeded",
     );
+    await vi.waitFor(() => expect(declare).toHaveBeenCalledWith("18_plus"));
+  });
+
+  it("blocks under-13 sign-up without creating an account and remembers it on the device", () => {
+    const formValue = {
+      displayName: "Kid",
+      email: "kid@example.test",
+      password: "correct-horse",
+      repeatPassword: "correct-horse",
+      agreeCheck: true,
+      analyticsCheck: false,
+      ageBand: "under_13" as AgeBandChoice | null,
+    };
+
+    component.createAccountForm?.setValue(formValue);
+    component.tryCreateAccount(formValue);
+
+    expect(component.ageBlocked()).toBe(true);
+    expect(createAccount).not.toHaveBeenCalled();
+    expect(declare).not.toHaveBeenCalled();
+    expect(Number(localStorage.getItem(SIGN_UP_AGE_BLOCK_STORAGE_KEY))).toBeGreaterThan(0);
+  });
+
+  it("never sends the analytics opt-in for 13 to 15", async () => {
+    createAccount.mockResolvedValue(undefined);
+    const form = component.createAccountForm!;
+    form.controls["analyticsCheck"].setValue(true);
+    form.controls["ageBand"].setValue("13_to_15");
+    expect(form.controls["analyticsCheck"].value).toBe(false);
+    expect(component.ageBand()).toBe("13_to_15");
+
+    const formValue = {
+      displayName: "Teen",
+      email: "teen@example.test",
+      password: "correct-horse",
+      repeatPassword: "correct-horse",
+      agreeCheck: true,
+      analyticsCheck: true,
+      ageBand: "13_to_15" as AgeBandChoice | null,
+    };
+    form.setValue(formValue);
+    component.tryCreateAccount(formValue);
+
+    await vi.waitFor(() => expect(declare).toHaveBeenCalledWith("13_to_15"));
+    expect(analytics.setPersistentAnalytics).not.toHaveBeenCalled();
   });
 
   it.each([false, true])("turns on persistent analytics only when the optional box is ticked (%s)", async (ticked) => {
@@ -163,6 +222,7 @@ describe("SignUpPageComponent", () => {
       repeatPassword: "correct-horse",
       agreeCheck: true,
       analyticsCheck: ticked,
+      ageBand: "18_plus" as AgeBandChoice | null,
     };
 
     expect(component.createAccountForm?.value.analyticsCheck).toBe(false);
@@ -197,6 +257,7 @@ describe("SignUpPageComponent", () => {
       repeatPassword: "wrong-password",
       agreeCheck: true,
       analyticsCheck: false,
+      ageBand: "18_plus" as AgeBandChoice | null,
     };
 
     component.createAccountForm?.setValue(formValue);

@@ -78,6 +78,7 @@ test("a declaration needs a profile, a valid band and confirmation", async () =>
 test("the app establishes a self-declared adult; the store country is not stored", async () => {
   await db.doc("users/adult").set({display_name: "Adult"});
   const declared = await declare("adult", "18_plus");
+  assert.equal(declared.ok, true);
   assert.equal(declared.change, "initial");
   assert.equal(declared.eligibility.adult_features, "not_allowed");
   assert.equal(declared.self_declaration_enabled, true);
@@ -203,7 +204,14 @@ test("moving down is immediate and closes the public profile; moving up waits", 
   assert.equal(stored.public_search, false);
   assert.equal(stored.account_privacy, "private");
 
-  await rejects(declare("adult", "18_plus"), "failed-precondition", "cooldown");
+  const early = await declare("adult", "18_plus");
+  assert.equal(early.ok, false);
+  assert.equal(early.reason, "cooldown");
+  assert.equal(
+    early.retry_at_ms,
+    stored.age_declaration.declared_at_raw_ms + 7 * 24 * 60 * 60 * 1000,
+  );
+  assert.equal((await user("adult")).age_declaration.band, "16_to_17");
   const same = await declare("adult", "16_to_17");
   assert.equal(same.change, "same");
   assert.equal(

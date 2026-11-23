@@ -212,7 +212,7 @@ export class EventsPageComponent {
   readonly isAdmin = computed(() => this._auth.isAdmin());
   readonly isSignedIn = computed(() => !!this._authState()?.uid);
   readonly canAuthorCommunity = computed(
-    () => this.isSignedIn() && this._ageAssurance.hasVerifiedAdultEligibility(),
+    () => this.isSignedIn() && this._ageAssurance.hasAdultFeatureEligibility(),
   );
   readonly managedFormalOrganizationCount = signal(0);
   readonly canAuthorFormal = computed(
