@@ -4,6 +4,7 @@ import {
   type CloudflareWorkerEnvironment,
 } from "./cloudflare-request-handler";
 import type { WorkerExecutionContext } from "./cloudflare-ssr-cache";
+import { GEO_TOKEN_PATH, handleGeoTokenRequest } from "./cloudflare-geo-token";
 
 /** Marks a renderer request that asks for one of its own build's assets. */
 export const RENDERER_ASSET_HEADER = "X-PKSpot-Renderer-Asset";
@@ -16,6 +17,8 @@ const HASHED_ASSET =
 export interface CloudflareFrontEnvironment extends CloudflareWorkerEnvironment {
   /** Service binding to the renderer Worker that runs Angular SSR. */
   SSR: { fetch(request: Request): Promise<Response> };
+  /** Wrangler secret shared with Cloud Functions to sign IP regions. */
+  PKSPOT_GEO_TOKEN_SECRET?: string;
 }
 
 /**
@@ -33,6 +36,12 @@ export function createFrontWorker(buildId: string) {
       environment: CloudflareFrontEnvironment,
       context?: WorkerExecutionContext,
     ): Promise<Response> {
+      if (new URL(request.url).pathname === GEO_TOKEN_PATH) {
+        return handleGeoTokenRequest(
+          request,
+          environment.PKSPOT_GEO_TOKEN_SECRET,
+        );
+      }
       const handle = createCloudflareRequestHandler(
         (renderRequest) => environment.SSR.fetch(renderRequest),
         undefined,
