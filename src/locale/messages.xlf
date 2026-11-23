@@ -13189,9 +13189,14 @@
         <source>Upload</source>
       </segment>
     </unit>
-    <unit id="spotStepper.media.uploading">
+    <unit id="spotStepper.name.addTranslation">
       <segment>
-        <source>Uploading…</source>
+        <source>Add another language (optional)</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.name.fieldLabel">
+      <segment>
+        <source>Spot name (<ph id="0" equiv="INTERPOLATION" disp="{{ nameLanguage() }}"/>)</source>
       </segment>
     </unit>
     <unit id="spotStepper.name.hint">
@@ -13202,6 +13207,11 @@
     <unit id="spotStepper.name.question">
       <segment>
         <source> What would you call this Spot? </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.name.removeTranslation">
+      <segment>
+        <source>Remove the <ph id="0" equiv="INTERPOLATION" disp="{{ translation.language }}"/> name</source>
       </segment>
     </unit>
     <unit id="spotStepper.next">
@@ -13277,11 +13287,6 @@
     <unit id="spotStepper.savedEyebrow">
       <segment>
         <source>Spot added</source>
-      </segment>
-    </unit>
-    <unit id="spotStepper.saving">
-      <segment>
-        <source>Adding…</source>
       </segment>
     </unit>
     <unit id="spotStepper.skip">

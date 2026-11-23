@@ -44,7 +44,12 @@
       @if (creator.rank) {
         <li class="thanks__stat" [style.--item-index]="1">
           <div class="thanks__stat-tile" aria-hidden="true">
-            <mat-icon>{{ placesUp() > 0 || creator.previousRank === null ? "trending_up" : "leaderboard" }}</mat-icon>
+            @if (creator.rank <= 3) {
+              <!-- Trophy or medal in gold, silver or bronze for the top three. -->
+              <app-spot-rank-icon class="thanks__rank-icon" [rank]="creator.rank" />
+            } @else {
+              <mat-icon>{{ placesUp() > 0 || creator.previousRank === null ? "trending_up" : "leaderboard" }}</mat-icon>
+            }
           </div>
           <div class="thanks__stat-text">
             <strong i18n="@@spotStepper.thanks.rank">No. {{ creator.rank }} among Spot creators</strong>

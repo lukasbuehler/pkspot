@@ -16989,10 +16989,16 @@
         <target>Uploaden</target>
       </segment>
     </unit>
-    <unit id="spotStepper.media.uploading">
+    <unit id="spotStepper.name.addTranslation">
       <segment state="translated">
-        <source>Uploading…</source>
-        <target>Uploaden…</target>
+        <source>Add another language (optional)</source>
+        <target>Andere taal toevoegen (optioneel)</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.name.fieldLabel">
+      <segment state="translated">
+        <source>Spot name (<ph id="0" equiv="INTERPOLATION" disp="{{ nameLanguage() }}"/>)</source>
+        <target>Naam van de Spot (<ph id="0" equiv="INTERPOLATION" disp="{{ nameLanguage() }}"/>)</target>
       </segment>
     </unit>
     <unit id="spotStepper.name.hint">
@@ -17005,6 +17011,12 @@
       <segment state="initial">
         <source> What would you call this Spot? </source>
         <target> Hoe zou je deze Spot noemen? </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.name.removeTranslation">
+      <segment state="translated">
+        <source>Remove the <ph id="0" equiv="INTERPOLATION" disp="{{ translation.language }}"/> name</source>
+        <target>Naam (<ph id="0" equiv="INTERPOLATION" disp="{{ translation.language }}"/>) verwijderen</target>
       </segment>
     </unit>
     <unit id="spotStepper.next">
@@ -17095,12 +17107,6 @@
       <segment state="translated">
         <source>Spot added</source>
         <target>Spot toegevoegd</target>
-      </segment>
-    </unit>
-    <unit id="spotStepper.saving">
-      <segment state="initial">
-        <source>Adding…</source>
-        <target>Toevoegen…</target>
       </segment>
     </unit>
     <unit id="spotStepper.skip">

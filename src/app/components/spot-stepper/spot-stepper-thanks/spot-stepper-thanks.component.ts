@@ -12,6 +12,7 @@ import { NgOptimizedImage } from "@angular/common";
 import { MatButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
+import { SpotRankIconComponent } from "../../spot-rank-icon/spot-rank-icon.component";
 import { SpotStepperRewards } from "../spot-stepper-rewards";
 
 /**
@@ -22,7 +23,7 @@ import { SpotStepperRewards } from "../spot-stepper-rewards";
  */
 @Component({
   selector: "app-spot-stepper-thanks",
-  imports: [MatButton, MatIcon, MatProgressSpinner, NgOptimizedImage],
+  imports: [MatButton, MatIcon, MatProgressSpinner, NgOptimizedImage, SpotRankIconComponent],
   templateUrl: "./spot-stepper-thanks.component.html",
   styleUrl: "./spot-stepper-thanks.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

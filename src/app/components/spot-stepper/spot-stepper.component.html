@@ -66,7 +66,7 @@
             Use the name people in your community use. You can change it later.
           </p>
           <mat-form-field appearance="outline" class="step__field" subscriptSizing="dynamic">
-            <mat-label i18n="@@spot.edit.name.field_label">Spot name</mat-label>
+            <mat-label i18n="@@spotStepper.name.fieldLabel">Spot name ({{ nameLanguage() }})</mat-label>
             <input
               #nameInput
               matInput
@@ -80,6 +80,35 @@
             />
             <mat-hint align="end">{{ name().length }} / {{ nameMaxLength }}</mat-hint>
           </mat-form-field>
+          <!-- Optional names in other languages; the main one above is required. -->
+          @for (translation of nameTranslations(); track translation.locale) {
+            <div class="step__translation">
+              <mat-form-field appearance="outline" class="step__field" subscriptSizing="dynamic">
+                <mat-label>{{ translation.language }}</mat-label>
+                <input
+                  matInput
+                  type="text"
+                  autocomplete="off"
+                  [attr.maxlength]="nameMaxLength"
+                  [value]="translation.text"
+                  (input)="setNameTranslation(translation.locale, $any($event.target).value)"
+                />
+              </mat-form-field>
+              <button
+                matIconButton
+                type="button"
+                (click)="removeNameTranslation(translation.locale)"
+                i18n-aria-label="@@spotStepper.name.removeTranslation"
+                aria-label="Remove the {{ translation.language }} name"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+          }
+          <button matButton type="button" class="step__more" (click)="addNameTranslation()">
+            <mat-icon>translate</mat-icon>
+            <span i18n="@@spotStepper.name.addTranslation">Add another language (optional)</span>
+          </button>
           <div class="step__actions">
             <button
               matButton="filled"
@@ -280,18 +309,12 @@
               type="button"
               class="step__save"
               [disabled]="isSaving() || !hasName()"
+              [showProgress]="isSaving()"
               (click)="submit()"
             >
-              @if (isSaving()) {
-                <mat-progress-spinner mode="indeterminate" diameter="18"></mat-progress-spinner>
-              } @else {
-                <mat-icon>add_location_alt</mat-icon>
-              }
-              @if (isSaving()) {
-                <span i18n="@@spotStepper.saving">Adding…</span>
-              } @else {
-                <span i18n="@@spotStepper.save">Add Spot</span>
-              }
+              <mat-icon>add_location_alt</mat-icon>
+              <span i18n="@@spotStepper.save">Add Spot</span>
+              <mat-progress-spinner progressIndicator diameter="18" mode="indeterminate" />
             </button>
           </div>
         </div>
@@ -335,18 +358,12 @@
                 type="button"
                 class="step__upload"
                 [disabled]="photosUploading() || hasIncompletePhotoCrop()"
+                [showProgress]="photosUploading()"
                 (click)="uploadPhotos()"
               >
-                @if (photosUploading()) {
-                  <mat-progress-spinner mode="indeterminate" diameter="18"></mat-progress-spinner>
-                } @else {
-                  <mat-icon>upload</mat-icon>
-                }
-                @if (photosUploading()) {
-                  <span i18n="@@spotStepper.media.uploading">Uploading…</span>
-                } @else {
-                  <span i18n="@@spotStepper.media.upload">Upload</span>
-                }
+                <mat-icon>upload</mat-icon>
+                <span i18n="@@spotStepper.media.upload">Upload</span>
+                <mat-progress-spinner progressIndicator diameter="18" mode="indeterminate" />
               </button>
             } @else if (photosAdded() > 0) {
               <button matButton="filled" type="button" (click)="next()" i18n="@@spotStepper.next">Next</button>
@@ -398,12 +415,11 @@
                 matButton="filled"
                 type="button"
                 [disabled]="isRatingSaving()"
+                [showProgress]="isRatingSaving()"
                 (click)="saveRating()"
               >
-                @if (isRatingSaving()) {
-                  <mat-progress-spinner mode="indeterminate" diameter="18"></mat-progress-spinner>
-                }
                 <span i18n="@@spotStepper.rating.save">Save rating</span>
+                <mat-progress-spinner progressIndicator diameter="18" mode="indeterminate" />
               </button>
             } @else {
               <button matButton type="button" (click)="next()" i18n="@@spotStepper.skip">Skip</button>

@@ -124,6 +124,10 @@
   background: var(--mat-sys-surface-container-highest);
 }
 
+.thanks__rank-icon {
+  --spot-rank-icon-size: 24px;
+}
+
 .thanks__stat-text {
   display: grid;
   gap: 2px;

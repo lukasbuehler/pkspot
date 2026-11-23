@@ -125,6 +125,26 @@ export const NO_SPOT_STEPPER_REWARDS: SpotStepperRewards = {
   locality: null,
 };
 
+/**
+ * A country's name in the app's language, such as "Schweiz" for "CH" in
+ * German. Falls back to the given name when the browser cannot name it.
+ */
+export function countryDisplayName(
+  countryCode: string | undefined,
+  locale: string,
+  fallback: string,
+): string {
+  if (!countryCode) return fallback;
+  try {
+    return (
+      new Intl.DisplayNames([locale], { type: "region" }).of(countryCode.toUpperCase()) ??
+      fallback
+    );
+  } catch {
+    return fallback;
+  }
+}
+
 /** Community pages to look the Spot up in, the most local first. */
 export function areaCommunityCandidates(
   candidates: readonly CommunityCandidate[],

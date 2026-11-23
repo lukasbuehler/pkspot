@@ -1,4 +1,4 @@
-import { Injectable, inject } from "@angular/core";
+import { Injectable, LOCALE_ID, inject } from "@angular/core";
 import {
   Observable,
   catchError,
@@ -25,6 +25,7 @@ import {
   SpotCreatorStats,
   SpotStepperRewards,
   areaCommunityCandidates,
+  countryDisplayName,
   leaderboardRank,
   leaderboardRankFor,
   spotCreatorBadgeProgress,
@@ -54,6 +55,7 @@ const CREATORS_LEADERBOARD = "leaderboards/spots_created";
 @Injectable({ providedIn: "root" })
 export class SpotStepperRewardsService {
   private readonly _firestore = inject(FirestoreAdapterService);
+  private readonly _locale = inject(LOCALE_ID);
 
   /** Reads the person's standing before the new Spot is saved. */
   async baseline(uid: string): Promise<SpotStepperRewardsBaseline> {
@@ -168,7 +170,11 @@ export class SpotStepperRewardsService {
           key: candidate.communityKey,
           place:
             candidate.scope === "country"
-              ? (candidate.geography.countryLocalName ?? candidate.displayName)
+              ? countryDisplayName(
+                  candidate.geography.countryCode,
+                  this._locale,
+                  candidate.displayName,
+                )
               : candidate.displayName,
         };
       }

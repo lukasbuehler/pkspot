@@ -36,6 +36,8 @@ import { CdkTextareaAutosize } from "@angular/cdk/text-field";
 import { AmenityNames } from "../../../db/models/Amenities";
 import { AmenityIcons } from "../../../db/schemas/Amenities";
 import { LocalSpot, Spot } from "../../../db/models/Spot";
+import { LocaleCode } from "../../../db/models/Interfaces";
+import { languageCodes } from "../../../scripts/Languages";
 import { AmenitiesMap } from "../../../db/schemas/Amenities";
 import { StorageBucket } from "../../../db/schemas/Media";
 import {
@@ -60,6 +62,7 @@ import {
   type MediaUploadEvent,
 } from "../media-upload/media-upload.component";
 import type { SpotAmenitiesDialogComponent } from "../spot-amenities-dialog/spot-amenities-dialog.component";
+import type { SelectLanguageDialogComponent } from "../select-language-dialog/select-language-dialog.component";
 import { askSpotStepperLeave } from "./spot-stepper-leave-dialog/spot-stepper-leave-dialog.component";
 import { SpotStepperRewardsService } from "./spot-stepper-rewards.service";
 import { SpotStepperThanksComponent } from "./spot-stepper-thanks/spot-stepper-thanks.component";
@@ -119,6 +122,12 @@ const ACCESS_OPTIONS: readonly SpotAccess[] = [
 
 /** Image types the Spot photo upload accepts, as in the Spot details. */
 const PHOTO_MIME_TYPES = ["image/jpg", "image/jpeg", "image/png"];
+
+/** A language's own name, such as "Deutsch", for labelling name fields. */
+function languageName(locale: LocaleCode): string {
+  const language = languageCodes[locale];
+  return language?.name_native ?? language?.name_english ?? locale;
+}
 
 /** Questions plus optional asks, for the progress bar. */
 const PROGRESS_STEPS = SPOT_STEPPER_STEPS.length + SPOT_STEPPER_FOLLOW_UPS.length;
@@ -288,10 +297,70 @@ export class SpotStepperComponent {
   readonly name = computed(() => draftSpotName(this.spot()));
   readonly hasName = computed(() => this.name().length > 0);
 
+  /** The language the main name is saved in, shown on its field. */
+  readonly nameLanguage = computed(() => languageName(this.spot().locale));
+
   setName(value: string): void {
+    this.setNameTranslation(this.spot().locale, value);
+  }
+
+  /** Languages added for the name that have no text yet, so their fields stay. */
+  private readonly _addedNameLocales = linkedSignal<LocalSpot, LocaleCode[]>({
+    source: this.spot,
+    computation: () => [],
+  });
+
+  /** Optional names in other languages, in the order they were added. */
+  readonly nameTranslations = computed(() => {
+    const spot = this.spot();
+    const names = spot.names();
+    const locales = new Set<LocaleCode>([
+      ...(Object.keys(names) as LocaleCode[]).filter((locale) => locale !== spot.locale),
+      ...this._addedNameLocales(),
+    ]);
+    return [...locales].map((locale) => ({
+      locale,
+      language: languageName(locale),
+      text: names[locale]?.text ?? "",
+    }));
+  });
+
+  setNameTranslation(locale: LocaleCode, value: string): void {
     const spot = this.spot();
     const text = value.slice(0, SPOT_NAME_MAX_LENGTH);
-    spot.names.set(withLocaleText(spot.names(), spot.locale, text.trim() ? text : ""));
+    spot.names.set(withLocaleText(spot.names(), locale, text.trim() ? text : ""));
+  }
+
+  removeNameTranslation(locale: LocaleCode): void {
+    this.setNameTranslation(locale, "");
+    this._addedNameLocales.update((locales) => locales.filter((l) => l !== locale));
+  }
+
+  readonly addNameTranslation = createLazyDialogOpener(
+    async () =>
+      (await import("../select-language-dialog/select-language-dialog.component"))
+        .SelectLanguageDialogComponent,
+    (component) => this._showLanguageDialog(component),
+    inject(DestroyRef),
+  );
+
+  private _showLanguageDialog(
+    dialogComponent: typeof SelectLanguageDialogComponent,
+  ): void {
+    const spot = this.spot();
+    const taken = [spot.locale, ...this.nameTranslations().map((t) => t.locale)];
+    this._dialog
+      .open(dialogComponent, {
+        data: { locale: null, mode: "add", excludeLocales: taken },
+        maxWidth: "95vw",
+        width: "400px",
+      })
+      .afterClosed()
+      .subscribe((locale: LocaleCode | null | undefined) => {
+        if (!locale || taken.includes(locale)) return;
+        this._addedNameLocales.update((locales) => [...locales, locale]);
+        this._track("spot_contribution_name_translation_added", { locale });
+      });
   }
 
   // -- Location --------------------------------------------------------------

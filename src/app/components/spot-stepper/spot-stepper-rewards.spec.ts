@@ -3,6 +3,7 @@ import type { CommunityCandidate } from "../../../scripts/CommunityHelpers";
 import {
   LEADERBOARD_SIZE,
   areaCommunityCandidates,
+  countryDisplayName,
   leaderboardRank,
   leaderboardRankFor,
   spotCreatorBadgeProgress,
@@ -69,5 +70,11 @@ describe("spot stepper rewards", () => {
         (c) => c.scope,
       ),
     ).toEqual(["locality", "country"]);
+  });
+
+  it("names the country in the app's language", () => {
+    expect(countryDisplayName("CH", "de", "Switzerland")).toBe("Schweiz");
+    expect(countryDisplayName("ch", "fr", "Switzerland")).toBe("Suisse");
+    expect(countryDisplayName(undefined, "de", "Switzerland")).toBe("Switzerland");
   });
 });

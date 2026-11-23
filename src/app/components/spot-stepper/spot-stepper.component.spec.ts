@@ -124,6 +124,28 @@ describe("SpotStepperComponent", () => {
     expect(button(/Next/)?.disabled).toBe(false);
   });
 
+  it("names the language of the name and adds optional names in others", async () => {
+    expect(host().querySelector("mat-label")?.textContent).toContain("Spot name (English)");
+
+    openDialog.mockReturnValueOnce({ afterClosed: () => of("fr") });
+    await component.addNameTranslation();
+    await fixture.whenStable();
+
+    const inputs = host().querySelectorAll<HTMLInputElement>("input");
+    expect(inputs).toHaveLength(2);
+    inputs[1].value = "Murs de la rivière";
+    inputs[1].dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    expect(draft.names()["fr"]?.text).toBe("Murs de la rivière");
+    // The main name is still required.
+    expect(button(/Next/)?.disabled).toBe(true);
+
+    component.removeNameTranslation("fr");
+    await fixture.whenStable();
+    expect(draft.names()["fr"]).toBeUndefined();
+    expect(host().querySelectorAll("input")).toHaveLength(1);
+  });
+
   it("walks forward and back through the questions", async () => {
     component.setName("Riverside Walls");
     component.next();
@@ -310,6 +332,21 @@ describe("SpotStepperComponent", () => {
     expect(text).toContain("Up 3 places");
     expect(text).toContain("43 Spots in Zürich");
     expect(text).not.toContain("Counting your Spot");
+  });
+
+  it("shows a medal for a top three place", async () => {
+    fixture.componentRef.setInput("initialStep", "thanks");
+    await saveDraft();
+    rewards.next({
+      creator: { count: 7, badge: spotCreatorBadgeProgress(6, 7), rank: 2, previousRank: 2 },
+      creatorPending: false,
+      area: null,
+      locality: null,
+    });
+    await fixture.whenStable();
+
+    expect(host().querySelector("app-spot-rank-icon .is-silver")).not.toBeNull();
+    expect(host().textContent).toContain("You kept your place");
   });
 
   it("shows how far the next badge is when none was earned", async () => {

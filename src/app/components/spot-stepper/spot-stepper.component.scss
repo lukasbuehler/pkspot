@@ -274,10 +274,10 @@
   justify-self: start;
 }
 
-.step__save mat-progress-spinner,
-.step__upload mat-progress-spinner,
-.step__actions mat-progress-spinner {
-  margin-inline-end: 8px;
+.step__translation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .step__media {
@@ -323,21 +323,23 @@
 
 // -- Question transitions ----------------------------------------------------
 
+// The leaving question fades out quickly and the next one waits until it is
+// nearly gone, so the two barely overlap in the shared grid cell.
 .step--enter-forward {
-  animation: spot-stepper-in-from-end 320ms var(--spot-stepper-ease) both;
+  animation: spot-stepper-in-from-end 300ms 130ms var(--spot-stepper-ease) both;
 }
 
 .step--enter-back {
-  animation: spot-stepper-in-from-start 320ms var(--spot-stepper-ease) both;
+  animation: spot-stepper-in-from-start 300ms 130ms var(--spot-stepper-ease) both;
 }
 
 .step--leave-forward {
-  animation: spot-stepper-out-to-start 200ms ease-in both;
+  animation: spot-stepper-out-to-start 150ms ease-in both;
   pointer-events: none;
 }
 
 .step--leave-back {
-  animation: spot-stepper-out-to-end 200ms ease-in both;
+  animation: spot-stepper-out-to-end 150ms ease-in both;
   pointer-events: none;
 }
 
