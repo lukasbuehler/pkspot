@@ -673,6 +673,20 @@ documents; `invalidateAgeAssuranceApprovals` is an admin dry-run/apply maintenan
 path. Legacy `updateAgePolicy` and `updateAgePolicyV2` remain exported for
 released-client compatibility.
 
+Self-declared age bands (13–15, 16–17, 18+) are written only by
+`setAgeDeclaration` to `users/{uid}.age_declaration`. `refreshAgeEligibility`
+combines the band, platform evidence and location evidence into the
+server-owned `users/{uid}.age_eligibility` decision that every 18+ feature
+reads through one shared rule (`src/db/utils/age-eligibility.ts`). Location
+evidence is a Worker-signed IP region token, plus, for calls whose App Check
+app id is a native app, the store country, optional coarse GPS (reduced to a
+country or US state on the server and discarded) and platform age-law flags.
+The store country and coordinates are never stored. `age_regions/{code}` is a
+default-allow restrict list; `onAgeRegionWritten` and the daily
+`reevaluateAgeRegions` job suspend stored self-declared decisions whose last
+IP region became restricted. The `AGE_SELF_DECLARATION_ENABLED` parameter keeps
+self-declared access off until release; verified evidence works as before.
+
 ## 9. Media Storage pipeline
 
 ### Moderated intake
@@ -1202,6 +1216,10 @@ Source modules: [`spotReportFunctions.ts`](functions/src/spotReportFunctions.ts)
 | `cleanupExternalAgeVerificationAttempts` | daily schedule | Deletes bounded expired external attempts, including temporary nonce and PKCE verifier material. |
 | `invalidateAgeAssuranceApprovals` | admin callable | Dry-run/apply scan of affected users; conditional policy writes. |
 | `cleanupAgeAssuranceChallenges` | daily schedule | Reads bounded expired challenges and deletes them. |
+| `setAgeDeclaration` | App Check authenticated callable | Transaction: reads the user and restrict list (cached), writes `age_declaration`, `age_eligibility` and, for a minor band, private profile access (`1 R + 1 W`). |
+| `refreshAgeEligibility` | App Check authenticated callable | Verifies the IP token, reads the user (`1 R`), writes `age_eligibility` only when the decision changed or is a day old (`0–1 W`). |
+| `onAgeRegionWritten` | write `age_regions/{code}` | For an effective `verification_required` entry, pages through matching self-declared users (`N R`) and suspends them (`≤ N W`). |
+| `reevaluateAgeRegions` | daily schedule | Same pass for every effective restricting entry, catching entries whose start date has passed. |
 | `fixSpotLocations` | create legacy fix doc | Full Spot repair migration for coordinate shape; writes affected Spots. |
 | `fixLocaleMaps` | create legacy fix doc | Full Spot locale-map migration; writes affected Spots. |
 | `backfillSignupNumbers` | create legacy fix doc | Reads users/counter and assigns missing sequence numbers. |

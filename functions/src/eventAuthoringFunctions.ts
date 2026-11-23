@@ -1,4 +1,4 @@
-import { hasApprovedOneIdAdultPolicy } from "./externalAgeVerificationPolicy";
+import { adultFeaturesAllowed, geoTokenSecret, requireAdultFeatureAction } from "./adultFeatureEligibility";
 import * as admin from "firebase-admin";
 import { Timestamp } from "firebase-admin/firestore";
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
@@ -15,7 +15,7 @@ import type { EventSuggestionSchema, EventSuggestionQueueItem, EventSuggestionQu
 import type { OrganizationMemberSchema, OrganizationReferenceSchema, OrganizationSchema } from "../../src/db/schemas/OrganizationSchema";
 import type { UserSchema } from "../../src/db/schemas/UserSchema";
 
-const CALLABLE_OPTIONS = { cors: true, enforceAppCheck: true };
+const CALLABLE_OPTIONS = { cors: true, enforceAppCheck: true, secrets: [geoTokenSecret] };
 const MAX_PUBLIC_COMMUNITY_LISTINGS = 3;
 const AUTHORING_RATE_LIMITS = "event_authoring_rate_limits";
 const DAY_MS = 24 * 60 * 60 * 1_000;
@@ -148,25 +148,26 @@ const requireUser = async (uid: string): Promise<UserSchema> => {
   return snapshot.data() as UserSchema;
 };
 
-const hasVerifiedAdultEvidence = (user: UserSchema): boolean => {
-  const policy = user.age_policy;
-  if (hasApprovedOneIdAdultPolicy(policy)) return true;
-  return (
-    policy?.adult_eligibility === "verified" &&
-    (policy.age_range?.lower ?? -1) >= 18 &&
-    policy.assurance?.status === "active" &&
-    (policy.assurance.client_integrity === "play_integrity_request_bound" || policy.assurance.client_integrity === "apple_app_attest_request_bound") &&
-    typeof policy.assurance.approval_basis === "string" &&
-    policy.assurance.approval_basis.length > 0
-  );
+/**
+ * Publishing needs the shared 18+ rule. A self-declared adult also sends a
+ * fresh signed IP region (`ipToken`), checked against the restrict list.
+ */
+const requireAdultPublisher = async (
+  uid: string,
+  ipToken: unknown,
+): Promise<UserSchema> => {
+  const user = await requireUser(uid);
+  await requireAdultFeatureAction(uid, user, ipToken);
+  return user;
 };
 
-const requireVerifiedAdult = async (uid: string): Promise<UserSchema> => {
+/** Managing an existing listing (cancel) uses the stored decision only. */
+const requireAdultManager = async (uid: string): Promise<UserSchema> => {
   const user = await requireUser(uid);
-  if (!hasVerifiedAdultEvidence(user)) {
+  if (!adultFeaturesAllowed(user)) {
     throw new HttpsError(
       "permission-denied",
-      "An active server-confirmed 18+ assurance is required to publish activities.",
+      "An active 18+ eligibility is required to manage activities.",
     );
   }
   return user;
@@ -470,7 +471,7 @@ export const createCommunityEvent = onCall(
   async (request): Promise<{ eventId: string; slug: string }> => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in to plan a community event.");
-    const user = await requireVerifiedAdult(uid);
+    const user = await requireAdultPublisher(uid, record(request.data)["ipToken"]);
     const input = record(request.data) as unknown as CommunityEventInput;
     const db = admin.firestore();
     const eventRef = db.collection("events").doc();
@@ -492,7 +493,7 @@ export const updateCommunityEvent = onCall(
   async (request): Promise<{ ok: true }> => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in to update a community event.");
-    const user = await requireVerifiedAdult(uid);
+    const user = await requireAdultPublisher(uid, record(request.data)["ipToken"]);
     const input = record(request.data);
     const eventId = cleanText(input["eventId"], "Event", 128)!;
     const event = record(input["event"]) as unknown as CommunityEventInput;
@@ -534,7 +535,7 @@ export const cancelCommunityEvent = onCall(
   async (request): Promise<{ ok: true }> => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in to cancel a community event.");
-    await requireVerifiedAdult(uid);
+    await requireAdultManager(uid);
     const eventId = cleanText(record(request.data)["eventId"], "Event", 128)!;
     const eventRef = admin.firestore().doc(`events/${eventId}`);
     await admin.firestore().runTransaction(async (transaction) => {
@@ -564,7 +565,7 @@ export const createFormalEvent = onCall(
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in to create an event.");
     const user = await requireUser(uid);
-    if (!isAdmin(user)) await requireVerifiedAdult(uid);
+    if (!isAdmin(user)) await requireAdultFeatureAction(uid, user, record(request.data)["ipToken"]);
     const input = record(request.data) as unknown as FormalEventInput;
     const organizationId = cleanText(input.organizationId, "Organization", 128, false);
     const organizer = organizationId
