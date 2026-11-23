@@ -115,8 +115,11 @@ export interface UserAgeEligibilitySchema {
   reason: AgeEligibilityReason;
   /** True once a native evaluation accepted the self-declaration. */
   self_declaration_established: boolean;
-  /** Which kind of refresh last suspended a self-declared decision. */
-  suspended_by?: "native" | "web" | "action";
+  /**
+   * What suspended a self-declared decision. A web or action IP check can
+   * lift only its own suspension; the rest need a clean native refresh.
+   */
+  suspended_by?: "native" | "web" | "action" | "restrict_list";
   /** Region from the server-observed IP at the last evaluation. */
   region?: { country: string; subdivision?: string };
   signals: {

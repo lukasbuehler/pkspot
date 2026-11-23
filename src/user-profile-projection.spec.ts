@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   buildFullUserProfile,
   buildLimitedUserProfile,
@@ -16,6 +16,8 @@ const adultPolicy = {
     assurance: {
       status: "active",
       client_integrity: "play_integrity_request_bound",
+      approval_basis:
+        "google_play:platform_age_signal:verified:request_bound:v1",
     },
   },
 };
@@ -191,5 +193,57 @@ describe("user profile projections", () => {
     expect(full).not.toHaveProperty("blocked_users");
     expect(full).not.toHaveProperty("home_spots");
     expect(full).not.toHaveProperty("age_policy");
+  });
+});
+
+describe("self-declared adults in profile projections", () => {
+  const selfDeclared = (adultFeatures: "allowed" | "suspended") => ({
+    display_name: "Declared",
+    public_profile_enabled: true,
+    account_privacy: "public",
+    profile_visibility: "public",
+    age_declaration: {
+      band: "18_plus",
+      source: "pkspot_self_declaration",
+      declared_at_raw_ms: 1,
+      version: 1,
+    },
+    age_eligibility: {
+      adult_features: adultFeatures,
+      basis: "self_declared",
+      reason: adultFeatures === "allowed" ?
+        "self_declared_adult" :
+        "region_requires_verification",
+      self_declaration_established: true,
+      signals: { ip: "clear", store: "clear", platform_requirement: false },
+      policy_version: 1,
+      evaluated_at_raw_ms: 1,
+    },
+  });
+
+  afterEach(() => {
+    delete process.env["AGE_SELF_DECLARATION_ENABLED"];
+  });
+
+  it("stays private while the release switch is off", () => {
+    expect(buildPublicUserProfile(selfDeclared("allowed"))).toBeNull();
+  });
+
+  it("publishes an allowed decision once the switch is on", () => {
+    process.env["AGE_SELF_DECLARATION_ENABLED"] = "true";
+    expect(buildPublicUserProfile(selfDeclared("allowed"))).toMatchObject({
+      display_name: "Declared",
+      public_profile_enabled: true,
+    });
+    expect(buildFullUserProfile(selfDeclared("allowed")))
+      .not.toHaveProperty("age_eligibility");
+  });
+
+  it("unpublishes a suspended decision and a declared minor", () => {
+    process.env["AGE_SELF_DECLARATION_ENABLED"] = "true";
+    expect(buildPublicUserProfile(selfDeclared("suspended"))).toBeNull();
+    const minor = selfDeclared("allowed");
+    minor.age_declaration.band = "16_to_17";
+    expect(buildPublicUserProfile(minor)).toBeNull();
   });
 });

@@ -7,9 +7,10 @@ import type { PlannedSession, PlannedSessionView, SessionPlan } from "../../src/
 import type { UserSchema } from "../../src/db/schemas/UserSchema";
 import { parseSessionInput, sessionAdult, sessionBlocked, sessionParticipation } from "./plannedSessionPolicy";
 import { upsertPendingIntent } from "./notificationFunctions";
+import { geoTokenSecret, requireAdultFeatureAction } from "./adultFeatureEligibility";
 
 const enabled = defineBoolean("PLANNED_SESSIONS_ENABLED", { default: false });
-const options = { region: "europe-west1", enforceAppCheck: true, cors: true };
+const options = { region: "europe-west1", enforceAppCheck: true, cors: true, secrets: [geoTokenSecret] };
 const db = () => admin.firestore();
 const denied = () => new HttpsError("permission-denied", "This session is unavailable.");
 const identifier = (value: unknown): string => {
@@ -80,6 +81,11 @@ export const plannedSessions = onCall(options, async (request) => {
   }
   if (input["action"] === "create") {
     const details = parseSessionInput(input["session"]);
+    if (details.audience === "community") {
+      // Publishing to the community needs a current region check for a
+      // self-declared adult; the transaction below rechecks the stored state.
+      await requireAdultFeatureAction(uid, (await userRef(uid).get()).data(), input["ipToken"]);
+    }
     const ref = sessionRef(db().collection("planned_sessions").doc().id);
     return db().runTransaction(async tx => {
       const user = (await tx.get(userRef(uid))).data() as UserSchema | undefined;

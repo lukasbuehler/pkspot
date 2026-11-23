@@ -277,6 +277,12 @@ export {
   updateAgePolicyV3,
 } from "./ageAssuranceFunctions";
 export {
+  onAgeRegionWritten,
+  reevaluateAgeRegions,
+  refreshAgeEligibility,
+  setAgeDeclaration,
+} from "./ageEligibilityFunctions";
+export {
   beginExternalAgeVerification,
   cleanupExternalAgeVerificationAttempts,
   externalAgeVerificationAvailability,

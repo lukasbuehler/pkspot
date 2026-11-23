@@ -1426,6 +1426,85 @@ async function testPublicUserProfileGuards(
   );
 }
 
+async function testAgeSelfDeclarationGuards(anon, owner, adminUser) {
+  const declared = await createClient("declared");
+  const eligibility = (adultFeatures) => ({
+    adult_features: adultFeatures,
+    basis: "self_declared",
+    reason: "self_declared_adult",
+    self_declaration_established: true,
+    signals: { ip: "clear", store: "clear", platform_requirement: false },
+    policy_version: 1,
+    evaluated_at_raw_ms: Date.now(),
+  });
+  await adminDb.doc("users/declared").set({
+    display_name: "Declared",
+    account_privacy: "public",
+    profile_visibility: "public",
+    age_declaration: {
+      band: "18_plus",
+      source: "pkspot_self_declaration",
+      declared_at_raw_ms: Date.now(),
+      version: 1,
+    },
+    age_eligibility: eligibility("allowed"),
+  });
+
+  await assertDenied("owner cannot write a declared age band", () =>
+    updateDoc(doc(declared.db, "users/declared"), {
+      "age_declaration.band": "18_plus",
+      "age_declaration.declared_at_raw_ms": 0,
+    })
+  );
+  await assertDenied("owner cannot write an age eligibility decision", () =>
+    updateDoc(doc(owner.db, "users/owner"), {
+      age_eligibility: eligibility("allowed"),
+    })
+  );
+  const newcomer = await createClient("declared-newcomer");
+  await assertDenied("a new profile cannot carry an age decision", () =>
+    setDoc(doc(newcomer.db, "users/declared-newcomer"), {
+      display_name: "New",
+      age_eligibility: eligibility("allowed"),
+    })
+  );
+  await assertAllowed("server-confirmed self-declared adult enables public profile", () =>
+    updateDoc(doc(declared.db, "users/declared"), {
+      public_profile_enabled: true,
+      public_search: true,
+    })
+  );
+  await adminDb.doc("users/declared").update({
+    public_profile_enabled: false,
+    public_search: false,
+    age_eligibility: eligibility("suspended"),
+  });
+  await assertDenied("suspended self-declared adult cannot enable public profile", () =>
+    updateDoc(doc(declared.db, "users/declared"), { public_profile_enabled: true })
+  );
+  await adminDb.doc("users/declared").update({
+    age_eligibility: eligibility("allowed"),
+    "age_declaration.band": "16_to_17",
+  });
+  await assertDenied("declared minor cannot enable public profile", () =>
+    updateDoc(doc(declared.db, "users/declared"), { public_profile_enabled: true })
+  );
+
+  await adminDb.doc("age_regions/GB").set({ code: "GB", status: "verification_required" });
+  await assertAllowed("anyone reads the age restrict list", () =>
+    getDoc(doc(anon.db, "age_regions/GB"))
+  );
+  await assertDenied("users cannot edit the age restrict list", () =>
+    setDoc(doc(owner.db, "age_regions/CH"), { status: "verification_required" })
+  );
+  await assertAllowed("staff edit the age restrict list", () =>
+    setDoc(doc(adminUser.db, "age_regions/CH"), {
+      code: "CH",
+      status: "self_declaration_allowed",
+    })
+  );
+}
+
 async function testUserProfilePrivacyCutover(
   anon,
   owner,
@@ -2742,6 +2821,7 @@ async function main() {
   await testPrivateOrganizationReviewEdits(anon, owner, other, adminUser);
   await testUserPrivacyAndPrivilegeEscalation(anon, owner, other, fresh, attacker);
   await testPublicUserProfileGuards(anon, adult, restricted, adminUser);
+  await testAgeSelfDeclarationGuards(anon, owner, adminUser);
   await testUserReportGuards(anon, owner, other);
   await testAgePolicyParticipationGuards(restricted);
   await testReadOnlyBackendCollections(owner, adminUser);

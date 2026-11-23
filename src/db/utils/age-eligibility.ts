@@ -242,6 +242,9 @@ export type AgeEligibilityDecision = Omit<
   "evaluated_at"
 >;
 
+/** Suspensions an IP-only check caused and can therefore lift. */
+const IP_ONLY_SUSPENSIONS = new Set(["web", "action"]);
+
 export function evaluateAgeEligibility(
   input: AgeEligibilityInput,
 ): AgeEligibilityDecision {
@@ -348,10 +351,11 @@ export function evaluateAgeEligibility(
   if (!established) return notAllowed("app_required", false);
   if (
     previous?.adult_features === "suspended" &&
-    (previous.suspended_by ?? "native") === "native"
+    !IP_ONLY_SUSPENSIONS.has(previous.suspended_by ?? "native")
   ) {
-    // Only the app can lift a suspension the app's signals caused.
-    return suspended("native");
+    // Only the app can lift a suspension caused by its store or GPS signal,
+    // or by a restrict-list change: the web cannot see the store country.
+    return suspended(previous.suspended_by ?? "native");
   }
   return allowed;
 }
@@ -390,6 +394,37 @@ export function adultActionAllowed(
   if (!hasAdultFeatureEligibility(user, options)) return false;
   if (hasVerifiedAdultAgePolicy(user?.age_policy)) return true;
   return actionIp === "clear";
+}
+
+/**
+ * Re-checks a stored self-declared decision after the restrict list changed,
+ * using the region observed at the last evaluation. Returns the suspended
+ * decision, or undefined when nothing changes. Lifting a restrict-list
+ * suspension needs a clean native refresh, so this never resumes.
+ */
+export function restrictListSuspension(
+  eligibility: UserAgeEligibilitySchema | undefined,
+  regions: readonly AgeRegionSchema[],
+  nowMs: number,
+): AgeEligibilityDecision | undefined {
+  if (
+    eligibility?.adult_features !== "allowed" ||
+    eligibility.basis !== "self_declared" ||
+    !eligibility.region ||
+    locationSignalState(eligibility.region, regions, nowMs) !== "restricted"
+  ) {
+    return undefined;
+  }
+  const { evaluated_at: _evaluatedAt, ...stored } = eligibility;
+  return {
+    ...stored,
+    adult_features: "suspended",
+    reason: "region_requires_verification",
+    suspended_by: "restrict_list",
+    signals: { ...stored.signals, ip: "restricted" },
+    policy_version: AGE_ELIGIBILITY_POLICY_VERSION,
+    evaluated_at_raw_ms: nowMs,
+  };
 }
 
 // ---------------------------------------------------------------------------

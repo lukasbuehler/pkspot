@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { ONEID_APPROVAL_BASIS, hasApprovedOneIdAdultPolicy, shouldApplyOneIdPolicy, validateOneIdThresholdResult } from "../functions/src/externalAgeVerificationPolicy";
-import { hasVerifiedAdultEligibility } from "../functions/src/userProfileProjection";
+import { adultFeaturesAllowed } from "../functions/src/adultFeatureEligibility";
 import { sessionAdult } from "../functions/src/plannedSessionPolicy";
 import type { UserAgePolicySchema, UserSchema } from "./db/schemas/UserSchema";
 const policy: UserAgePolicySchema = {
@@ -23,11 +23,11 @@ describe("OneID trust boundary", () => {
   });
   it("accepts reviewed external evidence consistently in profile and session consumers", () => {
     expect(hasApprovedOneIdAdultPolicy(policy)).toBe(true);
-    expect(hasVerifiedAdultEligibility({age_policy: policy})).toBe(true);
+    expect(adultFeaturesAllowed({age_policy: policy})).toBe(true);
     expect(sessionAdult({age_policy: policy} as UserSchema)).toBe(true);
     const old = {...policy, assurance: {...policy.assurance, approval_basis: "oneid:financial_attribute:age_check:server_to_server_oidc:v1"}};
     expect(hasApprovedOneIdAdultPolicy(old)).toBe(false);
-    expect(hasVerifiedAdultEligibility({age_policy: old})).toBe(false);
+    expect(adultFeaturesAllowed({age_policy: old})).toBe(false);
     expect(sessionAdult({age_policy: old} as UserSchema)).toBe(false);
   });
   it("does not replace valid independent native evidence on either outcome", () => {

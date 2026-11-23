@@ -17,6 +17,7 @@ import {
   hasVerifiedAdultAgePolicy,
   locationSignalState,
   platformAgeRequirementApplies,
+  restrictListSuspension,
 } from "./age-eligibility";
 import {
   ISO_ALPHA2_COUNTRY_CODES,
@@ -460,6 +461,20 @@ describe("evaluateAgeEligibility on web and at actions", () => {
     });
   });
 
+  it("leaves a restrict-list suspension to the app", () => {
+    const byList = established({
+      adult_features: "suspended",
+      suspended_by: "restrict_list",
+    });
+    expect(web(byList, CH)).toMatchObject({
+      adult_features: "suspended",
+      suspended_by: "restrict_list",
+    });
+    expect(
+      evaluate({ ...user, age_eligibility: byList }).adult_features,
+    ).toBe("allowed");
+  });
+
   it("keeps the earlier state without an IP", () => {
     expect(web(established(), undefined).adult_features).toBe("allowed");
     expect(web(undefined, undefined).reason).toBe("app_required");
@@ -563,5 +578,45 @@ describe("ageDeclarationChange", () => {
       allowed: true,
       direction: "up",
     });
+  });
+});
+
+describe("restrictListSuspension", () => {
+  it("suspends a self-declared decision whose stored region became restricted", () => {
+    const decision = restrictListSuspension(
+      established({ region: { country: "GB" } }),
+      REGIONS,
+      NOW,
+    );
+    expect(decision).toMatchObject({
+      adult_features: "suspended",
+      basis: "self_declared",
+      reason: "region_requires_verification",
+      suspended_by: "restrict_list",
+      self_declaration_established: true,
+      evaluated_at_raw_ms: NOW,
+    });
+    expect(decision?.signals.ip).toBe("restricted");
+  });
+
+  it("leaves clear regions, verified adults and other states alone", () => {
+    expect(
+      restrictListSuspension(established({ region: CH }), REGIONS, NOW),
+    ).toBeUndefined();
+    expect(
+      restrictListSuspension(
+        established({ basis: "verified", region: GB }),
+        REGIONS,
+        NOW,
+      ),
+    ).toBeUndefined();
+    expect(
+      restrictListSuspension(
+        established({ adult_features: "suspended", region: GB }),
+        REGIONS,
+        NOW,
+      ),
+    ).toBeUndefined();
+    expect(restrictListSuspension(established(), REGIONS, NOW)).toBeUndefined();
   });
 });
