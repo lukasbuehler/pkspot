@@ -3,6 +3,7 @@ import Foundation
 import UIKit
 import CryptoKit
 import DeviceCheck
+import StoreKit
 
 #if canImport(DeclaredAgeRange)
 import DeclaredAgeRange
@@ -16,7 +17,8 @@ public class AgeAssurancePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "openVerificationBrowser", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getAgeSignal", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getAppleAttestKey", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "getBoundAppleAgeSignal", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "getBoundAppleAgeSignal", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getRegionSignals", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func openVerificationBrowser(_ call: CAPPluginCall) {
@@ -101,6 +103,66 @@ public class AgeAssurancePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// Region evidence for age eligibility, read without prompting: the App
+    /// Store storefront country, Apple's age-law flags and a signed IP-region
+    /// token. Every field is optional; a missing one means the source could
+    /// not answer. The storefront is used for the decision only and never
+    /// stored, as Apple requires.
+    @objc func getRegionSignals(_ call: CAPPluginCall) {
+        let tokenUrl = Self.allowedGeoTokenUrl(call.getString("geoTokenUrl"))
+        Task { @MainActor in
+            async let storefront = Self.storefrontCountry()
+            async let token = Self.fetchGeoToken(tokenUrl)
+            async let features = Self.ageFeatureFlags()
+            var result: [String: Any] = ["platform": "ios"]
+            if let country = await storefront { result["storeCountry"] = country }
+            if let ipToken = await token { result["ipToken"] = ipToken }
+            result.merge(await features) { _, new in new }
+            call.resolve(result)
+        }
+    }
+
+    /// Only the production and staging front Workers may be asked.
+    static func allowedGeoTokenUrl(_ raw: String?) -> URL? {
+        guard let raw, let components = URLComponents(string: raw),
+              components.scheme == "https", components.user == nil,
+              components.password == nil, components.port == nil,
+              components.path == "/api/geo-token", components.query == nil,
+              components.fragment == nil,
+              ["pkspot.app", "test.pkspot.app"].contains(components.host ?? "") else {
+            return nil
+        }
+        return components.url
+    }
+
+    private static func storefrontCountry() async -> String? {
+        await Storefront.current?.countryCode
+    }
+
+    /// The web view cannot fetch this itself: Capacitor serves the app's own
+    /// hostname from local files, so the request is made natively.
+    private static func fetchGeoToken(_ url: URL?) async -> String? {
+        guard let url else { return nil }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
+        request.httpMethod = "GET"
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 4096,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let token = json["token"] as? String, !token.isEmpty else {
+            return nil
+        }
+        return token
+    }
+
+    private static func ageFeatureFlags() async -> [String: Any] {
+        #if canImport(DeclaredAgeRange)
+        if #available(iOS 26.0, *) {
+            return (try? await Self.resolveAgeFeatureSignal(AgeRangeService.shared)) ?? [:]
+        }
+        #endif
+        return [:]
+    }
+
     @MainActor
     private func readAgeSignal() async -> [String: Any] {
         #if canImport(DeclaredAgeRange)
@@ -116,11 +178,11 @@ public class AgeAssurancePlugin: CAPPlugin, CAPBridgedPlugin {
         let base: [String: Any] = ["platform": "ios", "source": "ios_declared_age_range"]
         do {
             let service = AgeRangeService.shared
-            let features = try await resolveAgeFeatureSignal(service)
+            let features = try await Self.resolveAgeFeatureSignal(service)
             guard let viewController = bridge?.viewController else {
                 return base.merging(["available": false, "response": "unavailable"]) { _, new in new }
             }
-            let response = try await service.requestAgeRange(ageGates: 13, 18, nil, in: viewController)
+            let response = try await service.requestAgeRange(ageGates: 13, 16, 18, in: viewController)
             var result = base.merging(features) { _, new in new }
             switch response {
             case .sharing(let range):
@@ -143,7 +205,7 @@ public class AgeAssurancePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @available(iOS 26.0, *)
-    private func resolveAgeFeatureSignal(_ service: AgeRangeService) async throws -> [String: Any] {
+    private static func resolveAgeFeatureSignal(_ service: AgeRangeService) async throws -> [String: Any] {
         var signal: [String: Any] = [:]
 
         if #available(iOS 26.2, *) {
