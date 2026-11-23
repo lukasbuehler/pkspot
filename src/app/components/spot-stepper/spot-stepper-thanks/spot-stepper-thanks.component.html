@@ -24,7 +24,7 @@
       <li class="thanks__stat thanks__stat--primary" [style.--item-index]="0">
         @if (earnedBadge(); as badge) {
           <!-- The sticker stands on the card itself, without a tile. -->
-          <img class="thanks__stat-sticker" [ngSrc]="badge.icon" width="56" height="56" alt="" />
+          <img class="thanks__stat-sticker" [ngSrc]="badge.icon" width="40" height="40" alt="" />
         } @else {
           <div class="thanks__stat-tile" aria-hidden="true">
             <mat-icon>workspace_premium</mat-icon>
