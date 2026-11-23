@@ -303,13 +303,16 @@
             ></textarea>
           </mat-form-field>
 
+          <!-- Progress buttons stay enabled so the spinner keeps its colour on
+               the filled button; their handlers ignore taps while busy. -->
           <div class="step__actions">
             <button
               matButton="filled"
               type="button"
               class="step__save"
-              [disabled]="isSaving() || !hasName()"
+              [disabled]="!hasName()"
               [showProgress]="isSaving()"
+              [attr.aria-busy]="isSaving()"
               (click)="submit()"
             >
               <mat-icon>add_location_alt</mat-icon>
@@ -357,8 +360,9 @@
                 matButton="filled"
                 type="button"
                 class="step__upload"
-                [disabled]="photosUploading() || hasIncompletePhotoCrop()"
+                [disabled]="hasIncompletePhotoCrop()"
                 [showProgress]="photosUploading()"
+                [attr.aria-busy]="photosUploading()"
                 (click)="uploadPhotos()"
               >
                 <mat-icon>upload</mat-icon>
@@ -414,8 +418,8 @@
               <button
                 matButton="filled"
                 type="button"
-                [disabled]="isRatingSaving()"
                 [showProgress]="isRatingSaving()"
+                [attr.aria-busy]="isRatingSaving()"
                 (click)="saveRating()"
               >
                 <span i18n="@@spotStepper.rating.save">Save rating</span>
