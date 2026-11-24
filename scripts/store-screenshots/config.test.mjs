@@ -50,6 +50,15 @@ test('the header video loops seamlessly within the App Store length limits', () 
   assert.ok(seconds >= 5 && seconds <= 30, `${seconds}s loop`);
 });
 
+test('spot photos exist and cover the whole canvas', async () => {
+  const { existsSync } = await import('node:fs');
+  for (const item of config.creativeAssets.filter(entry => entry.kind === 'spotPhoto')) {
+    const { photo, output } = item;
+    assert.ok(existsSync(new URL(`../../${photo.path}`, import.meta.url)), `${item.id} photo file`);
+    assert.ok(photo.x <= 0 && photo.y <= 0 && photo.x + photo.width >= output.width, `${item.id} photo covers the width`);
+  }
+});
+
 test('world map crops fit the capture and show each place once', () => {
   for (const item of config.creativeAssets.filter(entry => entry.kind === 'worldMap')) {
     const world = device(item.backdrop.device);
@@ -90,7 +99,7 @@ test('creative assets reference configured devices and captures', async () => {
   for (const locale of config.locales) {
     const copy = JSON.parse(await readFile(new URL(`./locales/${locale.id}.json`, import.meta.url), 'utf8'));
     for (const item of config.creativeAssets) {
-      if (item.kind === 'worldMap') {
+      if (item.kind === 'worldMap' || item.kind === 'spotPhoto') {
         assert.equal(copy[item.copyKey]?.lines.length, 2, `${locale.id}/${item.id} slogan lines`);
         continue;
       }

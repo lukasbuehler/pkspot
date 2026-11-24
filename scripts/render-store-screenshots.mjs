@@ -353,6 +353,10 @@ async function composeCreativeAssets(browserInstance) {
         await composeWorldMapAsset(browserInstance, { asset, locale, copy, robotoUrl, outputPath });
         continue;
       }
+      if (asset.kind === "spotPhoto") {
+        await composeSpotPhotoAsset(browserInstance, { asset, locale, copy, robotoUrl, outputPath });
+        continue;
+      }
       const page = await browserInstance.newPage({
         viewport: asset.output,
         deviceScaleFactor: 1,
@@ -398,7 +402,7 @@ async function composeWorldMapAsset(browserInstance, { asset, locale, copy, robo
   const page = await browserInstance.newPage({ viewport: asset.output, deviceScaleFactor: 1 });
   await page.setContent(await buildWorldMapOverlayHtml({ asset, lines, attribution, robotoUrl }), { waitUntil: "load" });
   await page.evaluate(() => document.fonts?.ready);
-  await validateWorldMapOverlay(page, `${locale.id}/${asset.id}`);
+  await validateLogoAndSlogan(page, `${locale.id}/${asset.id}`);
   const overlay = await page.screenshot({ omitBackground: true, animations: "disabled" });
   await page.close();
 
@@ -449,9 +453,59 @@ async function composeWorldMapAsset(browserInstance, { asset, locale, copy, robo
   console.log(`[store-screenshots] wrote ${path.relative(repoRoot, videoPath)} (${frames} frames, ${(frames / fps).toFixed(2)}s loop)`);
 }
 
-async function buildWorldMapOverlayHtml({ asset, lines, attribution, robotoUrl }) {
-  const { text, safeArea, output } = asset;
+/** The stacked PK Spot logo above the localized slogan, as used by the header and search art. */
+async function logoAndSlogan({ asset, lines }) {
+  const { text } = asset;
   const logoUrl = await dataUrl(path.join(repoRoot, "src/assets/brand/pkspot/pkspot_logo_stacked_dark.png"), "image/png");
+  const align = text.align === "left" ? "flex-start" : "center";
+  return {
+    css: `
+    .copy {
+      position: absolute;
+      left: ${text.x}px;
+      top: ${text.y}px;
+      width: ${text.width}px;
+      height: ${text.height}px;
+      display: flex;
+      flex-direction: column;
+      align-items: ${align};
+      justify-content: center;
+      gap: ${text.gap}px;
+      z-index: 20;
+    }
+    .logo {
+      display: block;
+      height: ${text.logoHeight}px;
+    }
+    .slogan {
+      margin: 0;
+      color: ${asset.accent};
+      font-size: ${text.fontSize}px;
+      font-weight: 800;
+      line-height: 1.08;
+      text-align: ${text.align ?? "center"};
+      white-space: nowrap;
+      text-shadow: 0 ${Math.round(text.fontSize * 0.043)}px ${Math.round(text.fontSize * 0.39)}px rgba(0, 0, 0, 0.5);
+    }
+    .safe-area {
+      position: absolute;
+      left: ${asset.safeArea.x}px;
+      top: ${asset.safeArea.y}px;
+      width: ${asset.safeArea.width}px;
+      height: ${asset.safeArea.height}px;
+      pointer-events: none;
+    }`,
+    html: `<section class="copy">
+    <img class="logo" src="${logoUrl}" alt="PK Spot">
+    <h1 class="slogan">${lines.map(escapeHtml).join("<br>")}</h1>
+  </section>
+  <div class="safe-area"></div>`,
+  };
+}
+
+async function buildWorldMapOverlayHtml({ asset, lines, attribution, robotoUrl }) {
+  const { output } = asset;
+  const brand = await logoAndSlogan({ asset, lines });
   const googleLogoUrl = await dataUrl(
     path.join(repoRoot, "src/assets/third-party/google-maps/google-maps-logo-with-dark-outline.svg"),
     "image/svg+xml",
@@ -483,32 +537,7 @@ async function buildWorldMapOverlayHtml({ asset, lines, attribution, robotoUrl }
       inset: 0;
       background: ${asset.vignette};
     }
-    .copy {
-      position: absolute;
-      left: ${text.x}px;
-      top: ${text.y}px;
-      width: ${text.width}px;
-      height: ${text.height}px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: ${text.gap}px;
-    }
-    .logo {
-      display: block;
-      height: ${text.logoHeight}px;
-    }
-    .slogan {
-      margin: 0;
-      color: ${asset.accent};
-      font-size: ${text.fontSize}px;
-      font-weight: 800;
-      line-height: 1.08;
-      text-align: center;
-      white-space: nowrap;
-      text-shadow: 0 ${Math.round(text.fontSize * 0.043)}px ${Math.round(text.fontSize * 0.39)}px rgba(0, 0, 0, 0.5);
-    }
+    ${brand.css}
     .attribution {
       position: absolute;
       left: 50%;
@@ -528,38 +557,32 @@ async function buildWorldMapOverlayHtml({ asset, lines, attribution, robotoUrl }
       display: block;
       height: ${credit.logoHeight}px;
     }
-    .safe-area {
-      position: absolute;
-      left: ${safeArea.x}px;
-      top: ${safeArea.y}px;
-      width: ${safeArea.width}px;
-      height: ${safeArea.height}px;
-      pointer-events: none;
-    }
   </style>
 </head>
 <body>
   <div class="vignette"></div>
-  <section class="copy">
-    <img class="logo" src="${logoUrl}" alt="PK Spot">
-    <h1 class="slogan">${lines.map(escapeHtml).join("<br>")}</h1>
-  </section>
+  ${brand.html}
   <div class="attribution"><img src="${googleLogoUrl}" alt="Google Maps"><span>${escapeHtml(attribution)}</span></div>
-  <div class="safe-area"></div>
 </body>
 </html>`;
 }
 
-async function validateWorldMapOverlay(page, label) {
+async function validateLogoAndSlogan(page, label) {
   const errors = await page.evaluate(async () => {
     await Promise.all([...document.images].map((image) => image.decode()));
+    const copy = document.querySelector(".copy");
+    const slogan = document.querySelector(".slogan");
+    const originalSize = parseFloat(getComputedStyle(slogan).fontSize);
+    // Longer localized slogans shrink a little before they are allowed to fail.
+    for (let size = originalSize; size >= originalSize * 0.72 && slogan.scrollWidth > copy.clientWidth; size -= 1) {
+      slogan.style.fontSize = `${size}px`;
+    }
     const safe = document.querySelector(".safe-area").getBoundingClientRect();
     const inside = (box, area) => box.left >= area.left - 0.5 && box.right <= area.right + 0.5 &&
       box.top >= area.top - 0.5 && box.bottom <= area.bottom + 0.5;
     const failures = [];
     const logo = document.querySelector(".logo").getBoundingClientRect();
     if (!inside(logo, safe)) failures.push("Logo leaves the art safe area");
-    const slogan = document.querySelector(".slogan");
     const range = document.createRange();
     range.selectNodeContents(slogan);
     const textBox = range.getBoundingClientRect();
@@ -568,13 +591,90 @@ async function validateWorldMapOverlay(page, label) {
       failures.push(`"${slogan.textContent}" leaves the art safe area`);
     }
     const canvas = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
-    if (!inside(document.querySelector(".attribution").getBoundingClientRect(), canvas)) {
+    const attribution = document.querySelector(".attribution");
+    if (attribution && !inside(attribution.getBoundingClientRect(), canvas)) {
       failures.push("Map attribution leaves the canvas");
     }
     if (!document.fonts.check('800 48px "Roboto Store"')) failures.push("Slogan font did not load");
     return failures;
   });
   if (errors.length) throw new Error(`${label}: ${errors.join("; ")}`);
+}
+
+/**
+ * A photo of a real Spot behind a phone showing that Spot in the app, with the
+ * logo and slogan. The photo is placed in output pixels (it may extend past
+ * the canvas) so the phone can cover anything that must not show.
+ */
+async function composeSpotPhotoAsset(browserInstance, { asset, locale, copy, robotoUrl, outputPath }) {
+  const lines = copy[asset.copyKey]?.lines;
+  if (!lines?.length) throw new Error(`Missing copy lines "${asset.copyKey}" for ${locale.id}`);
+  const device = config.devices.find((item) => item.id === asset.device);
+  const frameDataUrl = await loadFrameAssetDataUrl(device);
+  const phones = [];
+  for (const placement of asset.placements) {
+    phones.push(renderDeviceFrame({
+      device,
+      placement: { systemUi: config.captures.find((capture) => capture.id === placement.capture)?.systemUi, ...placement },
+      imageDataUrl: await dataUrl(requireCapture(locale, device, placement.capture), "image/png"),
+      frameDataUrl,
+    }));
+  }
+  const { photo, output } = asset;
+  const photoUrl = await dataUrl(path.join(repoRoot, photo.path), "image/jpeg");
+  const brand = await logoAndSlogan({ asset, lines });
+
+  const page = await browserInstance.newPage({ viewport: output, deviceScaleFactor: 1 });
+  await page.setContent(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    @font-face {
+      font-family: "Roboto Store";
+      src: url("${robotoUrl}") format("truetype");
+      font-weight: 100 900;
+      font-display: block;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      width: ${output.width}px;
+      height: ${output.height}px;
+      margin: 0;
+      overflow: hidden;
+      background: ${asset.background};
+      font-family: "Roboto Store", system-ui, sans-serif;
+    }
+    .photo {
+      position: absolute;
+      left: ${photo.x}px;
+      top: ${photo.y}px;
+      width: ${photo.width}px;
+      filter: ${photo.filter ?? "none"};
+    }
+    .shade {
+      position: absolute;
+      inset: 0;
+      background: ${asset.shade};
+    }
+    ${brand.css}
+    ${deviceFrameCss(device)}
+    .device { filter: drop-shadow(0 40px 80px rgba(0, 0, 0, 0.5)); }
+  </style>
+</head>
+<body>
+  <img class="photo" src="${photoUrl}" alt="">
+  <div class="shade"></div>
+  ${brand.html}
+  ${phones.join("\n")}
+</body>
+</html>`, { waitUntil: "load" });
+  await page.evaluate(() => document.fonts?.ready);
+  await validateLogoAndSlogan(page, `${locale.id}/${asset.id}`);
+  await page.screenshot({ path: outputPath, animations: "disabled" });
+  await page.close();
+  await assertOpaquePng(outputPath);
+  console.log(`[store-screenshots] wrote ${path.relative(repoRoot, outputPath)}`);
 }
 
 async function runFfmpeg(ffmpegArgs) {

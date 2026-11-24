@@ -324,29 +324,6 @@
       }
     },
     {
-      "id": "webSearch",
-      "name": "3:2 web map (creative backdrop)",
-      "viewport": {
-        "width": 1920,
-        "height": 1280,
-        "deviceScaleFactor": 2,
-        "isMobile": false,
-        "hasTouch": false
-      },
-      "nativePlatform": "web",
-      "safeArea": {
-        "top": 0,
-        "right": 0,
-        "bottom": 0,
-        "left": 0
-      },
-      "frame": {
-        "kind": "none",
-        "border": 0,
-        "radius": 0
-      }
-    },
-    {
       "id": "androidPhone",
       "name": "Google Pixel 7",
       "outputRoot": "fastlane/metadata/android",
@@ -457,16 +434,6 @@
       "path": "/{appLocale}/map",
       "waitForSelector": ".gm-style app-marker",
       "settleMs": 5000,
-      "hideSelectors": [
-        ".dev-mode-banner"
-      ]
-    },
-    {
-      "id": "mapBackdrop",
-      "path": "/{appLocale}/map",
-      "waitForSelector": ".gm-style app-marker",
-      "settleMs": 6000,
-      "css": "app-nav-rail, mat-drawer.info-panel, app-search-field.map-search-field, app-filter-chips-bar, app-map-island, app-map-floating-controls, .sidenav-toggle { display: none !important; } mat-drawer-content.mat-drawer-content { margin-left: 0 !important; }",
       "hideSelectors": [
         ".dev-mode-banner"
       ]
@@ -665,8 +632,9 @@
     },
     {
       "id": "appStoreSearchResults",
+      "kind": "spotPhoto",
       "platform": "ios",
-      "copyKey": "searchResults",
+      "copyKey": "slogan",
       "outputPathPattern": "fastlane/generated/manual-upload/ios/{locale}/App Store Search Results.png",
       "output": {
         "width": 3840,
@@ -679,47 +647,32 @@
         "height": 1030
       },
       "background": "#0e0e11",
-      "backdrop": {
-        "device": "webSearch",
-        "capture": "mapBackdrop",
-        "opacity": 0.5
+      "photo": {
+        "path": "scripts/store-screenshots/assets/photos/imax-south-bank.jpg",
+        "x": -40,
+        "y": -400,
+        "width": 4840,
+        "filter": "blur(5px) brightness(0.9)"
       },
-      "shade": "radial-gradient(ellipse at 50% 30%, rgba(14, 14, 17, 0.92) 0%, rgba(14, 14, 17, 0.75) 45%, rgba(14, 14, 17, 0.45) 100%)",
+      "shade": "linear-gradient(90deg, rgba(10, 12, 18, 0.82) 0%, rgba(10, 12, 18, 0.62) 42%, rgba(10, 12, 18, 0.12) 72%, rgba(10, 12, 18, 0) 100%)",
       "accent": "#dde1ff",
-      "foreground": "#ffffff",
-      "muted": "#d6d9e0",
-      "device": "iphone65",
+      "device": "iphone63",
       "text": {
         "x": 836,
         "y": 765,
-        "width": 2168,
-        "height": 270,
-        "align": "center",
-        "verticalAlign": "flex-start",
-        "fontSize": 120,
-        "subtitleSize": 46
+        "width": 1380,
+        "height": 1030,
+        "align": "left",
+        "logoHeight": 420,
+        "gap": 64,
+        "fontSize": 128
       },
       "placements": [
         {
           "capture": "spot",
-          "x": 970,
-          "y": 1110,
-          "width": 560,
-          "z": 10
-        },
-        {
-          "capture": "map",
-          "x": 1640,
-          "y": 1070,
-          "width": 560,
-          "z": 11
-        },
-        {
-          "capture": "event",
-          "x": 2310,
-          "y": 1110,
-          "width": 560,
-          "z": 10
+          "x": 2300,
+          "y": 170,
+          "width": 1090
         }
       ]
     },
