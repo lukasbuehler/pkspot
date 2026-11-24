@@ -429,7 +429,7 @@ async function composeWorldMapAsset(browserInstance, { asset, locale, copy, robo
   const page = await browserInstance.newPage({ viewport: asset.output, deviceScaleFactor: 1 });
   await page.setContent(await buildWorldMapOverlayHtml({ asset, lines, attribution, robotoUrl }), { waitUntil: "load" });
   await page.evaluate(() => document.fonts?.ready);
-  await validateLogoAndSlogan(page, `${locale.id}/${asset.id}`);
+  await validateLogoAndSlogan(page, `${locale.id}/${asset.id}`, { inSafeArea: asset.safeAreaHolds });
   const overlay = await page.screenshot({ omitBackground: true, animations: "disabled" });
   await page.close();
 
@@ -497,7 +497,7 @@ async function logoAndSlogan({ asset, lines }) {
       display: flex;
       flex-direction: column;
       align-items: ${align};
-      justify-content: center;
+      justify-content: ${text.justify ?? "center"};
       gap: ${text.gap}px;
       z-index: 20;
     }
@@ -595,7 +595,12 @@ async function buildWorldMapOverlayHtml({ asset, lines, attribution, robotoUrl }
 </html>`;
 }
 
-async function validateLogoAndSlogan(page, label, { inSafeArea = true } = {}) {
+/**
+ * `inSafeArea` lists what must stay inside Apple's art safe area; the rest only
+ * has to stay on the canvas. Apple's own templates place copy outside it, and
+ * on iPhone a centred header sits right under the Dynamic Island.
+ */
+async function validateLogoAndSlogan(page, label, { inSafeArea = ["logo", "slogan"] } = {}) {
   const errors = await page.evaluate(async (inSafeArea) => {
     await Promise.all([...document.images].map((image) => image.decode()));
     const copy = document.querySelector(".copy");
@@ -605,23 +610,21 @@ async function validateLogoAndSlogan(page, label, { inSafeArea = true } = {}) {
     for (let size = originalSize; size >= originalSize * 0.72 && slogan.scrollWidth > copy.clientWidth; size -= 1) {
       slogan.style.fontSize = `${size}px`;
     }
-    // Some art deliberately uses the whole canvas, as Apple's own search templates do.
-    const safe = inSafeArea
-      ? document.querySelector(".safe-area").getBoundingClientRect()
-      : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    const canvas = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    const safeArea = document.querySelector(".safe-area").getBoundingClientRect();
+    const areaFor = (part) => (inSafeArea.includes(part) ? safeArea : canvas);
     const inside = (box, area) => box.left >= area.left - 0.5 && box.right <= area.right + 0.5 &&
       box.top >= area.top - 0.5 && box.bottom <= area.bottom + 0.5;
     const failures = [];
     const logo = document.querySelector(".logo").getBoundingClientRect();
-    if (!inside(logo, safe)) failures.push("Logo leaves the art safe area");
+    if (!inside(logo, areaFor("logo"))) failures.push(`Logo leaves the ${inSafeArea.includes("logo") ? "art safe area" : "canvas"}`);
     const range = document.createRange();
     range.selectNodeContents(slogan);
     const textBox = range.getBoundingClientRect();
     const lineBox = slogan.getBoundingClientRect();
-    if (!inside({ left: textBox.left, right: textBox.right, top: lineBox.top, bottom: lineBox.bottom }, safe)) {
-      failures.push(`"${slogan.textContent}" leaves the art safe area`);
+    if (!inside({ left: textBox.left, right: textBox.right, top: lineBox.top, bottom: lineBox.bottom }, areaFor("slogan"))) {
+      failures.push(`"${slogan.textContent}" leaves the ${inSafeArea.includes("slogan") ? "art safe area" : "canvas"}`);
     }
-    const canvas = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
     const attribution = document.querySelector(".attribution");
     if (attribution && !inside(attribution.getBoundingClientRect(), canvas)) {
       failures.push("Map attribution leaves the canvas");
@@ -706,7 +709,7 @@ async function composeSpotPhotoAsset(browserInstance, { asset, locale, copy, rob
 </body>
 </html>`, { waitUntil: "load" });
   await page.evaluate(() => document.fonts?.ready);
-  await validateLogoAndSlogan(page, `${locale.id}/${asset.id}`, { inSafeArea: !asset.textOutsideSafeArea });
+  await validateLogoAndSlogan(page, `${locale.id}/${asset.id}`, { inSafeArea: asset.safeAreaHolds });
   await page.screenshot({ path: outputPath, animations: "disabled" });
   await page.close();
   await assertOpaquePng(outputPath);

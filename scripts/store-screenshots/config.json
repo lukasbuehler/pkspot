@@ -644,16 +644,19 @@
         "fps": 30,
         "step": 9
       },
-      "vignette": "radial-gradient(ellipse 21% 33% at 50% 50%, rgba(12, 13, 17, 0.88) 0%, rgba(12, 13, 17, 0.74) 52%, rgba(12, 13, 17, 0) 100%), rgba(12, 13, 17, 0.16)",
+      "vignette": "radial-gradient(ellipse 26% 34% at 50% 68%, rgba(12, 13, 17, 0.88) 0%, rgba(12, 13, 17, 0.74) 52%, rgba(12, 13, 17, 0) 100%), rgba(12, 13, 17, 0.16)",
       "accent": "#c2ccff",
+      "safeAreaHolds": ["logo"],
       "text": {
         "x": 1097,
-        "y": 493,
+        "y": 860,
         "width": 1646,
-        "height": 661,
-        "logoHeight": 380,
-        "gap": 72,
-        "fontSize": 92
+        "height": 640,
+        "justify": "flex-start",
+        "logo": "oneline",
+        "logoHeight": 250,
+        "gap": 64,
+        "fontSize": 112
       }
     },
     {
@@ -687,7 +690,7 @@
       "shade": "linear-gradient(90deg, rgba(10, 12, 18, 0.7) 0%, rgba(10, 12, 18, 0.5) 45%, rgba(10, 12, 18, 0.08) 72%, rgba(10, 12, 18, 0) 100%)",
       "accent": "#dde1ff",
       "device": "iphone63",
-      "textOutsideSafeArea": true,
+      "safeAreaHolds": [],
       "text": {
         "x": 200,
         "y": 300,
