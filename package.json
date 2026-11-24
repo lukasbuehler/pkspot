@@ -24,7 +24,7 @@
     "build:ios:prod": "node scripts/build-mobile.js ios && npx cap sync ios",
     "build:ios:dev": "node scripts/build-mobile.js iosdev && npx cap sync ios",
     "build:mobile:prod": "node scripts/build-mobile.js ios && npx cap sync ios && node scripts/build-mobile.js android && npx cap sync android",
-    "build:store-screenshots": "node scripts/prepare-ci-environment.mjs && node scripts/run-angular-build.mjs --configuration=store-screenshots",
+    "build:store-screenshots": "node scripts/prepare-ci-environment.mjs --production-features && node scripts/run-angular-build.mjs --configuration=store-screenshots",
     "prepare": "git config core.hooksPath .githooks || true",
     "screenshots:store": "node scripts/render-store-screenshots.mjs",
     "screenshots:mockup": "node scripts/store-screenshots/write-mockup.mjs",
