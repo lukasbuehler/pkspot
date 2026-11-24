@@ -191,9 +191,9 @@
       },
       "nativePlatform": "ios",
       "safeArea": {
-        "top": 54,
-        "right": 0,
-        "bottom": 20,
+        "top": 0,
+        "right": 84,
+        "bottom": 0,
         "left": 0
       },
       "systemUi": {
