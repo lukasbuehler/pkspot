@@ -167,6 +167,8 @@ async function captureAppRoutes(browserInstance) {
         isMobile: device.viewport.isMobile,
         hasTouch: device.viewport.hasTouch,
         colorScheme: "dark",
+        // Google Maps picks its label and attribution language from the browser.
+        locale: locale.androidLocale ?? locale.id,
       });
 
       try {
@@ -207,6 +209,9 @@ async function captureAppRoutes(browserInstance) {
                   timeout: 30_000,
                 });
               }
+              // Layout changes such as hiding the side panel stop the map
+              // from loading markers when they apply before the first load.
+              if (capture.cssAfterLoad) await page.addStyleTag({ content: capture.cssAfterLoad });
 
               await page.waitForTimeout(capture.settleMs ?? 800);
               if (capture.expandSheet) {
@@ -247,6 +252,12 @@ async function captureAppRoutes(browserInstance) {
               if ((capture.excludeLinkedGooglePlaces ?? config.excludeLinkedGooglePlaces) &&
                   await page.locator('app-spot-details app-google-place-preview').count()) {
                 throw new Error('Linked Google Place preview is still present. Rebuild the screenshot bundle with --build.');
+              }
+              if (capture.saveText) {
+                await writeFile(getCaptureTextPath(capturePath), JSON.stringify(await page.evaluate((selectors) => Object.fromEntries(
+                  Object.entries(selectors).map(([key, selector]) => [key,
+                    [...document.querySelectorAll(selector)].map((element) => element.textContent.trim()).filter(Boolean)]),
+                ), capture.saveText), null, 2));
               }
               await page.screenshot({
                 path: capturePath,
@@ -338,6 +349,10 @@ async function composeCreativeAssets(browserInstance) {
     for (const asset of selectedCreativeAssets) {
       const outputPath = path.join(repoRoot, renderPathPattern(asset.outputPathPattern, locale, { id: asset.id }));
       await ensureDir(path.dirname(outputPath));
+      if (asset.kind === "worldMap") {
+        await composeWorldMapAsset(browserInstance, { asset, locale, copy, robotoUrl, outputPath });
+        continue;
+      }
       const page = await browserInstance.newPage({
         viewport: asset.output,
         deviceScaleFactor: 1,
@@ -352,6 +367,224 @@ async function composeCreativeAssets(browserInstance) {
       console.log(`[store-screenshots] wrote ${path.relative(repoRoot, outputPath)}`);
     }
   }
+}
+
+/**
+ * Logo and slogan over one world-wide map capture. Google Maps repeats
+ * horizontally, so a capture exactly one world wide tiles seamlessly: the
+ * header video pans across two copies side by side, and an integer step that
+ * divides the world width makes the last frame lead straight back into the first.
+ */
+async function composeWorldMapAsset(browserInstance, { asset, locale, copy, robotoUrl, outputPath }) {
+  const { default: sharp } = await import("sharp");
+  const lines = copy[asset.copyKey]?.lines;
+  if (!lines?.length) throw new Error(`Missing copy lines "${asset.copyKey}" for ${locale.id}`);
+
+  const device = config.devices.find((item) => item.id === asset.backdrop.device);
+  const capturePath = requireCapture(locale, device, asset.backdrop.capture);
+  const worldWidth = device.viewport.width * device.viewport.deviceScaleFactor;
+  const { width: captureWidth } = await sharp(capturePath).metadata();
+  if (captureWidth !== worldWidth) {
+    throw new Error(`${path.relative(repoRoot, capturePath)} is ${captureWidth}px wide, expected one world of ${worldWidth}px`);
+  }
+  // The map's own attribution is hidden in the capture because it would pan
+  // with the map; it is shown again as a fixed overlay with Google's text.
+  const savedText = JSON.parse(await readFile(getCaptureTextPath(capturePath), "utf8"));
+  const attribution = savedText.mapAttribution
+    ?.filter((text) => text.includes("©"))
+    .sort((a, b) => a.length - b.length)[0];
+  if (!attribution) throw new Error(`${locale.id}/${asset.id}: no Google Maps attribution was saved with the capture`);
+
+  const page = await browserInstance.newPage({ viewport: asset.output, deviceScaleFactor: 1 });
+  await page.setContent(await buildWorldMapOverlayHtml({ asset, lines, attribution, robotoUrl }), { waitUntil: "load" });
+  await page.evaluate(() => document.fonts?.ready);
+  await validateWorldMapOverlay(page, `${locale.id}/${asset.id}`);
+  const overlay = await page.screenshot({ omitBackground: true, animations: "disabled" });
+  await page.close();
+
+  const { crop } = asset.backdrop;
+  const band = await sharp(capturePath)
+    .extract({ left: 0, top: crop.y, width: worldWidth, height: crop.height })
+    .png()
+    .toBuffer();
+  const tiled = await sharp({ create: { width: worldWidth * 2, height: crop.height, channels: 3, background: asset.background } })
+    .composite([{ input: band, left: 0, top: 0 }, { input: band, left: worldWidth, top: 0 }])
+    .png()
+    .toBuffer();
+
+  await sharp(tiled)
+    .extract({ left: crop.x, top: 0, width: crop.width, height: crop.height })
+    .resize(asset.output.width, asset.output.height, { kernel: "lanczos3" })
+    .composite([{ input: overlay }])
+    .png()
+    .toFile(outputPath);
+  await assertOpaquePng(outputPath);
+  console.log(`[store-screenshots] wrote ${path.relative(repoRoot, outputPath)}`);
+
+  if (!asset.videoPathPattern) return;
+  const { fps, step } = asset.pan;
+  if (worldWidth % step) throw new Error(`${asset.id}: pan step ${step} does not divide the world width ${worldWidth}`);
+  const frames = worldWidth / step;
+  const workRoot = path.join(captureRoot, "creative", locale.id, asset.id);
+  await ensureDir(workRoot);
+  const tiledPath = path.join(workRoot, "tiled.png");
+  const overlayPath = path.join(workRoot, "overlay.png");
+  await writeFile(tiledPath, tiled);
+  await writeFile(overlayPath, overlay);
+  const videoPath = path.join(repoRoot, renderPathPattern(asset.videoPathPattern, locale, { id: asset.id }));
+  await ensureDir(path.dirname(videoPath));
+  await runFfmpeg([
+    "-y", "-loglevel", "error",
+    "-loop", "1", "-framerate", String(fps), "-i", tiledPath,
+    "-loop", "1", "-framerate", String(fps), "-i", overlayPath,
+    "-filter_complex",
+    `[0]crop=${crop.width}:${crop.height}:'mod(${crop.x}+n*${step},${worldWidth})':0,` +
+      `scale=${asset.output.width}:${asset.output.height}:flags=lanczos[map];` +
+      "[map][1]overlay=0:0:format=auto,format=yuv420p",
+    "-frames:v", String(frames), "-r", String(fps),
+    "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "16",
+    "-movflags", "+faststart",
+    videoPath,
+  ]);
+  console.log(`[store-screenshots] wrote ${path.relative(repoRoot, videoPath)} (${frames} frames, ${(frames / fps).toFixed(2)}s loop)`);
+}
+
+async function buildWorldMapOverlayHtml({ asset, lines, attribution, robotoUrl }) {
+  const { text, safeArea, output } = asset;
+  const logoUrl = await dataUrl(path.join(repoRoot, "src/assets/brand/pkspot/pkspot_logo_stacked_dark.png"), "image/png");
+  const googleLogoUrl = await dataUrl(
+    path.join(repoRoot, "src/assets/third-party/google-maps/google-maps-logo-with-dark-outline.svg"),
+    "image/svg+xml",
+  );
+  const credit = asset.attribution;
+  return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    @font-face {
+      font-family: "Roboto Store";
+      src: url("${robotoUrl}") format("truetype");
+      font-weight: 100 900;
+      font-display: block;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      width: ${output.width}px;
+      height: ${output.height}px;
+      margin: 0;
+      overflow: hidden;
+      background: transparent;
+      font-family: "Roboto Store", system-ui, sans-serif;
+    }
+    /* Darkens the centre so the copy reads over any part of the map. */
+    .vignette {
+      position: absolute;
+      inset: 0;
+      background: ${asset.vignette};
+    }
+    .copy {
+      position: absolute;
+      left: ${text.x}px;
+      top: ${text.y}px;
+      width: ${text.width}px;
+      height: ${text.height}px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: ${text.gap}px;
+    }
+    .logo {
+      display: block;
+      height: ${text.logoHeight}px;
+    }
+    .slogan {
+      margin: 0;
+      color: ${asset.accent};
+      font-size: ${text.fontSize}px;
+      font-weight: 800;
+      line-height: 1.08;
+      text-align: center;
+      white-space: nowrap;
+      text-shadow: 0 ${Math.round(text.fontSize * 0.043)}px ${Math.round(text.fontSize * 0.39)}px rgba(0, 0, 0, 0.5);
+    }
+    .attribution {
+      position: absolute;
+      left: 50%;
+      bottom: ${credit.bottom}px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: ${Math.round(credit.fontSize * 0.9)}px;
+      padding: ${Math.round(credit.fontSize * 0.45)}px ${Math.round(credit.fontSize * 1.1)}px;
+      border-radius: 999px;
+      background: rgba(12, 13, 17, 0.8);
+      color: rgba(255, 255, 255, 0.85);
+      font-size: ${credit.fontSize}px;
+      white-space: nowrap;
+    }
+    .attribution img {
+      display: block;
+      height: ${credit.logoHeight}px;
+    }
+    .safe-area {
+      position: absolute;
+      left: ${safeArea.x}px;
+      top: ${safeArea.y}px;
+      width: ${safeArea.width}px;
+      height: ${safeArea.height}px;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="vignette"></div>
+  <section class="copy">
+    <img class="logo" src="${logoUrl}" alt="PK Spot">
+    <h1 class="slogan">${lines.map(escapeHtml).join("<br>")}</h1>
+  </section>
+  <div class="attribution"><img src="${googleLogoUrl}" alt="Google Maps"><span>${escapeHtml(attribution)}</span></div>
+  <div class="safe-area"></div>
+</body>
+</html>`;
+}
+
+async function validateWorldMapOverlay(page, label) {
+  const errors = await page.evaluate(async () => {
+    await Promise.all([...document.images].map((image) => image.decode()));
+    const safe = document.querySelector(".safe-area").getBoundingClientRect();
+    const inside = (box, area) => box.left >= area.left - 0.5 && box.right <= area.right + 0.5 &&
+      box.top >= area.top - 0.5 && box.bottom <= area.bottom + 0.5;
+    const failures = [];
+    const logo = document.querySelector(".logo").getBoundingClientRect();
+    if (!inside(logo, safe)) failures.push("Logo leaves the art safe area");
+    const slogan = document.querySelector(".slogan");
+    const range = document.createRange();
+    range.selectNodeContents(slogan);
+    const textBox = range.getBoundingClientRect();
+    const lineBox = slogan.getBoundingClientRect();
+    if (!inside({ left: textBox.left, right: textBox.right, top: lineBox.top, bottom: lineBox.bottom }, safe)) {
+      failures.push(`"${slogan.textContent}" leaves the art safe area`);
+    }
+    const canvas = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    if (!inside(document.querySelector(".attribution").getBoundingClientRect(), canvas)) {
+      failures.push("Map attribution leaves the canvas");
+    }
+    if (!document.fonts.check('800 48px "Roboto Store"')) failures.push("Slogan font did not load");
+    return failures;
+  });
+  if (errors.length) throw new Error(`${label}: ${errors.join("; ")}`);
+}
+
+async function runFfmpeg(ffmpegArgs) {
+  await new Promise((resolvePromise, rejectPromise) => {
+    const child = spawn("ffmpeg", ffmpegArgs, { stdio: ["ignore", "inherit", "inherit"] });
+    child.on("error", (error) => rejectPromise(error.code === "ENOENT"
+      ? new Error("ffmpeg is required for the App Store header video. Install it, for example with: brew install ffmpeg")
+      : error));
+    child.on("exit", (code) => code === 0 ? resolvePromise() : rejectPromise(new Error(`ffmpeg exited with ${code}`)));
+  });
 }
 
 async function buildCreativeAssetHtml({ asset, locale, copy, robotoUrl, markerUrl }) {
@@ -557,7 +790,7 @@ function requireCapture(locale, device, captureId) {
 
 function getCreativeAssetCaptures(asset) {
   return [
-    ...asset.placements.map((placement) => ({ device: asset.device, capture: placement.capture })),
+    ...(asset.placements ?? []).map((placement) => ({ device: asset.device, capture: placement.capture })),
     ...(asset.backdrop ? [asset.backdrop] : []),
   ];
 }
@@ -927,9 +1160,11 @@ function renderDeviceFrame({ device, placement, imageDataUrl, frameDataUrl }) {
     const clipRadius = asset.clipRadius
       ? `${placement.width * asset.clipRadius / asset.width}px`
       : "0";
-    const screenClipRadius = asset.screenClipRadius
-      ? `${placement.width * asset.screenClipRadius / asset.width}px`
-      : "0";
+    // A list sets [top-left, top-right, bottom-right, bottom-left], for
+    // displays such as the iPhone Duo outer screen with a square hinge side.
+    const screenClipRadius = [asset.screenClipRadius ?? 0].flat()
+      .map((radius) => `${placement.width * radius / asset.width}px`)
+      .join(" ");
     return `<div class="device frame-asset ${escapeHtml(device.frame.kind)}" style="--x: ${placement.x}px; --y: ${placement.y}px; --w: ${placement.width}px; --rotate: ${rotate}deg; --z: ${z}; --frame-w: ${asset.width}; --frame-h: ${asset.height}; --frame-clip-radius: ${clipRadius}; --screen-clip-radius: ${screenClipRadius}; --screen-x: ${asset.screen.x}; --screen-y: ${asset.screen.y}; --screen-w: ${asset.screen.width}; --screen-h: ${asset.screen.height};">
   <div class="frame-screen">
     <img class="frame-capture" src="${imageDataUrl}" alt="" style="--image-scale: ${placement.imageScale ?? 1};">
@@ -1173,7 +1408,11 @@ function getLocalStorageSeed(capture) {
 }
 
 function getFixedTime(capture) {
-  return capture.fixedTime ?? config.fixedTime ?? null;
+  // null opts a capture out, like mockAuthUser: a frozen clock stalls the
+  // world map's marker loading.
+  return capture.fixedTime === null
+    ? null
+    : capture.fixedTime ?? config.fixedTime ?? null;
 }
 
 function getMockAuthUser(capture) {
@@ -1223,6 +1462,11 @@ function getDeviceScreenshotPath(locale, device, captureId) {
     args.deviceScreenshotRoot ?? device.deviceScreenshotRoot ?? config.deviceScreenshotRoot ?? config.captureRoot,
   );
   return path.join(root, locale.id, device.captureFrom ?? device.id, `${captureId}.png`);
+}
+
+/** Text a capture saved with "saveText", next to its image. */
+function getCaptureTextPath(capturePath) {
+  return capturePath.replace(/\.png$/, ".json");
 }
 
 function getFinalScreenshotPath(locale, device, index) {
@@ -1351,7 +1595,8 @@ Options:
   --build                Rebuild the localized screenshot SSR bundle before rendering.
   --base-url <url>       App server URL. Defaults to config or STORE_SCREENSHOT_BASE_URL.
   --mode <mode>          Output mode: composed (default), device, or creative
-                         (App Store header/search results, Play feature graphic).
+                         (App Store header video/search results, Play feature
+                         graphic; the header video needs ffmpeg on PATH).
   --locales <ids>        Comma-separated locale ids, for example en-US,de-DE.
   --devices <ids>        Comma-separated device ids, for example iphone65,ipad129.
   --scenes <ids>         Comma-separated scene ids, for example discover,details.

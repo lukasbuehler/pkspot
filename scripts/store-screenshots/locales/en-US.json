@@ -24,9 +24,11 @@
     "An evening session by the river.",
     "Back to the basics. Feeling more confident."
   ],
-  "header": {
-    "title": "Find your next Spot",
-    "subtitle": "Spots, jams and local communities near you."
+  "slogan": {
+    "lines": [
+      "Find the Spots.",
+      "Meet the community."
+    ]
   },
   "searchResults": {
     "title": "Your parkour map",

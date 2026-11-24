@@ -206,6 +206,8 @@ __pycache__
 # Artwork fastlane cannot upload (iPhone Duo screenshots, App Store header and
 # search result assets); uploaded by hand in App Store Connect.
 !/fastlane/generated/manual-upload/
+# The header video is about 20 MB per locale; render it again before uploading.
+/fastlane/generated/manual-upload/**/*.mp4
 !/fastlane/generated/screenshots/ios/
 
 /fastlane/generated/screenshots/ios/*

@@ -24,9 +24,11 @@
     "Una sesión al atardecer junto al río.",
     "De vuelta a lo básico. Cada vez con más confianza."
   ],
-  "header": {
-    "title": "Encuentra tu próximo Spot",
-    "subtitle": "Spots, jams y comunidades locales cerca de ti."
+  "slogan": {
+    "lines": [
+      "Encuentra los Spots.",
+      "Conoce a la comunidad."
+    ]
   },
   "searchResults": {
     "title": "Tu mapa de Parkour",

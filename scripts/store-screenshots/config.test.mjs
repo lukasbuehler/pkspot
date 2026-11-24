@@ -29,9 +29,37 @@ test('creative assets use the store sizes and art safe areas', () => {
   assert.deepEqual(asset('appStoreSearchResults').output, { width: 3840, height: 2560 });
   assert.deepEqual(asset('appStoreSearchResults').safeArea, { x: 836, y: 765, width: 2168, height: 1030 });
   assert.deepEqual(asset('playFeatureGraphic').output, { width: 1024, height: 500 });
-  // The header must be a PNG; every asset is written as an opaque PNG.
+  // Every asset is written as an opaque PNG; the header also as a video.
   for (const item of config.creativeAssets) {
     assert.match(item.outputPathPattern, /\.png$/, item.id);
+  }
+  assert.match(asset('appStoreHeader').videoPathPattern, /\.mp4$/);
+});
+
+test('the header video loops seamlessly within the App Store length limits', () => {
+  const header = asset('appStoreHeader');
+  const world = device(header.backdrop.device);
+  const worldWidth = world.viewport.width * world.viewport.deviceScaleFactor;
+  // Google Maps renders whole zoom levels only: one world is 256 * 2^zoom CSS px.
+  assert.ok(Number.isInteger(Math.log2(world.viewport.width / 256)), 'viewport is one world wide');
+  assert.ok(Number.isInteger(worldWidth), 'world width in pixels');
+  const { fps, step } = header.pan;
+  assert.ok([30, 60].includes(fps), 'frame rate');
+  assert.equal(worldWidth % step, 0, 'the last frame leads back into the first');
+  const seconds = worldWidth / step / fps;
+  assert.ok(seconds >= 5 && seconds <= 30, `${seconds}s loop`);
+});
+
+test('world map crops fit the capture and show each place once', () => {
+  for (const item of config.creativeAssets.filter(entry => entry.kind === 'worldMap')) {
+    const world = device(item.backdrop.device);
+    const worldWidth = world.viewport.width * world.viewport.deviceScaleFactor;
+    const captureHeight = Math.floor(world.viewport.height * world.viewport.deviceScaleFactor);
+    const { crop } = item.backdrop;
+    assert.ok(crop.width <= worldWidth, `${item.id} crop narrower than one world`);
+    assert.ok(crop.x >= 0 && crop.x < worldWidth, `${item.id} crop start`);
+    assert.ok(crop.y >= 0 && crop.y + crop.height <= captureHeight, `${item.id} crop height`);
+    assert.ok(Math.abs(crop.width / crop.height - item.output.width / item.output.height) < 0.002, `${item.id} crop aspect`);
   }
 });
 
@@ -46,20 +74,26 @@ test('creative asset text boxes sit inside the art safe area', () => {
 
 test('creative assets reference configured devices and captures', async () => {
   for (const item of config.creativeAssets) {
-    assert.ok(device(item.device), `${item.id} device`);
+    if (item.placements) assert.ok(device(item.device), `${item.id} device`);
     if (item.backdrop) {
       assert.equal(device(item.backdrop.device)?.nativePlatform, 'web', `${item.id} backdrop device`);
-      const { width, height } = device(item.backdrop.device).viewport;
-      // Matching aspect ratios keep the map attribution inside the cropped backdrop.
-      assert.ok(Math.abs(width / height - item.output.width / item.output.height) < 0.01, `${item.id} backdrop aspect`);
+      if (!item.backdrop.crop) {
+        const { width, height } = device(item.backdrop.device).viewport;
+        // Matching aspect ratios keep the map attribution inside the cropped backdrop.
+        assert.ok(Math.abs(width / height - item.output.width / item.output.height) < 0.01, `${item.id} backdrop aspect`);
+      }
     }
-    for (const { capture } of [...item.placements, ...(item.backdrop ? [item.backdrop] : [])]) {
+    for (const { capture } of [...(item.placements ?? []), ...(item.backdrop ? [item.backdrop] : [])]) {
       assert.ok(config.captures.some(entry => entry.id === capture), `${item.id} capture ${capture}`);
     }
   }
   for (const locale of config.locales) {
     const copy = JSON.parse(await readFile(new URL(`./locales/${locale.id}.json`, import.meta.url), 'utf8'));
     for (const item of config.creativeAssets) {
+      if (item.kind === 'worldMap') {
+        assert.equal(copy[item.copyKey]?.lines.length, 2, `${locale.id}/${item.id} slogan lines`);
+        continue;
+      }
       assert.ok(copy[item.copyKey]?.title.trim(), `${locale.id}/${item.id} title`);
       assert.ok(copy[item.copyKey]?.subtitle.trim(), `${locale.id}/${item.id} subtitle`);
     }

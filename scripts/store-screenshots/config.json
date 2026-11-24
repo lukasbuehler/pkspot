@@ -203,7 +203,19 @@
       "frame": {
         "kind": "iphone-duo",
         "border": 18,
-        "radius": 64
+        "radius": 64,
+        "asset": {
+          "path": "scripts/store-screenshots/assets/devices/ios/iPhone Duo - Night Sky - Outer Closed - Portrait.png",
+          "width": 1435,
+          "height": 2000,
+          "screenClipRadius": [19, 173, 173, 19],
+          "screen": {
+            "x": 80,
+            "y": 73,
+            "width": 1275,
+            "height": 1854
+          }
+        }
       }
     },
     {
@@ -232,7 +244,19 @@
       "frame": {
         "kind": "iphone-duo",
         "border": 24,
-        "radius": 60
+        "radius": 60,
+        "asset": {
+          "path": "scripts/store-screenshots/assets/devices/ios/iPhone Duo - Night Sky - Inner Open - Portrait.png",
+          "width": 1453,
+          "height": 2000,
+          "screenClipRadius": [103, 109, 109, 103],
+          "screen": {
+            "x": 78,
+            "y": 78,
+            "width": 1297,
+            "height": 1844
+          }
+        }
       }
     },
     {
@@ -277,12 +301,12 @@
       }
     },
     {
-      "id": "webWide",
-      "name": "Wide web map (creative backdrop)",
+      "id": "webWorld",
+      "name": "One world wide web map (header pan and feature graphic)",
       "viewport": {
-        "width": 1920,
-        "height": 823,
-        "deviceScaleFactor": 2,
+        "width": 4096,
+        "height": 1900,
+        "deviceScaleFactor": 1.96875,
         "isMobile": false,
         "hasTouch": false
       },
@@ -305,29 +329,6 @@
       "viewport": {
         "width": 1920,
         "height": 1280,
-        "deviceScaleFactor": 2,
-        "isMobile": false,
-        "hasTouch": false
-      },
-      "nativePlatform": "web",
-      "safeArea": {
-        "top": 0,
-        "right": 0,
-        "bottom": 0,
-        "left": 0
-      },
-      "frame": {
-        "kind": "none",
-        "border": 0,
-        "radius": 0
-      }
-    },
-    {
-      "id": "webFeature",
-      "name": "Feature graphic web map (creative backdrop)",
-      "viewport": {
-        "width": 1280,
-        "height": 625,
         "deviceScaleFactor": 2,
         "isMobile": false,
         "hasTouch": false
@@ -471,6 +472,31 @@
       ]
     },
     {
+      "id": "worldBackdrop",
+      "path": "/{appLocale}/map",
+      "fixedTime": null,
+      "mockAuthUser": null,
+      "localStorage": {
+        "lastLocationAndZoom": {
+          "location": {
+            "lat": 22,
+            "lng": 0
+          },
+          "zoom": 4
+        }
+      },
+      "waitForSelector": ".gm-style app-marker",
+      "settleMs": 20000,
+      "css": ".gm-style-cc, .gm-style a[href*='maps.google'], .gm-style a[href*='google.com/maps'] { display: none !important; }",
+      "cssAfterLoad": "app-nav-rail, mat-drawer.info-panel, app-search-field.map-search-field, app-filter-chips-bar, app-map-island, app-map-floating-controls, .sidenav-toggle { display: none !important; } mat-drawer-content.mat-drawer-content { margin-left: 0 !important; }",
+      "saveText": {
+        "mapAttribution": ".gm-style-cc span"
+      },
+      "hideSelectors": [
+        ".dev-mode-banner"
+      ]
+    },
+    {
       "id": "spot",
       "expandSheet": true,
       "path": "/{appLocale}/map/spots/imax",
@@ -590,9 +616,11 @@
   "creativeAssets": [
     {
       "id": "appStoreHeader",
+      "kind": "worldMap",
       "platform": "ios",
-      "copyKey": "header",
+      "copyKey": "slogan",
       "outputPathPattern": "fastlane/generated/manual-upload/ios/{locale}/App Store Product Page Header.png",
+      "videoPathPattern": "fastlane/generated/manual-upload/ios/{locale}/App Store Product Page Header.mp4",
       "output": {
         "width": 3840,
         "height": 1646
@@ -605,42 +633,35 @@
       },
       "background": "#0e0e11",
       "backdrop": {
-        "device": "webWide",
-        "capture": "mapBackdrop",
-        "opacity": 0.85
+        "device": "webWorld",
+        "capture": "worldBackdrop",
+        "crop": {
+          "x": 414,
+          "y": 360,
+          "width": 7680,
+          "height": 3292
+        }
       },
-      "shade": "linear-gradient(90deg, rgba(14, 14, 17, 0.35) 0%, rgba(14, 14, 17, 0.9) 30%, rgba(14, 14, 17, 0.82) 52%, rgba(14, 14, 17, 0.2) 80%, rgba(14, 14, 17, 0.1) 100%)",
-      "accent": "#dde1ff",
-      "brand": "#b8c4ff",
-      "foreground": "#ffffff",
-      "muted": "#d6d9e0",
-      "showBrand": true,
-      "device": "iphone65",
+      "pan": {
+        "fps": 30,
+        "step": 9
+      },
+      "vignette": "radial-gradient(ellipse 21% 33% at 50% 50%, rgba(12, 13, 17, 0.88) 0%, rgba(12, 13, 17, 0.74) 52%, rgba(12, 13, 17, 0) 100%), rgba(12, 13, 17, 0.16)",
+      "accent": "#c2ccff",
       "text": {
         "x": 1097,
         "y": 493,
-        "width": 920,
+        "width": 1646,
         "height": 661,
-        "fontSize": 116,
-        "subtitleSize": 44
+        "logoHeight": 380,
+        "gap": 72,
+        "fontSize": 92
       },
-      "placements": [
-        {
-          "capture": "spot",
-          "x": 2143,
-          "y": 210,
-          "width": 600,
-          "z": 11
-        },
-        {
-          "capture": "event",
-          "x": 2860,
-          "y": 300,
-          "width": 540,
-          "rotate": 4,
-          "z": 10
-        }
-      ]
+      "attribution": {
+        "bottom": 24,
+        "fontSize": 22,
+        "logoHeight": 32
+      }
     },
     {
       "id": "appStoreSearchResults",
@@ -704,8 +725,9 @@
     },
     {
       "id": "playFeatureGraphic",
+      "kind": "worldMap",
       "platform": "android",
-      "copyKey": "header",
+      "copyKey": "slogan",
       "outputPathPattern": "fastlane/metadata/android/{androidLocale}/images/featureGraphic.png",
       "output": {
         "width": 1024,
@@ -719,42 +741,31 @@
       },
       "background": "#0e0e11",
       "backdrop": {
-        "device": "webFeature",
-        "capture": "mapBackdrop",
-        "opacity": 0.85
-      },
-      "shade": "linear-gradient(90deg, rgba(14, 14, 17, 0.94) 0%, rgba(14, 14, 17, 0.86) 48%, rgba(14, 14, 17, 0.25) 100%)",
-      "shadeClearBottom": 24,
-      "accent": "#dde1ff",
-      "brand": "#b8c4ff",
-      "foreground": "#ffffff",
-      "muted": "#d6d9e0",
-      "showBrand": true,
-      "device": "androidPhone",
-      "text": {
-        "x": 56,
-        "y": 40,
-        "width": 500,
-        "height": 420,
-        "fontSize": 58,
-        "subtitleSize": 22
-      },
-      "placements": [
-        {
-          "capture": "spot",
-          "x": 590,
-          "y": 70,
-          "width": 200,
-          "z": 10
-        },
-        {
-          "capture": "map",
-          "x": 780,
-          "y": 40,
-          "width": 200,
-          "z": 11
+        "device": "webWorld",
+        "capture": "worldBackdrop",
+        "crop": {
+          "x": 1032,
+          "y": 500,
+          "width": 4096,
+          "height": 2000
         }
-      ]
+      },
+      "vignette": "radial-gradient(ellipse 34% 44% at 50% 50%, rgba(12, 13, 17, 0.88) 0%, rgba(12, 13, 17, 0.74) 52%, rgba(12, 13, 17, 0) 100%), rgba(12, 13, 17, 0.16)",
+      "accent": "#c2ccff",
+      "text": {
+        "x": 40,
+        "y": 40,
+        "width": 944,
+        "height": 420,
+        "logoHeight": 170,
+        "gap": 24,
+        "fontSize": 38
+      },
+      "attribution": {
+        "bottom": 8,
+        "fontSize": 11,
+        "logoHeight": 15
+      }
     }
   ],
   "defaultDevices": [

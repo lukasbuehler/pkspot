@@ -24,9 +24,11 @@
     "Une session du soir au bord de la rivière.",
     "Retour aux bases. Je me sens plus à l’aise."
   ],
-  "header": {
-    "title": "Trouve ton prochain Spot",
-    "subtitle": "Spots, jams et communautés locales près de chez toi."
+  "slogan": {
+    "lines": [
+      "Trouve les Spots.",
+      "Rencontre la communauté."
+    ]
   },
   "searchResults": {
     "title": "Ta carte du Parkour",

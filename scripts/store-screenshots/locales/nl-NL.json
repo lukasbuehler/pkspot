@@ -24,9 +24,11 @@
     "Een avondsessie aan de rivier.",
     "Terug naar de basis. Het voelt steeds zekerder."
   ],
-  "header": {
-    "title": "Vind je volgende Spot",
-    "subtitle": "Spots, jams en lokale community’s bij jou in de buurt."
+  "slogan": {
+    "lines": [
+      "Vind de Spots.",
+      "Ontmoet de community."
+    ]
   },
   "searchResults": {
     "title": "Jouw parkourkaart",

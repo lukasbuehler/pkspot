@@ -24,9 +24,11 @@
     "Eine Abendsession am Fluss.",
     "Zurück zu den Grundlagen. Es fühlt sich sicherer an."
   ],
-  "header": {
-    "title": "Finde deinen nächsten Spot",
-    "subtitle": "Spots, Jams und lokale Communities in deiner Nähe."
+  "slogan": {
+    "lines": [
+      "Finde die Spots.",
+      "Triff die Community."
+    ]
   },
   "searchResults": {
     "title": "Deine Parkour-Karte",

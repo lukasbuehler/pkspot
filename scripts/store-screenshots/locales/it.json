@@ -24,9 +24,11 @@
     "Una sessione serale lungo il fiume.",
     "Ritorno alle basi. Mi sento più sicuro."
   ],
-  "header": {
-    "title": "Trova il tuo prossimo Spot",
-    "subtitle": "Spot, jam e community locali vicino a te."
+  "slogan": {
+    "lines": [
+      "Trova gli Spot.",
+      "Incontra la community."
+    ]
   },
   "searchResults": {
     "title": "La tua mappa del Parkour",
