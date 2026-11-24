@@ -9200,6 +9200,18 @@
         <target> Waar je bent, verplicht de wet apps om je leeftijdsgroep via je app store te controleren. Apple vraagt of je die met PK Spot wilt delen. We krijgen alleen een leeftijdsgroep, nooit je geboortedatum. </target>
       </segment>
     </unit>
+    <unit id="age_band.apple.body_signed_out">
+      <segment state="translated">
+        <source> Where you are, the law asks apps to check your age range with your app store. Apple will ask if you want to share it with PK Spot. Only a range is shared, never your birthday, and it stays on this device until you create an account. </source>
+        <target> Waar je bent, verplicht de wet apps om je leeftijdsgroep via je app store te controleren. Apple vraagt of je die met PK Spot wilt delen. Alleen een leeftijdsgroep wordt gedeeld, nooit je geboortedatum, en die blijft op dit apparaat tot je een account maakt. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.later">
+      <segment state="translated">
+        <source>Not now</source>
+        <target>Nu niet</target>
+      </segment>
+    </unit>
     <unit id="age_band.apple.skip">
       <segment state="translated">
         <source>Choose myself</source>

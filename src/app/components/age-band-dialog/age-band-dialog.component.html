@@ -2,14 +2,27 @@
   @case ("apple") {
     <h2 mat-dialog-title i18n="@@age_band.apple.title">Confirm your age range</h2>
     <mat-dialog-content>
-      <p class="mat-body-medium" i18n="@@age_band.apple.body">
-        Where you are, the law asks apps to check your age range with your
-        app store. Apple will ask if you want to share it with PK Spot. We
-        only receive a range, never your birthday.
-      </p>
+      @if (data.signedOut) {
+        <p class="mat-body-medium" i18n="@@age_band.apple.body_signed_out">
+          Where you are, the law asks apps to check your age range with your
+          app store. Apple will ask if you want to share it with PK Spot. Only
+          a range is shared, never your birthday, and it stays on this device
+          until you create an account.
+        </p>
+      } @else {
+        <p class="mat-body-medium" i18n="@@age_band.apple.body">
+          Where you are, the law asks apps to check your age range with your
+          app store. Apple will ask if you want to share it with PK Spot. We
+          only receive a range, never your birthday.
+        </p>
+      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton type="button" (click)="step.set('choose')" i18n="@@age_band.apple.skip">Choose myself</button>
+      @if (data.signedOut) {
+        <button matButton type="button" mat-dialog-close i18n="@@age_band.apple.later">Not now</button>
+      } @else {
+        <button matButton type="button" (click)="step.set('choose')" i18n="@@age_band.apple.skip">Choose myself</button>
+      }
       <button matButton="filled" type="button" [disabled]="saving()" (click)="askApple()" i18n="@@age_band.continue">Continue</button>
     </mat-dialog-actions>
   }

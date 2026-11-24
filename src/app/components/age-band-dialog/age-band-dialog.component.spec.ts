@@ -16,12 +16,14 @@ describe("AgeBandDialogComponent", () => {
   let declare: ReturnType<typeof vi.fn>;
   let close: ReturnType<typeof vi.fn>;
   let recheck: ReturnType<typeof vi.fn>;
+  let deviceRequest: ReturnType<typeof vi.fn>;
   let suggestedBand: ReturnType<typeof signal<DeclaredAgeBand | undefined>>;
 
   const create = async (data: AgeBandDialogData) => {
     declare = vi.fn(async () => ({ ok: true, change: "down" }));
     close = vi.fn();
     suggestedBand = signal<DeclaredAgeBand | undefined>(undefined);
+    deviceRequest = vi.fn(async () => ({ band: "16_to_17", checked_at_ms: 1 }));
     recheck = vi.fn(async () => {
       suggestedBand.set("16_to_17");
       return { status: "idle" };
@@ -33,7 +35,10 @@ describe("AgeBandDialogComponent", () => {
         { provide: AgeEligibilityService, useValue: { declare, suggestedBand } },
         {
           provide: AgeAssuranceService,
-          useValue: { recheckNativeAgePolicyForCurrentUser: recheck },
+          useValue: {
+            recheckNativeAgePolicyForCurrentUser: recheck,
+            requestDeviceAppleAgeRange: deviceRequest,
+          },
         },
         { provide: MatDialogRef, useValue: { close } },
         { provide: MAT_DIALOG_DATA, useValue: data },
@@ -134,6 +139,18 @@ describe("AgeBandDialogComponent", () => {
     expect(recheck).toHaveBeenCalled();
     expect(fixture.componentInstance.step()).toBe("suggest");
     expect(text()).toContain("16 or 17");
+  });
+
+  it("signed out, asks Apple for this device only and saves nothing", async () => {
+    await create({ askApple: true, signedOut: true });
+    expect(text()).toContain("stays on this device");
+    expect(text()).toContain("Not now");
+
+    await fixture.componentInstance.askApple();
+    expect(deviceRequest).toHaveBeenCalled();
+    expect(recheck).not.toHaveBeenCalled();
+    expect(declare).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledWith(undefined);
   });
 
   it("closes without saving when the same range is chosen", async () => {

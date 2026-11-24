@@ -10,6 +10,10 @@ import {
   AuthenticationService,
 } from "../../services/firebase/authentication.service";
 import { MetaTagService } from "../../services/meta-tag.service";
+import {
+  DEVICE_APPLE_AGE_RANGE_STORAGE_KEY,
+  writeDeviceAppleAgeRange,
+} from "../../services/device-age-range";
 import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import type { AgeBandChoice } from "../age-band-dialog/age-band-copy";
 import {
@@ -214,6 +218,16 @@ describe("SignUpPageComponent", () => {
     expect(createAccount).not.toHaveBeenCalled();
     expect(declare).not.toHaveBeenCalled();
     expect(Number(localStorage.getItem(SIGN_UP_AGE_BLOCK_STORAGE_KEY))).toBeGreaterThan(0);
+  });
+
+  it("stays blocked when Apple said under 13 on this device", () => {
+    expect(component["_recentAgeBlock"]()).toBe(false);
+    writeDeviceAppleAgeRange({ band: "under_13", checked_at_ms: 1 });
+    try {
+      expect(component["_recentAgeBlock"]()).toBe(true);
+    } finally {
+      localStorage.removeItem(DEVICE_APPLE_AGE_RANGE_STORAGE_KEY);
+    }
   });
 
   it("never sends the analytics opt-in for 13 to 15", async () => {
