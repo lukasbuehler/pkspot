@@ -31,10 +31,13 @@
     ]
   },
   "preview": {
-    "map": "Spots y jams cerca de ti",
-    "spot": "Infórmate antes de ir",
-    "train": "Planea tu sesión",
-    "checkIn": "Haz check‑in en el Spot",
-    "everySession": "Cada sesión cuenta"
+    "spotsWorldwide": "Spots en todo el mundo",
+    "map": "Spots y jams **cerca de ti**",
+    "spot": "Infórmate **antes de ir**",
+    "events": "Encuentra tu próximo **jam**",
+    "train": "Planea tu **sesión**",
+    "checkIn": "Haz check‑in en el **Spot**",
+    "everySession": "Cada sesión **cuenta**",
+    "log": "Tu historia de **entrenamiento**"
   }
 }

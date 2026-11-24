@@ -15,7 +15,9 @@ export function planTimeline(storyboard, takes, caption) {
   const camera = [];
   const captions = [];
   const themes = [];
+  const popouts = [];
   let endCard = null;
+  let count = null;
   let t = 0;
 
   storyboard.shots.forEach((shot, index) => {
@@ -58,7 +60,33 @@ export function planTimeline(storyboard, takes, caption) {
       ? t + value
       : t + markerTime(take, value, shot.id) - mediaIn;
     for (const key of shot.camera ?? []) {
-      camera.push({ t: at(key.at), view: key.view, shot: shot.id });
+      camera.push({ t: at(key.at), view: resolveView(key.view, take, shot.id), shot: shot.id });
+    }
+    for (const popout of shot.popouts ?? []) {
+      const rect = take.markers[popout.rect]?.rect;
+      if (!rect) throw new Error(`Shot "${shot.id}": take "${shot.take}" has no rect marker "${popout.rect}".`);
+      const start = at(popout.from);
+      const end = at(popout.to);
+      if (!(end > start)) throw new Error(`Shot "${shot.id}": popout "${popout.rect}" ends before it starts.`);
+      popouts.push({
+        take: shot.take,
+        start,
+        duration: end - start,
+        mediaStart: mediaIn + start - t,
+        rect,
+        scale: popout.scale ?? 1.2,
+      });
+    }
+    if (shot.countUp) {
+      const value = take.stats?.[shot.countUp.stat];
+      if (!(value > 0)) throw new Error(`Shot "${shot.id}": take "${shot.take}" has no "${shot.countUp.stat}" stat to count.`);
+      const step = shot.countUp.roundTo ?? 1;
+      count = {
+        start: t,
+        duration,
+        value: Math.floor(value / step) * step,
+        label: caption(shot.countUp.label),
+      };
     }
     if (index === 0 && camera.length === 0) camera.push({ t: 0, view: "framed", shot: shot.id });
 
@@ -105,7 +133,16 @@ export function planTimeline(storyboard, takes, caption) {
     }
   }
 
-  return { duration, shots, segments, camera, captions: timedCaptions, taps, themes, endCard };
+  return { duration, shots, segments, camera, captions: timedCaptions, taps, themes, endCard, popouts, count };
+}
+
+/** A punch-in can aim at a marker's rect instead of a fixed screen height. */
+function resolveView(view, take, shotId) {
+  if (typeof view !== "object" || typeof view.focus !== "string") return view;
+  const rect = take.markers[view.focus]?.rect;
+  if (!rect) throw new Error(`Shot "${shotId}": take "${take.take}" has no rect marker "${view.focus}" to focus on.`);
+  const { focus, ...rest } = view;
+  return { ...rest, focusY: rect.y + rect.h / 2 };
 }
 
 /** "tapSpot", "tapSpot+1.2" or "start-0.3" → seconds into the take. */

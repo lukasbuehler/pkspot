@@ -51,6 +51,36 @@ test("continue shots share one video segment and crossfades overlap takes", () =
   assert.deepEqual(plan.themes, [{ start: 0, theme: "x" }, { start: 8, theme: "y" }]);
 });
 
+test("pop-outs, focus views and the count read the take's markers and stats", () => {
+  const withRects = {
+    a: {
+      ...takes.a,
+      duration: 20,
+      stats: { spots: 7220 },
+      markers: { ...takes.a.markers, end: { t: 19.5 }, card: { t: 4, rect: { x: 0.1, y: 0.5, w: 0.8, h: 0.2 } } },
+    },
+    b: takes.b,
+  };
+  const plan = planTimeline({
+    shots: [
+      { id: "hook", take: "a", in: "start", out: "card", theme: "x", countUp: { label: "count", stat: "spots", roundTo: 1000 } },
+      {
+        id: "lift", take: "a", in: "continue", out: "end", theme: "x",
+        popouts: [{ rect: "card", from: "card+0.5", to: "card+2", scale: 1.3 }],
+        camera: [{ at: 0, view: "framed" }, { at: "card+1", view: { zoom: 1.2, focus: "card" } }],
+      },
+    ],
+  }, withRects, words);
+  assert.deepEqual(plan.count, { start: 0, duration: 4, value: 7000, label: "COUNT" });
+  assert.equal(plan.popouts.length, 1);
+  assert.equal(plan.popouts[0].start, 4.5);
+  assert.equal(plan.popouts[0].duration, 1.5);
+  assert.equal(plan.popouts[0].mediaStart, 4.5);
+  const zoom = plan.camera.find((key) => typeof key.view === "object");
+  assert.ok(Math.abs(zoom.view.focusY - 0.6) < 1e-9);
+  assert.equal(zoom.view.focus, undefined);
+});
+
 test("the planner rejects previews outside App Store limits and broken shots", () => {
   assert.throws(() => planTimeline({ shots: [{ id: "short", take: "a", in: "start", duration: 5 }] }, takes, words),
     new RegExp(`${PREVIEW_MIN_SECONDS}–${PREVIEW_MAX_SECONDS} s`));
@@ -63,7 +93,11 @@ test("the planner rejects previews outside App Store limits and broken shots", (
 });
 
 test("the storyboard's captions exist in every store locale", () => {
-  const keys = storyboard.shots.flatMap((shot) => [shot.caption, ...(shot.captionChanges ?? []).map((change) => change.caption)]).filter(Boolean);
+  const keys = storyboard.shots.flatMap((shot) => [
+    shot.caption,
+    shot.countUp?.label,
+    ...(shot.captionChanges ?? []).map((change) => change.caption),
+  ]).filter(Boolean);
   for (const locale of config.locales) {
     const copy = readJson(`scripts/store-screenshots/locales/${locale.id}.json`);
     for (const key of keys) {
@@ -84,6 +118,9 @@ test("the storyboard uses known takes, themes and views", () => {
     assert.ok(shot.out !== undefined || shot.duration > 0, `${shot.id} needs out or duration`);
     for (const key of shot.camera ?? []) {
       assert.ok(typeof key.view === "object" ? key.view.zoom > 0 : views.has(key.view), `${shot.id} has an unknown view`);
+    }
+    for (const popout of shot.popouts ?? []) {
+      assert.ok(popout.rect && popout.from !== undefined && popout.to !== undefined, `${shot.id} has an incomplete popout`);
     }
   }
 });

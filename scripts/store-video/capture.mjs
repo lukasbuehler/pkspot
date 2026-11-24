@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 // Records the App Preview's takes from the local store SSR build.
 //
-// Each take is one continuous, real-time screen recording of the app, saved as
+// Each take is one recording of the app, saved as
 // output/store-video/takes/<locale>/<take>.mp4 (30 fps, device pixels) with a
 // <take>.json that lists named markers: when a tap, sheet or banner happened,
-// and where on the screen. The storyboard cuts by marker name, so a new
-// capture with a changed UI re-times itself.
+// where on the screen, and the rectangles of elements the edit lifts out of
+// the phone. The storyboard cuts by marker name, so a new capture with a
+// changed UI re-times itself.
+//
+// Most of a take is a real-time screencast. Map camera moves are stepped
+// instead: the map moves one frame at a time and each frame waits for its
+// tiles, which a screencast cannot keep up with.
 //
 // The browser build is a placeholder for Simulator recordings. A Simulator
 // take only has to land at the same path with the same marker names.
@@ -17,6 +22,7 @@
 import { chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -25,8 +31,11 @@ import { installSceneFixtures } from "../store-screenshots/fixtures.mjs";
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../..");
 const config = readJson(path.join(repoRoot, "scripts/store-screenshots/config.json"));
+const firebase = readJson(path.join(repoRoot, "src/environments/firebase.production.json"));
 const storyboard = readJson(path.join(scriptDir, "storyboard.json"));
 const device = config.devices.find((item) => item.id === storyboard.device);
+const world = storyboard.world;
+const fps = storyboard.output.fps;
 const takesRoot = path.join(repoRoot, "output/store-video/takes");
 
 const { values: args } = parseArgs({
@@ -36,7 +45,8 @@ const { values: args } = parseArgs({
     take: { type: "string" },
   },
 });
-async function recordTake(locale, takeId) {
+
+async function recordTake(locale, takeId, stats) {
   const outDir = path.join(takesRoot, locale.id);
   mkdirSync(outDir, { recursive: true });
   const take = TAKES[takeId];
@@ -52,9 +62,13 @@ async function recordTake(locale, takeId) {
       source: "web",
       viewport: device.viewport,
       duration: result.duration,
+      stats,
+      // Seconds with fewer new frames than this look choppy; listed to check.
+      slowSeconds: result.slowSeconds,
       markers: result.markers,
     }, null, 2));
-    console.log(`[store-video] ${locale.id}/${takeId}: ${result.duration.toFixed(1)} s, ${result.frames} frames, markers ${Object.keys(result.markers).join(", ")}`);
+    const slow = result.slowSeconds.length ? `, slow seconds ${result.slowSeconds.map((s) => `${s.second}s:${s.frames}`).join(" ")}` : "";
+    console.log(`[store-video] ${locale.id}/${takeId}: ${result.duration.toFixed(1)} s, ${result.frames} frames${slow}`);
   } catch (error) {
     await page.screenshot({ path: path.join(outDir, `${takeId}-failure.png`) }).catch(() => {});
     throw error;
@@ -63,26 +77,33 @@ async function recordTake(locale, takeId) {
   }
 }
 
-// The takes. Each one starts after the page settled and ends with an "end"
-// marker. Waits are generous: the storyboard trims, it never stretches.
+// The takes. Each one ends with an "end" marker. Waits are generous: the
+// storyboard trims, it never stretches.
 const TAKES = {
   discover: {
-    setup: () => ({ mapView: storyboard.world.discoverView }),
+    setup: () => ({ mapView: world.flight.from }),
     prepare: (page) => waitForMap(page),
     async run(page, rec) {
-      await page.waitForTimeout(4500);
+      // Stepped: Europe down to the city, one map render per frame.
+      rec.mark("flight");
+      await flyMap(page, rec, world.flight.from, world.discoverView, world.flight.seconds);
+      rec.mark("city");
+      await rec.goLive();
+      await page.waitForTimeout(3000);
       const marker = await spotMarker(page);
       await rec.tap(page, marker, "tapSpot");
       await page.locator("app-spot-details img").first().waitFor({ timeout: 30_000 });
       rec.mark("sheet");
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(1200);
       const handle = page.locator("app-bottom-sheet .handle-region");
       if (await handle.isVisible()) {
         const bounds = await handle.boundingBox();
         // Routes may already open their sheet; never toggle it closed.
         if (bounds.y > device.viewport.height * 0.4) await rec.tap(page, handle, "expand");
       }
-      await page.waitForTimeout(1800);
+      await page.waitForTimeout(900);
+      await rec.markRect("photoCard", page.locator("app-spot-details app-img-carousel img").first());
+      await page.waitForTimeout(2200);
       const next = page.locator("app-spot-details app-img-carousel button").filter({ hasText: "chevron_right" }).first();
       if (await next.isVisible().catch(() => false)) await rec.tap(page, next, "nextPhoto");
       await page.waitForTimeout(2500);
@@ -93,6 +114,7 @@ const TAKES = {
     setup: () => ({ path: "/events" }),
     prepare: (page) => page.locator("app-events-page").waitFor({ timeout: 30_000 }).then(() => page.waitForTimeout(4000)),
     async run(page, rec) {
+      await rec.goLive();
       await page.waitForTimeout(1200);
       rec.mark("scroll");
       await smoothScroll(page, 900, 3200);
@@ -101,9 +123,10 @@ const TAKES = {
     },
   },
   train: {
-    setup: () => ({ path: "/train", geolocation: storyboard.world.walk[0] }),
+    setup: () => ({ path: "/train", geolocation: world.home }),
     prepare: (page) => page.locator("app-train-page .spot-preview-link").first().waitFor({ timeout: 45_000 }).then(() => page.waitForTimeout(3000)),
     async run(page, rec) {
+      await rec.goLive();
       await page.waitForTimeout(1200);
       rec.mark("scroll");
       await smoothScroll(page, 600, 2600);
@@ -112,30 +135,43 @@ const TAKES = {
     },
   },
   checkin: {
-    setup: () => ({ mapView: storyboard.world.checkInView, geolocation: storyboard.world.walk[0] }),
+    // The GPS starts far off screen. Its first fix at the Spot puts the dot
+    // there at once, the way a phone does when you open the app on site.
+    setup: () => ({ mapView: world.checkInView, geolocation: world.approachFrom }),
+    // waitForMap takes longer than the app's proximity throttle, so the
+    // first fix at the Spot is looked up straight away.
     prepare: (page) => waitForMap(page),
     async run(page, rec, context) {
-      await page.waitForTimeout(1000);
-      rec.mark("walk");
-      await walk(context, storyboard.world.walk, storyboard.world.walkSeconds * 1000);
+      await rec.goLive();
+      await page.waitForTimeout(1200);
+      rec.mark("arrive");
       const banner = page.locator("app-map-check-in-banner .check-in-banner");
-      await holdPosition(context, storyboard.world.walk.at(-1), () => banner.isVisible());
+      await holdPosition(context, [world.spot.lat, world.spot.lng], () => banner.isVisible());
       rec.mark("banner");
-      await page.waitForTimeout(1600);
+      await page.waitForTimeout(700);
+      await rec.markRect("bannerCard", banner);
+      await page.waitForTimeout(1700);
       await rec.tap(page, banner.locator("button[mat-flat-button]"), "tapCheckIn");
       await page.locator("app-check-in-reward-sheet .reward__actions").waitFor({ timeout: 30_000 });
       rec.mark("reward");
       // The confirmed check-in opens today's session, which the log then lists.
-      await page.evaluate(todaySession, { spot: storyboard.world.spot, now: Date.parse(config.fixedTime), uid: config.mockAuthUser.uid });
+      await page.evaluate(todaySession, { spot: world.spot, now: Date.parse(config.fixedTime), uid: config.mockAuthUser.uid });
       await page.waitForTimeout(2200);
       await rec.tap(page, page.locator("app-check-in-reward-sheet .reward__actions a"), "tapStats");
       await page.locator("app-training-log-page").waitFor({ timeout: 30_000 });
       await page.waitForTimeout(400);
       rec.mark("log");
-      await page.waitForTimeout(1200);
-      await smoothScroll(page, 500, 2200);
+      await page.waitForTimeout(1000);
+      await rec.tap(page, page.locator("app-training-log-page mat-expansion-panel-header").first(), "tapCalendar");
+      await page.locator("app-training-log-page app-training-activity-contribution-graph").waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(500);
+      // Lift the graph clear of the floating "Log training" button.
+      await smoothScroll(page, 200, 900);
+      await page.waitForTimeout(300);
+      await rec.markRect("graph", page.locator("app-training-log-page app-training-activity-contribution-graph"));
+      await page.waitForTimeout(2600);
       // Room for the end card, which keeps the last screen on the phone.
-      await page.waitForTimeout(3500);
+      await page.waitForTimeout(3000);
       rec.mark("end");
     },
   },
@@ -159,7 +195,7 @@ async function openApp(locale, { path: routePath = "/map", mapView, geolocation 
   // The screenshot date, but running: a frozen Date.now() stalls the check-in
   // proximity throttle after its first lookup.
   await page.clock.setSystemTime(new Date(config.fixedTime));
-  const spot = storyboard.world.spot;
+  const spot = world.spot;
   const now = new Date(config.fixedTime);
   const month = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
   await page.addInitScript((seed) => {
@@ -212,8 +248,45 @@ async function openApp(locale, { path: routePath = "/map", mapView, geolocation 
     },
   });
   await installSceneFixtures(page, { fixture: "training" }, readJson(path.join(repoRoot, `scripts/store-screenshots/locales/${locale.id}.json`)), config);
+  // Months of earlier sessions, so the activity graph shows a habit.
+  await page.addInitScript(appendHistory, {
+    uid: config.mockAuthUser.uid,
+    now: Date.parse(config.fixedTime),
+    spots: world.historySpots,
+    weeks: world.historyWeeks,
+  });
   await page.goto(`${args["base-url"]}/${locale.appLocale}${routePath}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
   return { context, page };
+}
+
+// Runs in the page after the screenshot fixtures. The pattern is fixed, so
+// every capture shows the same history.
+function appendHistory({ uid, now, spots, weeks }) {
+  const sessions = globalThis.__PKSPOT_SCREENSHOT_TRAINING_SESSIONS__ ?? [];
+  const taken = new Set(sessions.map((session) => new Date(session.started_at_raw_ms).toISOString().slice(0, 10)));
+  const today = new Date(now);
+  for (let daysAgo = 1; daysAgo <= weeks * 7; daysAgo += 1) {
+    // About three sessions a week, a little denser in recent weeks.
+    if ((daysAgo * 37 + Math.floor(daysAgo / 9)) % 10 > (daysAgo < 35 ? 3 : 2)) continue;
+    const start = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - daysAgo, 16);
+    if (taken.has(new Date(start).toISOString().slice(0, 10))) continue;
+    const spot = spots[daysAgo % spots.length];
+    sessions.push({
+      id: `store-history-${daysAgo}`,
+      owner_id: uid,
+      source: "check_in",
+      started_at_raw_ms: start,
+      ended_at_raw_ms: start + (60 + (daysAgo % 4) * 20) * 60_000,
+      last_activity_raw_ms: start + 60 * 60_000,
+      time_zone: "Europe/Zurich",
+      // The activity graph counts a check-in session only with its check-in.
+      spot_visits: [{ spot_id: spot.id, spot_name: spot.name, arrived_at_raw_ms: start, check_in_id: `store-history-check-${daysAgo}`, verified: true }],
+      people_present: [],
+      time_created_raw_ms: start,
+      time_updated_raw_ms: start,
+    });
+  }
+  globalThis.__PKSPOT_SCREENSHOT_TRAINING_SESSIONS__ = sessions;
 }
 
 // A dry August afternoon at the Spot. Weather comes from a Function that the
@@ -265,14 +338,72 @@ function todaySession({ spot, now, uid }) {
   globalThis.__PKSPOT_SCREENSHOT_TRAINING_SESSIONS__ = sessions;
 }
 
+// The live Spot count, rounded down for the hook ("7,000+"). Read once per
+// run from the public Spots collection, so the video never states a stale
+// hard-coded number.
+async function countSpots() {
+  const url = `https://firestore.googleapis.com/v1/projects/${firebase.projectId}/databases/(default)/documents:runAggregationQuery`;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      structuredAggregationQuery: {
+        structuredQuery: { from: [{ collectionId: "spots" }] },
+        aggregations: [{ alias: "spots", count: {} }],
+      },
+    }),
+  });
+  if (!response.ok) throw new Error(`Could not count Spots: HTTP ${response.status}`);
+  const [row] = await response.json();
+  const spots = Number(row?.result?.aggregateFields?.spots?.integerValue);
+  if (!Number.isFinite(spots) || spots <= 0) throw new Error("The Spot count came back empty.");
+  return { spots, countedAt: new Date().toISOString() };
+}
+
 async function waitForMap(page) {
   await page.waitForSelector(".gm-style app-marker", { timeout: 60_000 });
   await page.waitForFunction(() => document.querySelectorAll(".gm-style img").length > 10);
   await page.waitForTimeout(6000);
 }
 
+// Moves the real Google map from one view to another, one output frame at a
+// time. Zoom is eased; the centre follows the zoom so the destination stays
+// put on screen, like a camera falling towards it.
+async function flyMap(page, rec, from, to, seconds) {
+  await page.evaluate(() => {
+    // The store build keeps Angular's debug API, which exposes the map.
+    const host = document.querySelector("app-google-map-2d");
+    const map = globalThis.ng?.getComponent(host)?.googleMap?.googleMap;
+    if (!map) throw new Error("Could not reach the Google map instance.");
+    map.setOptions({ isFractionalZoomEnabled: true });
+    globalThis.__storeVideoMap = map;
+  });
+  const frames = Math.round(seconds * fps);
+  const startScale = 2 ** from.zoom;
+  const endScale = 2 ** to.zoom;
+  for (let index = 0; index < frames; index += 1) {
+    const t = index / (frames - 1);
+    const eased = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+    const zoom = from.zoom + (to.zoom - from.zoom) * eased;
+    const pull = (2 ** zoom - startScale) / (endScale - startScale);
+    await page.evaluate(({ center, zoom }) => new Promise((resolve) => {
+      const map = globalThis.__storeVideoMap;
+      const done = () => setTimeout(resolve, 60);
+      const timer = setTimeout(done, 2500);
+      globalThis.google.maps.event.addListenerOnce(map, "idle", () => { clearTimeout(timer); done(); });
+      map.moveCamera({ center, zoom });
+    }), {
+      center: { lat: from.lat + (to.lat - from.lat) * pull, lng: from.lng + (to.lng - from.lng) * pull },
+      zoom,
+    });
+    // Markers for the new bounds render a moment after the camera settles.
+    await page.waitForTimeout(index === frames - 1 ? 1500 : 140);
+    await rec.still();
+  }
+}
+
 function spotMarker(page) {
-  const { lat, lng } = storyboard.world.spot;
+  const { lat, lng } = world.spot;
   return page.evaluateHandle(({ lat, lng }) => {
     for (const marker of document.querySelectorAll("gmp-advanced-marker[position]")) {
       const [markerLat, markerLng] = marker.getAttribute("position").split(",").map(Number);
@@ -284,25 +415,8 @@ function spotMarker(page) {
   }, { lat, lng }).then((handle) => handle.asElement());
 }
 
-// Moves the emulated GPS along the waypoints at walking pace.
-async function walk(context, waypoints, totalMs) {
-  const steps = Math.round(totalMs / 120);
-  const legs = waypoints.slice(1).map((point, index) => [waypoints[index], point]);
-  for (let step = 0; step <= steps; step += 1) {
-    const progress = (step / steps) * legs.length;
-    const [from, to] = legs[Math.min(legs.length - 1, Math.floor(progress))];
-    const t = Math.min(1, progress - Math.min(legs.length - 1, Math.floor(progress)));
-    await context.setGeolocation({
-      latitude: from[0] + (to[0] - from[0]) * t,
-      longitude: from[1] + (to[1] - from[1]) * t,
-      accuracy: 8,
-    });
-    await new Promise((resolve) => setTimeout(resolve, 120));
-  }
-}
-
 // A phone standing still keeps reporting slightly different fixes. The app's
-// proximity lookup is throttled, so it needs one of those later fixes.
+// proximity lookup is throttled, so it may need one of those later fixes.
 async function holdPosition(context, [lat, lng], done, timeoutMs = 30_000) {
   const until = Date.now() + timeoutMs;
   for (let index = 0; !(await done()); index += 1) {
@@ -335,70 +449,111 @@ function smoothScroll(page, distance, durationMs) {
   }), { distance, durationMs });
 }
 
-// Records CDP screencast frames with their timestamps, then resamples them to
-// constant 30 fps. Markers share the screencast clock.
+// Records frames on one take clock. Live mode keeps CDP screencast frames
+// with their timestamps; still() adds one stepped frame of exactly 1/fps.
+// Markers share the clock. Encoding resamples everything to constant fps.
 async function startRecording(page, framesDir) {
   rmSync(framesDir, { recursive: true, force: true });
   mkdirSync(framesDir, { recursive: true });
   const cdp = await page.context().newCDPSession(page);
   const frames = [];
+  const writes = [];
   const markers = {};
-  let clockOffset = null;
-  cdp.on("Page.screencastFrame", async (frame) => {
-    const index = frames.length;
-    writeFileSync(path.join(framesDir, `f_${String(index).padStart(5, "0")}.jpg`), Buffer.from(frame.data, "base64"));
-    frames.push(frame.metadata.timestamp);
-    clockOffset ??= frame.metadata.timestamp - Date.now() / 1000;
-    await cdp.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => {});
+  const wall = () => Date.now() / 1000;
+  let base = 0;
+  let liveSince = null;
+  let screencastToWall = null;
+  const now = () => (liveSince === null ? base : base + wall() - liveSince);
+  const save = (data) => {
+    const file = `f_${String(frames.length).padStart(5, "0")}.jpg`;
+    writes.push(writeFile(path.join(framesDir, file), data));
+    return file;
+  };
+  cdp.on("Page.screencastFrame", (frame) => {
+    // Acknowledge first: Chrome sends the next frame only after the ack.
+    cdp.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => {});
+    if (liveSince === null) return;
+    screencastToWall ??= wall() - frame.metadata.timestamp;
+    const t = base + frame.metadata.timestamp + screencastToWall - liveSince;
+    frames.push({ file: save(Buffer.from(frame.data, "base64")), t: Math.max(t, frames.at(-1)?.t ?? 0) });
   });
-  await cdp.send("Page.startScreencast", {
-    format: "jpeg",
-    quality: 94,
-    maxWidth: device.viewport.width * device.viewport.deviceScaleFactor,
-    maxHeight: device.viewport.height * device.viewport.deviceScaleFactor,
-  });
-  // A still page sends no frames; nudge one out so the clock starts now.
-  await page.evaluate(() => document.body.style.setProperty("outline", "0 solid transparent"));
-  while (!frames.length) await new Promise((resolve) => setTimeout(resolve, 20));
-  const now = () => Date.now() / 1000 + clockOffset - frames[0];
   const recorder = {
-    mark(name, point) {
-      markers[name] = { t: Number(now().toFixed(3)), ...(point ?? {}) };
+    mark(name, extra) {
+      markers[name] = { t: Number(now().toFixed(3)), ...(extra ?? {}) };
+    },
+    async markRect(name, locator) {
+      const box = await locator.boundingBox();
+      if (!box) throw new Error(`Nothing to measure for "${name}".`);
+      const { width, height } = device.viewport;
+      recorder.mark(name, {
+        rect: {
+          x: Number((box.x / width).toFixed(4)),
+          y: Number((box.y / height).toFixed(4)),
+          w: Number((box.width / width).toFixed(4)),
+          h: Number((box.height / height).toFixed(4)),
+        },
+      });
     },
     async tap(page, target, name) {
-      const locator = typeof target.boundingBox === "function" ? target : null;
-      const box = await (locator ?? target).boundingBox();
+      const box = await target.boundingBox();
       if (!box) throw new Error(`Nothing to tap for "${name}".`);
       const x = box.x + box.width / 2;
       const y = box.y + box.height / 2;
-      // Screen coordinates in device pixels, as fractions too for the composer.
+      // An overlay (an island, a sheet) can sit on top of the target; tapping
+      // through it would record the wrong story, so stop instead.
+      const reachable = await target.evaluate((element, point) => {
+        const hit = document.elementFromPoint(point.x, point.y);
+        return !!hit && (element.contains(hit) || hit.contains(element));
+      }, { x, y });
+      if (!reachable) throw new Error(`Something covers the tap target "${name}". Adjust the storyboard view.`);
       recorder.mark(name, {
         x: Number((x / device.viewport.width).toFixed(4)),
         y: Number((y / device.viewport.height).toFixed(4)),
       });
       await page.touchscreen.tap(x, y);
     },
+    async still() {
+      if (liveSince !== null) throw new Error("still() needs a paused recorder.");
+      const data = await page.screenshot({ type: "jpeg", quality: 94 });
+      frames.push({ file: save(data), t: base });
+      base += 1 / fps;
+    },
+    async goLive() {
+      liveSince = wall();
+      await cdp.send("Page.startScreencast", {
+        format: "jpeg",
+        quality: 94,
+        maxWidth: device.viewport.width * device.viewport.deviceScaleFactor,
+        maxHeight: device.viewport.height * device.viewport.deviceScaleFactor,
+      });
+      // A still page sends no frames; nudge one out so the clock is anchored.
+      await page.evaluate(() => document.body.style.setProperty("outline", "0 solid transparent"));
+    },
     async stop(outMp4) {
-      await cdp.send("Page.stopScreencast");
+      const end = now();
+      if (liveSince !== null) await cdp.send("Page.stopScreencast");
       await new Promise((resolve) => setTimeout(resolve, 300));
       await cdp.detach().catch(() => {});
-      const end = now();
+      await Promise.all(writes);
       const lines = ["ffconcat version 1.0"];
-      for (let index = 0; index < frames.length; index += 1) {
-        const next = index + 1 < frames.length ? frames[index + 1] : frames[0] + end;
-        lines.push(`file f_${String(index).padStart(5, "0")}.jpg`, `duration ${Math.max(0.001, next - frames[index]).toFixed(5)}`);
-      }
+      frames.forEach((frame, index) => {
+        const next = frames[index + 1]?.t ?? end;
+        lines.push(`file ${frame.file}`, `duration ${Math.max(0.001, next - frame.t).toFixed(5)}`);
+      });
       // The concat demuxer drops the last duration unless the file repeats.
-      lines.push(`file f_${String(frames.length - 1).padStart(5, "0")}.jpg`);
+      lines.push(`file ${frames.at(-1).file}`);
       writeFileSync(path.join(framesDir, "list.txt"), lines.join("\n"));
       const { width, height, deviceScaleFactor } = device.viewport;
       execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "concat", "-safe", "0",
         "-i", path.join(framesDir, "list.txt"),
-        "-vf", `fps=30,scale=${width * deviceScaleFactor}:${height * deviceScaleFactor}:flags=lanczos,format=yuv420p`,
-        "-c:v", "libx264", "-crf", "12", "-preset", "slow", "-g", "30", "-movflags", "+faststart", outMp4]);
+        "-vf", `fps=${fps},scale=${width * deviceScaleFactor}:${height * deviceScaleFactor}:flags=lanczos,format=yuv420p`,
+        "-c:v", "libx264", "-crf", "12", "-preset", "slow", "-g", String(fps), "-movflags", "+faststart", outMp4]);
       rmSync(framesDir, { recursive: true, force: true });
       markers.start = { t: 0 };
-      return { duration: end, frames: frames.length, markers };
+      const perSecond = new Map();
+      for (const frame of frames) perSecond.set(Math.floor(frame.t), (perSecond.get(Math.floor(frame.t)) ?? 0) + 1);
+      const slowSeconds = [...perSecond].filter(([, count]) => count < fps * 0.6).map(([second, count]) => ({ second, frames: count }));
+      return { duration: end, frames: frames.length, markers, slowSeconds };
     },
   };
   return recorder;
@@ -411,6 +566,7 @@ for (const id of takeIds) {
   if (!TAKES[id]) throw new Error(`Unknown take "${id}". Known: ${Object.keys(TAKES).join(", ")}`);
 }
 
+const stats = await countSpots();
 browser = await chromium.launch();
 try {
   for (const locale of locales) {
@@ -418,7 +574,7 @@ try {
       // One retry: Maps tiles or the SSR server occasionally stall one load.
       for (let attempt = 1; ; attempt += 1) {
         try {
-          await recordTake(locale, takeId);
+          await recordTake(locale, takeId, stats);
           break;
         } catch (error) {
           if (attempt >= 2) throw error;
