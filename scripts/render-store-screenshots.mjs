@@ -6,6 +6,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { installSceneFixtures } from "./store-screenshots/fixtures.mjs";
+import { drawNaturalEarth, mercatorY } from "./store-screenshots/natural-earth.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "..");
@@ -27,8 +28,10 @@ const selectedLocales = filterByIds(
   args.locales,
   "locale",
 );
+// Reference assets (kept for comparison, never uploaded) render only by id.
 const selectedCreativeAssets = outputMode === "creative"
   ? filterByIds(config.creativeAssets ?? [], args.assets, "creative asset")
+    .filter((asset) => args.assets || !asset.reference)
   : [];
 const selectedDevices = filterByIds(
   config.devices,
@@ -259,10 +262,15 @@ async function captureAppRoutes(browserInstance) {
                     [...document.querySelectorAll(selector)].map((element) => element.textContent.trim()).filter(Boolean)]),
                 ), capture.saveText), null, 2));
               }
+              if (capture.cssBeforeScreenshot) {
+                await page.addStyleTag({ content: capture.cssBeforeScreenshot });
+                await page.waitForTimeout(500);
+              }
               await page.screenshot({
                 path: capturePath,
                 fullPage: false,
                 animations: "disabled",
+                omitBackground: capture.transparent === true,
               });
               await page.close();
               console.log(
@@ -391,13 +399,32 @@ async function composeWorldMapAsset(browserInstance, { asset, locale, copy, robo
   if (captureWidth !== worldWidth) {
     throw new Error(`${path.relative(repoRoot, capturePath)} is ${captureWidth}px wide, expected one world of ${worldWidth}px`);
   }
-  // The map's own attribution is hidden in the capture because it would pan
-  // with the map; it is shown again as a fixed overlay with Google's text.
-  const savedText = JSON.parse(await readFile(getCaptureTextPath(capturePath), "utf8"));
-  const attribution = savedText.mapAttribution
-    ?.filter((text) => text.includes("©"))
-    .sort((a, b) => a.length - b.length)[0];
-  if (!attribution) throw new Error(`${locale.id}/${asset.id}: no Google Maps attribution was saved with the capture`);
+  let world = capturePath;
+  let attribution = null;
+  if (asset.basemap?.source === "naturalEarth") {
+    // The capture holds only the app's own markers on transparency; draw the
+    // public-domain map under them in the same projection. It needs no credit,
+    // which matters because App Store art may not show copyright symbols.
+    const { height: captureHeight } = await sharp(capturePath).metadata();
+    const capture = config.captures.find((item) => item.id === asset.backdrop.capture);
+    const centerLat = capture.localStorage.lastLocationAndZoom.location.lat;
+    const top = mercatorY(centerLat, worldWidth) - (device.viewport.height * device.viewport.deviceScaleFactor) / 2;
+    const basemap = await drawNaturalEarth(browserInstance, {
+      width: worldWidth,
+      height: captureHeight,
+      top,
+      colors: asset.basemap.colors,
+    });
+    world = await sharp(basemap).composite([{ input: capturePath }]).png().toBuffer();
+  } else {
+    // The map's own attribution is hidden in the capture because it would pan
+    // with the map; it is shown again as a fixed overlay with Google's text.
+    const savedText = JSON.parse(await readFile(getCaptureTextPath(capturePath), "utf8"));
+    attribution = savedText.mapAttribution
+      ?.filter((text) => text.includes("©"))
+      .sort((a, b) => a.length - b.length)[0];
+    if (!attribution) throw new Error(`${locale.id}/${asset.id}: no Google Maps attribution was saved with the capture`);
+  }
 
   const page = await browserInstance.newPage({ viewport: asset.output, deviceScaleFactor: 1 });
   await page.setContent(await buildWorldMapOverlayHtml({ asset, lines, attribution, robotoUrl }), { waitUntil: "load" });
@@ -407,7 +434,7 @@ async function composeWorldMapAsset(browserInstance, { asset, locale, copy, robo
   await page.close();
 
   const { crop } = asset.backdrop;
-  const band = await sharp(capturePath)
+  const band = await sharp(world)
     .extract({ left: 0, top: crop.y, width: worldWidth, height: crop.height })
     .png()
     .toBuffer();
@@ -511,7 +538,7 @@ async function buildWorldMapOverlayHtml({ asset, lines, attribution, robotoUrl }
     path.join(repoRoot, "src/assets/third-party/google-maps/google-maps-logo-with-dark-outline.svg"),
     "image/svg+xml",
   );
-  const credit = asset.attribution;
+  const credit = asset.attribution ?? { bottom: 0, fontSize: 0, logoHeight: 0 };
   return `<!doctype html>
 <html>
 <head>
@@ -563,7 +590,7 @@ async function buildWorldMapOverlayHtml({ asset, lines, attribution, robotoUrl }
 <body>
   <div class="vignette"></div>
   ${brand.html}
-  <div class="attribution"><img src="${googleLogoUrl}" alt="Google Maps"><span>${escapeHtml(attribution)}</span></div>
+  ${attribution ? `<div class="attribution"><img src="${googleLogoUrl}" alt="Google Maps"><span>${escapeHtml(attribution)}</span></div>` : ""}
 </body>
 </html>`;
 }

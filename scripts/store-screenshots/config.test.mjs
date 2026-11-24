@@ -59,6 +59,22 @@ test('spot photos exist and cover the whole canvas', async () => {
   }
 });
 
+test('store art uses the public-domain map; Google Maps stays a reference', async () => {
+  const { existsSync } = await import('node:fs');
+  assert.ok(existsSync(new URL('./assets/world/natural-earth-50m.json.gz', import.meta.url)), 'Natural Earth data');
+  for (const item of config.creativeAssets.filter(entry => entry.kind === 'worldMap')) {
+    if (item.reference) {
+      // Apple does not allow copyright symbols, which Google's credit needs.
+      assert.match(item.outputPathPattern, /^output\//, `${item.id} stays out of the upload folders`);
+      continue;
+    }
+    assert.equal(item.basemap?.source, 'naturalEarth', `${item.id} basemap`);
+    assert.ok(!item.attribution, `${item.id} needs no map credit`);
+    const capture = config.captures.find(entry => entry.id === item.backdrop.capture);
+    assert.equal(capture.transparent, true, `${item.id} captures only the app's markers`);
+  }
+});
+
 test('world map crops fit the capture and show each place once', () => {
   for (const item of config.creativeAssets.filter(entry => entry.kind === 'worldMap')) {
     const world = device(item.backdrop.device);

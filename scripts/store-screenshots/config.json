@@ -464,6 +464,29 @@
       ]
     },
     {
+      "id": "worldMarkers",
+      "path": "/{appLocale}/map",
+      "fixedTime": null,
+      "mockAuthUser": null,
+      "localStorage": {
+        "lastLocationAndZoom": {
+          "location": {
+            "lat": 22,
+            "lng": 0
+          },
+          "zoom": 4
+        }
+      },
+      "waitForSelector": ".gm-style app-marker",
+      "settleMs": 20000,
+      "cssAfterLoad": "app-nav-rail, mat-drawer.info-panel, app-search-field.map-search-field, app-filter-chips-bar, app-map-island, app-map-floating-controls, .sidenav-toggle { display: none !important; } mat-drawer-content.mat-drawer-content { margin-left: 0 !important; }",
+      "cssBeforeScreenshot": "html, body, body *:not(gmp-advanced-marker, gmp-advanced-marker *) { background: transparent !important; visibility: hidden !important; } gmp-advanced-marker, gmp-advanced-marker * { visibility: visible !important; }",
+      "transparent": true,
+      "hideSelectors": [
+        ".dev-mode-banner"
+      ]
+    },
+    {
       "id": "spot",
       "expandSheet": true,
       "path": "/{appLocale}/map/spots/imax",
@@ -601,12 +624,20 @@
       "background": "#0e0e11",
       "backdrop": {
         "device": "webWorld",
-        "capture": "worldBackdrop",
+        "capture": "worldMarkers",
         "crop": {
           "x": 414,
           "y": 360,
           "width": 7680,
           "height": 3292
+        }
+      },
+      "basemap": {
+        "source": "naturalEarth",
+        "colors": {
+          "water": "#06122e",
+          "land": "#183b4a",
+          "borders": "rgba(120, 170, 190, 0.35)"
         }
       },
       "pan": {
@@ -623,11 +654,6 @@
         "logoHeight": 380,
         "gap": 72,
         "fontSize": 92
-      },
-      "attribution": {
-        "bottom": 24,
-        "fontSize": 22,
-        "logoHeight": 32
       }
     },
     {
@@ -701,12 +727,20 @@
       "background": "#0e0e11",
       "backdrop": {
         "device": "webWorld",
-        "capture": "worldBackdrop",
+        "capture": "worldMarkers",
         "crop": {
           "x": 1032,
           "y": 500,
           "width": 4096,
           "height": 2000
+        }
+      },
+      "basemap": {
+        "source": "naturalEarth",
+        "colors": {
+          "water": "#06122e",
+          "land": "#183b4a",
+          "borders": "rgba(120, 170, 190, 0.35)"
         }
       },
       "vignette": "radial-gradient(ellipse 34% 44% at 50% 50%, rgba(12, 13, 17, 0.88) 0%, rgba(12, 13, 17, 0.74) 52%, rgba(12, 13, 17, 0) 100%), rgba(12, 13, 17, 0.16)",
@@ -719,11 +753,56 @@
         "logoHeight": 170,
         "gap": 24,
         "fontSize": 38
+      }
+    },
+    {
+      "id": "appStoreHeaderGoogleMaps",
+      "reference": true,
+      "kind": "worldMap",
+      "platform": "ios",
+      "copyKey": "slogan",
+      "outputPathPattern": "output/store-screenshots/reference/{locale}/App Store Product Page Header (Google Maps).png",
+      "videoPathPattern": "output/store-screenshots/reference/{locale}/App Store Product Page Header (Google Maps).mp4",
+      "output": {
+        "width": 3840,
+        "height": 1646
+      },
+      "safeArea": {
+        "x": 1097,
+        "y": 493,
+        "width": 1646,
+        "height": 661
+      },
+      "background": "#0e0e11",
+      "backdrop": {
+        "device": "webWorld",
+        "capture": "worldBackdrop",
+        "crop": {
+          "x": 414,
+          "y": 360,
+          "width": 7680,
+          "height": 3292
+        }
+      },
+      "pan": {
+        "fps": 30,
+        "step": 9
+      },
+      "vignette": "radial-gradient(ellipse 21% 33% at 50% 50%, rgba(12, 13, 17, 0.88) 0%, rgba(12, 13, 17, 0.74) 52%, rgba(12, 13, 17, 0) 100%), rgba(12, 13, 17, 0.16)",
+      "accent": "#c2ccff",
+      "text": {
+        "x": 1097,
+        "y": 493,
+        "width": 1646,
+        "height": 661,
+        "logoHeight": 380,
+        "gap": 72,
+        "fontSize": 92
       },
       "attribution": {
-        "bottom": 8,
-        "fontSize": 11,
-        "logoHeight": 15
+        "bottom": 24,
+        "fontSize": 22,
+        "logoHeight": 32
       }
     }
   ],
