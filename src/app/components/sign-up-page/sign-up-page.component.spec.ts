@@ -1,3 +1,4 @@
+import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { UntypedFormBuilder } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -43,7 +44,7 @@ describe("SignUpPageComponent", () => {
           provide: AnalyticsService,
           useValue: analytics,
         },
-        { provide: AgeEligibilityService, useValue: { declare } },
+        { provide: AgeEligibilityService, useValue: { declare, declarationPromptPaused: signal(false) } },
       ],
     });
 

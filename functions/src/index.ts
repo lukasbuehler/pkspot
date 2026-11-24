@@ -278,7 +278,7 @@ export {
 } from "./ageAssuranceFunctions";
 export {
   onAgeRegionWritten,
-  reevaluateAgeRegions,
+  dailyAgeMaintenance,
   refreshAgeEligibility,
   setAgeDeclaration,
 } from "./ageEligibilityFunctions";

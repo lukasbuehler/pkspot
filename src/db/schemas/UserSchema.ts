@@ -75,8 +75,11 @@ export type AgeAssuranceMethodCategory =
   | "email_estimation"
   | "unknown";
 
-/** Age bands a person can declare. Under 13 blocks sign-up and is never stored. */
-export type DeclaredAgeBand = "13_to_15" | "16_to_17" | "18_plus";
+/**
+ * Age bands a person can declare. Under 13 blocks sign-up; an existing
+ * account that declares it is frozen and deleted after a grace period.
+ */
+export type DeclaredAgeBand = "under_13" | "13_to_15" | "16_to_17" | "18_plus";
 
 /**
  * Server-owned self-declared age band. No birth date is collected. A
@@ -97,6 +100,8 @@ export interface UserAgeDeclarationSchema {
 export interface UserAgeSchema {
   age_declaration?: UserAgeDeclarationSchema;
   age_eligibility?: UserAgeEligibilitySchema;
+  /** Set when the account declared under 13: it is deleted at this time. */
+  deletion_due_raw_ms?: number;
 }
 
 /** State of one location signal at the last evaluation. */
@@ -243,11 +248,11 @@ export interface UserSchema {
   socials?: UserSocialsSchema;
   age_policy?: UserAgePolicySchema;
   /**
-   * Server-owned. Present only while the server accepts a self-declared
-   * 18+ range. The range and the decision behind it live in the owner-only
+   * Server-owned. Present only while 18+ features are open to this account.
+   * The declared range and the decision behind it live in the owner-only
    * `user_age/{uid}` document, because this document can be read by others.
    */
-  self_declared_adult?: true;
+  adult_features?: true;
   /** Server-owned moderation state; clients cannot set or clear it. */
   moderation_state?: UserModerationStateSchema;
   account_privacy?: UserAccountPrivacy;

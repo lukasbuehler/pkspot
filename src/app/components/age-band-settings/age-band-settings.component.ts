@@ -1,9 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  LOCALE_ID,
   computed,
   inject,
 } from "@angular/core";
+import { formatDate } from "@angular/common";
 import { MatButtonModule } from "@angular/material/button";
 import { MatDialog } from "@angular/material/dialog";
 import { MatIcon } from "@angular/material/icon";
@@ -31,6 +33,7 @@ import {
 export class AgeBandSettingsComponent {
   readonly ageEligibility = inject(AgeEligibilityService);
   private readonly dialog = inject(MatDialog);
+  private readonly locale = inject(LOCALE_ID);
 
   readonly bandLabel = computed(() =>
     ageBandLabel(this.ageEligibility.declaration()?.band),
@@ -38,10 +41,17 @@ export class AgeBandSettingsComponent {
   readonly gateText = computed(() =>
     adultFeatureGateText(this.ageEligibility.gate()),
   );
+  readonly deletionDate = computed(() => {
+    const due = this.ageEligibility.deletionDueMs();
+    return due === undefined ? "" : formatDate(due, "longDate", this.locale);
+  });
 
   openDialog(): void {
     const data: AgeBandDialogData = {
       current: this.ageEligibility.declaration()?.band,
+      ...(this.ageEligibility.declaration()
+        ? {}
+        : { suggested: this.ageEligibility.suggestedBand() }),
     };
     this.dialog.open(AgeBandDialogComponent, {
       data,

@@ -1,5 +1,6 @@
 import {isDeepStrictEqual} from "node:util";
 import * as admin from "firebase-admin";
+import {FieldPath, FieldValue, Timestamp} from "firebase-admin/firestore";
 import {onDocumentWritten} from "firebase-functions/v2/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {onSchedule} from "firebase-functions/v2/scheduler";
@@ -15,6 +16,7 @@ import {
   AgeEligibilityDecision,
   activeAgeRegionEntry,
   ageDeclarationChange,
+  consentAgeConfirmed,
   evaluateAgeEligibility,
   isDeclaredAgeBand,
   restrictListSuspension,
@@ -31,6 +33,7 @@ import {
 } from "./adultFeatureEligibility";
 import {parseAgeLocationSignals} from "./ageLocationSignals";
 import {APPLE_AGE_APP_ID} from "./appleAgeBinding";
+import {withdrawLocalLegend} from "./trainingSummaryFunctions";
 
 const ANDROID_APP_ID = "1:294969617102:android:7dc490ae0f078f00313e9f";
 /** App Check app ids that may report store and platform signals. */
@@ -42,6 +45,10 @@ const PLATFORM_FLAGS = [
   "requiredRegulatoryFeatures",
 ];
 const RESTRICT_PAGE_SIZE = 300;
+/** An account that declared under 13 is deleted this long after it did. */
+export const UNDER_13_DELETION_MS = 30 * 24 * 60 * 60 * 1000;
+/** Moderation states an under-13 hold may replace; stronger ones stay. */
+const HOLDABLE_MODERATION = new Set(["active", "profile_restricted"]);
 const RESTRICT_MAX_PAGES = 20;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -82,8 +89,10 @@ function sameDecision(
  * Records a self-declared age band (13–15, 16–17 or 18+). No birth date is
  * collected. Moving down takes effect at once and turns public profile
  * output off; moving up is possible one cooldown after the last declaration.
- * Under 13 never reaches the server: the app blocks sign-up, and an existing
- * account that says it is under 13 is stored as 13–15 and offered deletion.
+ * The app blocks sign-up for under 13. An existing account that declares
+ * under 13 is suspended at once (private, no participation), can still
+ * export or delete its data, and is deleted after 30 days; only support can
+ * correct the range. Declaring under 16 also withdraws Local Legend.
  */
 export const setAgeDeclaration = onCall(
   {enforceAppCheck: true, cors: true},
@@ -101,7 +110,8 @@ export const setAgeDeclaration = onCall(
     const userRef = admin.firestore().doc(`users/${uid}`);
     const ageRef = userAgeRef(uid);
     const regions = await loadAgeRegions(Date.now());
-    return admin.firestore().runTransaction(async (transaction) => {
+    const db = admin.firestore();
+    const result = await db.runTransaction(async (transaction) => {
       const [snapshot, ageSnapshot] = await transaction.getAll(userRef, ageRef);
       if (!snapshot.exists) throw profileMissing();
       const user = snapshot.data() as UserSchema;
@@ -109,12 +119,11 @@ export const setAgeDeclaration = onCall(
       const nowMs = Date.now();
       const change = ageDeclarationChange(age.age_declaration, band, nowMs);
       if (!change.allowed) {
-        // A normal result, not an error: the app shows when to try again.
-        return {
-          ok: false as const,
-          reason: change.reason,
-          retry_at_ms: change.retryAtMs,
-        };
+        // A normal result, not an error: the app explains it.
+        return change.reason === "cooldown" ?
+          {ok: false as const, reason: change.reason,
+            retry_at_ms: change.retryAtMs} :
+          {ok: false as const, reason: change.reason};
       }
 
       const declaration: UserAgeDeclarationSchema =
@@ -139,24 +148,35 @@ export const setAgeDeclaration = onCall(
         band !== "18_plus" &&
         (change.direction === "down" || change.direction === "initial");
 
-      const writes = ageEligibilityWrites(decision, user.self_declared_adult);
+      const under13 = band === "under_13" && change.direction !== "same";
+      const writes = ageEligibilityWrites(decision, user.adult_features);
       transaction.set(ageRef, {
         age_declaration: {
           band: declaration.band,
           source: declaration.source,
-          declared_at: admin.firestore.Timestamp.fromMillis(
+          declared_at: Timestamp.fromMillis(
             declaration.declared_at_raw_ms,
           ),
           declared_at_raw_ms: declaration.declared_at_raw_ms,
           version: 1,
         },
         ...writes.age,
+        ...(under13 ? {deletion_due_raw_ms: nowMs + UNDER_13_DELETION_MS} : {}),
       }, {merge: true});
+      const moderation = user.moderation_state?.status ?? "active";
       const userUpdate = {
         ...writes.user,
         // Same default as an unverified platform result: a minor's account
         // starts private and leaves public search.
         ...(becameMinor ? profileAccessFieldsForPrivacy("private", false) : {}),
+        // The existing suspension already stops participation and hides
+        // the profile everywhere; support lifts it if this was a mistake.
+        ...(under13 && HOLDABLE_MODERATION.has(moderation) ?
+          {moderation_state: {
+            status: "suspended",
+            applied_at: Timestamp.fromMillis(nowMs),
+          }} :
+          {}),
       };
       if (Object.keys(userUpdate).length > 0) {
         transaction.update(userRef, userUpdate);
@@ -169,8 +189,17 @@ export const setAgeDeclaration = onCall(
         },
         change: change.direction,
         self_declaration_enabled: ageSelfDeclarationEnabled.value(),
+        ...(under13 ?
+          {deletion_due_raw_ms: nowMs + UNDER_13_DELETION_MS} :
+          {}),
       };
     });
+    if (result.ok && !consentAgeConfirmed(band) &&
+      (result.change === "initial" || result.change === "down")) {
+      // Local Legend is consent-based: under 16 cannot take part.
+      await withdrawLocalLegend(uid);
+    }
+    return result;
   },
 );
 
@@ -216,6 +245,11 @@ export const refreshAgeEligibility = onCall(
       if (!snapshot.exists) throw profileMissing();
       const user = snapshot.data() as UserSchema;
       const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
+      // Region evidence only matters for a declared 18+ range; for anyone
+      // else it can change nothing, so it is neither evaluated nor stored.
+      if (age.age_declaration?.band !== "18_plus") {
+        return {self_declaration_enabled: true};
+      }
       const policy = user.age_policy ?? {};
       const requirement = reportedPlatform ?
         parsed.platformRequirement :
@@ -244,11 +278,11 @@ export const refreshAgeEligibility = onCall(
         requirement !== policy.platform_age_requirement
       ) {
         userUpdate["age_policy.platform_age_requirement"] = requirement ??
-          admin.firestore.FieldValue.delete();
+          FieldValue.delete();
       }
       // Decisions do not expire, so an unchanged one is not rewritten.
       if (!sameDecision(age.age_eligibility, decision)) {
-        const writes = ageEligibilityWrites(decision, user.self_declared_adult);
+        const writes = ageEligibilityWrites(decision, user.adult_features);
         transaction.set(ageRef, writes.age, {merge: true});
         Object.assign(userUpdate, writes.user);
       }
@@ -263,7 +297,7 @@ export const refreshAgeEligibility = onCall(
 /**
  * Suspends stored self-declared decisions in one restricted region. Lifting
  * a restrict-list suspension needs a clean native refresh, so this only ever
- * suspends. Clearing `users/{uid}.self_declared_adult` also updates the
+ * suspends. Clearing `users/{uid}.adult_features` also updates the
  * public profile projection. A decision that changed since it was read is
  * skipped; suspended accounts leave the query, so the next run continues.
  * @param {AgeRegionSchema} entry Restricted region entry.
@@ -287,7 +321,7 @@ export async function suspendSelfDeclaredUsersInRegion(
     )
     .where("age_eligibility.adult_features", "==", "allowed")
     .where("age_eligibility.basis", "==", "self_declared")
-    .orderBy(admin.firestore.FieldPath.documentId())
+    .orderBy(FieldPath.documentId())
     .limit(RESTRICT_PAGE_SIZE);
 
   let suspended = 0;
@@ -353,11 +387,35 @@ export const onAgeRegionWritten = onDocumentWritten(
   },
 );
 
-/** Catches entries whose `effective_from` has passed, and missed triggers. */
-export const reevaluateAgeRegions = onSchedule(
+/**
+ * Accounts that declared under 13 and whose 30 days have passed.
+ * @param {number} nowMs Current time.
+ * @return {Promise<string[]>} User ids to delete, at most 200 per run.
+ */
+export async function dueUnder13Accounts(nowMs: number): Promise<string[]> {
+  const snapshot = await admin.firestore().collection("user_age")
+    .where("deletion_due_raw_ms", "<=", nowMs)
+    .limit(200)
+    .get();
+  return snapshot.docs.map((document) => document.id);
+}
+
+/**
+ * Daily: deletes under-13 accounts whose grace period ended (the account
+ * deletion cleanup removes their data), then catches restrict-list entries
+ * whose `effective_from` has passed and missed triggers.
+ */
+export const dailyAgeMaintenance = onSchedule(
   {schedule: "41 2 * * *", timeZone: "Europe/Zurich"},
   async () => {
     const nowMs = Date.now();
+    for (const uid of await dueUnder13Accounts(nowMs)) {
+      try {
+        await admin.auth().deleteUser(uid);
+      } catch (error) {
+        logger.error("Could not delete an under-13 account.", {uid, error});
+      }
+    }
     const regions = await loadAgeRegions(nowMs, true);
     for (const entry of regions) {
       if (isActiveRestriction(entry, regions, nowMs)) {
@@ -366,6 +424,37 @@ export const reevaluateAgeRegions = onSchedule(
     }
   },
 );
+
+/**
+ * Re-evaluates the stored decision without new location evidence after
+ * `age_policy` changed (for example after Apple, Google or OneID
+ * verification), so `users/{uid}.adult_features` matches the evidence.
+ * @param {string} uid User id.
+ * @return {Promise<void>} Resolves when stored.
+ */
+export async function reconcileAgeEligibility(uid: string): Promise<void> {
+  const userRef = admin.firestore().doc(`users/${uid}`);
+  const ageRef = userAgeRef(uid);
+  const nowMs = Date.now();
+  const regions = await loadAgeRegions(nowMs);
+  await admin.firestore().runTransaction(async (transaction) => {
+    const [snapshot, ageSnapshot] = await transaction.getAll(userRef, ageRef);
+    if (!snapshot.exists) return;
+    const user = snapshot.data() as UserSchema;
+    const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
+    const decision = evaluateAgeEligibility({
+      user: {...user, ...age},
+      context: "action",
+      location: {},
+      regions,
+      nowMs,
+    });
+    if (sameDecision(age.age_eligibility, decision)) return;
+    const writes = ageEligibilityWrites(decision, user.adult_features);
+    transaction.set(ageRef, writes.age, {merge: true});
+    if (writes.user) transaction.update(userRef, writes.user);
+  });
+}
 
 /**
  * Whether an entry is the effective `verification_required` rule for its own

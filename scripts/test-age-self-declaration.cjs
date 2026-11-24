@@ -2,7 +2,7 @@
 // refreshAgeEligibility callables, the protected-action region check and the
 // restrict-list suspension, against a real Firestore emulator. The declared
 // range and decision live in owner-only `user_age/{uid}`; `users/{uid}` only
-// carries the `self_declared_adult` flag.
+// carries the server-computed `adult_features` flag.
 const {test, before, after} = require("node:test");
 const assert = require("node:assert/strict");
 const {createRequire} = require("node:module");
@@ -19,13 +19,29 @@ admin.initializeApp({projectId: "demo-pkspot"});
 const db = admin.firestore();
 
 const lib = "../functions/lib";
-const {setAgeDeclaration, refreshAgeEligibility, suspendSelfDeclaredUsersInRegion} =
-  require(`${lib}/functions/src/ageEligibilityFunctions.js`);
+const {
+  setAgeDeclaration,
+  refreshAgeEligibility,
+  suspendSelfDeclaredUsersInRegion,
+  dueUnder13Accounts,
+  reconcileAgeEligibility,
+} = require(`${lib}/functions/src/ageEligibilityFunctions.js`);
+const {setLocalLegendParticipation} =
+  require(`${lib}/functions/src/trainingSummaryFunctions.js`);
 const {requireAdultFeatureAction, loadAgeRegions} =
   require(`${lib}/functions/src/adultFeatureEligibility.js`);
 const {signGeoRegionToken} = require(`${lib}/src/db/utils/geo-region-token.js`);
 
 const ANDROID = {appId: "1:294969617102:android:7dc490ae0f078f00313e9f"};
+const VERIFIED = {
+  adult_eligibility: "verified",
+  age_range: {lower: 18},
+  assurance: {
+    status: "active",
+    approval_basis: "tested",
+    client_integrity: "play_integrity_request_bound",
+  },
+};
 const WEB = {appId: "1:294969617102:web:test"};
 const CH = {country: "CH"};
 const GB = {country: "GB"};
@@ -66,6 +82,7 @@ before(async () => {
   await db.recursiveDelete(db.collection("users"));
   await db.recursiveDelete(db.collection("user_age"));
   await db.recursiveDelete(db.collection("age_regions"));
+  await db.recursiveDelete(db.collection("spot_legend_tallies"));
   await restrict("GB");
 });
 
@@ -77,7 +94,7 @@ after(async () => {
 test("a declaration needs a profile, a valid band and confirmation", async () => {
   await rejects(declare("nobody", "18_plus"), "failed-precondition");
   await db.doc("users/validation").set({display_name: "V"});
-  await rejects(declare("validation", "under_13"), "invalid-argument");
+  await rejects(declare("validation", "12_and_under"), "invalid-argument");
   await rejects(declare("validation", "18_plus", false), "invalid-argument");
 });
 
@@ -99,7 +116,7 @@ test("the app establishes a self-declared adult; age data stays off the user doc
   assert.equal(JSON.stringify(stored).includes("CHE"), false);
 
   const profile = await user("adult");
-  assert.equal(profile.self_declared_adult, true);
+  assert.equal(profile.adult_features, true);
   assert.equal(profile.age_declaration, undefined);
   assert.equal(profile.age_eligibility, undefined);
 });
@@ -135,16 +152,16 @@ test("the web cannot establish, and its payload cannot claim native signals", as
   assert.equal(stored.signals.store, undefined);
   const profile = await user("web-only");
   assert.equal(profile.age_policy, undefined);
-  assert.equal(profile.self_declared_adult, undefined);
+  assert.equal(profile.adult_features, undefined);
 });
 
 test("a web session suspends abroad and resumes at home", async () => {
   await refresh("adult", WEB, {ipToken: await token(GB)});
   assert.equal((await decision("adult")).adult_features, "suspended");
-  assert.equal((await user("adult")).self_declared_adult, undefined);
+  assert.equal((await user("adult")).adult_features, undefined);
   await refresh("adult", WEB, {ipToken: await token(CH)});
   assert.equal((await decision("adult")).adult_features, "allowed");
-  assert.equal((await user("adult")).self_declared_adult, true);
+  assert.equal((await user("adult")).adult_features, true);
 });
 
 test("a forged IP token keeps the stored decision", async () => {
@@ -205,7 +222,7 @@ test("a restrict-list entry suspends stored decisions until a clean app refresh"
   const suspended = await decision("traveller");
   assert.equal(suspended.adult_features, "suspended");
   assert.equal(suspended.requires_app_refresh, true);
-  assert.equal((await user("traveller")).self_declared_adult, undefined);
+  assert.equal((await user("traveller")).adult_features, undefined);
 
   // Neither a restricted nor a following clear web check lifts it.
   await refresh("traveller", WEB, {ipToken: await token(GB)});
@@ -213,7 +230,7 @@ test("a restrict-list entry suspends stored decisions until a clean app refresh"
   assert.equal((await decision("traveller")).adult_features, "suspended");
   await nativeRefresh("traveller");
   assert.equal((await decision("traveller")).adult_features, "allowed");
-  assert.equal((await user("traveller")).self_declared_adult, true);
+  assert.equal((await user("traveller")).adult_features, true);
   await db.doc("age_regions/DE").delete();
 });
 
@@ -230,7 +247,7 @@ test("moving down is immediate and closes the public profile; moving up waits", 
   assert.equal(stored.age_eligibility.reason, "minor");
   assert.equal(stored.age_eligibility.self_declaration_established, false);
   const profile = await user("adult");
-  assert.equal(profile.self_declared_adult, undefined);
+  assert.equal(profile.adult_features, undefined);
   assert.equal(profile.public_profile_enabled, false);
   assert.equal(profile.public_search, false);
   assert.equal(profile.account_privacy, "private");
@@ -248,5 +265,83 @@ test("moving down is immediate and closes the public profile; moving up waits", 
   assert.equal(
     (await age("adult")).age_declaration.declared_at_raw_ms,
     stored.age_declaration.declared_at_raw_ms,
+  );
+});
+
+test("region evidence is ignored unless the declared range is 18+", async () => {
+  await db.doc("users/teen").set({display_name: "Teen"});
+  await declare("teen", "16_to_17");
+  const before = await age("teen");
+  await nativeRefresh("teen", GB);
+  assert.deepEqual(await age("teen"), before);
+  assert.equal(before.age_eligibility.region, undefined);
+});
+
+test("verified evidence needs a declared range, and the lower range wins", async () => {
+  process.env.AGE_SELF_DECLARATION_ENABLED = "false";
+  try {
+    await db.doc("users/verified").set({display_name: "V", age_policy: VERIFIED});
+    await reconcileAgeEligibility("verified");
+    assert.equal((await user("verified")).adult_features, undefined);
+
+    await declare("verified", "18_plus");
+    assert.equal((await user("verified")).adult_features, true);
+    assert.equal((await decision("verified")).basis, "verified");
+
+    await declare("verified", "16_to_17");
+    assert.equal((await user("verified")).adult_features, undefined);
+    assert.equal((await decision("verified")).reason, "minor");
+  } finally {
+    process.env.AGE_SELF_DECLARATION_ENABLED = "true";
+  }
+});
+
+test("new evidence after the declaration opens 18+ through a reconcile", async () => {
+  await db.doc("users/later").set({display_name: "Later"});
+  await declare("later", "18_plus");
+  assert.equal((await user("later")).adult_features, undefined);
+  await db.doc("users/later").update({age_policy: VERIFIED});
+  await reconcileAgeEligibility("later");
+  assert.equal((await user("later")).adult_features, true);
+});
+
+test("under 13 suspends the account, schedules deletion and locks the range", async () => {
+  await db.doc("users/child").set({
+    display_name: "Child",
+    account_privacy: "public",
+    public_profile_enabled: true,
+  });
+  const result = await declare("child", "under_13");
+  assert.equal(result.ok, true);
+  const profile = await user("child");
+  assert.equal(profile.moderation_state.status, "suspended");
+  assert.equal(profile.account_privacy, "private");
+  assert.equal(profile.public_profile_enabled, false);
+  const due = (await age("child")).deletion_due_raw_ms;
+  assert.equal(due, result.deletion_due_raw_ms);
+  assert.ok(due > Date.now() + 29 * 24 * 60 * 60 * 1000);
+
+  assert.deepEqual(await declare("child", "18_plus"), {ok: false, reason: "locked"});
+  assert.equal((await dueUnder13Accounts(Date.now())).includes("child"), false);
+  assert.equal((await dueUnder13Accounts(due)).includes("child"), true);
+});
+
+test("declaring under 16 withdraws Local Legend and deletes all its data", async () => {
+  await db.doc("users/legend").set({display_name: "Legend"});
+  await declare("legend", "16_to_17");
+  await setLocalLegendParticipation.run({auth: {uid: "legend"}, data: {enabled: true}});
+  await db.doc("users/legend/training_ranks/2026-01").set({spots: {}});
+  await db.collection("spot_legend_tallies").add({uid: "legend"});
+
+  await declare("legend", "13_to_15");
+  const settings = (await db.doc("users/legend/training_settings/local_legend").get()).data();
+  assert.equal(settings.enabled, false);
+  assert.equal((await db.collection("users/legend/training_ranks").get()).size, 0);
+  const tallies = await db.collection("spot_legend_tallies").where("uid", "==", "legend").get();
+  assert.equal(tallies.size, 0);
+
+  await rejects(
+    setLocalLegendParticipation.run({auth: {uid: "legend"}, data: {enabled: true}}),
+    "failed-precondition",
   );
 });

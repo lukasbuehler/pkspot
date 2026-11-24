@@ -41,7 +41,7 @@ export interface AgeRegionSignalsPayload {
 }
 
 interface AgeRegionPlugin {
-  getRegionSignals(input: { geoTokenUrl: string }): Promise<NativeRegionSignals>;
+  getRegionSignals(input: { geoTokenUrl?: string }): Promise<NativeRegionSignals>;
 }
 
 const NativeAgeRegion = nativeAgeAssurancePlugin as AgeRegionPlugin;
@@ -115,6 +115,21 @@ export class AgeRegionSignalsService {
       return native?.ipToken || undefined;
     }
     return withTimeout(this.webIpToken(), undefined);
+  }
+
+  /**
+   * iPhone only: whether Apple says age-assurance rules apply to this user.
+   * Reads Apple's flags without any system prompt and fetches nothing.
+   */
+  async appleAgeRulesApply(): Promise<boolean> {
+    if (!isPlatformBrowser(this.platformId) || this.platform.getPlatform() !== "ios") {
+      return false;
+    }
+    const native = await withTimeout(NativeAgeRegion.getRegionSignals({}), undefined);
+    return (
+      native?.isEligibleForAgeFeatures === true ||
+      (native?.requiredRegulatoryFeatures?.length ?? 0) > 0
+    );
   }
 
   private async coarsePosition(): Promise<{ lat: number; lng: number } | undefined> {

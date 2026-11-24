@@ -672,23 +672,28 @@ documents; `invalidateAgeAssuranceApprovals` is an admin dry-run/apply maintenan
 path. Legacy `updateAgePolicy` and `updateAgePolicyV2` remain exported for
 released-client compatibility.
 
-Self-declared age bands (13–15, 16–17, 18+) are written only by
-`setAgeDeclaration` to the owner-only `user_age/{uid}.age_declaration`.
-`refreshAgeEligibility` combines the band, platform evidence and location
-evidence into the server-owned `user_age/{uid}.age_eligibility` decision,
-which also keeps the last IP region. Because `users/{uid}` can be read by
-others before the profile privacy cutover, it only carries the server-owned
-`self_declared_adult` flag, which every 18+ feature reads through one shared
-rule (`src/db/utils/age-eligibility.ts`). Location
-evidence is a Worker-signed IP region token, plus, for calls whose App Check
-app id is a native app, the store country, optional coarse GPS (reduced to a
-country or US state on the server and discarded) and platform age-law flags.
-The store country and coordinates are never stored. `age_regions/{code}` is a
-default-allow restrict list; `onAgeRegionWritten` and the daily
-`reevaluateAgeRegions` job suspend stored self-declared decisions whose last
-IP region became restricted. The `AGE_SELF_DECLARATION_ENABLED` parameter keeps
-self-declared access off until release; while it is off no location evidence
-is evaluated, and verified evidence works as before.
+Every account declares an age band (under 13, 13–15, 16–17, 18+), written
+only by `setAgeDeclaration` to the owner-only `user_age/{uid}.age_declaration`.
+The server combines the band, platform evidence and, for a declared 18+ band
+only, location evidence into the `user_age/{uid}.age_eligibility` decision,
+which also keeps the last IP region; the lower age always wins. Because
+`users/{uid}` can be read by others before the profile privacy cutover, it
+only carries the server-computed `adult_features` flag, which every 18+
+feature reads through one shared rule (`src/db/utils/age-eligibility.ts`).
+`setAgeDeclaration`, `refreshAgeEligibility`, protected actions, the
+restrict-list pass and `syncPublicUserProfileOnWrite` (when `age_policy`
+changes) keep the flag current. Location evidence is a Worker-signed IP
+region token, plus, for calls whose App Check app id is a native app, the
+store country, optional coarse GPS (reduced to a country or US state on the
+server and discarded) and platform age-law flags. The store country and
+coordinates are never stored. `age_regions/{code}` is a default-allow
+restrict list; `onAgeRegionWritten` and the daily `dailyAgeMaintenance` job
+suspend stored self-declared decisions whose last IP region became
+restricted. An account that declares under 13 is suspended through
+`moderation_state` and deleted by `dailyAgeMaintenance` after 30 days.
+Declaring under 16 withdraws Local Legend and deletes its data. The
+`AGE_SELF_DECLARATION_ENABLED` parameter keeps self-declared access off until
+release; while it is off no location evidence is evaluated.
 
 ## 9. Media Storage pipeline
 
@@ -1226,7 +1231,7 @@ Source modules: [`spotReportFunctions.ts`](functions/src/spotReportFunctions.ts)
 | `setAgeDeclaration` | App Check authenticated callable | Transaction: reads `users/{uid}`, `user_age/{uid}` and the restrict list (cached); writes `user_age/{uid}` and, when the flag changes or for a minor band, `users/{uid}` (`2 R + 1–2 W`). |
 | `refreshAgeEligibility` | App Check authenticated callable | Returns at once while switched off or without evidence. Otherwise verifies the IP token, reads both user documents (`2 R`), and writes only when the decision or platform flag changed (`0–2 W`). |
 | `onAgeRegionWritten` | write `age_regions/{code}` | For an effective `verification_required` entry, pages through matching self-declared `user_age` records (`N R`) and suspends them, skipping any changed since the read (`≤ 2N W`). |
-| `reevaluateAgeRegions` | daily schedule | Same pass for every effective restricting entry, catching entries whose start date has passed. |
+| `dailyAgeMaintenance` | daily schedule | Deletes accounts whose under-13 grace period ended (`user_age` query, then Auth deletion and the usual cleanup), then the restrict-list pass for every effective entry, catching entries whose start date has passed. |
 | `fixSpotLocations` | create legacy fix doc | Full Spot repair migration for coordinate shape; writes affected Spots. |
 | `fixLocaleMaps` | create legacy fix doc | Full Spot locale-map migration; writes affected Spots. |
 | `backfillSignupNumbers` | create legacy fix doc | Reads users/counter and assigns missing sequence numbers. |

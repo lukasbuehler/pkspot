@@ -7,14 +7,15 @@
  *
  * Precedence, first match decides:
  *  1. Any signal says under 18 (declared band, platform range, supervision)
- *     -> minor; no 18+ features.
- *  2. Checked or ID-verified platform/provider evidence says 18+ -> allowed
+ *     -> minor; no 18+ features. The lower age always wins.
+ *  2. No declared band -> not allowed. Every account declares a range, even
+ *     with a platform signal (the app offers the signal's range to confirm).
+ *  3. Checked or ID-verified platform/provider evidence says 18+ -> allowed
  *     in every region.
- *  3. A platform says an age law applies to this user -> self-declaration is
+ *  4. A platform says an age law applies to this user -> self-declaration is
  *     not accepted.
- *  4. Declared 18+ (our band, or a platform self-declared range) and every
- *     available location signal is outside the restrict list -> allowed.
- *  5. Otherwise not allowed.
+ *  5. Declared 18+ and every available location signal is outside the
+ *     restrict list -> allowed.
  *
  * Self-declaration is allowed everywhere unless an active `age_regions` entry
  * says verification is required. A native refresh needs the IP and app store
@@ -42,6 +43,7 @@ export const AGE_ELIGIBILITY_POLICY_VERSION = 1;
 export const AGE_DECLARATION_UPGRADE_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const DECLARED_AGE_BANDS: readonly DeclaredAgeBand[] = [
+  "under_13",
   "13_to_15",
   "16_to_17",
   "18_plus",
@@ -52,14 +54,42 @@ export function isDeclaredAgeBand(value: unknown): value is DeclaredAgeBand {
 }
 
 /**
- * The age-related fields the rules read: `age_policy` and
- * `self_declared_adult` from `users/{uid}`, the rest from `user_age/{uid}`.
+ * The age-related fields the rules read: `age_policy` and `adult_features`
+ * from `users/{uid}`, the rest from `user_age/{uid}`.
  */
 export interface AgeEligibilityUser {
   age_policy?: UserAgePolicySchema;
   age_declaration?: UserAgeDeclarationSchema;
   age_eligibility?: UserAgeEligibilitySchema;
-  self_declared_adult?: boolean;
+  adult_features?: boolean;
+}
+
+/**
+ * Consent-based features (persistent analytics, Local Legend) need a
+ * declared 16 or older: 16 is the highest EU digital-consent age, and an
+ * account without a range is treated as younger.
+ */
+export function consentAgeConfirmed(
+  band: DeclaredAgeBand | undefined,
+): boolean {
+  return band === "16_to_17" || band === "18_plus";
+}
+
+/**
+ * The band a platform age range points to, offered to the person to confirm.
+ * Undefined when the range spans more than one band.
+ */
+export function suggestedAgeBand(
+  policy: UserAgePolicySchema | undefined,
+): DeclaredAgeBand | undefined {
+  const lower = policy?.age_range?.lower;
+  const upper = policy?.age_range?.upper;
+  if (typeof upper === "number" && upper < 13) return "under_13";
+  if (typeof lower === "number" && lower >= 18) return "18_plus";
+  if (typeof upper !== "number" || typeof lower !== "number") return undefined;
+  if (lower >= 16 && upper <= 17) return "16_to_17";
+  if (lower >= 13 && upper <= 15) return "13_to_15";
+  return undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -194,29 +224,12 @@ export function platformAgeRequirementApplies(
   );
 }
 
-/** A platform self-declared range (Apple selfDeclared, Play tier_a) of 18+. */
-export function platformDeclaresAdult(
-  policy: UserAgePolicySchema | undefined,
-): boolean {
-  return (
-    (policy?.age_range?.lower ?? -1) >= 18 &&
-    policy?.assurance?.evidence_strength === "self_declared"
-  );
-}
-
 /** Any signal places the person under 18. The lower age always wins. */
 export function hasMinorAgeSignal(user: AgeEligibilityUser): boolean {
   const band = user.age_declaration?.band;
   return (
     (band !== undefined && band !== "18_plus") ||
     platformAgeSaysMinor(user.age_policy)
-  );
-}
-
-function hasDeclaredAdultAge(user: AgeEligibilityUser): boolean {
-  return (
-    user.age_declaration?.band === "18_plus" ||
-    platformDeclaresAdult(user.age_policy)
   );
 }
 
@@ -289,7 +302,12 @@ export function evaluateAgeEligibility(
   // 1. Any minor signal.
   if (hasMinorAgeSignal(user)) return notAllowed("minor", false);
 
-  // 2. Checked or ID-verified evidence works in every region.
+  // 2. A declared range is required, also with platform evidence.
+  if (user.age_declaration?.band !== "18_plus") {
+    return notAllowed("no_declaration", false);
+  }
+
+  // 3. Checked or ID-verified evidence works in every region.
   if (hasVerifiedAdultAgePolicy(policy)) {
     return {
       ...base,
@@ -300,12 +318,10 @@ export function evaluateAgeEligibility(
     };
   }
 
-  // 3. A platform says an age law applies here.
+  // 4. A platform says an age law applies here.
   if (platformRequirement) return notAllowed("platform_requirement", false);
 
-  // 4. Self-declared adult, subject to the location rule.
-  if (!hasDeclaredAdultAge(user)) return notAllowed("no_declaration", false);
-
+  // 5. Self-declared adult, subject to the location rule.
   const allowed: AgeEligibilityDecision = {
     ...base,
     adult_features: "allowed",
@@ -361,40 +377,40 @@ export function evaluateAgeEligibility(
 }
 
 /**
- * The `users/{uid}.self_declared_adult` flag for a decision: set only while
- * a self-declared 18+ range is accepted.
+ * The public `users/{uid}.adult_features` flag for a decision. The server
+ * computes the whole outcome from the private range, so the flag never says
+ * how someone qualified. A self-declared basis counts only while the
+ * release switch is on.
  */
-export function selfDeclaredAdultFlag(
+export function adultFeaturesFlag(
   decision: Pick<
     AgeEligibilityDecision,
     "adult_features" | "basis" | "self_declaration_established"
   >,
+  selfDeclarationEnabled: boolean,
 ): boolean {
+  if (decision.adult_features !== "allowed") return false;
+  if (decision.basis === "verified") return true;
   return (
-    decision.adult_features === "allowed" &&
     decision.basis === "self_declared" &&
-    decision.self_declaration_established
+    decision.self_declaration_established &&
+    selfDeclarationEnabled
   );
 }
 
 /**
  * The shared 18+ predicate for every consumer (projections, rules mirror,
  * event authoring, community sessions, client UI). It reads only
- * `users/{uid}`: the declared range stays private, so checked platform or
- * provider evidence wins over a lower declared range here. Callers keep
- * their own moderation and participation checks.
+ * `users/{uid}`; a platform minor signal written after the decision still
+ * vetoes it. Callers keep their own moderation and participation checks.
  */
 export function hasAdultFeatureEligibility(
-  user: Pick<AgeEligibilityUser, "age_policy" | "self_declared_adult"> |
-    undefined,
-  options: { selfDeclarationEnabled: boolean },
+  user: Pick<AgeEligibilityUser, "age_policy" | "adult_features"> | undefined,
 ): boolean {
-  if (!user || platformAgeSaysMinor(user.age_policy)) return false;
-  if (hasVerifiedAdultAgePolicy(user.age_policy)) return true;
   return (
-    options.selfDeclarationEnabled &&
-    !platformAgeRequirementApplies(user.age_policy) &&
-    user.self_declared_adult === true
+    !!user &&
+    !platformAgeSaysMinor(user.age_policy) &&
+    user.adult_features === true
   );
 }
 
@@ -434,6 +450,7 @@ export function restrictListSuspension(
 // ---------------------------------------------------------------------------
 
 const BAND_RANK: Readonly<Record<DeclaredAgeBand, number>> = {
+  under_13: -1,
   "13_to_15": 0,
   "16_to_17": 1,
   "18_plus": 2,
@@ -441,12 +458,14 @@ const BAND_RANK: Readonly<Record<DeclaredAgeBand, number>> = {
 
 export type AgeDeclarationChange =
   | { allowed: true; direction: "initial" | "up" | "down" | "same" }
-  | { allowed: false; reason: "cooldown"; retryAtMs: number };
+  | { allowed: false; reason: "cooldown"; retryAtMs: number }
+  | { allowed: false; reason: "locked" };
 
 /**
  * Moving down is always allowed and takes effect at once. Moving up is
  * allowed one cooldown after the previous declaration, so a misclick or a
- * quick retry cannot unlock 18+ features.
+ * quick retry cannot unlock 18+ features. Under 13 cannot be changed by the
+ * person; a mistake is corrected through support.
  */
 export function ageDeclarationChange(
   previous: Pick<UserAgeDeclarationSchema, "band" | "declared_at_raw_ms"> |
@@ -455,6 +474,7 @@ export function ageDeclarationChange(
   nowMs: number,
 ): AgeDeclarationChange {
   if (!previous) return { allowed: true, direction: "initial" };
+  if (previous.band === "under_13") return { allowed: false, reason: "locked" };
   const delta = BAND_RANK[next] - BAND_RANK[previous.band];
   if (delta === 0) return { allowed: true, direction: "same" };
   if (delta < 0) return { allowed: true, direction: "down" };

@@ -2421,9 +2421,21 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
               : {}),
           },
           public_profile_enabled: publicProfile === true,
+          ...(verifiedAdult ? { adult_features: true } : {}),
           account_privacy: "public",
           profile_visibility: "public",
           is_admin: admin,
+        };
+        // A declared range, so the startup age prompt stays closed.
+        (screenshotWindow as typeof screenshotWindow & {
+          __PKSPOT_SCREENSHOT_USER_AGE__?: unknown;
+        }).__PKSPOT_SCREENSHOT_USER_AGE__ = {
+          age_declaration: {
+            band: "18_plus",
+            source: "pkspot_self_declaration",
+            declared_at_raw_ms: Date.UTC(2026, 0, 1),
+            version: 1,
+          },
         };
         screenshotWindow.__PKSPOT_SCREENSHOT_AUTH_USER__ = {
           uid: "visual-route-user",

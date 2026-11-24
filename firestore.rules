@@ -853,44 +853,16 @@ service cloud.firestore {
           || (
             request.resource.data.get('account_privacy', 'public') == 'public'
             && request.resource.data.get('profile_visibility', 'public') == 'public'
-            && (verifiedAdultAgePolicy() || selfDeclaredAdultEligibility())
+            // Server-owned; Functions compute it from the owner-only
+            // user_age range (the lower age wins), platform evidence and the
+            // release switch.
+            && request.resource.data.get('adult_features', false) == true
           )
         )
         && (
           request.resource.data.get('public_search', false) != true
           || request.resource.data.get('public_profile_enabled', false) == true
         );
-    }
-
-    // Server-owned decision written by refreshAgeEligibility. Functions also
-    // apply the release switch and the minor checks before publishing.
-    // Server-owned flag; the declared range itself is in owner-only user_age.
-    function selfDeclaredAdultEligibility() {
-      return request.resource.data.get('self_declared_adult', false) == true;
-    }
-
-    function verifiedAdultAgePolicy() {
-      return request.resource.data.get('age_policy', {}).get('adult_eligibility', 'not_verified') == 'verified'
-            && request.resource.data.get('age_policy', {}).get('age_range', {}).get('lower', -1) is number
-            && request.resource.data.get('age_policy', {}).get('age_range', {}).get('lower', -1) >= 18
-            && request.resource.data.get('age_policy', {}).get('assurance', {}).get('status', '') == 'active'
-            && request.resource.data.get('age_policy', {}).get('assurance', {}).get('approval_basis', '') is string
-            && (
-              request.resource.data.get('age_policy', {}).get('assurance', {}).get('client_integrity', '') in ['play_integrity_request_bound', 'apple_app_attest_request_bound']
-              || (
-                request.resource.data.get('age_policy', {}).get('source', '') == 'oneid_age_check'
-                && request.resource.data.get('age_policy', {}).get('assurance', {}).get('client_integrity', '') == 'server_to_server_oidc'
-                && request.resource.data.get('age_policy', {}).get('assurance', {}).get('method', {}).get('provider', '') == 'oneid'
-                && (
-                  (request.resource.data.get('age_policy', {}).get('assurance', {}).get('approval_basis', '') == 'oneid:financial_attribute:age_check:server_to_server_oidc:v2'
-                   && request.resource.data.get('age_policy', {}).get('assurance', {}).get('method', {}).get('category', '') == 'financial_attribute'
-                   && request.resource.data.get('age_policy', {}).get('assurance', {}).get('method', {}).get('provider_method', '') == 'age_check')
-                  || (request.resource.data.get('age_policy', {}).get('assurance', {}).get('approval_basis', '') == 'oneid:provider_threshold:server_to_server_oidc:v3'
-                   && request.resource.data.get('age_policy', {}).get('assurance', {}).get('method', {}).get('category', '') == 'external_verification'
-                   && request.resource.data.get('age_policy', {}).get('assurance', {}).get('method', {}).get('provider_method', '') in ['age_check', 'age_verification', 'age_assure'])
-                )
-              )
-            );
     }
 
     // Neither user has blocked the other. A block ends the follow
@@ -1448,13 +1420,13 @@ service cloud.firestore {
         || (request.auth.uid != null && request.auth.uid == userId);
       // It is not allowed to update protected fields. These are handled by cloud functions.
       allow create: if request.auth.uid != null && request.auth.uid == userId
-         && !request.resource.data.keys().hasAny(['follower_count', 'following_count', 'visited_spots_count', 'spot_edits_count', 'spot_creates_count', 'media_added_count', 'signup_number', 'is_admin', 'special_badges', 'age_policy', 'self_declared_adult', 'profile_access', 'moderation_state'])
+         && !request.resource.data.keys().hasAny(['follower_count', 'following_count', 'visited_spots_count', 'spot_edits_count', 'spot_creates_count', 'media_added_count', 'signup_number', 'is_admin', 'special_badges', 'age_policy', 'adult_features', 'profile_access', 'moderation_state'])
          && !('home_spots' in request.resource.data)
          && validUserSocials()
          && validUserProfileAccess()
          && noUserCustomSocialLinksOnCreate();
       allow update: if request.auth.uid != null && request.auth.uid == userId
-         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['follower_count', 'following_count', 'visited_spots_count', 'spot_edits_count', 'spot_creates_count', 'media_added_count', 'signup_number', 'is_admin', 'special_badges', 'age_policy', 'self_declared_adult', 'profile_access', 'moderation_state'])
+         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['follower_count', 'following_count', 'visited_spots_count', 'spot_edits_count', 'spot_creates_count', 'media_added_count', 'signup_number', 'is_admin', 'special_badges', 'age_policy', 'adult_features', 'profile_access', 'moderation_state'])
          && homeSpotsUnchanged()
          && (
            !request.resource.data.diff(resource.data).affectedKeys().hasAny(userPublicParticipationFields())

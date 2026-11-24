@@ -312,6 +312,8 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
   ) {
     this.isSubmitting.set(true);
     this.signUpError.set("");
+    // This page asks for the range itself; no second prompt on sign-in.
+    this._ageEligibility.declarationPromptPaused.set(true);
 
     this._authService
       .createAccount(email, password, displayName)
@@ -329,6 +331,7 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
           error_code: errorCode,
           failure_stage: failureStage,
         });
+        this._ageEligibility.declarationPromptPaused.set(false);
         this.signUpError.set(this._getAccountCreationErrorMessage(errorCode));
         this._analytics.trackEvent("auth_sign_up_failed", {
           error_code: errorCode,

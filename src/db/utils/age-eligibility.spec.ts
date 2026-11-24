@@ -13,7 +13,9 @@ import {
   ageDeclarationChange,
   evaluateAgeEligibility,
   hasAdultFeatureEligibility,
-  selfDeclaredAdultFlag,
+  adultFeaturesFlag,
+  consentAgeConfirmed,
+  suggestedAgeBand,
   hasVerifiedAdultAgePolicy,
   locationSignalState,
   platformAgeRequirementApplies,
@@ -59,7 +61,7 @@ const CH = { country: "CH" };
 const GB = { country: "GB" };
 
 const declared = (
-  band: "13_to_15" | "16_to_17" | "18_plus" = "18_plus",
+  band: "under_13" | "13_to_15" | "16_to_17" | "18_plus" = "18_plus",
 ): AgeEligibilityUser["age_declaration"] => ({
   band,
   source: "pkspot_self_declaration",
@@ -233,9 +235,13 @@ describe("evaluateAgeEligibility precedence", () => {
     expect(decision.reason).toBe("minor");
   });
 
-  it("2. verified adults are allowed in restricted regions", () => {
+  it("2. verified adults still need a declared range", () => {
+    expect(evaluate({ age_policy: verifiedPolicy }).reason).toBe("no_declaration");
+  });
+
+  it("3. verified adults are allowed in restricted regions", () => {
     const decision = evaluate(
-      { age_policy: verifiedPolicy },
+      { age_policy: verifiedPolicy, age_declaration: declared() },
       { location: { ip: GB, store: GB } },
     );
     expect(decision).toMatchObject({
@@ -283,15 +289,14 @@ describe("evaluateAgeEligibility precedence", () => {
     });
   });
 
-  it("4. a platform self-declared 18+ range counts as a declaration", () => {
+  it("2. a platform 18+ range alone is not a declaration", () => {
     const decision = evaluate({
       age_policy: {
         age_range: { lower: 18 },
         assurance: { evidence_strength: "self_declared" },
       },
     });
-    expect(decision.basis).toBe("self_declared");
-    expect(decision.adult_features).toBe("allowed");
+    expect(decision.reason).toBe("no_declaration");
   });
 
   it("5. no declaration is not allowed", () => {
@@ -482,40 +487,45 @@ describe("evaluateAgeEligibility on web and at actions", () => {
 });
 
 describe("hasAdultFeatureEligibility", () => {
-  const enabled = { selfDeclarationEnabled: true };
-  const disabled = { selfDeclarationEnabled: false };
-  const selfDeclaredAdult: AgeEligibilityUser = { self_declared_adult: true };
-
-  it("accepts verified adults with or without the switch", () => {
-    expect(hasAdultFeatureEligibility({ age_policy: verifiedPolicy }, disabled))
-      .toBe(true);
+  it("reads only the server-written public flag", () => {
+    expect(hasAdultFeatureEligibility({ adult_features: true })).toBe(true);
+    expect(hasAdultFeatureEligibility({ age_policy: verifiedPolicy })).toBe(false);
+    expect(hasAdultFeatureEligibility({})).toBe(false);
   });
 
-  it("accepts an established self-declaration only when enabled", () => {
-    expect(hasAdultFeatureEligibility(selfDeclaredAdult, enabled)).toBe(true);
-    expect(hasAdultFeatureEligibility(selfDeclaredAdult, disabled)).toBe(false);
+  it("lets a platform minor signal written later veto the flag", () => {
+    expect(hasAdultFeatureEligibility({
+      adult_features: true,
+      age_policy: { age_range: { lower: 13, upper: 15 } },
+    })).toBe(false);
   });
 
-  it("sets the public flag only for an accepted self-declaration", () => {
-    expect(selfDeclaredAdultFlag(established())).toBe(true);
-    expect(selfDeclaredAdultFlag(established({ adult_features: "suspended" })))
+  it("sets the flag for verified adults always and self-declared only when enabled", () => {
+    const verified = established({ basis: "verified" });
+    expect(adultFeaturesFlag(verified, false)).toBe(true);
+    expect(adultFeaturesFlag(established(), true)).toBe(true);
+    expect(adultFeaturesFlag(established(), false)).toBe(false);
+    expect(adultFeaturesFlag(established({ adult_features: "suspended" }), true))
       .toBe(false);
     expect(
-      selfDeclaredAdultFlag(established({ self_declaration_established: false })),
+      adultFeaturesFlag(established({ self_declaration_established: false }), true),
     ).toBe(false);
-    expect(selfDeclaredAdultFlag(established({ basis: "verified" }))).toBe(false);
-    expect(hasAdultFeatureEligibility({}, enabled)).toBe(false);
   });
 
-  it("re-checks platform signals written after the decision", () => {
-    expect(hasAdultFeatureEligibility({
-      ...selfDeclaredAdult,
-      age_policy: { platform_age_requirement: "mandatory_sharing" },
-    }, enabled)).toBe(false);
-    expect(hasAdultFeatureEligibility({
-      ...selfDeclaredAdult,
-      age_policy: { age_range: { lower: 13, upper: 15 } },
-    }, enabled)).toBe(false);
+  it("offers the band a platform range points to", () => {
+    expect(suggestedAgeBand({ age_range: { upper: 12 } })).toBe("under_13");
+    expect(suggestedAgeBand({ age_range: { lower: 13, upper: 15 } })).toBe("13_to_15");
+    expect(suggestedAgeBand({ age_range: { lower: 16, upper: 17 } })).toBe("16_to_17");
+    expect(suggestedAgeBand({ age_range: { lower: 18 } })).toBe("18_plus");
+    expect(suggestedAgeBand({ age_range: { lower: 13, upper: 17 } })).toBeUndefined();
+    expect(suggestedAgeBand(undefined)).toBeUndefined();
+  });
+
+  it("needs a declared 16 or older for consent-based features", () => {
+    expect(consentAgeConfirmed("16_to_17")).toBe(true);
+    expect(consentAgeConfirmed("18_plus")).toBe(true);
+    expect(consentAgeConfirmed("13_to_15")).toBe(false);
+    expect(consentAgeConfirmed(undefined)).toBe(false);
   });
 
   it("never treats a declaration as verified", () => {
@@ -548,6 +558,15 @@ describe("ageDeclarationChange", () => {
       direction: "down",
     });
     expect(ageDeclarationChange(previous, "16_to_17", NOW).allowed).toBe(true);
+  });
+
+  it("locks an under-13 declaration against any self-service change", () => {
+    const locked = { band: "under_13" as const, declared_at_raw_ms: NOW };
+    expect(ageDeclarationChange(locked, "18_plus", NOW + 365 * DAY)).toEqual({
+      allowed: false,
+      reason: "locked",
+    });
+    expect(ageDeclarationChange(previous, "under_13", NOW).allowed).toBe(true);
   });
 
   it("allows moving up only after the cooldown", () => {

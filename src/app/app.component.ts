@@ -81,7 +81,7 @@ import { NavRailContainerComponent } from "./components/nav-rail-container/nav-r
 import { WelcomeDialogComponent } from "./components/welcome-dialog/welcome-dialog.component";
 import { WelcomePrerenderComponent } from "./components/welcome-prerender/welcome-prerender.component";
 import { WhatsNewDialogComponent } from "./components/whats-new-dialog/whats-new-dialog.component";
-import { WHATS_NEW_STORAGE_KEY, welcomeScreenFor } from "./services/whats-new";
+import { WHATS_NEW_RELEASE, WHATS_NEW_STORAGE_KEY, welcomeScreenFor } from "./services/whats-new";
 import { MatDialog } from "@angular/material/dialog";
 import { isKnownUiLocalePrefix } from "./config/ui-locales";
 import { MatSnackBar } from "@angular/material/snack-bar";
@@ -109,6 +109,7 @@ import { MetaTagService } from "./services/meta-tag.service";
 import { KeyboardService } from "./services/keyboard.service";
 import { AgeAssuranceService } from "./services/age-assurance.service";
 import { AgeEligibilityService } from "./services/age-eligibility.service";
+import { AgeDeclarationPromptService } from "./services/age-declaration-prompt.service";
 import type { ContentType } from "./resolvers/content.resolver";
 import { APP_LINKS } from "./shared/app-links";
 import { buildUnembeddedUrlFromHref } from "./shared/embedded-url";
@@ -272,6 +273,8 @@ export class AppComponent implements OnInit, AfterViewInit {
   private _keyboardService = inject(KeyboardService);
   private _ageAssuranceService = inject(AgeAssuranceService);
   private _ageEligibility = inject(AgeEligibilityService);
+  /** Asks for a missing age range once per sign-in. */
+  private readonly _agePrompt = inject(AgeDeclarationPromptService);
   private _appSettings = inject(AppSettingsService);
   private _mapProfiler = inject(MapPerformanceProfilerService);
   private _appCheckFailureWarning = inject(AppCheckFailureWarningService);
@@ -892,10 +895,11 @@ export class AppComponent implements OnInit, AfterViewInit {
       const currentTermsVersion = this._consentService.CURRENT_TERMS_VERSION;
       const acceptedVersion = localStorage.getItem("acceptedVersion");
       this.policyAccepted = acceptedVersion === currentTermsVersion;
+      const seenRelease = localStorage.getItem(WHATS_NEW_STORAGE_KEY);
       const screen = welcomeScreenFor(
         acceptedVersion,
         currentTermsVersion,
-        localStorage.getItem(WHATS_NEW_STORAGE_KEY),
+        seenRelease,
       );
 
       if (this.policyAccepted) {
@@ -926,7 +930,10 @@ export class AppComponent implements OnInit, AfterViewInit {
 
       if (screen === "whats-new" || screen === "whats-new-consent") {
         const dialogRef = this.dialog.open(WhatsNewDialogComponent, {
-          data: { consentVersion: screen === "whats-new-consent" ? currentTermsVersion : null },
+          data: {
+            consentVersion: screen === "whats-new-consent" ? currentTermsVersion : null,
+            highlights: seenRelease !== WHATS_NEW_RELEASE,
+          },
           hasBackdrop: true,
           disableClose: true,
           autoFocus: "dialog",

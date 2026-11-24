@@ -67,7 +67,7 @@ describe("AgeEligibilityService", () => {
   afterEach(() => TestBed.resetTestingModule());
 
   it("sends no location evidence while the server switch is off", async () => {
-    signIn({ self_declared_adult: true }, declaredAdult);
+    signIn({ adult_features: true }, declaredAdult);
     call.mockResolvedValue({ self_declaration_enabled: false });
     const service = TestBed.inject(AgeEligibilityService);
 
@@ -76,14 +76,13 @@ describe("AgeEligibilityService", () => {
     expect(call).toHaveBeenCalledTimes(1);
     expect(call).toHaveBeenCalledWith("refreshAgeEligibility", {});
     expect(collect).not.toHaveBeenCalled();
-    expect(service.hasAdultFeatures()).toBe(false);
-    expect(service.gate()).toBe("unavailable");
   });
 
   it("asks about the switch before collecting on every refresh", async () => {
-    signIn({ self_declared_adult: true }, declaredAdult);
+    signIn({ adult_features: true }, declaredAdult);
     call.mockResolvedValue({ self_declaration_enabled: true });
     const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
 
     await service.refresh();
     expect(call).toHaveBeenLastCalledWith("refreshAgeEligibility", { context: "native", ipToken: "t" });
@@ -98,7 +97,18 @@ describe("AgeEligibilityService", () => {
     await service.refresh();
     expect(call).toHaveBeenCalledTimes(1);
     expect(collect).not.toHaveBeenCalled();
-    expect(service.hasAdultFeatures()).toBe(false);
+  });
+
+  it("collects no region evidence unless the declared range is 18+", async () => {
+    signIn({}, {
+      age_declaration: { ...declaredAdult.age_declaration!, band: "16_to_17" },
+    });
+    call.mockResolvedValue({ self_declaration_enabled: true });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(collect).not.toHaveBeenCalled();
   });
 
   it("reads the range and decision from the owner-only record", async () => {
@@ -133,6 +143,22 @@ describe("AgeEligibilityService", () => {
     expect(call).toHaveBeenCalledTimes(1);
   });
 
+  it("withdraws the device analytics opt-in when the range is missing", () => {
+    persistent.set(true);
+    TestBed.inject(AgeEligibilityService);
+    signIn({}, null);
+    TestBed.tick();
+    expect(setPersistentAnalytics).toHaveBeenCalledWith(false);
+  });
+
+  it("keeps the opt-in for a declared 16 or older", () => {
+    persistent.set(true);
+    TestBed.inject(AgeEligibilityService);
+    signIn({}, declaredAdult);
+    TestBed.tick();
+    expect(setPersistentAnalytics).not.toHaveBeenCalled();
+  });
+
   it("withdraws the device analytics opt-in whenever the stored range is 13 to 15", () => {
     persistent.set(true);
     const service = TestBed.inject(AgeEligibilityService);
@@ -145,7 +171,7 @@ describe("AgeEligibilityService", () => {
       },
     });
     TestBed.tick();
-    expect(service.youngTeen()).toBe(true);
+    expect(service.consentFeaturesAllowed()).toBe(false);
     expect(setPersistentAnalytics).toHaveBeenCalledWith(false);
   });
 

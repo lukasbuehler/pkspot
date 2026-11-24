@@ -17,6 +17,11 @@ import { ReleaseHighlightsComponent } from "../release-highlights/release-highli
 export interface WhatsNewDialogData {
   /** Set when the user still has to agree to these terms; null for highlights only. */
   consentVersion: string | null;
+  /**
+   * Show this release's highlights. False when the person already saw them
+   * and only the terms changed since.
+   */
+  highlights?: boolean;
 }
 
 /**
@@ -42,6 +47,8 @@ export class WhatsNewDialogComponent {
   private readonly whatsNewRelease = findRelease(WHATS_NEW_RELEASE);
   readonly release = this.whatsNewRelease ? releaseView(this.whatsNewRelease) : null;
   readonly highlights = releaseHighlights(WHATS_NEW_RELEASE);
+  /** False when only the terms changed since the person saw this release. */
+  readonly showHighlights = this.data.highlights !== false;
   private readonly platform = inject(PlatformService).getPlatform();
   /** Store reviews only make sense inside the installed app. */
   readonly review =
