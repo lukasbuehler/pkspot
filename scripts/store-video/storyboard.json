@@ -1,0 +1,186 @@
+{
+  "output": {
+    "width": 886,
+    "height": 1920,
+    "fps": 30
+  },
+  "device": "iphone65",
+  "statusBar": "overlay",
+  "world": {
+    "spot": {
+      "id": "nt2vltSvcGbuTHx7svgG",
+      "name": "Parkour Park Brunnenhof",
+      "lat": 47.40063069366615,
+      "lng": 8.53600252050561
+    },
+    "discoverView": {
+      "lat": 47.3925,
+      "lng": 8.5405,
+      "zoom": 14.4
+    },
+    "checkInView": {
+      "lat": 47.3997,
+      "lng": 8.5372,
+      "zoom": 16.6
+    },
+    "walk": [
+      [
+        47.39835,
+        8.53905
+      ],
+      [
+        47.39925,
+        8.53795
+      ],
+      [
+        47.4001,
+        8.53672
+      ],
+      [
+        47.40058,
+        8.5361
+      ]
+    ],
+    "walkSeconds": 4
+  },
+  "takes": {
+    "discover": {
+      "label": "Map → Spot page"
+    },
+    "events": {
+      "label": "Events calendar"
+    },
+    "train": {
+      "label": "Train page"
+    },
+    "checkin": {
+      "label": "Walk to the Spot → check-in → training log"
+    }
+  },
+  "shots": [
+    {
+      "id": "map",
+      "take": "discover",
+      "in": "tapSpot-3.2",
+      "out": "tapSpot",
+      "theme": "discover",
+      "caption": "preview.map",
+      "camera": [
+        {
+          "at": 0,
+          "view": "full"
+        },
+        {
+          "at": 0.5,
+          "view": "full"
+        },
+        {
+          "at": 1.5,
+          "view": "framed"
+        }
+      ],
+      "captionDelay": 1.4
+    },
+    {
+      "id": "spot",
+      "take": "discover",
+      "in": "continue",
+      "out": "nextPhoto+0.9",
+      "theme": "discover",
+      "caption": "preview.spot"
+    },
+    {
+      "id": "events",
+      "take": "events",
+      "in": "scroll-0.5",
+      "out": "scroll+2.9",
+      "theme": "event",
+      "caption": "event.title",
+      "statusBackground": "#0e0e11"
+    },
+    {
+      "id": "train",
+      "take": "train",
+      "in": "scroll-0.6",
+      "out": "scroll+2.4",
+      "theme": "discover",
+      "caption": "preview.train",
+      "statusBackground": "#0e0e11"
+    },
+    {
+      "id": "checkin",
+      "take": "checkin",
+      "in": "walk+0.2",
+      "out": "log+0.35",
+      "theme": "discover",
+      "caption": "preview.checkIn",
+      "captionChanges": [
+        {
+          "at": "reward-0.1",
+          "caption": "preview.everySession"
+        }
+      ],
+      "camera": [
+        {
+          "at": "walk+0.2",
+          "view": "framed"
+        },
+        {
+          "at": "banner-0.5",
+          "view": "framed"
+        },
+        {
+          "at": "banner+0.4",
+          "view": {
+            "zoom": 1.4,
+            "focusY": 0.8,
+            "canvasY": 0.64
+          }
+        },
+        {
+          "at": "reward+0.3",
+          "view": {
+            "zoom": 1.4,
+            "focusY": 0.8,
+            "canvasY": 0.64
+          }
+        },
+        {
+          "at": "reward+1.1",
+          "view": "framed"
+        }
+      ]
+    },
+    {
+      "id": "log",
+      "take": "checkin",
+      "in": "continue",
+      "out": "log+3.0",
+      "theme": "discover",
+      "caption": "training.title",
+      "statusBackground": "#0e0e11"
+    },
+    {
+      "id": "end",
+      "take": "checkin",
+      "in": "continue",
+      "duration": 2.6,
+      "theme": "end",
+      "endCard": true,
+      "camera": [
+        {
+          "at": 0,
+          "view": "framed"
+        },
+        {
+          "at": 0.9,
+          "view": "aside"
+        }
+      ],
+      "endCardDelay": 0.3,
+      "statusBackground": "#0e0e11"
+    }
+  ],
+  "crossfade": 0.3,
+  "notes": "Times are seconds. 'in'/'out' name a take marker plus an offset ('tapSpot-3.2'); 'continue' carries on where the previous shot of the same take stopped, with no cut. A shot needs 'out' or 'duration'. Camera 'at' is seconds from the shot's start or a take marker. Views: full (screen fills the canvas), framed (phone below the caption), aside (end card), or {zoom, focusY, canvasY} (a punch-in: zoom relative to full screen, focusY the screen point from 0 = top to 1 = bottom, placed at canvasY of the canvas height). statusBackground backs the overlaid status bar on pages that scroll under it. Captions are keys into scripts/store-screenshots/locales/<locale>.json."
+}

@@ -29,5 +29,12 @@
       "Find the Spots.",
       "Meet the community."
     ]
+  },
+  "preview": {
+    "map": "Spots and jams near you",
+    "spot": "Know before you go",
+    "train": "Plan your session",
+    "checkIn": "Check in at the Spot",
+    "everySession": "Every session counts"
   }
 }

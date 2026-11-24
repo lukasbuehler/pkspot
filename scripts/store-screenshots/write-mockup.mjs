@@ -40,6 +40,8 @@ for (const locale of config.locales) {
     header: href(path.join(repoRoot, render(header.videoPathPattern, locale))),
     searchVideo: search.videoPathPattern ? href(path.join(repoRoot, render(search.videoPathPattern, locale))) : null,
     searchImage: href(path.join(repoRoot, render(search.outputPathPattern, locale))),
+    // The App Preview from scripts/store-video plays before the screenshots, as on the App Store.
+    appPreview: href(path.join(repoRoot, "output/store-video/renders", locale.id, "app-preview.mp4")),
     iphone: screenshots("iphone63", locale),
     ipad: screenshots("ipad129", locale),
   });

@@ -29,5 +29,12 @@
       "Trova gli Spot.",
       "Incontra la community."
     ]
+  },
+  "preview": {
+    "map": "Spot e jam vicino a te",
+    "spot": "Informati prima di andare",
+    "train": "Pianifica la tua sessione",
+    "checkIn": "Fai check‑in allo Spot",
+    "everySession": "Ogni sessione conta"
   }
 }
