@@ -652,20 +652,26 @@
         "x": -40,
         "y": -400,
         "width": 4840,
-        "filter": "blur(5px) brightness(0.9)"
+        "filter": "blur(5px) brightness(0.9)",
+        "edge": {
+          "filter": "blur(36px) brightness(0.85)",
+          "mask": "linear-gradient(90deg, #000 0%, #000 38%, transparent 66%)"
+        }
       },
-      "shade": "linear-gradient(90deg, rgba(10, 12, 18, 0.82) 0%, rgba(10, 12, 18, 0.62) 42%, rgba(10, 12, 18, 0.12) 72%, rgba(10, 12, 18, 0) 100%)",
+      "shade": "linear-gradient(90deg, rgba(10, 12, 18, 0.7) 0%, rgba(10, 12, 18, 0.5) 45%, rgba(10, 12, 18, 0.08) 72%, rgba(10, 12, 18, 0) 100%)",
       "accent": "#dde1ff",
       "device": "iphone63",
+      "textOutsideSafeArea": true,
       "text": {
-        "x": 836,
-        "y": 765,
-        "width": 1380,
-        "height": 1030,
+        "x": 200,
+        "y": 300,
+        "width": 1950,
+        "height": 1960,
         "align": "left",
-        "logoHeight": 420,
-        "gap": 64,
-        "fontSize": 128
+        "logo": "oneline",
+        "logoHeight": 250,
+        "gap": 110,
+        "fontSize": 196
       },
       "placements": [
         {

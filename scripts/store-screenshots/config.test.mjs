@@ -74,7 +74,9 @@ test('world map crops fit the capture and show each place once', () => {
 
 test('creative asset text boxes sit inside the art safe area', () => {
   for (const item of config.creativeAssets) {
-    const { text, safeArea } = item;
+    const { text, output } = item;
+    // Search art may use the whole canvas, as Apple's own templates do.
+    const safeArea = item.textOutsideSafeArea ? { x: 0, y: 0, ...output } : item.safeArea;
     assert.ok(text.x >= safeArea.x && text.y >= safeArea.y, `${item.id} text origin`);
     assert.ok(text.x + text.width <= safeArea.x + safeArea.width, `${item.id} text width`);
     assert.ok(text.y + text.height <= safeArea.y + safeArea.height, `${item.id} text height`);

@@ -456,7 +456,8 @@ async function composeWorldMapAsset(browserInstance, { asset, locale, copy, robo
 /** The stacked PK Spot logo above the localized slogan, as used by the header and search art. */
 async function logoAndSlogan({ asset, lines }) {
   const { text } = asset;
-  const logoUrl = await dataUrl(path.join(repoRoot, "src/assets/brand/pkspot/pkspot_logo_stacked_dark.png"), "image/png");
+  const logoFile = text.logo === "oneline" ? "pkspot_logo_oneline_dark.png" : "pkspot_logo_stacked_dark.png";
+  const logoUrl = await dataUrl(path.join(repoRoot, "src/assets/brand/pkspot", logoFile), "image/png");
   const align = text.align === "left" ? "flex-start" : "center";
   return {
     css: `
@@ -567,8 +568,8 @@ async function buildWorldMapOverlayHtml({ asset, lines, attribution, robotoUrl }
 </html>`;
 }
 
-async function validateLogoAndSlogan(page, label) {
-  const errors = await page.evaluate(async () => {
+async function validateLogoAndSlogan(page, label, { inSafeArea = true } = {}) {
+  const errors = await page.evaluate(async (inSafeArea) => {
     await Promise.all([...document.images].map((image) => image.decode()));
     const copy = document.querySelector(".copy");
     const slogan = document.querySelector(".slogan");
@@ -577,7 +578,10 @@ async function validateLogoAndSlogan(page, label) {
     for (let size = originalSize; size >= originalSize * 0.72 && slogan.scrollWidth > copy.clientWidth; size -= 1) {
       slogan.style.fontSize = `${size}px`;
     }
-    const safe = document.querySelector(".safe-area").getBoundingClientRect();
+    // Some art deliberately uses the whole canvas, as Apple's own search templates do.
+    const safe = inSafeArea
+      ? document.querySelector(".safe-area").getBoundingClientRect()
+      : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
     const inside = (box, area) => box.left >= area.left - 0.5 && box.right <= area.right + 0.5 &&
       box.top >= area.top - 0.5 && box.bottom <= area.bottom + 0.5;
     const failures = [];
@@ -597,7 +601,7 @@ async function validateLogoAndSlogan(page, label) {
     }
     if (!document.fonts.check('800 48px "Roboto Store"')) failures.push("Slogan font did not load");
     return failures;
-  });
+  }, inSafeArea);
   if (errors.length) throw new Error(`${label}: ${errors.join("; ")}`);
 }
 
@@ -652,6 +656,10 @@ async function composeSpotPhotoAsset(browserInstance, { asset, locale, copy, rob
       width: ${photo.width}px;
       filter: ${photo.filter ?? "none"};
     }
+    .photo.edge {
+      filter: ${photo.edge?.filter ?? "none"};
+      mask-image: ${photo.edge?.mask ?? "none"};
+    }
     .shade {
       position: absolute;
       inset: 0;
@@ -664,13 +672,14 @@ async function composeSpotPhotoAsset(browserInstance, { asset, locale, copy, rob
 </head>
 <body>
   <img class="photo" src="${photoUrl}" alt="">
+  ${photo.edge ? `<img class="photo edge" src="${photoUrl}" alt="">` : ""}
   <div class="shade"></div>
   ${brand.html}
   ${phones.join("\n")}
 </body>
 </html>`, { waitUntil: "load" });
   await page.evaluate(() => document.fonts?.ready);
-  await validateLogoAndSlogan(page, `${locale.id}/${asset.id}`);
+  await validateLogoAndSlogan(page, `${locale.id}/${asset.id}`, { inSafeArea: !asset.textOutsideSafeArea });
   await page.screenshot({ path: outputPath, animations: "disabled" });
   await page.close();
   await assertOpaquePng(outputPath);
