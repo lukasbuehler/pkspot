@@ -27,6 +27,7 @@
     "build:store-screenshots": "node scripts/prepare-ci-environment.mjs && node scripts/run-angular-build.mjs --configuration=store-screenshots",
     "prepare": "git config core.hooksPath .githooks || true",
     "screenshots:store": "node scripts/render-store-screenshots.mjs",
+    "screenshots:mockup": "node scripts/store-screenshots/write-mockup.mjs",
     "test:store-screenshots": "node --test scripts/store-screenshots/*.test.mjs",
     "test": "npm run test:all",
     "test:all": "npm run test:unit && npm run test:build && npm run test:crawler-render -- --skip-build-express && npm run test:emulator && npm run test:e2e && npm run test:visual",
