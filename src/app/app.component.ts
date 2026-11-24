@@ -457,10 +457,10 @@ export class AppComponent implements OnInit, AfterViewInit {
       console.warn("Push notification initialization failed", error);
     });
     this.authService.authState$.subscribe((authUser) => {
+      // Sign-in or web session start: fresh region evidence for 18+ access.
+      this._ageEligibility.refreshOnSignIn();
       if (authUser?.uid) {
         void this._ageAssuranceService.syncNativeAgePolicyForCurrentUser();
-        // App open or web session start: fresh region evidence for 18+ access.
-        void this._ageEligibility.refreshIfStale();
       }
     });
 

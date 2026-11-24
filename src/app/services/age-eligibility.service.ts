@@ -3,40 +3,41 @@ import {
   Injectable,
   PLATFORM_ID,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
+import { toObservable, toSignal } from "@angular/core/rxjs-interop";
+import { App } from "@capacitor/app";
+import { catchError, map, of, switchMap } from "rxjs";
 import type {
   DeclaredAgeBand,
-  UserAgeDeclarationSchema,
-  UserAgeEligibilitySchema,
+  UserAgeSchema,
   UserSchema,
 } from "../../db/schemas/UserSchema";
 import {
-  AgeEligibilityDecision,
   hasAdultFeatureEligibility,
   hasVerifiedAdultAgePolicy,
 } from "../../db/utils/age-eligibility";
 import { AgeRegionSignalsService } from "./age-region-signals.service";
 import { AnalyticsService } from "./analytics.service";
 import { AuthenticationService } from "./firebase/authentication.service";
+import { FirestoreAdapterService } from "./firebase/firestore-adapter.service";
 import { FunctionsAdapterService } from "./firebase/functions-adapter.service";
+import { PlatformService } from "./platform.service";
 
-interface EligibilityResponse {
+interface RefreshResponse {
   self_declaration_enabled: boolean;
-  eligibility: AgeEligibilityDecision;
 }
 
 export type SetAgeDeclarationResult =
-  | (EligibilityResponse & {
+  | (RefreshResponse & {
       ok: true;
       change: "initial" | "up" | "down" | "same";
       declaration: { band: DeclaredAgeBand; declared_at_raw_ms: number };
     })
   | { ok: false; reason: "cooldown"; retry_at_ms: number };
-
-const AUTO_REFRESH_MS = 30 * 60 * 1000;
 
 /** Why a gated 18+ feature is unavailable, for one explanation in the UI. */
 export type AdultFeatureGate =
@@ -50,47 +51,70 @@ export type AdultFeatureGate =
 
 /**
  * Self-declared age bands and the server's 18+ decision for the signed-in
- * user. Functions decide; this service sends evidence, keeps the latest
- * answer and explains it. Nothing here grants access on its own.
+ * user. Functions decide and store the range and decision in the owner-only
+ * `user_age/{uid}` document; this service sends evidence, reads that
+ * document and explains it. Nothing here grants access on its own.
  */
 @Injectable({ providedIn: "root" })
 export class AgeEligibilityService {
   private readonly functions = inject(FunctionsAdapterService);
+  private readonly firestore = inject(FirestoreAdapterService);
   private readonly auth = inject(AuthenticationService);
   private readonly regionSignals = inject(AgeRegionSignalsService);
+  private readonly platform = inject(PlatformService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly analytics = inject(AnalyticsService);
+  private readonly browser = isPlatformBrowser(this.platformId);
 
   /** The auth service re-emits the same object, so every emission counts. */
   private readonly authState = toSignal(this.auth.authState$, {
     initialValue: this.auth.authState$.value,
     equal: () => false,
   });
-  private readonly response = signal<
-    (EligibilityResponse & { uid: string }) | null
-  >(null);
+  private readonly uid = computed(() => this.authState()?.uid ?? null);
+  private readonly enabled = signal<{ uid: string; value: boolean } | null>(
+    null,
+  );
   private refreshInFlight: { uid: string; promise: Promise<void> } | null =
     null;
-  private lastRefresh: { uid: string; atMs: number } | null = null;
-  /** The server reported the switch on during this app session. */
-  private enabledForSession = false;
+  private signedInUid: string | null = null;
+  private resumeListener = false;
 
   private readonly userData = computed((): UserSchema | undefined => {
     const state = this.authState();
     return state?.uid ? (state.data?.data ?? undefined) : undefined;
   });
 
-  /** Whether self-declared access is switched on server-side. */
-  readonly selfDeclarationEnabled = computed(() => {
-    const response = this.response();
-    return !!response && response.uid === this.authState()?.uid
-      ? response.self_declaration_enabled
-      : false;
+  /** `user_age/{uid}` for the signed-in user. */
+  private readonly ageRecord = toSignal(
+    toObservable(this.uid).pipe(
+      switchMap((uid) =>
+        uid && this.browser
+          ? this.firestore
+              .documentSnapshots<UserAgeSchema>(`user_age/${uid}`)
+              .pipe(
+                map((data) => ({ uid, data })),
+                catchError(() => of({ uid, data: null })),
+              )
+          : of(null),
+      ),
+    ),
+    { initialValue: null },
+  );
+  private readonly record = computed((): UserAgeSchema | undefined => {
+    const record = this.ageRecord();
+    return record && record.uid === this.uid()
+      ? (record.data ?? undefined)
+      : undefined;
   });
 
-  readonly declaration = computed(
-    (): UserAgeDeclarationSchema | undefined => this.userData()?.age_declaration,
-  );
+  /** Whether self-declared access is switched on server-side. */
+  readonly selfDeclarationEnabled = computed(() => {
+    const enabled = this.enabled();
+    return !!enabled && enabled.uid === this.uid() && enabled.value;
+  });
+
+  readonly declaration = computed(() => this.record()?.age_declaration);
 
   /**
    * Declared 13–15. Consent-based processing (the persistent analytics
@@ -98,29 +122,15 @@ export class AgeEligibilityService {
    */
   readonly youngTeen = computed(() => this.declaration()?.band === "13_to_15");
 
-  /** Latest decision: the newest refresh answer, else the stored one. */
-  readonly eligibility = computed(
-    (): Pick<
-      UserAgeEligibilitySchema,
-      "adult_features" | "basis" | "reason" | "suspended_by" | "self_declaration_established"
-    > | undefined => {
-      const response = this.response();
-      if (response && response.uid === this.authState()?.uid) {
-        return response.eligibility;
-      }
-      return this.userData()?.age_eligibility;
-    },
-  );
+  /** The stored decision, used to explain a gate. */
+  readonly eligibility = computed(() => this.record()?.age_eligibility);
 
-  /** The one 18+ check for the UI; mirrors Functions. */
-  readonly hasAdultFeatures = computed(() => {
-    const user = this.userData();
-    if (!user) return false;
-    return hasAdultFeatureEligibility(
-      { ...user, age_eligibility: this.eligibility() as UserAgeEligibilitySchema },
-      { selfDeclarationEnabled: this.selfDeclarationEnabled() },
-    );
-  });
+  /** The one 18+ check for the UI; the same rule Functions apply. */
+  readonly hasAdultFeatures = computed(() =>
+    hasAdultFeatureEligibility(this.userData(), {
+      selfDeclarationEnabled: this.selfDeclarationEnabled(),
+    }),
+  );
 
   readonly gate = computed((): AdultFeatureGate => {
     if (this.hasAdultFeatures()) return "available";
@@ -141,41 +151,50 @@ export class AgeEligibilityService {
     }
   });
 
-  /**
-   * Automatic refresh on app open, sign-in or web session start. Profile
-   * updates re-emit the auth state, so this skips a recent refresh.
-   */
-  refreshIfStale(): Promise<void> {
-    const uid = this.auth.user.uid;
-    const last = this.lastRefresh;
-    if (uid && last?.uid === uid && Date.now() - last.atMs < AUTO_REFRESH_MS) {
-      return Promise.resolve();
-    }
-    return this.refresh();
+  constructor() {
+    // The analytics opt-in is per device, so it is withdrawn wherever the
+    // stored range is 13–15, including a range set on another device.
+    effect(() => {
+      if (this.youngTeen() && untracked(this.analytics.persistentAnalytics)) {
+        untracked(() => this.analytics.setPersistentAnalytics(false));
+      }
+    });
   }
 
   /**
-   * Sends fresh location evidence. Call on app open and on web session start;
-   * concurrent calls share one request. Failures leave the stored decision.
+   * Refresh on sign-in or web session start, and on every native app
+   * resume. Profile updates re-emit the auth state; they do not refresh.
+   */
+  refreshOnSignIn(): void {
+    const uid = this.auth.user.uid ?? null;
+    if (uid === this.signedInUid) return;
+    this.signedInUid = uid;
+    if (!uid) return;
+    void this.refresh();
+    if (this.browser && this.platform.isNative() && !this.resumeListener) {
+      this.resumeListener = true;
+      void App.addListener("appStateChange", ({ isActive }) => {
+        if (isActive) void this.refresh();
+      }).catch(() => (this.resumeListener = false));
+    }
+  }
+
+  /**
+   * Asks the server whether self-declared access is on, and only then sends
+   * fresh location evidence. Concurrent calls share one request. Failures
+   * leave the stored decision.
    */
   refresh(): Promise<void> {
     const uid = this.auth.user.uid;
-    if (!uid || !isPlatformBrowser(this.platformId)) return Promise.resolve();
-    this.withdrawConsentForYoungTeen(this.declaration()?.band);
+    if (!uid || !this.browser) return Promise.resolve();
     if (this.refreshInFlight?.uid === uid) return this.refreshInFlight.promise;
-    this.lastRefresh = { uid, atMs: Date.now() };
     const promise = (async () => {
       try {
-        // Location evidence is collected only once the server says
-        // self-declared access is on; until then an empty call reports that.
-        let result = this.enabledForSession
-          ? undefined
-          : await this.callRefresh({});
-        if (!result || result.self_declaration_enabled) {
-          this.enabledForSession = true;
-          result = await this.callRefresh(await this.regionSignals.collect());
-        }
-        if (this.auth.user.uid === uid) this.response.set({ ...result, uid });
+        const probe = await this.callRefresh({});
+        this.setEnabled(uid, probe.self_declaration_enabled);
+        if (!probe.self_declaration_enabled) return;
+        const result = await this.callRefresh(await this.regionSignals.collect());
+        this.setEnabled(uid, result.self_declaration_enabled);
       } catch (error) {
         console.warn("[AgeEligibility] Refresh failed", error);
       } finally {
@@ -186,11 +205,15 @@ export class AgeEligibilityService {
     return promise;
   }
 
-  private callRefresh(payload: object): Promise<EligibilityResponse> {
-    return this.functions.callAuthenticatedAppChecked<
-      object,
-      EligibilityResponse
-    >("refreshAgeEligibility", payload);
+  private setEnabled(uid: string, value: boolean): void {
+    if (this.auth.user.uid === uid) this.enabled.set({ uid, value });
+  }
+
+  private callRefresh(payload: object): Promise<RefreshResponse> {
+    return this.functions.callAuthenticatedAppChecked<object, RefreshResponse>(
+      "refreshAgeEligibility",
+      payload,
+    );
   }
 
   /**
@@ -204,24 +227,12 @@ export class AgeEligibilityService {
       { band: DeclaredAgeBand; confirmed: true },
       SetAgeDeclarationResult
     >("setAgeDeclaration", { band, confirmed: true });
-    if (result.ok) this.withdrawConsentForYoungTeen(result.declaration.band);
-    if (result.ok && this.auth.user.uid === uid) {
-      this.response.set({
-        uid,
-        self_declaration_enabled: result.self_declaration_enabled,
-        eligibility: result.eligibility,
-      });
+    if (result.ok) {
+      this.setEnabled(uid, result.self_declaration_enabled);
       // A new or higher band may be accepted right away with fresh signals.
       if (result.change !== "down") void this.refresh();
     }
     return result;
-  }
-
-  /** The persistent analytics opt-in is per device; withdraw it here. */
-  private withdrawConsentForYoungTeen(band: DeclaredAgeBand | undefined): void {
-    if (band === "13_to_15" && this.analytics.persistentAnalytics()) {
-      this.analytics.setPersistentAnalytics(false);
-    }
   }
 
   /**

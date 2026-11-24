@@ -51,11 +51,15 @@ export function isDeclaredAgeBand(value: unknown): value is DeclaredAgeBand {
   return DECLARED_AGE_BANDS.includes(value as DeclaredAgeBand);
 }
 
-/** The age-related user fields the rules read. */
+/**
+ * The age-related fields the rules read: `age_policy` and
+ * `self_declared_adult` from `users/{uid}`, the rest from `user_age/{uid}`.
+ */
 export interface AgeEligibilityUser {
   age_policy?: UserAgePolicySchema;
   age_declaration?: UserAgeDeclarationSchema;
   age_eligibility?: UserAgeEligibilitySchema;
+  self_declared_adult?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -242,9 +246,6 @@ export type AgeEligibilityDecision = Omit<
   "evaluated_at"
 >;
 
-/** Suspensions an IP-only check caused and can therefore lift. */
-const IP_ONLY_SUSPENSIONS = new Set(["web", "action"]);
-
 export function evaluateAgeEligibility(
   input: AgeEligibilityInput,
 ): AgeEligibilityDecision {
@@ -265,11 +266,14 @@ export function evaluateAgeEligibility(
   }
 
   const established = previous?.self_declaration_established === true;
+  // Kept when this check has no IP, so restrict-list changes still find the
+  // account.
+  const region = location.ip ?? previous?.region;
   const base = {
     signals,
     policy_version: AGE_ELIGIBILITY_POLICY_VERSION,
     evaluated_at_raw_ms: nowMs,
-    ...(location.ip ? { region: { ...location.ip } } : {}),
+    ...(region ? { region: { ...region } } : {}),
   };
   const notAllowed = (
     reason: AgeEligibilityDecision["reason"],
@@ -309,21 +313,24 @@ export function evaluateAgeEligibility(
     reason: "self_declared_adult",
     self_declaration_established: true,
   };
-  const suspended = (
-    by: NonNullable<AgeEligibilityDecision["suspended_by"]>,
-  ): AgeEligibilityDecision => ({
+  // Only a clean native refresh lifts a suspension the web cannot see
+  // past (store, GPS or restrict list), so an IP-only check keeps the flag.
+  const appOnly =
+    previous?.adult_features === "suspended" &&
+    previous.requires_app_refresh === true;
+  const suspended = (requiresApp: boolean): AgeEligibilityDecision => ({
     ...base,
     adult_features: "suspended",
     basis: "self_declared",
     reason: "region_requires_verification",
     self_declaration_established: true,
-    suspended_by: by,
+    ...(requiresApp ? { requires_app_refresh: true } : {}),
   });
 
   const states = [signals.ip, signals.store, signals.gps];
   if (states.includes("restricted")) {
     return established
-      ? suspended(context)
+      ? suspended(context === "native" || appOnly)
       : notAllowed("region_requires_verification", false);
   }
 
@@ -334,7 +341,7 @@ export function evaluateAgeEligibility(
   ): AgeEligibilityDecision => {
     if (established && previous?.adult_features === "allowed") return allowed;
     if (established && previous?.adult_features === "suspended") {
-      return suspended(previous.suspended_by ?? "native");
+      return suspended(appOnly);
     }
     return notAllowed(missingReason, true);
   };
@@ -349,51 +356,46 @@ export function evaluateAgeEligibility(
   // Web and protected actions: IP only.
   if (signals.ip === "missing") return keepPrevious("app_required");
   if (!established) return notAllowed("app_required", false);
-  if (
-    previous?.adult_features === "suspended" &&
-    !IP_ONLY_SUSPENSIONS.has(previous.suspended_by ?? "native")
-  ) {
-    // Only the app can lift a suspension caused by its store or GPS signal,
-    // or by a restrict-list change: the web cannot see the store country.
-    return suspended(previous.suspended_by ?? "native");
-  }
+  if (appOnly) return suspended(true);
   return allowed;
 }
 
 /**
- * The shared 18+ predicate for every consumer (projections, rules mirror,
- * event authoring, community sessions, client UI). Callers keep their own
- * moderation and participation checks.
+ * The `users/{uid}.self_declared_adult` flag for a decision: set only while
+ * a self-declared 18+ range is accepted.
  */
-export function hasAdultFeatureEligibility(
-  user: AgeEligibilityUser | undefined,
-  options: { selfDeclarationEnabled: boolean },
+export function selfDeclaredAdultFlag(
+  decision: Pick<
+    AgeEligibilityDecision,
+    "adult_features" | "basis" | "self_declaration_established"
+  >,
 ): boolean {
-  if (!user || hasMinorAgeSignal(user)) return false;
-  if (hasVerifiedAdultAgePolicy(user.age_policy)) return true;
-  if (!options.selfDeclarationEnabled) return false;
-  if (platformAgeRequirementApplies(user.age_policy)) return false;
-  const eligibility = user.age_eligibility;
   return (
-    eligibility?.adult_features === "allowed" &&
-    eligibility.basis === "self_declared" &&
-    eligibility.self_declaration_established === true &&
-    hasDeclaredAdultAge(user)
+    decision.adult_features === "allowed" &&
+    decision.basis === "self_declared" &&
+    decision.self_declaration_established
   );
 }
 
 /**
- * A protected action on a self-declared basis also needs a clear IP observed
- * for that request. Verified adults are not region-dependent.
+ * The shared 18+ predicate for every consumer (projections, rules mirror,
+ * event authoring, community sessions, client UI). It reads only
+ * `users/{uid}`: the declared range stays private, so checked platform or
+ * provider evidence wins over a lower declared range here. Callers keep
+ * their own moderation and participation checks.
  */
-export function adultActionAllowed(
-  user: AgeEligibilityUser | undefined,
-  actionIp: AgeLocationSignalState,
+export function hasAdultFeatureEligibility(
+  user: Pick<AgeEligibilityUser, "age_policy" | "self_declared_adult"> |
+    undefined,
   options: { selfDeclarationEnabled: boolean },
 ): boolean {
-  if (!hasAdultFeatureEligibility(user, options)) return false;
-  if (hasVerifiedAdultAgePolicy(user?.age_policy)) return true;
-  return actionIp === "clear";
+  if (!user || platformAgeSaysMinor(user.age_policy)) return false;
+  if (hasVerifiedAdultAgePolicy(user.age_policy)) return true;
+  return (
+    options.selfDeclarationEnabled &&
+    !platformAgeRequirementApplies(user.age_policy) &&
+    user.self_declared_adult === true
+  );
 }
 
 /**
@@ -420,7 +422,7 @@ export function restrictListSuspension(
     ...stored,
     adult_features: "suspended",
     reason: "region_requires_verification",
-    suspended_by: "restrict_list",
+    requires_app_refresh: true,
     signals: { ...stored.signals, ip: "restricted" },
     policy_version: AGE_ELIGIBILITY_POLICY_VERSION,
     evaluated_at_raw_ms: nowMs,

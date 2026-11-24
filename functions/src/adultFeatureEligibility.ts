@@ -2,6 +2,7 @@ import * as admin from "firebase-admin";
 import {defineBoolean, defineSecret} from "firebase-functions/params";
 import {HttpsError} from "firebase-functions/v2/https";
 import type {AgeRegionSchema} from "../../src/db/schemas/AgeRegionSchema";
+import type {UserAgeSchema} from "../../src/db/schemas/UserSchema";
 import {
   AGE_ELIGIBILITY_POLICY_VERSION,
   AgeEligibilityDecision,
@@ -10,14 +11,15 @@ import {
   hasAdultFeatureEligibility,
   hasVerifiedAdultAgePolicy,
   locationSignalState,
+  selfDeclaredAdultFlag,
 } from "../../src/db/utils/age-eligibility";
 import {verifyGeoRegionToken} from "../../src/db/utils/geo-region-token";
 import {normalizeIsoRegion} from "../../src/db/utils/iso-region-codes";
 
 /**
- * Release switch for self-declared 18+ access. While it is off, declarations
- * and decisions are still recorded, but only verified evidence unlocks 18+
- * features, exactly as before this feature.
+ * Release switch for self-declared 18+ access. While it is off, declared
+ * ranges are still recorded, no location evidence is evaluated, and only
+ * verified evidence unlocks 18+ features, exactly as before this feature.
  */
 export const ageSelfDeclarationEnabled = defineBoolean(
   "AGE_SELF_DECLARATION_ENABLED",
@@ -119,19 +121,44 @@ export function adultFeaturesAllowed(user: unknown): boolean {
 }
 
 /**
- * Stores a decision as a whole map, so fields from an earlier decision (such
- * as `suspended_by`) cannot survive a merge.
- * @param {AgeEligibilityDecision} decision Decision to store.
- * @return {Record<string, unknown>} Firestore value.
+ * The owner-only age document. `users/{uid}` can be read by others until the
+ * profile privacy cutover, so the declared range, the decision and the last
+ * region live here; `users/{uid}` only carries `self_declared_adult`.
+ * @param {string} uid User id.
+ * @return {admin.firestore.DocumentReference} Reference.
  */
-export function storedAgeEligibility(
+export const userAgeRef = (uid: string): admin.firestore.DocumentReference =>
+  admin.firestore().doc(`user_age/${uid}`);
+
+/**
+ * Field values that store a decision. The decision is written as a whole
+ * map, so fields from an earlier one cannot survive a merge. The public flag
+ * is only written when it changes, which keeps profile projection triggers
+ * quiet.
+ * @param {AgeEligibilityDecision} decision Decision to store.
+ * @param {unknown} currentFlag `users/{uid}.self_declared_adult` now.
+ * @return {object} `age` fields for `user_age/{uid}`, and `user` fields for
+ *   `users/{uid}` when the flag changes.
+ */
+export function ageEligibilityWrites(
   decision: AgeEligibilityDecision,
-): Record<string, unknown> {
+  currentFlag: unknown,
+): {age: Record<string, unknown>; user?: Record<string, unknown>} {
+  const age = {
+    age_eligibility: {
+      ...decision,
+      evaluated_at: admin.firestore.Timestamp.fromMillis(
+        decision.evaluated_at_raw_ms,
+      ),
+    },
+  };
+  const flag = selfDeclaredAdultFlag(decision);
+  if (flag === (currentFlag === true)) return {age};
   return {
-    ...decision,
-    evaluated_at: admin.firestore.Timestamp.fromMillis(
-      decision.evaluated_at_raw_ms,
-    ),
+    age,
+    user: {
+      self_declared_adult: flag ? true : admin.firestore.FieldValue.delete(),
+    },
   };
 }
 
@@ -169,19 +196,25 @@ export async function requireAdultFeatureAction(
       {reason: "age_region_check_required"},
     );
   }
-  const regions = await loadAgeRegions(nowMs);
+  // Current list, not the per-instance cache: actions are rare.
+  const regions = await loadAgeRegions(nowMs, true);
   if (locationSignalState(ip, regions, nowMs) === "clear") return;
 
+  const age = (await userAgeRef(uid).get()).data() as UserAgeSchema | undefined;
   const decision = evaluateAgeEligibility({
-    user: ageUser,
+    user: {...ageUser, ...age},
     context: "action",
     location: {ip},
     regions,
     nowMs,
   });
-  await admin.firestore().doc(`users/${uid}`).update({
-    age_eligibility: storedAgeEligibility(decision),
-  });
+  const writes = ageEligibilityWrites(decision, ageUser.self_declared_adult);
+  const batch = admin.firestore().batch();
+  batch.set(userAgeRef(uid), writes.age, {merge: true});
+  if (writes.user) {
+    batch.update(admin.firestore().doc(`users/${uid}`), writes.user);
+  }
+  await batch.commit();
   throw new HttpsError(
     "permission-denied",
     "This feature is not available in your current region.",

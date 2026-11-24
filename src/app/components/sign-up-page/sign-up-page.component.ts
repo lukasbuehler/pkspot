@@ -89,6 +89,10 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
   readonly ageBand = signal<AgeBandChoice | null>(null);
   /** An "under 13" answer replaces the form with an explanation. */
   readonly ageBlocked = signal(false);
+  /** The account exists but its age range is not saved yet. */
+  readonly unsavedAgeBand = signal<Exclude<AgeBandChoice, "under_13"> | null>(
+    null,
+  );
   readonly isSubmitting = signal(false);
   private _returnUrl: string = "/profile";
   private readonly _subscriptions = new Subscription();
@@ -311,15 +315,11 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
 
     this._authService
       .createAccount(email, password, displayName)
-      .then(() => {
+      .then(async () => {
         console.log("Created account!");
         if (persistentAnalytics) this._analytics.setPersistentAnalytics(true);
-        // The profile exists now; a failure here is asked again later.
-        void this._ageEligibility.declare(ageBand).catch((error) => {
-          console.warn("Could not record the age range", error);
-        });
         this._analytics.trackEvent("auth_sign_up_succeeded");
-        this._router.navigateByUrl(this._returnUrl);
+        await this.saveAgeBand(ageBand);
       })
       .catch((err) => {
         const errorCode = this._getAuthErrorCode(err);
@@ -336,6 +336,33 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
         });
         this.isSubmitting.set(false);
       });
+  }
+
+  /**
+   * Saves the range for the new account before leaving the page. A failure
+   * keeps the person here with a retry, so the range is not silently lost.
+   */
+  async saveAgeBand(
+    band: Exclude<AgeBandChoice, "under_13"> | null = this.unsavedAgeBand(),
+  ): Promise<void> {
+    if (!band) return;
+    this.isSubmitting.set(true);
+    try {
+      await this._ageEligibility.declare(band);
+      this.unsavedAgeBand.set(null);
+      void this._router.navigateByUrl(this._returnUrl);
+    } catch (error) {
+      console.warn("Could not record the age range", error);
+      this.unsavedAgeBand.set(band);
+    } finally {
+      this.isSubmitting.set(false);
+    }
+  }
+
+  /** Leaves without a saved range; Settings and 18+ features ask again. */
+  skipAgeBand(): void {
+    this.unsavedAgeBand.set(null);
+    void this._router.navigateByUrl(this._returnUrl);
   }
 
   private _getCreateAccountValidationError(): string {

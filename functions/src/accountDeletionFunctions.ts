@@ -73,6 +73,7 @@ export async function deleteAccountData(userId: string): Promise<void> {
   const {deleteTrainingDataForUser} = await import("./trainingSummaryFunctions");
   await deleteTrainingDataForUser(userId);
   await db.doc(`age_assurance_external_limits/${userId}`).delete();
+  await db.doc(`user_age/${userId}`).delete();
 
   // Remove this user from the "followers" of everyone they followed, and from
   // the "following" of everyone who followed them.

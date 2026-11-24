@@ -864,11 +864,9 @@ service cloud.firestore {
 
     // Server-owned decision written by refreshAgeEligibility. Functions also
     // apply the release switch and the minor checks before publishing.
+    // Server-owned flag; the declared range itself is in owner-only user_age.
     function selfDeclaredAdultEligibility() {
-      return request.resource.data.get('age_eligibility', {}).get('adult_features', '') == 'allowed'
-        && request.resource.data.get('age_eligibility', {}).get('basis', '') == 'self_declared'
-        && request.resource.data.get('age_eligibility', {}).get('self_declaration_established', false) == true
-        && request.resource.data.get('age_declaration', {}).get('band', '18_plus') == '18_plus';
+      return request.resource.data.get('self_declared_adult', false) == true;
     }
 
     function verifiedAdultAgePolicy() {
@@ -1450,13 +1448,13 @@ service cloud.firestore {
         || (request.auth.uid != null && request.auth.uid == userId);
       // It is not allowed to update protected fields. These are handled by cloud functions.
       allow create: if request.auth.uid != null && request.auth.uid == userId
-         && !request.resource.data.keys().hasAny(['follower_count', 'following_count', 'visited_spots_count', 'spot_edits_count', 'spot_creates_count', 'media_added_count', 'signup_number', 'is_admin', 'special_badges', 'age_policy', 'age_declaration', 'age_eligibility', 'profile_access', 'moderation_state'])
+         && !request.resource.data.keys().hasAny(['follower_count', 'following_count', 'visited_spots_count', 'spot_edits_count', 'spot_creates_count', 'media_added_count', 'signup_number', 'is_admin', 'special_badges', 'age_policy', 'self_declared_adult', 'profile_access', 'moderation_state'])
          && !('home_spots' in request.resource.data)
          && validUserSocials()
          && validUserProfileAccess()
          && noUserCustomSocialLinksOnCreate();
       allow update: if request.auth.uid != null && request.auth.uid == userId
-         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['follower_count', 'following_count', 'visited_spots_count', 'spot_edits_count', 'spot_creates_count', 'media_added_count', 'signup_number', 'is_admin', 'special_badges', 'age_policy', 'age_declaration', 'age_eligibility', 'profile_access', 'moderation_state'])
+         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['follower_count', 'following_count', 'visited_spots_count', 'spot_edits_count', 'spot_creates_count', 'media_added_count', 'signup_number', 'is_admin', 'special_badges', 'age_policy', 'self_declared_adult', 'profile_access', 'moderation_state'])
          && homeSpotsUnchanged()
          && (
            !request.resource.data.diff(resource.data).affectedKeys().hasAny(userPublicParticipationFields())
@@ -2121,6 +2119,13 @@ service cloud.firestore {
     match /age_regions/{code} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    // Declared age range, 18+ decision and last IP region. Functions write it.
+    match /user_age/{userId} {
+      allow read: if request.auth.uid != null
+        && (request.auth.uid == userId || isAdmin());
+      allow write: if false;
     }
 
     match /age_assurance_challenges/{challengeId} {

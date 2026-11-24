@@ -197,28 +197,12 @@ describe("user profile projections", () => {
 });
 
 describe("self-declared adults in profile projections", () => {
-  const selfDeclared = (adultFeatures: "allowed" | "suspended") => ({
+  const selfDeclared = (flag: boolean): Record<string, unknown> => ({
     display_name: "Declared",
     public_profile_enabled: true,
     account_privacy: "public",
     profile_visibility: "public",
-    age_declaration: {
-      band: "18_plus",
-      source: "pkspot_self_declaration",
-      declared_at_raw_ms: 1,
-      version: 1,
-    },
-    age_eligibility: {
-      adult_features: adultFeatures,
-      basis: "self_declared",
-      reason: adultFeatures === "allowed" ?
-        "self_declared_adult" :
-        "region_requires_verification",
-      self_declaration_established: true,
-      signals: { ip: "clear", store: "clear", platform_requirement: false },
-      policy_version: 1,
-      evaluated_at_raw_ms: 1,
-    },
+    ...(flag ? { self_declared_adult: true } : {}),
   });
 
   afterEach(() => {
@@ -226,24 +210,25 @@ describe("self-declared adults in profile projections", () => {
   });
 
   it("stays private while the release switch is off", () => {
-    expect(buildPublicUserProfile(selfDeclared("allowed"))).toBeNull();
+    expect(buildPublicUserProfile(selfDeclared(true))).toBeNull();
   });
 
-  it("publishes an allowed decision once the switch is on", () => {
+  it("publishes a flagged self-declared adult once the switch is on", () => {
     process.env["AGE_SELF_DECLARATION_ENABLED"] = "true";
-    expect(buildPublicUserProfile(selfDeclared("allowed"))).toMatchObject({
+    expect(buildPublicUserProfile(selfDeclared(true))).toMatchObject({
       display_name: "Declared",
       public_profile_enabled: true,
     });
-    expect(buildFullUserProfile(selfDeclared("allowed")))
-      .not.toHaveProperty("age_eligibility");
+    expect(buildFullUserProfile(selfDeclared(true)))
+      .not.toHaveProperty("self_declared_adult");
   });
 
-  it("unpublishes a suspended decision and a declared minor", () => {
+  it("unpublishes when the server clears the flag or a platform says minor", () => {
     process.env["AGE_SELF_DECLARATION_ENABLED"] = "true";
-    expect(buildPublicUserProfile(selfDeclared("suspended"))).toBeNull();
-    const minor = selfDeclared("allowed");
-    minor.age_declaration.band = "16_to_17";
-    expect(buildPublicUserProfile(minor)).toBeNull();
+    expect(buildPublicUserProfile(selfDeclared(false))).toBeNull();
+    expect(buildPublicUserProfile({
+      ...selfDeclared(true),
+      age_policy: { age_range: { lower: 16, upper: 17 } },
+    })).toBeNull();
   });
 });

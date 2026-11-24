@@ -20,6 +20,7 @@ describe("SignUpPageComponent", () => {
   let component: SignUpPageComponent;
   let createAccount: ReturnType<typeof vi.fn>;
   let declare: ReturnType<typeof vi.fn>;
+  let navigateByUrl: ReturnType<typeof vi.fn>;
   let analytics: {
     trackEvent: ReturnType<typeof vi.fn>;
     setPersistentAnalytics: ReturnType<typeof vi.fn>;
@@ -28,6 +29,7 @@ describe("SignUpPageComponent", () => {
   beforeEach(() => {
     createAccount = vi.fn();
     declare = vi.fn(async () => ({ ok: true }));
+    navigateByUrl = vi.fn();
     localStorage.removeItem(SIGN_UP_AGE_BLOCK_STORAGE_KEY);
     analytics = { trackEvent: vi.fn(), setPersistentAnalytics: vi.fn() };
 
@@ -54,7 +56,7 @@ describe("SignUpPageComponent", () => {
             createAccount,
           } as unknown as AuthenticationService,
           new UntypedFormBuilder(),
-          { navigateByUrl: vi.fn() } as unknown as Router,
+          { navigateByUrl } as unknown as Router,
           { queryParams: of({}) } as unknown as ActivatedRoute,
         ),
     );
@@ -167,6 +169,30 @@ describe("SignUpPageComponent", () => {
       "auth_sign_up_succeeded",
     );
     await vi.waitFor(() => expect(declare).toHaveBeenCalledWith("18_plus"));
+  });
+
+  it("stays on the page with a retry when the age range cannot be saved", async () => {
+    createAccount.mockResolvedValue(undefined);
+    declare.mockRejectedValueOnce(new Error("offline"));
+    const formValue = {
+      displayName: "Adult",
+      email: "adult@example.test",
+      password: "correct-horse",
+      repeatPassword: "correct-horse",
+      agreeCheck: true,
+      analyticsCheck: false,
+      ageBand: "18_plus" as AgeBandChoice | null,
+    };
+    component.createAccountForm?.setValue(formValue);
+    component.tryCreateAccount(formValue);
+
+    await vi.waitFor(() => expect(component.unsavedAgeBand()).toBe("18_plus"));
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    await component.saveAgeBand();
+    expect(declare).toHaveBeenCalledTimes(2);
+    expect(component.unsavedAgeBand()).toBeNull();
+    expect(navigateByUrl).toHaveBeenCalled();
   });
 
   it("blocks under-13 sign-up without creating an account and remembers it on the device", () => {

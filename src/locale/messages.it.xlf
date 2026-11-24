@@ -2965,6 +2965,30 @@
         <target>PK Spot è per persone dai 13 anni in su</target>
       </segment>
     </unit>
+    <unit id="signup.age_save.body">
+      <segment state="translated">
+        <source> Your account was created. Check your connection and try again. If you skip this, PK Spot asks again later. </source>
+        <target> Il tuo account è stato creato. Controlla la connessione e riprova. Se salti questo passaggio, PK Spot te lo chiederà più tardi. </target>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.retry">
+      <segment state="translated">
+        <source>Try again</source>
+        <target>Riprova</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.skip">
+      <segment state="translated">
+        <source>Skip for now</source>
+        <target>Salta per ora</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.title">
+      <segment state="translated">
+        <source> Your age range was not saved </source>
+        <target> La tua fascia d’età non è stata salvata </target>
+      </segment>
+    </unit>
     <unit id="signup.analytics_optional">
       <segment state="translated">
         <source>Optional: let analytics remember this device and link it to my account, to help improve PK Spot. You can change this in Settings at any time.</source>

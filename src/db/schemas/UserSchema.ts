@@ -90,6 +90,15 @@ export interface UserAgeDeclarationSchema {
   version: 1;
 }
 
+/**
+ * `user_age/{uid}`: the self-declared range and the 18+ decision. Owner and
+ * admins read it; only Functions write it.
+ */
+export interface UserAgeSchema {
+  age_declaration?: UserAgeDeclarationSchema;
+  age_eligibility?: UserAgeEligibilitySchema;
+}
+
 /** State of one location signal at the last evaluation. */
 export type AgeLocationSignalState = "clear" | "restricted" | "missing";
 
@@ -116,11 +125,12 @@ export interface UserAgeEligibilitySchema {
   /** True once a native evaluation accepted the self-declaration. */
   self_declaration_established: boolean;
   /**
-   * What suspended a self-declared decision. A web or action IP check can
-   * lift only its own suspension; the rest need a clean native refresh.
+   * Set on a suspension that only a clean native refresh can lift: one
+   * caused by the store country, GPS or a restrict-list change, which the
+   * web cannot see. An IP-only check never clears it.
    */
-  suspended_by?: "native" | "web" | "action" | "restrict_list";
-  /** Region from the server-observed IP at the last evaluation. */
+  requires_app_refresh?: boolean;
+  /** Region from the last server-observed IP; kept when a check has none. */
   region?: { country: string; subdivision?: string };
   signals: {
     ip: AgeLocationSignalState;
@@ -232,10 +242,12 @@ export interface UserSchema {
   home_city?: string;
   socials?: UserSocialsSchema;
   age_policy?: UserAgePolicySchema;
-  /** Server-owned self-declared age band. */
-  age_declaration?: UserAgeDeclarationSchema;
-  /** Server-owned 18+ feature decision; see UserAgeEligibilitySchema. */
-  age_eligibility?: UserAgeEligibilitySchema;
+  /**
+   * Server-owned. Present only while the server accepts a self-declared
+   * 18+ range. The range and the decision behind it live in the owner-only
+   * `user_age/{uid}` document, because this document can be read by others.
+   */
+  self_declared_adult?: true;
   /** Server-owned moderation state; clients cannot set or clear it. */
   moderation_state?: UserModerationStateSchema;
   account_privacy?: UserAccountPrivacy;

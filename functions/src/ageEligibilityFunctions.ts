@@ -8,11 +8,11 @@ import type {AgeRegionSchema} from "../../src/db/schemas/AgeRegionSchema";
 import type {
   UserAgeDeclarationSchema,
   UserAgeEligibilitySchema,
+  UserAgeSchema,
   UserSchema,
 } from "../../src/db/schemas/UserSchema";
 import {
   AgeEligibilityDecision,
-  AgeEligibilityUser,
   activeAgeRegionEntry,
   ageDeclarationChange,
   evaluateAgeEligibility,
@@ -22,11 +22,12 @@ import {
 import type {IsoRegion} from "../../src/db/utils/iso-region-codes";
 import {profileAccessFieldsForPrivacy} from "../../src/db/utils/profile-access";
 import {
+  ageEligibilityWrites,
   ageRegionFromDocument,
   ageSelfDeclarationEnabled,
   geoTokenSecret,
   loadAgeRegions,
-  storedAgeEligibility,
+  userAgeRef,
 } from "./adultFeatureEligibility";
 import {parseAgeLocationSignals} from "./ageLocationSignals";
 import {APPLE_AGE_APP_ID} from "./appleAgeBinding";
@@ -34,8 +35,12 @@ import {APPLE_AGE_APP_ID} from "./appleAgeBinding";
 const ANDROID_APP_ID = "1:294969617102:android:7dc490ae0f078f00313e9f";
 /** App Check app ids that may report store and platform signals. */
 const NATIVE_APP_IDS = new Set([ANDROID_APP_ID, APPLE_AGE_APP_ID]);
-/** An unchanged decision is rewritten at most this often. */
-const UNCHANGED_REWRITE_MS = 24 * 60 * 60 * 1000;
+/** Platform flags the native apps report when the platform check ran. */
+const PLATFORM_FLAGS = [
+  "mandatorySharing",
+  "isEligibleForAgeFeatures",
+  "requiredRegulatoryFeatures",
+];
 const RESTRICT_PAGE_SIZE = 300;
 const RESTRICT_MAX_PAGES = 20;
 
@@ -74,21 +79,6 @@ function sameDecision(
 }
 
 /**
- * The decision as returned to the app. Region and signal states help the app
- * explain a gate; nothing here is new to the person who sent the signals.
- * @param {AgeEligibilityDecision} decision Decision.
- * @return {Record<string, unknown>} Response payload.
- */
-function eligibilityResponse(
-  decision: AgeEligibilityDecision,
-): Record<string, unknown> {
-  return {
-    self_declaration_enabled: ageSelfDeclarationEnabled.value(),
-    eligibility: decision,
-  };
-}
-
-/**
  * Records a self-declared age band (13–15, 16–17 or 18+). No birth date is
  * collected. Moving down takes effect at once and turns public profile
  * output off; moving up is possible one cooldown after the last declaration.
@@ -109,13 +99,15 @@ export const setAgeDeclaration = onCall(
     }
 
     const userRef = admin.firestore().doc(`users/${uid}`);
+    const ageRef = userAgeRef(uid);
     const regions = await loadAgeRegions(Date.now());
     return admin.firestore().runTransaction(async (transaction) => {
-      const snapshot = await transaction.get(userRef);
+      const [snapshot, ageSnapshot] = await transaction.getAll(userRef, ageRef);
       if (!snapshot.exists) throw profileMissing();
       const user = snapshot.data() as UserSchema;
+      const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
       const nowMs = Date.now();
-      const change = ageDeclarationChange(user.age_declaration, band, nowMs);
+      const change = ageDeclarationChange(age.age_declaration, band, nowMs);
       if (!change.allowed) {
         // A normal result, not an error: the app shows when to try again.
         return {
@@ -126,8 +118,8 @@ export const setAgeDeclaration = onCall(
       }
 
       const declaration: UserAgeDeclarationSchema =
-        change.direction === "same" && user.age_declaration ?
-          user.age_declaration :
+        change.direction === "same" && age.age_declaration ?
+          age.age_declaration :
           {
             band,
             source: "pkspot_self_declaration",
@@ -137,7 +129,7 @@ export const setAgeDeclaration = onCall(
       // No new location evidence here: an existing decision is kept or, for
       // a minor band, withdrawn. The next refresh can establish one.
       const decision = evaluateAgeEligibility({
-        user: {...user, age_declaration: declaration} as AgeEligibilityUser,
+        user: {...user, ...age, age_declaration: declaration},
         context: "action",
         location: {},
         regions,
@@ -147,7 +139,8 @@ export const setAgeDeclaration = onCall(
         band !== "18_plus" &&
         (change.direction === "down" || change.direction === "initial");
 
-      transaction.update(userRef, {
+      const writes = ageEligibilityWrites(decision, user.self_declared_adult);
+      transaction.set(ageRef, {
         age_declaration: {
           band: declaration.band,
           source: declaration.source,
@@ -157,11 +150,17 @@ export const setAgeDeclaration = onCall(
           declared_at_raw_ms: declaration.declared_at_raw_ms,
           version: 1,
         },
-        age_eligibility: storedAgeEligibility(decision),
+        ...writes.age,
+      }, {merge: true});
+      const userUpdate = {
+        ...writes.user,
         // Same default as an unverified platform result: a minor's account
         // starts private and leaves public search.
         ...(becameMinor ? profileAccessFieldsForPrivacy("private", false) : {}),
-      });
+      };
+      if (Object.keys(userUpdate).length > 0) {
+        transaction.update(userRef, userUpdate);
+      }
       return {
         ok: true as const,
         declaration: {
@@ -169,7 +168,7 @@ export const setAgeDeclaration = onCall(
           declared_at_raw_ms: declaration.declared_at_raw_ms,
         },
         change: change.direction,
-        ...eligibilityResponse(decision),
+        self_declaration_enabled: ageSelfDeclarationEnabled.value(),
       };
     });
   },
@@ -181,11 +180,18 @@ export const setAgeDeclaration = onCall(
  * and Apple/Google age-law flags; the web calls it with the IP region only.
  * Whether a call is native is decided by its App Check app id, never by the
  * payload, so a browser cannot supply a store country or platform flags.
+ *
+ * A call without evidence only reports the release switch and changes
+ * nothing; the app makes it first and collects evidence only when the switch
+ * is on. While the switch is off, nothing is evaluated or written.
  */
 export const refreshAgeEligibility = onCall(
   {enforceAppCheck: true, cors: true, secrets: [geoTokenSecret]},
   async (request) => {
     const uid = requireUid(request);
+    if (!ageSelfDeclarationEnabled.value()) {
+      return {self_declaration_enabled: false};
+    }
     const native = NATIVE_APP_IDS.has(request.app?.appId ?? "");
     const nowMs = Date.now();
     const parsed = await parseAgeLocationSignals(
@@ -193,15 +199,23 @@ export const refreshAgeEligibility = onCall(
       geoTokenSecret.value(),
       nowMs,
     );
-    const reportedPlatform =
-      native && isRecord(request.data) && isRecord(request.data["platform"]);
+    // An empty `platform` object means the platform check did not run (for
+    // example the API failed), which must not clear a known requirement.
+    const platform = isRecord(request.data) ? request.data["platform"] : null;
+    const reportedPlatform = native && isRecord(platform) &&
+      PLATFORM_FLAGS.some((flag) => flag in platform);
+    if (!parsed.ip && !parsed.store && !parsed.gps && !reportedPlatform) {
+      return {self_declaration_enabled: true};
+    }
     const regions = await loadAgeRegions(nowMs);
     const userRef = admin.firestore().doc(`users/${uid}`);
+    const ageRef = userAgeRef(uid);
 
     return admin.firestore().runTransaction(async (transaction) => {
-      const snapshot = await transaction.get(userRef);
+      const [snapshot, ageSnapshot] = await transaction.getAll(userRef, ageRef);
       if (!snapshot.exists) throw profileMissing();
       const user = snapshot.data() as UserSchema;
+      const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
       const policy = user.age_policy ?? {};
       const requirement = reportedPlatform ?
         parsed.platformRequirement :
@@ -213,7 +227,7 @@ export const refreshAgeEligibility = onCall(
         delete agePolicy.platform_age_requirement;
       }
       const decision = evaluateAgeEligibility({
-        user: {...user, age_policy: agePolicy} as AgeEligibilityUser,
+        user: {...user, ...age, age_policy: agePolicy},
         context: native ? "native" : "web",
         location: {
           ip: parsed.ip,
@@ -224,23 +238,24 @@ export const refreshAgeEligibility = onCall(
         nowMs,
       });
 
-      const update: Record<string, unknown> = {};
+      const userUpdate: Record<string, unknown> = {};
       if (
         reportedPlatform &&
         requirement !== policy.platform_age_requirement
       ) {
-        update["age_policy.platform_age_requirement"] = requirement ??
+        userUpdate["age_policy.platform_age_requirement"] = requirement ??
           admin.firestore.FieldValue.delete();
       }
-      const stored = user.age_eligibility;
-      if (
-        !sameDecision(stored, decision) ||
-        nowMs - (stored?.evaluated_at_raw_ms ?? 0) >= UNCHANGED_REWRITE_MS
-      ) {
-        update["age_eligibility"] = storedAgeEligibility(decision);
+      // Decisions do not expire, so an unchanged one is not rewritten.
+      if (!sameDecision(age.age_eligibility, decision)) {
+        const writes = ageEligibilityWrites(decision, user.self_declared_adult);
+        transaction.set(ageRef, writes.age, {merge: true});
+        Object.assign(userUpdate, writes.user);
       }
-      if (Object.keys(update).length > 0) transaction.update(userRef, update);
-      return eligibilityResponse(decision);
+      if (Object.keys(userUpdate).length > 0) {
+        transaction.update(userRef, userUpdate);
+      }
+      return {self_declaration_enabled: true};
     });
   },
 );
@@ -248,7 +263,9 @@ export const refreshAgeEligibility = onCall(
 /**
  * Suspends stored self-declared decisions in one restricted region. Lifting
  * a restrict-list suspension needs a clean native refresh, so this only ever
- * suspends. Each user write also updates the public profile projection.
+ * suspends. Clearing `users/{uid}.self_declared_adult` also updates the
+ * public profile projection. A decision that changed since it was read is
+ * skipped; suspended accounts leave the query, so the next run continues.
  * @param {AgeRegionSchema} entry Restricted region entry.
  * @param {AgeRegionSchema[]} regions Whole restrict list.
  * @param {number} nowMs Current time.
@@ -260,7 +277,7 @@ export async function suspendSelfDeclaredUsersInRegion(
   nowMs: number,
 ): Promise<number> {
   const subdivision = entry.code.includes("-");
-  const baseQuery = admin.firestore().collection("users")
+  const baseQuery = admin.firestore().collection("user_age")
     .where(
       subdivision ?
         "age_eligibility.region.subdivision" :
@@ -279,22 +296,34 @@ export async function suspendSelfDeclaredUsersInRegion(
     const snapshot = await (after ? baseQuery.startAfter(after) : baseQuery)
       .get();
     if (snapshot.empty) return suspended;
-    const batch = admin.firestore().batch();
-    let writes = 0;
-    for (const document of snapshot.docs) {
+    const results = await Promise.all(snapshot.docs.map(async (document) => {
       const decision = restrictListSuspension(
-        (document.data() as UserSchema).age_eligibility,
+        (document.data() as UserAgeSchema).age_eligibility,
         regions,
         nowMs,
       );
-      if (!decision) continue;
-      batch.update(document.ref, {
-        age_eligibility: storedAgeEligibility(decision),
+      if (!decision) return 0;
+      const writes = ageEligibilityWrites(decision, true);
+      const batch = admin.firestore().batch();
+      // Fails if a refresh wrote a newer decision after this read.
+      batch.update(document.ref, writes.age, {
+        lastUpdateTime: document.updateTime,
       });
-      writes++;
-    }
-    if (writes > 0) await batch.commit();
-    suspended += writes;
+      if (writes.user) {
+        batch.update(
+          admin.firestore().doc(`users/${document.id}`),
+          writes.user,
+        );
+      }
+      try {
+        await batch.commit();
+        return 1;
+      } catch (error) {
+        logger.info("Skipped a changed age decision.", {error});
+        return 0;
+      }
+    }));
+    suspended += results.reduce<number>((sum, count) => sum + count, 0);
     if (snapshot.size < RESTRICT_PAGE_SIZE) return suspended;
     after = snapshot.docs[snapshot.docs.length - 1];
   }
