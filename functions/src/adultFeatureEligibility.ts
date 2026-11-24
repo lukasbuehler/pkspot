@@ -1,4 +1,5 @@
 import * as admin from "firebase-admin";
+import {FieldValue, Timestamp} from "firebase-admin/firestore";
 import {defineBoolean, defineSecret} from "firebase-functions/params";
 import {HttpsError} from "firebase-functions/v2/https";
 import type {AgeRegionSchema} from "../../src/db/schemas/AgeRegionSchema";
@@ -10,8 +11,8 @@ import {
   evaluateAgeEligibility,
   hasAdultFeatureEligibility,
   hasVerifiedAdultAgePolicy,
+  adultFeaturesFlag,
   locationSignalState,
-  selfDeclaredAdultFlag,
 } from "../../src/db/utils/age-eligibility";
 import {verifyGeoRegionToken} from "../../src/db/utils/geo-region-token";
 import {normalizeIsoRegion} from "../../src/db/utils/iso-region-codes";
@@ -116,14 +117,13 @@ export async function loadAgeRegions(
 export function adultFeaturesAllowed(user: unknown): boolean {
   return hasAdultFeatureEligibility(
     isRecord(user) ? (user as AgeEligibilityUser) : undefined,
-    {selfDeclarationEnabled: ageSelfDeclarationEnabled.value()},
   );
 }
 
 /**
  * The owner-only age document. `users/{uid}` can be read by others until the
  * profile privacy cutover, so the declared range, the decision and the last
- * region live here; `users/{uid}` only carries `self_declared_adult`.
+ * region live here; `users/{uid}` only carries `adult_features`.
  * @param {string} uid User id.
  * @return {admin.firestore.DocumentReference} Reference.
  */
@@ -136,7 +136,7 @@ export const userAgeRef = (uid: string): admin.firestore.DocumentReference =>
  * is only written when it changes, which keeps profile projection triggers
  * quiet.
  * @param {AgeEligibilityDecision} decision Decision to store.
- * @param {unknown} currentFlag `users/{uid}.self_declared_adult` now.
+ * @param {unknown} currentFlag `users/{uid}.adult_features` now.
  * @return {object} `age` fields for `user_age/{uid}`, and `user` fields for
  *   `users/{uid}` when the flag changes.
  */
@@ -147,17 +147,17 @@ export function ageEligibilityWrites(
   const age = {
     age_eligibility: {
       ...decision,
-      evaluated_at: admin.firestore.Timestamp.fromMillis(
+      evaluated_at: Timestamp.fromMillis(
         decision.evaluated_at_raw_ms,
       ),
     },
   };
-  const flag = selfDeclaredAdultFlag(decision);
+  const flag = adultFeaturesFlag(decision, ageSelfDeclarationEnabled.value());
   if (flag === (currentFlag === true)) return {age};
   return {
     age,
     user: {
-      self_declared_adult: flag ? true : admin.firestore.FieldValue.delete(),
+      adult_features: flag ? true : FieldValue.delete(),
     },
   };
 }
@@ -208,7 +208,7 @@ export async function requireAdultFeatureAction(
     regions,
     nowMs,
   });
-  const writes = ageEligibilityWrites(decision, ageUser.self_declared_adult);
+  const writes = ageEligibilityWrites(decision, ageUser.adult_features);
   const batch = admin.firestore().batch();
   batch.set(userAgeRef(uid), writes.age, {merge: true});
   if (writes.user) {

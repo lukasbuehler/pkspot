@@ -1,7 +1,10 @@
+import { signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MAT_DIALOG_DATA, MatDialogRef } from "@angular/material/dialog";
 import { provideRouter } from "@angular/router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { DeclaredAgeBand } from "../../../db/schemas/UserSchema";
+import { AgeAssuranceService } from "../../services/age-assurance.service";
 import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import {
   AgeBandDialogComponent,
@@ -12,15 +15,26 @@ describe("AgeBandDialogComponent", () => {
   let fixture: ComponentFixture<AgeBandDialogComponent>;
   let declare: ReturnType<typeof vi.fn>;
   let close: ReturnType<typeof vi.fn>;
+  let recheck: ReturnType<typeof vi.fn>;
+  let suggestedBand: ReturnType<typeof signal<DeclaredAgeBand | undefined>>;
 
   const create = async (data: AgeBandDialogData) => {
     declare = vi.fn(async () => ({ ok: true, change: "down" }));
     close = vi.fn();
+    suggestedBand = signal<DeclaredAgeBand | undefined>(undefined);
+    recheck = vi.fn(async () => {
+      suggestedBand.set("16_to_17");
+      return { status: "idle" };
+    });
     await TestBed.configureTestingModule({
       imports: [AgeBandDialogComponent],
       providers: [
         provideRouter([]),
-        { provide: AgeEligibilityService, useValue: { declare } },
+        { provide: AgeEligibilityService, useValue: { declare, suggestedBand } },
+        {
+          provide: AgeAssuranceService,
+          useValue: { recheckNativeAgePolicyForCurrentUser: recheck },
+        },
         { provide: MatDialogRef, useValue: { close } },
         { provide: MAT_DIALOG_DATA, useValue: data },
       ],
@@ -70,17 +84,56 @@ describe("AgeBandDialogComponent", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it("stores under 13 as 13 to 15 and offers account deletion", async () => {
+  it("warns before under 13 and then shows the deletion date", async () => {
     await create({ current: "18_plus" });
+    declare.mockResolvedValue({
+      ok: true,
+      change: "down",
+      deletion_due_raw_ms: Date.UTC(2026, 11, 24),
+    });
     fixture.componentInstance.choice.set("under_13");
+    fixture.componentInstance.continue();
+    await fixture.whenStable();
+    expect(text()).toContain("deleted after 30 days");
+
+    await fixture.componentInstance.confirm();
+    await fixture.whenStable();
+    expect(declare).toHaveBeenCalledWith("under_13");
+    expect(text()).toContain("will be deleted on");
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('a[href="/contact"]'),
+    ).not.toBeNull();
+  });
+
+  it("explains that only support can change an under-13 range", async () => {
+    await create({ current: "under_13" });
+    declare.mockResolvedValue({ ok: false, reason: "locked" });
+    fixture.componentInstance.choice.set("18_plus");
     fixture.componentInstance.continue();
     await fixture.componentInstance.confirm();
     await fixture.whenStable();
-    expect(declare).toHaveBeenCalledWith("13_to_15");
-    expect(text()).toContain("PK Spot is for people aged 13 and over");
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('a[href="/settings/account"]'),
-    ).not.toBeNull();
+    expect(fixture.componentInstance.step()).toBe("locked");
+  });
+
+  it("offers a platform range and saves it with one confirmation", async () => {
+    await create({ suggested: "16_to_17" });
+    expect(text()).toContain("Is this your age range?");
+    expect(text()).toContain("16 or 17");
+    fixture.componentInstance.acceptSuggestion();
+    await fixture.whenStable();
+    expect(declare).toHaveBeenCalledWith("16_to_17");
+  });
+
+  it("explains before asking Apple, then offers Apple's range", async () => {
+    await create({ askApple: true });
+    expect(fixture.componentInstance.step()).toBe("apple");
+    expect(recheck).not.toHaveBeenCalled();
+
+    await fixture.componentInstance.askApple();
+    await fixture.whenStable();
+    expect(recheck).toHaveBeenCalled();
+    expect(fixture.componentInstance.step()).toBe("suggest");
+    expect(text()).toContain("16 or 17");
   });
 
   it("closes without saving when the same range is chosen", async () => {

@@ -5,6 +5,7 @@ import { FeatureTelemetryService } from "./feature-telemetry.service";
 import { AgeEligibilityService } from "./age-eligibility.service";
 import { Injectable, Injector, inject, signal, LOCALE_ID } from "@angular/core";
 import { isPlatformBrowser } from "@angular/common";
+import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { nativeAgeAssurancePlugin } from "./native-age-assurance-plugin";
 import { PLATFORM_ID } from "@angular/core";
@@ -143,6 +144,8 @@ export class AgeAssuranceService {
   private _lastSyncedUid: string | null = null;
   private _syncGeneration = 0;
   private _syncInFlight: NativeSyncInFlight | null = null;
+  private _resumeRecheck = false;
+  private _lastResumeRecheckMs = 0;
   private readonly _checkState = signal<AgeAssuranceCheckState>({
     status: "idle",
   });
@@ -154,7 +157,30 @@ export class AgeAssuranceService {
   }
 
   async syncNativeAgePolicyForCurrentUser(): Promise<AgeAssuranceCheckState> {
+    this._startAndroidResumeRecheck();
     return this._syncNativeAgePolicyForCurrentUser(false);
+  }
+
+  /**
+   * A parent can withdraw approval at any time, so on Android the Play age
+   * signal is read again when the app resumes, at most hourly. It needs no
+   * system prompt.
+   */
+  private _startAndroidResumeRecheck(): void {
+    if (
+      this._resumeRecheck ||
+      !Capacitor.isNativePlatform() ||
+      Capacitor.getPlatform() !== "android"
+    ) {
+      return;
+    }
+    this._resumeRecheck = true;
+    void App.addListener("appStateChange", ({ isActive }) => {
+      const now = Date.now();
+      if (!isActive || now - this._lastResumeRecheckMs < 60 * 60 * 1000) return;
+      this._lastResumeRecheckMs = now;
+      void this.recheckNativeAgePolicyForCurrentUser();
+    }).catch(() => (this._resumeRecheck = false));
   }
 
   async recheckNativeAgePolicyForCurrentUser(): Promise<AgeAssuranceCheckState> {

@@ -72,7 +72,10 @@ describe("SettingsPageComponent", () => {
             declaration: signal(undefined),
             selfDeclarationEnabled: signal(false),
             gate: signal("unavailable"),
-            youngTeen: signal(false),
+            consentFeaturesAllowed: signal(true),
+            deletionDueMs: signal(undefined),
+            suggestedBand: signal(undefined),
+            recordLoaded: signal(false),
           },
         },
         {

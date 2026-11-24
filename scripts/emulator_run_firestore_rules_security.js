@@ -382,6 +382,8 @@ async function seedSecurityFixture() {
     is_admin: false,
     account_privacy: "public",
     profile_visibility: "public",
+    // Server-written once the declared range and the evidence allow it.
+    adult_features: true,
     age_policy: {
       participation_state: "allowed",
       source: "android_play_age_signals",
@@ -1316,49 +1318,16 @@ async function testPublicUserProfileGuards(
       public_search: true,
     })
   );
+  // Evidence quality (request binding, reviewed OneID methods) is checked
+  // by Functions before they write `adult_features`; see
+  // src/db/utils/age-eligibility.spec.ts. The rules only read the flag.
   await adminDb.doc("users/adult").update({
-    "age_policy.assurance.client_integrity": "firebase_app_check",
-    "age_policy.assurance.method": { provider: "apple" },
+    adult_features: admin.firestore.FieldValue.delete(),
   });
-  await assertDenied("unbound Apple relay cannot enable a public profile", () =>
+  await assertDenied("verified evidence without the server flag cannot enable a public profile", () =>
     updateDoc(doc(adult.db, "users/adult"), { public_profile_enabled: true })
   );
-  await adminDb.doc("users/adult").update({
-    "age_policy.assurance.client_integrity": "apple_app_attest_request_bound",
-  });
-  await assertAllowed("bound Apple approval can enable a public profile", () =>
-    updateDoc(doc(adult.db, "users/adult"), { public_profile_enabled: true })
-  );
-  await adminDb.doc("users/adult").update({
-    "age_policy.source": "oneid_age_check",
-    "age_policy.assurance.client_integrity": "server_to_server_oidc",
-    "age_policy.assurance.approval_basis": "oneid:financial_attribute:age_check:server_to_server_oidc:v1",
-    "age_policy.assurance.method": {provider: "oneid", category: "financial_attribute", provider_method: "age_check"},
-  });
-  await assertDenied("legacy OneID proof cannot enable a public profile", () =>
-    updateDoc(doc(adult.db, "users/adult"), {public_profile_enabled: true})
-  );
-  await adminDb.doc("users/adult").update({
-    "age_policy.assurance.approval_basis": "oneid:financial_attribute:age_check:server_to_server_oidc:v2",
-  });
-  await assertAllowed("reviewed OneID proof can enable a public profile", () =>
-    updateDoc(doc(adult.db, "users/adult"), {public_profile_enabled: true})
-  );
-  await adminDb.doc("users/adult").update({"age_policy.assurance.method.provider_method": "unapproved"});
-  await assertDenied("unapproved OneID method cannot enable a public profile", () =>
-    updateDoc(doc(adult.db, "users/adult"), {public_profile_enabled: true})
-  );
-  await adminDb.doc("users/adult").update({
-    "age_policy.assurance.approval_basis": "oneid:provider_threshold:server_to_server_oidc:v3",
-    "age_policy.assurance.method": {provider: "oneid", category: "external_verification", provider_method: "age_verification"},
-  });
-  await assertAllowed("reviewed multi-method OneID proof can enable a public profile", () =>
-    updateDoc(doc(adult.db, "users/adult"), {public_profile_enabled: true})
-  );
-  await adminDb.doc("users/adult").update({"age_policy.assurance.method.provider_method": "unapproved"});
-  await assertDenied("unknown OneID product cannot enable a public profile", () =>
-    updateDoc(doc(adult.db, "users/adult"), {public_profile_enabled: true})
-  );
+  await adminDb.doc("users/adult").update({ adult_features: true });
   await assertDenied("owner cannot inject an Apple attestation key", () =>
     setDoc(doc(adult.db, "users/adult/apple_age_keys/forged"), { public_key: "forged", counter: 0 })
   );
@@ -1384,7 +1353,7 @@ async function testAgeSelfDeclarationGuards(anon, owner, adminUser) {
     display_name: "Declared",
     account_privacy: "public",
     profile_visibility: "public",
-    self_declared_adult: true,
+    adult_features: true,
   });
   await adminDb.doc("user_age/declared").set({
     age_declaration: {
@@ -1412,14 +1381,14 @@ async function testAgeSelfDeclarationGuards(anon, owner, adminUser) {
       age_declaration: { band: "18_plus", declared_at_raw_ms: 0 },
     })
   );
-  await assertDenied("owner cannot set the self-declared adult flag", () =>
-    updateDoc(doc(owner.db, "users/owner"), { self_declared_adult: true })
+  await assertDenied("owner cannot set the adult features flag", () =>
+    updateDoc(doc(owner.db, "users/owner"), { adult_features: true })
   );
   const newcomer = await createClient("declared-newcomer");
-  await assertDenied("a new profile cannot carry the self-declared adult flag", () =>
+  await assertDenied("a new profile cannot carry the adult features flag", () =>
     setDoc(doc(newcomer.db, "users/declared-newcomer"), {
       display_name: "New",
-      self_declared_adult: true,
+      adult_features: true,
     })
   );
   await assertAllowed("server-confirmed self-declared adult enables public profile", () =>
@@ -1431,9 +1400,9 @@ async function testAgeSelfDeclarationGuards(anon, owner, adminUser) {
   await adminDb.doc("users/declared").update({
     public_profile_enabled: false,
     public_search: false,
-    self_declared_adult: admin.firestore.FieldValue.delete(),
+    adult_features: admin.firestore.FieldValue.delete(),
   });
-  await assertDenied("without the flag a self-declared adult cannot enable public profile", () =>
+  await assertDenied("without the server flag a profile cannot become public", () =>
     updateDoc(doc(declared.db, "users/declared"), { public_profile_enabled: true })
   );
 

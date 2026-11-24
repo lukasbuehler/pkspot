@@ -5191,6 +5191,12 @@
         <target>PK Spot zählt Besuche anonym und speichert dafür nichts auf deinem Gerät, sodass ein Besuch nicht mit früheren verknüpft werden kann. Optional kannst du Analytics erlauben, sich dieses Gerät zu merken und es mit deinem Konto zu verknüpfen. Das hilft uns zu verstehen, wie Leute zu PK Spot zurückkommen. Es ist aus, solange du es nicht einschaltest, und du kannst es jederzeit wieder ausschalten.</target>
       </segment>
     </unit>
+    <unit id="analytics.settings.needs_age">
+      <segment state="translated">
+        <source>Add your age range under Account to turn this on.</source>
+        <target>Gib unter Konto deine Altersgruppe an, um das einzuschalten.</target>
+      </segment>
+    </unit>
     <unit id="analytics.settings.persistent">
       <segment state="translated">
         <source>Remember this device for analytics</source>
@@ -8042,10 +8048,10 @@
         <target>Werde zur Local Legend</target>
       </segment>
     </unit>
-    <unit id="whatsNew.privacy">
+    <unit id="whatsNew.privacy.ageRange">
       <segment state="translated">
-        <source> We updated our Privacy Policy for check-ins and training statistics. Your location stays off until you turn it on, and your history and ranks are visible only to you. </source>
-        <target>Wir haben unsere Datenschutzerklärung für Check-ins und Trainingsstatistiken aktualisiert. Dein Standort bleibt aus, bis du ihn einschaltest, und dein Verlauf und deine Ränge sind nur für dich sichtbar.</target>
+        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
+        <target> Wir haben unsere Nutzungsbedingungen und Datenschutzerklärung aktualisiert. Jedes Konto hat jetzt eine Altersgruppe; nach deinem Geburtsdatum fragen wir nie. Öffentliche Profile und Community-Events sind für Personen ab 18 Jahren. Local Legend und das Wiedererkennen deines Geräts für Analysen sind für Personen ab 16 Jahren, und wir sagen jetzt klar, dass beides auf deiner Einwilligung beruht. </target>
       </segment>
     </unit>
     <unit id="whatsNew.review">
@@ -8064,6 +8070,12 @@
       <segment state="translated">
         <source>Your training stats</source>
         <target>Deine Trainingsstatistik</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.termsTitle">
+      <segment state="translated">
+        <source>Welcome back! We updated our terms</source>
+        <target>Willkommen zurück! Wir haben unsere Bedingungen aktualisiert</target>
       </segment>
     </unit>
     <unit id="whatsNew.title">
@@ -8150,6 +8162,24 @@
         <target>18 oder älter</target>
       </segment>
     </unit>
+    <unit id="age_band.apple.body">
+      <segment state="translated">
+        <source> Where you are, the law asks apps to check your age range with your app store. Apple will ask if you want to share it with PK Spot. We only receive a range, never your birthday. </source>
+        <target> Wo du bist, verlangt das Gesetz, dass Apps deine Altersgruppe über deinen App Store prüfen. Apple fragt dich, ob du sie mit PK Spot teilen möchtest. Wir erhalten nur eine Altersgruppe, nie dein Geburtsdatum. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.skip">
+      <segment state="translated">
+        <source>Choose myself</source>
+        <target>Selbst auswählen</target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.title">
+      <segment state="translated">
+        <source>Confirm your age range</source>
+        <target>Altersgruppe bestätigen</target>
+      </segment>
+    </unit>
     <unit id="age_band.back">
       <segment state="translated">
         <source>Back</source>
@@ -8204,6 +8234,12 @@
         <target>Altersgruppe bestätigen</target>
       </segment>
     </unit>
+    <unit id="age_band.confirm.under_13">
+      <segment state="translated">
+        <source> PK Spot is for people aged 13 and over. Your account will be suspended now and deleted after 30 days. </source>
+        <target> PK Spot ist für Personen ab 13 Jahren. Dein Konto wird jetzt gesperrt und nach 30 Tagen gelöscht. </target>
+      </segment>
+    </unit>
     <unit id="age_band.continue">
       <segment state="translated">
         <source>Continue</source>
@@ -8232,6 +8268,18 @@
       <segment state="translated">
         <source>Your age range</source>
         <target>Deine Altersgruppe</target>
+      </segment>
+    </unit>
+    <unit id="age_band.locked.body">
+      <segment state="translated">
+        <source> This account said it belongs to someone under 13. If that was a mistake, a parent or guardian can contact us. </source>
+        <target> Für dieses Konto wurde angegeben, dass es einer Person unter 13 gehört. Wenn das ein Fehler war, kann sich ein Elternteil oder eine erziehungsberechtigte Person bei uns melden. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.locked.title">
+      <segment state="translated">
+        <source>Contact us to change this</source>
+        <target>Melde dich bei uns, um das zu ändern</target>
       </segment>
     </unit>
     <unit id="age_band.not_set">
@@ -8264,22 +8312,58 @@
         <target>Altersgruppe:</target>
       </segment>
     </unit>
+    <unit id="age_band.settings.held">
+      <segment state="translated">
+        <source> This account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. A parent or guardian can contact us if this was a mistake. </source>
+        <target> Dieses Konto ist gesperrt und wird am <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/> gelöscht. Wenn das ein Fehler war, kann sich ein Elternteil oder eine erziehungsberechtigte Person bei uns melden. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.body">
+      <segment state="translated">
+        <source> Your app store says your age range is <ph id="0" equiv="INTERPOLATION" disp="{{ suggestedLabel() }}"/>. Is this correct? </source>
+        <target> Laut deinem App Store ist deine Altersgruppe <ph id="0" equiv="INTERPOLATION" disp="{{ suggestedLabel() }}"/>. Stimmt das? </target>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.no">
+      <segment state="translated">
+        <source>No, choose another</source>
+        <target>Nein, andere wählen</target>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.title">
+      <segment state="translated">
+        <source>Is this your age range?</source>
+        <target>Ist das deine Altersgruppe?</target>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.yes">
+      <segment state="translated">
+        <source>Yes, that&apos;s correct</source>
+        <target>Ja, das stimmt</target>
+      </segment>
+    </unit>
     <unit id="age_band.under_13">
       <segment state="translated">
         <source>Under 13</source>
         <target>Unter 13</target>
       </segment>
     </unit>
-    <unit id="age_band.under_13.body">
+    <unit id="age_band.under_13.contact">
       <segment state="translated">
-        <source> Please delete your account, or ask a parent or guardian to help you. Until then, 18+ features stay off for this account. </source>
-        <target>Bitte lösche dein Konto oder bitte einen Elternteil oder eine erziehungsberechtigte Person um Hilfe. Bis dahin bleiben 18+-Funktionen für dieses Konto ausgeschaltet.</target>
+        <source>Contact us</source>
+        <target>Kontakt aufnehmen</target>
       </segment>
     </unit>
     <unit id="age_band.under_13.delete">
       <segment state="translated">
         <source>Delete my account</source>
         <target>Mein Konto löschen</target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.held">
+      <segment state="translated">
+        <source> Your account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ deletionDate() }}"/>. You can delete it now in Account settings. To get a copy of your data, or if this was a mistake, a parent or guardian can contact us. </source>
+        <target> Dein Konto ist gesperrt und wird am <ph id="0" equiv="INTERPOLATION" disp="{{ deletionDate() }}"/> gelöscht. Du kannst es jetzt in den Kontoeinstellungen löschen. Für eine Kopie deiner Daten, oder wenn das ein Fehler war, kann sich ein Elternteil oder eine erziehungsberechtigte Person bei uns melden. </target>
       </segment>
     </unit>
     <unit id="age_band.under_13.title">

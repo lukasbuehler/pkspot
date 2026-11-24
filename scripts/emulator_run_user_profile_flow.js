@@ -113,6 +113,16 @@ async function assertCallableRejected(operation, expectedCode) {
 
 async function main() {
   const now = admin.firestore.Timestamp.now();
+  // Written first: the profile trigger re-evaluates 18+ access from the
+  // private declared range when age_policy changes.
+  await db.doc("user_age/public-adult").set({
+    age_declaration: {
+      band: "18_plus",
+      source: "pkspot_self_declaration",
+      declared_at_raw_ms: Date.now(),
+      version: 1,
+    },
+  });
   await Promise.all([
     db.doc("users/public-adult").set({
       display_name: "Public Adult",
@@ -125,6 +135,7 @@ async function main() {
       profile_visibility: "public",
       public_profile_enabled: true,
       public_search: true,
+      adult_features: true,
       age_policy: {
         participation_state: "allowed",
         source: "android_play_age_signals",

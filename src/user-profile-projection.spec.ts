@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   buildFullUserProfile,
   buildLimitedUserProfile,
@@ -9,7 +9,9 @@ import {
   publicProfileSyncAction,
 } from "../functions/src/userProfileProjection";
 
+/** A verified adult the server has opened 18+ features for. */
 const adultPolicy = {
+  adult_features: true,
   age_policy: {
     age_range: { lower: 18, upper: 24 },
     adult_eligibility: "verified",
@@ -196,38 +198,35 @@ describe("user profile projections", () => {
   });
 });
 
-describe("self-declared adults in profile projections", () => {
-  const selfDeclared = (flag: boolean): Record<string, unknown> => ({
+describe("the server adult_features flag in profile projections", () => {
+  const flagged = (flag: boolean): Record<string, unknown> => ({
     display_name: "Declared",
     public_profile_enabled: true,
     account_privacy: "public",
     profile_visibility: "public",
-    ...(flag ? { self_declared_adult: true } : {}),
+    ...(flag ? { adult_features: true } : {}),
   });
 
-  afterEach(() => {
-    delete process.env["AGE_SELF_DECLARATION_ENABLED"];
-  });
-
-  it("stays private while the release switch is off", () => {
-    expect(buildPublicUserProfile(selfDeclared(true))).toBeNull();
-  });
-
-  it("publishes a flagged self-declared adult once the switch is on", () => {
-    process.env["AGE_SELF_DECLARATION_ENABLED"] = "true";
-    expect(buildPublicUserProfile(selfDeclared(true))).toMatchObject({
+  it("publishes only while the server flag is set", () => {
+    expect(buildPublicUserProfile(flagged(true))).toMatchObject({
       display_name: "Declared",
       public_profile_enabled: true,
     });
-    expect(buildFullUserProfile(selfDeclared(true)))
-      .not.toHaveProperty("self_declared_adult");
+    expect(buildFullUserProfile(flagged(true)))
+      .not.toHaveProperty("adult_features");
+    expect(buildPublicUserProfile(flagged(false))).toBeNull();
   });
 
-  it("unpublishes when the server clears the flag or a platform says minor", () => {
-    process.env["AGE_SELF_DECLARATION_ENABLED"] = "true";
-    expect(buildPublicUserProfile(selfDeclared(false))).toBeNull();
+  it("keeps verified evidence without the flag private", () => {
     expect(buildPublicUserProfile({
-      ...selfDeclared(true),
+      ...flagged(false),
+      age_policy: adultPolicy.age_policy,
+    })).toBeNull();
+  });
+
+  it("unpublishes when a platform says minor after the flag was set", () => {
+    expect(buildPublicUserProfile({
+      ...flagged(true),
       age_policy: { age_range: { lower: 16, upper: 17 } },
     })).toBeNull();
   });

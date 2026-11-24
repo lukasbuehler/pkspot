@@ -17,8 +17,10 @@ import type {
   UserSchema,
 } from "../../db/schemas/UserSchema";
 import {
+  consentAgeConfirmed,
   hasAdultFeatureEligibility,
   hasVerifiedAdultAgePolicy,
+  suggestedAgeBand,
 } from "../../db/utils/age-eligibility";
 import { AgeRegionSignalsService } from "./age-region-signals.service";
 import { AnalyticsService } from "./analytics.service";
@@ -26,6 +28,7 @@ import { AuthenticationService } from "./firebase/authentication.service";
 import { FirestoreAdapterService } from "./firebase/firestore-adapter.service";
 import { FunctionsAdapterService } from "./firebase/functions-adapter.service";
 import { PlatformService } from "./platform.service";
+import { isLocalScreenshotRun } from "../shared/local-screenshot-run";
 
 interface RefreshResponse {
   self_declaration_enabled: boolean;
@@ -36,8 +39,21 @@ export type SetAgeDeclarationResult =
       ok: true;
       change: "initial" | "up" | "down" | "same";
       declaration: { band: DeclaredAgeBand; declared_at_raw_ms: number };
+      /** Set when under 13 was declared: the account is deleted then. */
+      deletion_due_raw_ms?: number;
     })
-  | { ok: false; reason: "cooldown"; retry_at_ms: number };
+  | { ok: false; reason: "cooldown"; retry_at_ms: number }
+  | { ok: false; reason: "locked" };
+
+/** The age record a local screenshot run provides for its synthetic user. */
+function screenshotAgeRecord(): UserAgeSchema | undefined {
+  if (!isLocalScreenshotRun()) return undefined;
+  return (
+    globalThis as typeof globalThis & {
+      __PKSPOT_SCREENSHOT_USER_AGE__?: UserAgeSchema;
+    }
+  ).__PKSPOT_SCREENSHOT_USER_AGE__;
+}
 
 /** Why a gated 18+ feature is unavailable, for one explanation in the UI. */
 export type AdultFeatureGate =
@@ -90,12 +106,16 @@ export class AgeEligibilityService {
     toObservable(this.uid).pipe(
       switchMap((uid) =>
         uid && this.browser
-          ? this.firestore
-              .documentSnapshots<UserAgeSchema>(`user_age/${uid}`)
-              .pipe(
-                map((data) => ({ uid, data })),
-                catchError(() => of({ uid, data: null })),
-              )
+          ? screenshotAgeRecord()
+            ? of({ uid, data: screenshotAgeRecord() ?? null })
+            : this.firestore
+                .documentSnapshots<UserAgeSchema>(`user_age/${uid}`)
+                .pipe(
+                  map((data) => ({ uid, data })),
+                  // A failed read is unknown, not "no range": nothing is
+                  // prompted or withdrawn on it.
+                  catchError(() => of(null)),
+                )
           : of(null),
       ),
     ),
@@ -107,6 +127,16 @@ export class AgeEligibilityService {
       ? (record.data ?? undefined)
       : undefined;
   });
+  /** The signed-in user's age record has been read (it may not exist). */
+  readonly recordLoaded = computed(() => {
+    const record = this.ageRecord();
+    return !!record && record.uid === this.uid();
+  });
+  /**
+   * Set by sign-up, which asks for the range itself; stays set for the
+   * session when the person skips saving it there.
+   */
+  readonly declarationPromptPaused = signal(false);
 
   /** Whether self-declared access is switched on server-side. */
   readonly selfDeclarationEnabled = computed(() => {
@@ -117,25 +147,50 @@ export class AgeEligibilityService {
   readonly declaration = computed(() => this.record()?.age_declaration);
 
   /**
-   * Declared 13–15. Consent-based processing (the persistent analytics
-   * opt-in) is not offered, which covers every EU consent age (13–16).
+   * Consent-based features (persistent analytics, Local Legend) need a
+   * declared 16 or older; an account without a range counts as younger.
    */
-  readonly youngTeen = computed(() => this.declaration()?.band === "13_to_15");
+  readonly consentFeaturesAllowed = computed(() =>
+    consentAgeConfirmed(this.declaration()?.band),
+  );
+
+  /** Signed in and no range declared yet: the app asks for one. */
+  readonly needsDeclaration = computed(
+    () =>
+      this.browser &&
+      !!this.uid() &&
+      this.recordLoaded() &&
+      !this.declaration() &&
+      !this.declarationPromptPaused(),
+  );
+
+  /** An Apple age range is already stored for this account. */
+  readonly hasAppleAgeResult = computed(
+    () => this.userData()?.age_policy?.source === "ios_declared_age_range",
+  );
+
+  /** The range a platform age signal points to, offered for confirmation. */
+  readonly suggestedBand = computed(() =>
+    suggestedAgeBand(this.userData()?.age_policy),
+  );
+
+  /** Under 13 was declared: the account is suspended until deleted. */
+  readonly deletionDueMs = computed(() => this.record()?.deletion_due_raw_ms);
 
   /** The stored decision, used to explain a gate. */
   readonly eligibility = computed(() => this.record()?.age_eligibility);
 
   /** The one 18+ check for the UI; the same rule Functions apply. */
   readonly hasAdultFeatures = computed(() =>
-    hasAdultFeatureEligibility(this.userData(), {
-      selfDeclarationEnabled: this.selfDeclarationEnabled(),
-    }),
+    hasAdultFeatureEligibility(this.userData()),
   );
 
   readonly gate = computed((): AdultFeatureGate => {
     if (this.hasAdultFeatures()) return "available";
-    if (!this.userData() || !this.selfDeclarationEnabled()) return "unavailable";
+    if (!this.userData()) return "unavailable";
     if (!this.declaration()) return "no_declaration";
+    if (this.declaration()?.band !== "18_plus") return "minor";
+    if (!this.selfDeclarationEnabled()) return "unavailable";
     switch (this.eligibility()?.reason) {
       case "minor":
         return "minor";
@@ -147,15 +202,21 @@ export class AgeEligibilityService {
       case "location_signal_missing":
         return "app_required";
       default:
-        return this.declaration()?.band === "18_plus" ? "app_required" : "minor";
+        return this.declaration()?.band === "18_plus"
+          ? "app_required"
+          : "minor";
     }
   });
 
   constructor() {
     // The analytics opt-in is per device, so it is withdrawn wherever the
-    // stored range is 13–15, including a range set on another device.
+    // stored range is under 16 or missing, including a range set elsewhere.
     effect(() => {
-      if (this.youngTeen() && untracked(this.analytics.persistentAnalytics)) {
+      if (
+        this.recordLoaded() &&
+        !this.consentFeaturesAllowed() &&
+        untracked(this.analytics.persistentAnalytics)
+      ) {
         untracked(() => this.analytics.setPersistentAnalytics(false));
       }
     });
@@ -180,8 +241,8 @@ export class AgeEligibilityService {
   }
 
   /**
-   * Asks the server whether self-declared access is on, and only then sends
-   * fresh location evidence. Concurrent calls share one request. Failures
+   * Asks the server whether self-declared access is on, and only then, for a
+   * declared 18+ range, sends fresh location evidence. Concurrent calls share one request. Failures
    * leave the stored decision.
    */
   refresh(): Promise<void> {
@@ -192,8 +253,16 @@ export class AgeEligibilityService {
       try {
         const probe = await this.callRefresh({});
         this.setEnabled(uid, probe.self_declaration_enabled);
-        if (!probe.self_declaration_enabled) return;
-        const result = await this.callRefresh(await this.regionSignals.collect());
+        // Region evidence only matters for a declared 18+ range.
+        if (
+          !probe.self_declaration_enabled ||
+          this.declaration()?.band !== "18_plus"
+        ) {
+          return;
+        }
+        const result = await this.callRefresh(
+          await this.regionSignals.collect(),
+        );
         this.setEnabled(uid, result.self_declaration_enabled);
       } catch (error) {
         console.warn("[AgeEligibility] Refresh failed", error);

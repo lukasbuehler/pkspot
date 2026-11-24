@@ -13,7 +13,7 @@ const adult = { adult_eligibility: 'verified', age_range: { lower: 18 }, assuran
 let id, communityId;
 const details = { title: 'Training', notes: '', spotId: 'session-test-spot', startsAt: Date.now() + 3600000, endsAt: Date.now() + 7200000, timeZone: 'Europe/Zurich', audience: 'private' };
 before(async () => {
-  for (const [uid, age_policy] of [['host', {}], ['friend', {}], ['stranger', {}], ['adult', adult]]) await db.doc(`users/${uid}`).set({ display_name: uid, age_policy });
+  for (const [uid, age_policy] of [['host', {}], ['friend', {}], ['stranger', {}], ['adult', adult]]) await db.doc(`users/${uid}`).set({ display_name: uid, age_policy, ...(uid === 'adult' ? { adult_features: true } : {}) });
   await db.doc('spots/session-test-spot').set({ name: 'Test Spot' });
   await db.doc('users/host/following/friend').set({});
   await db.doc('users/friend/following/host').set({});

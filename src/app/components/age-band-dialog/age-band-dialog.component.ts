@@ -19,6 +19,7 @@ import {
 import { MatRadioButton, MatRadioGroup } from "@angular/material/radio";
 import { RouterLink } from "@angular/router";
 import type { DeclaredAgeBand } from "../../../db/schemas/UserSchema";
+import { AgeAssuranceService } from "../../services/age-assurance.service";
 import {
   AgeEligibilityService,
   SetAgeDeclarationResult,
@@ -27,7 +28,26 @@ import { AgeBandChoice, ageBandLabel, ageBandOptions } from "./age-band-copy";
 
 export interface AgeBandDialogData {
   current?: DeclaredAgeBand;
+  /** A range from a platform age signal, offered as "Is this correct?". */
+  suggested?: DeclaredAgeBand;
+  /**
+   * Apple says age rules apply and no Apple range is stored: explain, then
+   * ask Apple for the range before suggesting it.
+   */
+  askApple?: boolean;
 }
+
+type Step =
+  | "apple"
+  | "suggest"
+  | "choose"
+  | "confirm"
+  | "under_13"
+  | "cooldown"
+  | "locked";
+
+/** How long to wait for an Apple range to reach the profile. */
+const SUGGESTION_WAIT_MS = 4000;
 
 const RANK: Readonly<Record<AgeBandChoice, number>> = {
   under_13: -1,
@@ -38,9 +58,10 @@ const RANK: Readonly<Record<AgeBandChoice, number>> = {
 
 /**
  * Sets or changes the self-declared age band in two steps, so a misclick
- * cannot change it: choose, then confirm a summary of the effect. An
- * existing account that answers "under 13" is stored as 13–15 at once (the
- * most protective band) and offered account deletion.
+ * cannot change it: choose, then confirm a summary of the effect. With a
+ * platform age signal, its range is offered first ("Is this correct?"), and
+ * where Apple's age rules apply, Apple is asked after a short explanation.
+ * Under 13 suspends the account; it is deleted after 30 days.
  */
 @Component({
   selector: "app-age-band-dialog",
@@ -60,6 +81,7 @@ const RANK: Readonly<Record<AgeBandChoice, number>> = {
 })
 export class AgeBandDialogComponent {
   private readonly ageEligibility = inject(AgeEligibilityService);
+  private readonly ageAssurance = inject(AgeAssuranceService);
   private readonly dialogRef = inject(
     MatDialogRef<AgeBandDialogComponent, SetAgeDeclarationResult | undefined>,
   );
@@ -70,12 +92,15 @@ export class AgeBandDialogComponent {
 
   readonly options = ageBandOptions();
   readonly choice = signal<AgeBandChoice | null>(null);
-  readonly step = signal<"choose" | "confirm" | "under_13" | "cooldown">(
-    "choose",
+  readonly suggested = signal<DeclaredAgeBand | undefined>(this.data.suggested);
+  readonly step = signal<Step>(
+    this.data.askApple ? "apple" : this.data.suggested ? "suggest" : "choose",
   );
   readonly saving = signal(false);
   readonly failed = signal(false);
   readonly retryAt = signal("");
+  readonly deletionDate = signal("");
+  readonly suggestedLabel = computed(() => ageBandLabel(this.suggested()));
 
   readonly choiceLabel = computed(() => ageBandLabel(this.choice() ?? undefined));
   readonly currentLabel = ageBandLabel(this.data.current);
@@ -93,6 +118,34 @@ export class AgeBandDialogComponent {
     );
   });
 
+  /** Asks Apple for the age range, then offers it for confirmation. */
+  async askApple(): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    try {
+      await this.ageAssurance.recheckNativeAgePolicyForCurrentUser();
+      const deadline = Date.now() + SUGGESTION_WAIT_MS;
+      while (!this.ageEligibility.suggestedBand() && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    } catch (error) {
+      console.warn("[AgeBandDialog] Apple age range unavailable", error);
+    } finally {
+      this.saving.set(false);
+    }
+    const suggestion = this.ageEligibility.suggestedBand();
+    this.suggested.set(suggestion);
+    this.step.set(suggestion ? "suggest" : "choose");
+  }
+
+  /** "Yes, that's correct": the confirmation itself, so it saves at once. */
+  acceptSuggestion(): void {
+    const suggestion = this.suggested();
+    if (!suggestion) return;
+    this.choice.set(suggestion);
+    void this.confirm();
+  }
+
   continue(): void {
     const choice = this.choice();
     if (!choice) return;
@@ -109,16 +162,18 @@ export class AgeBandDialogComponent {
     this.saving.set(true);
     this.failed.set(false);
     try {
-      const band: DeclaredAgeBand = choice === "under_13" ? "13_to_15" : choice;
-      const result = await this.ageEligibility.declare(band);
+      const result = await this.ageEligibility.declare(choice);
       if (!result.ok) {
-        this.retryAt.set(
-          formatDate(result.retry_at_ms, "medium", this.locale),
-        );
-        this.step.set("cooldown");
+        if (result.reason === "cooldown") {
+          this.retryAt.set(formatDate(result.retry_at_ms, "medium", this.locale));
+        }
+        this.step.set(result.reason);
         return;
       }
-      if (choice === "under_13") {
+      if (result.deletion_due_raw_ms !== undefined) {
+        this.deletionDate.set(
+          formatDate(result.deletion_due_raw_ms, "longDate", this.locale),
+        );
         this.step.set("under_13");
         return;
       }

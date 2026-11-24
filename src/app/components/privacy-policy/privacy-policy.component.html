@@ -29,20 +29,24 @@
       manage your account and display your content.
     </li>
     <li>
-      <strong>Your age range:</strong> When you create an account, or later in
-      Settings, we ask for an age range (13 to 15, 16 or 17, or 18 or older).
-      We do not ask for or store your date of birth. We store the range and
-      when you chose it, and use it to decide which features are available to
-      you, for example a public profile and community events for people aged
-      18 or older. If Apple or Google shares an age range for your app store
-      account, we use the lower of the two.
+      <strong>Your age range:</strong> Every account has an age range (under
+      13, 13 to 15, 16 or 17, or 18 or older). We ask for it when you create
+      an account, or when you next open PK Spot if you have not given one. We
+      do not ask for or store your date of birth. We store the range and when
+      you chose it, and use it to decide which features are available to you,
+      for example a public profile and community events for people aged 18 or
+      older. If Apple or Google shares an age range for your app store
+      account, we show it to you to confirm, and we always use the lower of
+      the two. Where Apple tells us that age laws apply to you, the app asks
+      Apple for your age range when you open it, after explaining why.
     </li>
     <li>
       <strong>Region checks for 18+ features:</strong> Some laws require
-      verified ages in certain countries or US states. To decide whether a
-      self-declared age is enough where you are, we check your approximate
-      region when you open the app and before you publish a community event
-      or session. We use the country and region of your IP address, your app
+      verified ages in certain countries or US states. If your age range is 18
+      or older, we check your approximate region when you open the app and
+      before you publish a community event or session, to decide whether a
+      self-declared age is enough where you are. We do not run these checks
+      for other age ranges. We use the country and region of your IP address, your app
       store country, any age-law notice from Apple or Google, and, only if you
       already allowed location access, your location rounded to about 1 km.
       We store only the region of your IP address and the outcome. The app
@@ -130,6 +134,18 @@
       request when you create an account (Art. 6(1)(b) EU GDPR and UK GDPR).
     </li>
     <li>
+      <strong>Legitimate Interests for age ranges and region checks:</strong>
+      We use your age range, age signals from Apple or Google, and the region
+      checks described in section 2 on the basis of our legitimate interests
+      in protecting minors and in offering 18+ features only where the law
+      allows a self-declared age (Art. 6(1)(f) EU GDPR and UK GDPR). We
+      limit this to what the decision needs: region checks run only for an
+      age range of 18 or older, we keep only the country or US state of the
+      last check (never a history), and only you and our administrators can
+      see it. You can object at any time by contacting us; 18+ features then
+      stay off.
+    </li>
+    <li>
       <strong>Legitimate Interests:</strong> To ensure the security and
       functionality of our website, analyze traffic with privacy-respecting
       tools, and protect against spam (Art. 6(1)(f) EU GDPR and UK GDPR). In
@@ -214,6 +230,19 @@
           We use <strong>`localStorage`</strong> in your browser—not a cookie—to
           remember that you have accepted our terms, so we don't show you the
           welcome message on every visit.
+        </td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          <strong>Sign-up age block</strong>
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">PK Spot (us)</td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          If someone answers "under 13" when creating an account, we keep only
+          the time of that answer in <strong>`localStorage`</strong> for 24
+          hours, so the sign-up stays blocked on that device. It contains no
+          identifier, is never sent to us, and is strictly necessary to apply
+          our minimum age.
         </td>
       </tr>
       <tr>
@@ -458,15 +487,25 @@
   <h2>8. Children and Minors</h2>
   <p>
     PK Spot is for people aged 13 and over. You cannot create an account if
-    you are under 13. If we learn that an account belongs to a child under 13,
-    we will ask for the account to be deleted or delete it ourselves.
+    you are under 13. If an existing account says it belongs to someone under
+    13, we suspend it at once: it becomes private, and it can no longer
+    check in, post or use 18+ or consent-based features. We delete it
+    automatically 30 days later. Until then you can delete it yourself in
+    Settings, and a parent or guardian can contact us for a copy of the data
+    or to correct a mistake. If we learn in another way that an account
+    belongs to a child under 13, we delete it.
   </p>
   <p>
     If you are 13 or older but not old enough to agree to the Terms of Service
     on your own under the laws that apply to you, you need consent from a
     parent or legal guardian. Some features are only for people aged 18 or
-    older. If you are 13 to 15, we do not offer optional processing that is
-    based on your consent, such as letting analytics remember your device.
+    older. Optional processing that is based on your consent, namely letting
+    analytics remember your device and Local Legend, is only offered if your
+    age range is 16 or older. Until you give an age range, we treat your
+    account as younger than 16. If you change your age range to 13 to 15, we
+    turn these off, and we take you out of Local Legend and delete its data,
+    including your past ranks. An age signal from Apple or Google can also
+    restrict features: we always use the lower age.
   </p>
 
   <h2>9. Right to Lodge a Complaint</h2>

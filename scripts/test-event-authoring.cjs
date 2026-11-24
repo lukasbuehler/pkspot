@@ -13,6 +13,7 @@ test('editing a community event preserves RSVP aggregates and legacy missing tot
   const uid = 'community-organizer';
   await db.doc(`users/${uid}`).set({
     public_profile_enabled: true,
+    adult_features: true,
     age_policy: { adult_eligibility: 'verified', age_range: { lower: 18 },
       assurance: { status: 'active', approval_basis: 'tested', client_integrity: 'apple_app_attest_request_bound' } },
   });

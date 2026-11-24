@@ -1,8 +1,8 @@
 import type { DeclaredAgeBand } from "../../../db/schemas/UserSchema";
 import type { AdultFeatureGate } from "../../services/age-eligibility.service";
 
-/** A band choice, including the sign-up-only "under 13" answer. */
-export type AgeBandChoice = DeclaredAgeBand | "under_13";
+/** A band choice; "under 13" blocks sign-up and suspends an account. */
+export type AgeBandChoice = DeclaredAgeBand;
 
 export interface AgeBandOption {
   value: AgeBandChoice;
