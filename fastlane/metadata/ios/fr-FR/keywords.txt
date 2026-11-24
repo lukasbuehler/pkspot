@@ -1,1 +1,1 @@
-spotmap,carte,freerunning,freerun,traceur,entraînement,calendrier,rencontres,salle,indoor,crew
+spotmap,carte,freerunning,freerun,traceur,jams,entraînement,calendrier,rencontres,salle,crew
