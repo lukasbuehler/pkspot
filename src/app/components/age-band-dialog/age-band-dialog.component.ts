@@ -35,6 +35,8 @@ export interface AgeBandDialogData {
    * ask Apple for the range before suggesting it.
    */
   askApple?: boolean;
+  /** Signed out: Apple's answer stays on this device; nothing is saved. */
+  signedOut?: boolean;
 }
 
 type Step =
@@ -122,6 +124,15 @@ export class AgeBandDialogComponent {
   async askApple(): Promise<void> {
     if (this.saving()) return;
     this.saving.set(true);
+    if (this.data.signedOut) {
+      try {
+        await this.ageAssurance.requestDeviceAppleAgeRange();
+      } catch (error) {
+        console.warn("[AgeBandDialog] Apple age range unavailable", error);
+      }
+      this.dialogRef.close(undefined);
+      return;
+    }
     try {
       await this.ageAssurance.recheckNativeAgePolicyForCurrentUser();
       const deadline = Date.now() + SUGGESTION_WAIT_MS;

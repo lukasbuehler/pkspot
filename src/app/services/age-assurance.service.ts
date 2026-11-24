@@ -22,6 +22,11 @@ import {
 import { AuthenticationService } from "./firebase/authentication.service";
 import { FunctionsAdapterService } from "./firebase/functions-adapter.service";
 import { environment } from "../../environments/environment.default";
+import { suggestedAgeBand } from "../../db/utils/age-eligibility";
+import {
+  DeviceAppleAgeRange,
+  writeDeviceAppleAgeRange,
+} from "./device-age-range";
 
 interface AgeAssurancePlugin {
   getAgeSignal(): Promise<PlatformAgeSignal>;
@@ -185,6 +190,33 @@ export class AgeAssuranceService {
 
   async recheckNativeAgePolicyForCurrentUser(): Promise<AgeAssuranceCheckState> {
     return this._syncNativeAgePolicyForCurrentUser(true);
+  }
+
+  /**
+   * Signed out on iPhone: asks Apple for the age range and keeps only the
+   * resulting band on this device. Nothing is sent to PK Spot.
+   */
+  async requestDeviceAppleAgeRange(): Promise<DeviceAppleAgeRange | undefined> {
+    if (!isPlatformBrowser(this._platformId) || Capacitor.getPlatform() !== "ios") {
+      return undefined;
+    }
+    const signal = await NativeAgeAssurance.getAgeSignal();
+    if (signal.response !== "shared" && signal.response !== "declined") {
+      return undefined;
+    }
+    const band = suggestedAgeBand({
+      age_range: {
+        ...(typeof signal.ageLower === "number" ? { lower: signal.ageLower } : {}),
+        ...(typeof signal.ageUpper === "number" ? { upper: signal.ageUpper } : {}),
+      },
+    });
+    const result: DeviceAppleAgeRange = {
+      ...(band ? { band } : {}),
+      ...(signal.response === "declined" ? { declined: true as const } : {}),
+      checked_at_ms: Date.now(),
+    };
+    writeDeviceAppleAgeRange(result);
+    return result;
   }
 
   async openPlayStoreListing(): Promise<void> {

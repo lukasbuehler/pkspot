@@ -8168,6 +8168,18 @@
         <target> Donde estás, la ley exige que las apps comprueben tu franja de edad a través de tu tienda de apps. Apple te preguntará si quieres compartirla con PK Spot. Solo recibimos una franja, nunca tu fecha de nacimiento. </target>
       </segment>
     </unit>
+    <unit id="age_band.apple.body_signed_out">
+      <segment state="translated">
+        <source> Where you are, the law asks apps to check your age range with your app store. Apple will ask if you want to share it with PK Spot. Only a range is shared, never your birthday, and it stays on this device until you create an account. </source>
+        <target> Donde estás, la ley exige que las apps comprueben tu franja de edad a través de tu tienda de apps. Apple te preguntará si quieres compartirla con PK Spot. Solo se comparte una franja, nunca tu fecha de nacimiento, y se queda en este dispositivo hasta que crees una cuenta. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.later">
+      <segment state="translated">
+        <source>Not now</source>
+        <target>Ahora no</target>
+      </segment>
+    </unit>
     <unit id="age_band.apple.skip">
       <segment state="translated">
         <source>Choose myself</source>

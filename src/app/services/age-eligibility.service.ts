@@ -27,6 +27,7 @@ import { AnalyticsService } from "./analytics.service";
 import { AuthenticationService } from "./firebase/authentication.service";
 import { FirestoreAdapterService } from "./firebase/firestore-adapter.service";
 import { FunctionsAdapterService } from "./firebase/functions-adapter.service";
+import { readDeviceAppleAgeRange } from "./device-age-range";
 import { PlatformService } from "./platform.service";
 import { isLocalScreenshotRun } from "../shared/local-screenshot-run";
 
@@ -88,6 +89,7 @@ export class AgeEligibilityService {
     equal: () => false,
   });
   private readonly uid = computed(() => this.authState()?.uid ?? null);
+  readonly signedIn = computed(() => !!this.uid());
   private readonly enabled = signal<{ uid: string; value: boolean } | null>(
     null,
   );
@@ -169,9 +171,14 @@ export class AgeEligibilityService {
     () => this.userData()?.age_policy?.source === "ios_declared_age_range",
   );
 
-  /** The range a platform age signal points to, offered for confirmation. */
-  readonly suggestedBand = computed(() =>
-    suggestedAgeBand(this.userData()?.age_policy),
+  /**
+   * The range a platform age signal points to, offered for confirmation:
+   * the account's, else Apple's answer kept on this device while signed out.
+   */
+  readonly suggestedBand = computed(
+    () =>
+      suggestedAgeBand(this.userData()?.age_policy) ??
+      (this.browser && this.uid() ? readDeviceAppleAgeRange()?.band : undefined),
   );
 
   /** Under 13 was declared: the account is suspended until deleted. */

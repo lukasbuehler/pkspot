@@ -40,6 +40,7 @@ import {
   AgeBandChoice,
   ageBandOptions,
 } from "../age-band-dialog/age-band-copy";
+import { readDeviceAppleAgeRange } from "../../services/device-age-range";
 
 /** Device-local marker after an "under 13" answer; no account is created. */
 export const SIGN_UP_AGE_BLOCK_STORAGE_KEY = "pkspot.signUpAgeBlock.v1";
@@ -293,8 +294,10 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** A recent "under 13" answer here, or Apple's range kept on this device. */
   private _recentAgeBlock(): boolean {
     if (!isPlatformBrowser(this._platformId)) return false;
+    if (readDeviceAppleAgeRange()?.band === "under_13") return true;
     try {
       const at = Number(localStorage.getItem(SIGN_UP_AGE_BLOCK_STORAGE_KEY));
       return Number.isFinite(at) && at > 0 && Date.now() - at < SIGN_UP_AGE_BLOCK_MS;

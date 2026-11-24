@@ -38,7 +38,9 @@
       older. If Apple or Google shares an age range for your app store
       account, we show it to you to confirm, and we always use the lower of
       the two. Where Apple tells us that age laws apply to you, the app asks
-      Apple for your age range when you open it, after explaining why.
+      Apple for your age range when you open it, after explaining why. If you
+      are not signed in, Apple's answer stays on your device and is not sent
+      to us.
     </li>
     <li>
       <strong>Region checks for 18+ features:</strong> Some laws require
@@ -243,6 +245,21 @@
           hours, so the sign-up stays blocked on that device. It contains no
           identifier, is never sent to us, and is strictly necessary to apply
           our minimum age.
+        </td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          <strong>Apple age range on this device</strong>
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">PK Spot (us)</td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          In the iPhone app, where Apple tells us that age laws apply and you
+          are not signed in, we keep Apple's answer in
+          <strong>`localStorage`</strong>: your age range, or that you did not
+          share it, and when Apple was asked. It is never sent to us. We use it
+          so we don't ask again on every launch, to keep sign-up blocked under
+          13, and to suggest your age range when you sign in. It is
+          strictly necessary to comply with app store age laws.
         </td>
       </tr>
       <tr>

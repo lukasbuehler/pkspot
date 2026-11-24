@@ -15254,6 +15254,16 @@
         <source> Where you are, the law asks apps to check your age range with your app store. Apple will ask if you want to share it with PK Spot. We only receive a range, never your birthday. </source>
       </segment>
     </unit>
+    <unit id="age_band.apple.body_signed_out">
+      <segment>
+        <source> Where you are, the law asks apps to check your age range with your app store. Apple will ask if you want to share it with PK Spot. Only a range is shared, never your birthday, and it stays on this device until you create an account. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.later">
+      <segment>
+        <source>Not now</source>
+      </segment>
+    </unit>
     <unit id="age_band.apple.skip">
       <segment>
         <source>Choose myself</source>
