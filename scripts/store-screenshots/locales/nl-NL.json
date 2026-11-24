@@ -23,5 +23,13 @@
     "Precisiesprongen geoefend en een nieuwe lijn langs de muren gevonden.",
     "Een avondsessie aan de rivier.",
     "Terug naar de basis. Het voelt steeds zekerder."
-  ]
+  ],
+  "header": {
+    "title": "Vind je volgende Spot",
+    "subtitle": "Spots, jams en lokale community’s bij jou in de buurt."
+  },
+  "searchResults": {
+    "title": "Jouw parkourkaart",
+    "subtitle": "Spots, jams en community’s wereldwijd."
+  }
 }

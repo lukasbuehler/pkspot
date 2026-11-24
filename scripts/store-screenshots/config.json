@@ -128,6 +128,114 @@
       }
     },
     {
+      "id": "iphone63",
+      "name": "iPhone 17 (6.3-inch, required size)",
+      "captureFrom": "iphone65",
+      "outputFilePattern": "Apple iPhone 17 6.3 Inch Screenshot {index}.png",
+      "output": {
+        "width": 1206,
+        "height": 2622
+      },
+      "viewport": {
+        "width": 402,
+        "height": 874,
+        "deviceScaleFactor": 3,
+        "isMobile": true,
+        "hasTouch": true
+      },
+      "nativePlatform": "ios",
+      "safeArea": {
+        "top": 59,
+        "right": 0,
+        "bottom": 34,
+        "left": 0
+      },
+      "systemUi": {
+        "statusInsetX": 36,
+        "statusTopOffset": 4
+      },
+      "frame": {
+        "kind": "iphone",
+        "border": 18,
+        "radius": 72,
+        "asset": {
+          "path": "scripts/store-screenshots/assets/devices/ios/iPhone 17 - Black - Portrait.png",
+          "width": 1350,
+          "height": 2760,
+          "clipRadius": 170,
+          "screenClipRadius": 118,
+          "screen": {
+            "x": 72,
+            "y": 69,
+            "width": 1206,
+            "height": 2622
+          }
+        }
+      }
+    },
+    {
+      "id": "iphoneDuoOuter",
+      "name": "iPhone Duo (outer display)",
+      "outputRoot": "fastlane/generated/manual-upload/ios",
+      "outputPathPattern": "{locale}/iPhone Duo Outer Screenshot {index}.png",
+      "output": {
+        "width": 1398,
+        "height": 2034
+      },
+      "viewport": {
+        "width": 466,
+        "height": 678,
+        "deviceScaleFactor": 3,
+        "isMobile": true,
+        "hasTouch": true
+      },
+      "nativePlatform": "ios",
+      "safeArea": {
+        "top": 54,
+        "right": 0,
+        "bottom": 20,
+        "left": 0
+      },
+      "systemUi": {
+        "statusInsetX": 32,
+        "statusTopOffset": 2
+      },
+      "frame": {
+        "kind": "iphone-duo",
+        "border": 18,
+        "radius": 64
+      }
+    },
+    {
+      "id": "iphoneDuoInner",
+      "name": "iPhone Duo (inner display)",
+      "outputRoot": "fastlane/generated/manual-upload/ios",
+      "outputPathPattern": "{locale}/iPhone Duo Inner Screenshot {index}.png",
+      "output": {
+        "width": 2007,
+        "height": 2853
+      },
+      "viewport": {
+        "width": 669,
+        "height": 951,
+        "deviceScaleFactor": 3,
+        "isMobile": true,
+        "hasTouch": true
+      },
+      "nativePlatform": "ios",
+      "safeArea": {
+        "top": 32,
+        "right": 0,
+        "bottom": 20,
+        "left": 0
+      },
+      "frame": {
+        "kind": "iphone-duo",
+        "border": 24,
+        "radius": 60
+      }
+    },
+    {
       "id": "ipad129",
       "name": "iPad Pro (M5) 13-inch",
       "outputFilePattern": "Apple iPad Pro 12.9 Inch Screenshot {index}.png",
@@ -166,6 +274,75 @@
             "height": 2752
           }
         }
+      }
+    },
+    {
+      "id": "webWide",
+      "name": "Wide web map (creative backdrop)",
+      "viewport": {
+        "width": 1920,
+        "height": 823,
+        "deviceScaleFactor": 2,
+        "isMobile": false,
+        "hasTouch": false
+      },
+      "nativePlatform": "web",
+      "safeArea": {
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "frame": {
+        "kind": "none",
+        "border": 0,
+        "radius": 0
+      }
+    },
+    {
+      "id": "webSearch",
+      "name": "3:2 web map (creative backdrop)",
+      "viewport": {
+        "width": 1920,
+        "height": 1280,
+        "deviceScaleFactor": 2,
+        "isMobile": false,
+        "hasTouch": false
+      },
+      "nativePlatform": "web",
+      "safeArea": {
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "frame": {
+        "kind": "none",
+        "border": 0,
+        "radius": 0
+      }
+    },
+    {
+      "id": "webFeature",
+      "name": "Feature graphic web map (creative backdrop)",
+      "viewport": {
+        "width": 1280,
+        "height": 625,
+        "deviceScaleFactor": 2,
+        "isMobile": false,
+        "hasTouch": false
+      },
+      "nativePlatform": "web",
+      "safeArea": {
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "frame": {
+        "kind": "none",
+        "border": 0,
+        "radius": 0
       }
     },
     {
@@ -279,6 +456,16 @@
       "path": "/{appLocale}/map",
       "waitForSelector": ".gm-style app-marker",
       "settleMs": 5000,
+      "hideSelectors": [
+        ".dev-mode-banner"
+      ]
+    },
+    {
+      "id": "mapBackdrop",
+      "path": "/{appLocale}/map",
+      "waitForSelector": ".gm-style app-marker",
+      "settleMs": 6000,
+      "css": "app-nav-rail, mat-drawer.info-panel, app-search-field.map-search-field, app-filter-chips-bar, app-map-island, app-map-floating-controls, .sidenav-toggle { display: none !important; } mat-drawer-content.mat-drawer-content { margin-left: 0 !important; }",
       "hideSelectors": [
         ".dev-mode-banner"
       ]
@@ -400,8 +587,181 @@
       "muted": "#d6d9e0"
     }
   ],
+  "creativeAssets": [
+    {
+      "id": "appStoreHeader",
+      "platform": "ios",
+      "copyKey": "header",
+      "outputPathPattern": "fastlane/generated/manual-upload/ios/{locale}/App Store Product Page Header.png",
+      "output": {
+        "width": 3840,
+        "height": 1646
+      },
+      "safeArea": {
+        "x": 1097,
+        "y": 493,
+        "width": 1646,
+        "height": 661
+      },
+      "background": "#0e0e11",
+      "backdrop": {
+        "device": "webWide",
+        "capture": "mapBackdrop",
+        "opacity": 0.85
+      },
+      "shade": "linear-gradient(90deg, rgba(14, 14, 17, 0.35) 0%, rgba(14, 14, 17, 0.9) 30%, rgba(14, 14, 17, 0.82) 52%, rgba(14, 14, 17, 0.2) 80%, rgba(14, 14, 17, 0.1) 100%)",
+      "accent": "#dde1ff",
+      "brand": "#b8c4ff",
+      "foreground": "#ffffff",
+      "muted": "#d6d9e0",
+      "showBrand": true,
+      "device": "iphone65",
+      "text": {
+        "x": 1097,
+        "y": 493,
+        "width": 920,
+        "height": 661,
+        "fontSize": 116,
+        "subtitleSize": 44
+      },
+      "placements": [
+        {
+          "capture": "spot",
+          "x": 2143,
+          "y": 210,
+          "width": 600,
+          "z": 11
+        },
+        {
+          "capture": "event",
+          "x": 2860,
+          "y": 300,
+          "width": 540,
+          "rotate": 4,
+          "z": 10
+        }
+      ]
+    },
+    {
+      "id": "appStoreSearchResults",
+      "platform": "ios",
+      "copyKey": "searchResults",
+      "outputPathPattern": "fastlane/generated/manual-upload/ios/{locale}/App Store Search Results.png",
+      "output": {
+        "width": 3840,
+        "height": 2560
+      },
+      "safeArea": {
+        "x": 836,
+        "y": 765,
+        "width": 2168,
+        "height": 1030
+      },
+      "background": "#0e0e11",
+      "backdrop": {
+        "device": "webSearch",
+        "capture": "mapBackdrop",
+        "opacity": 0.5
+      },
+      "shade": "radial-gradient(ellipse at 50% 30%, rgba(14, 14, 17, 0.92) 0%, rgba(14, 14, 17, 0.75) 45%, rgba(14, 14, 17, 0.45) 100%)",
+      "accent": "#dde1ff",
+      "foreground": "#ffffff",
+      "muted": "#d6d9e0",
+      "device": "iphone65",
+      "text": {
+        "x": 836,
+        "y": 765,
+        "width": 2168,
+        "height": 270,
+        "align": "center",
+        "verticalAlign": "flex-start",
+        "fontSize": 120,
+        "subtitleSize": 46
+      },
+      "placements": [
+        {
+          "capture": "spot",
+          "x": 970,
+          "y": 1110,
+          "width": 560,
+          "z": 10
+        },
+        {
+          "capture": "map",
+          "x": 1640,
+          "y": 1070,
+          "width": 560,
+          "z": 11
+        },
+        {
+          "capture": "event",
+          "x": 2310,
+          "y": 1110,
+          "width": 560,
+          "z": 10
+        }
+      ]
+    },
+    {
+      "id": "playFeatureGraphic",
+      "platform": "android",
+      "copyKey": "header",
+      "outputPathPattern": "fastlane/metadata/android/{androidLocale}/images/featureGraphic.png",
+      "output": {
+        "width": 1024,
+        "height": 500
+      },
+      "safeArea": {
+        "x": 40,
+        "y": 40,
+        "width": 944,
+        "height": 420
+      },
+      "background": "#0e0e11",
+      "backdrop": {
+        "device": "webFeature",
+        "capture": "mapBackdrop",
+        "opacity": 0.85
+      },
+      "shade": "linear-gradient(90deg, rgba(14, 14, 17, 0.94) 0%, rgba(14, 14, 17, 0.86) 48%, rgba(14, 14, 17, 0.25) 100%)",
+      "shadeClearBottom": 24,
+      "accent": "#dde1ff",
+      "brand": "#b8c4ff",
+      "foreground": "#ffffff",
+      "muted": "#d6d9e0",
+      "showBrand": true,
+      "device": "androidPhone",
+      "text": {
+        "x": 56,
+        "y": 40,
+        "width": 500,
+        "height": 420,
+        "fontSize": 58,
+        "subtitleSize": 22
+      },
+      "placements": [
+        {
+          "capture": "spot",
+          "x": 590,
+          "y": 70,
+          "width": 200,
+          "z": 10
+        },
+        {
+          "capture": "map",
+          "x": 780,
+          "y": 40,
+          "width": 200,
+          "z": 11
+        }
+      ]
+    }
+  ],
   "defaultDevices": [
     "iphone65",
+    "iphone63",
+    "iphoneDuoOuter",
+    "iphoneDuoInner",
     "ipad129",
     "androidPhone"
   ],
@@ -421,6 +781,63 @@
           "x": 147,
           "y": 665,
           "width": 948,
+          "rotate": 0
+        }
+      ]
+    },
+    "iphone63": {
+      "text": {
+        "x": 85,
+        "y": 106,
+        "width": 1036,
+        "align": "left",
+        "fontSize": 140,
+        "subtitleSize": 43,
+        "maxHeight": 437
+      },
+      "placements": [
+        {
+          "x": 143,
+          "y": 650,
+          "width": 920,
+          "rotate": 0
+        }
+      ]
+    },
+    "iphoneDuoOuter": {
+      "text": {
+        "x": 100,
+        "y": 96,
+        "width": 1198,
+        "align": "left",
+        "fontSize": 128,
+        "subtitleSize": 42,
+        "maxHeight": 400
+      },
+      "placements": [
+        {
+          "x": 206,
+          "y": 576,
+          "width": 985,
+          "rotate": 0
+        }
+      ]
+    },
+    "iphoneDuoInner": {
+      "text": {
+        "x": 140,
+        "y": 120,
+        "width": 1727,
+        "align": "left",
+        "fontSize": 160,
+        "subtitleSize": 52,
+        "maxHeight": 460
+      },
+      "placements": [
+        {
+          "x": 245,
+          "y": 660,
+          "width": 1517,
           "rotate": 0
         }
       ]

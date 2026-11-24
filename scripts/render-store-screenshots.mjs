@@ -18,14 +18,23 @@ if (args.help) {
   process.exit(0);
 }
 
+const outputMode = args.mode ?? config.outputMode ?? "composed";
+if (!["composed", "device", "creative"].includes(outputMode)) {
+  throw new Error(`Unknown output mode: ${outputMode}`);
+}
 const selectedLocales = filterByIds(
   config.locales,
   args.locales,
   "locale",
 );
+const selectedCreativeAssets = outputMode === "creative"
+  ? filterByIds(config.creativeAssets ?? [], args.assets, "creative asset")
+  : [];
 const selectedDevices = filterByIds(
   config.devices,
-  args.devices ?? config.defaultDevices,
+  args.devices ?? (outputMode === "creative"
+    ? getCreativeAssetDeviceIds(selectedCreativeAssets)
+    : config.defaultDevices),
   "device",
 );
 const selectedScenes = filterByIds(
@@ -33,11 +42,20 @@ const selectedScenes = filterByIds(
   args.scenes,
   "scene",
 );
-const outputMode = args.mode ?? config.outputMode ?? "composed";
-const captureIds = new Set();
+// Each device captures only the routes its outputs place, so a device with a
+// desktop-sized viewport never renders the phone-only routes and vice versa.
+const captureIdsByDevice = new Map(selectedDevices.map((device) => [device.id, new Set()]));
 if (outputMode === "device") {
-  for (const screenshot of config.deviceScreenshots ?? []) {
-    captureIds.add(screenshot.capture);
+  for (const device of selectedDevices) {
+    for (const screenshot of config.deviceScreenshots ?? []) {
+      captureIdsByDevice.get(device.id).add(screenshot.capture);
+    }
+  }
+} else if (outputMode === "creative") {
+  for (const asset of selectedCreativeAssets) {
+    for (const { device, capture } of getCreativeAssetCaptures(asset)) {
+      captureIdsByDevice.get(device)?.add(capture);
+    }
   }
 } else {
   for (const scene of selectedScenes) {
@@ -45,11 +63,24 @@ if (outputMode === "device") {
       const layout = getSceneLayout(scene, device);
       if (!layout) continue;
       for (const placement of layout.placements) {
-        captureIds.add(placement.capture);
+        captureIdsByDevice.get(device.id).add(placement.capture);
       }
     }
   }
 }
+// Devices with "captureFrom" share another device's captures (same viewport,
+// different output size), so their routes are captured once on that device.
+for (const device of selectedDevices) {
+  if (!device.captureFrom) continue;
+  const source = config.devices.find((item) => item.id === device.captureFrom);
+  if (!source) throw new Error(`${device.id}: unknown captureFrom device ${device.captureFrom}`);
+  const sourceIds = captureIdsByDevice.get(source.id) ?? new Set();
+  for (const id of captureIdsByDevice.get(device.id)) sourceIds.add(id);
+  captureIdsByDevice.set(source.id, sourceIds);
+  captureIdsByDevice.delete(device.id);
+}
+const captureDevices = config.devices.filter((device) => captureIdsByDevice.get(device.id)?.size);
+const captureIds = new Set([...captureIdsByDevice.values()].flatMap((ids) => [...ids]));
 const selectedCaptures = config.captures.filter((capture) =>
   captureIds.has(capture.id),
 );
@@ -87,6 +118,8 @@ try {
     // Captures have already been written above.
   } else if (outputMode === "device") {
     await writeDeviceScreenshots();
+  } else if (outputMode === "creative") {
+    await composeCreativeAssets(browser);
   } else {
     await composeStoreScreenshots(browser);
   }
@@ -121,7 +154,7 @@ async function writeDeviceScreenshots() {
 }
 
 async function captureAppRoutes(browserInstance) {
-  const jobs = selectedLocales.flatMap(locale => selectedDevices.map(device => ({ locale, device })));
+  const jobs = selectedLocales.flatMap(locale => captureDevices.map(device => ({ locale, device })));
   // Bound simultaneous Maps loads, and finish every context before closing Chromium.
   while (jobs.length) {
     const results = await Promise.allSettled(jobs.splice(0, 3).map(async ({ locale, device }) => {
@@ -137,89 +170,100 @@ async function captureAppRoutes(browserInstance) {
       });
 
       try {
-        for (const capture of selectedCaptures) {
-          const page = await context.newPage();
-          logBrowserDiagnostics(page, locale, device, capture);
-          await installFixedClock(page, getFixedTime(capture));
-          await installNativeLikeEnvironment(
-            page,
-            device,
-            getLocalStorageSeed(capture),
-            getMockAuthUser(capture),
-            getMockEventRsvps(capture),
-          );
-          await installSceneFixtures(page, capture, await loadLocaleCopy(locale), config);
-          const url = routeUrl(capture.path, locale);
-          const capturePath = getDeviceScreenshotPath(locale, device, capture.id);
-          await ensureDir(path.dirname(capturePath));
+        const deviceCaptureIds = captureIdsByDevice.get(device.id);
+        for (const capture of selectedCaptures.filter(item => deviceCaptureIds.has(item.id))) {
+          // One retry: the dev-mode SSR server occasionally fails a single render.
+          for (let attempt = 1; ; attempt += 1) {
+            const page = await context.newPage();
+            try {
+              logBrowserDiagnostics(page, locale, device, capture);
+              await installFixedClock(page, getFixedTime(capture));
+              await installNativeLikeEnvironment(
+                page,
+                device,
+                getLocalStorageSeed(capture),
+                getMockAuthUser(capture),
+                getMockEventRsvps(capture),
+              );
+              await installSceneFixtures(page, capture, await loadLocaleCopy(locale), config);
+              const url = routeUrl(capture.path, locale);
+              const capturePath = getDeviceScreenshotPath(locale, device, capture.id);
+              await ensureDir(path.dirname(capturePath));
 
-          try {
-            await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
-          } catch (error) {
-            throw new Error(
-              `Could not open ${url}. Run "npm run screenshots:store -- --build" ` +
-                "to rebuild and start the local screenshot SSR server, or pass --base-url / STORE_SCREENSHOT_BASE_URL.\n" +
-                `Original error: ${error.message}`,
-            );
-          }
+              try {
+                await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+              } catch (error) {
+                throw new Error(
+                  `Could not open ${url}. Run "npm run screenshots:store -- --build" ` +
+                    "to rebuild and start the local screenshot SSR server, or pass --base-url / STORE_SCREENSHOT_BASE_URL.\n" +
+                    `Original error: ${error.message}`,
+                );
+              }
 
-          await applyCaptureStyles(page, device, capture);
-          if (capture.waitForSelector) {
-            await page.waitForSelector(capture.waitForSelector, {
-              state: "visible",
-              timeout: 30_000,
-            });
-          }
+              await applyCaptureStyles(page, device, capture);
+              if (capture.waitForSelector) {
+                await page.waitForSelector(capture.waitForSelector, {
+                  state: "visible",
+                  timeout: 30_000,
+                });
+              }
 
-          await page.waitForTimeout(capture.settleMs ?? 800);
-          if (capture.expandSheet) {
-            const handle = page.locator('app-bottom-sheet .handle-region');
-            if (await handle.isVisible()) {
-              // Routes may already open their sheet; never blindly toggle it closed.
-              const bounds = await handle.boundingBox();
-              if (bounds.y > device.viewport.height * 0.4) await handle.click();
-              await page.waitForFunction(() => {
-                const sheet = document.querySelector('app-bottom-sheet .handle-region');
-                return sheet.getBoundingClientRect().top < innerHeight * 0.4;
+              await page.waitForTimeout(capture.settleMs ?? 800);
+              if (capture.expandSheet) {
+                const handle = page.locator('app-bottom-sheet .handle-region');
+                if (await handle.isVisible()) {
+                  // Routes may already open their sheet; never blindly toggle it closed.
+                  const bounds = await handle.boundingBox();
+                  if (bounds.y > device.viewport.height * 0.4) await handle.click();
+                  await page.waitForFunction(() => {
+                    const sheet = document.querySelector('app-bottom-sheet .handle-region');
+                    return sheet.getBoundingClientRect().top < innerHeight * 0.4;
+                  });
+                  await page.waitForTimeout(500);
+                }
+              }
+              if (capture.scrollToSelector) {
+                const target = page.locator(capture.scrollToSelector).first();
+                await target.evaluate((element, clearance) => {
+                  element.scrollIntoView({ block: 'start', behavior: 'instant' });
+                  let parent = element.parentElement;
+                  while (parent) {
+                    if (parent.scrollHeight > parent.clientHeight && /auto|scroll/.test(getComputedStyle(parent).overflowY)) {
+                      parent.scrollTop -= clearance;
+                      return;
+                    }
+                    parent = parent.parentElement;
+                  }
+                  window.scrollBy({ top: -clearance, behavior: 'instant' });
+                }, device.safeArea.top);
+                await page.waitForTimeout(400);
+              }
+              for (const selector of capture.dismissSelectors ?? []) {
+                const button = page.locator(selector).first();
+                if (await button.isVisible()) await button.click();
+              }
+              await page.locator('mat-snack-bar-container').waitFor({ state: 'hidden', timeout: 15_000 });
+              await page.evaluate(() => document.fonts.ready);
+              if ((capture.excludeLinkedGooglePlaces ?? config.excludeLinkedGooglePlaces) &&
+                  await page.locator('app-spot-details app-google-place-preview').count()) {
+                throw new Error('Linked Google Place preview is still present. Rebuild the screenshot bundle with --build.');
+              }
+              await page.screenshot({
+                path: capturePath,
+                fullPage: false,
+                animations: "disabled",
               });
-              await page.waitForTimeout(500);
+              await page.close();
+              console.log(
+                `[store-screenshots] captured ${locale.id}/${device.id}/${capture.id}`,
+              );
+              break;
+            } catch (error) {
+              if (attempt >= 2) throw error;
+              console.warn(`[store-screenshots] retrying ${locale.id}/${device.id}/${capture.id}: ${error.message.split("\n")[0]}`);
+              await page.close();
             }
           }
-          if (capture.scrollToSelector) {
-            const target = page.locator(capture.scrollToSelector).first();
-            await target.evaluate((element, clearance) => {
-              element.scrollIntoView({ block: 'start', behavior: 'instant' });
-              let parent = element.parentElement;
-              while (parent) {
-                if (parent.scrollHeight > parent.clientHeight && /auto|scroll/.test(getComputedStyle(parent).overflowY)) {
-                  parent.scrollTop -= clearance;
-                  return;
-                }
-                parent = parent.parentElement;
-              }
-              window.scrollBy({ top: -clearance, behavior: 'instant' });
-            }, device.safeArea.top);
-            await page.waitForTimeout(400);
-          }
-          for (const selector of capture.dismissSelectors ?? []) {
-            const button = page.locator(selector).first();
-            if (await button.isVisible()) await button.click();
-          }
-          await page.locator('mat-snack-bar-container').waitFor({ state: 'hidden', timeout: 15_000 });
-          await page.evaluate(() => document.fonts.ready);
-          if ((capture.excludeLinkedGooglePlaces ?? config.excludeLinkedGooglePlaces) &&
-              await page.locator('app-spot-details app-google-place-preview').count()) {
-            throw new Error('Linked Google Place preview is still present. Rebuild the screenshot bundle with --build.');
-          }
-          await page.screenshot({
-            path: capturePath,
-            fullPage: false,
-            animations: "disabled",
-          });
-          await page.close();
-          console.log(
-            `[store-screenshots] captured ${locale.id}/${device.id}/${capture.id}`,
-          );
         }
       } catch (error) {
         const failedPage = context.pages().at(-1);
@@ -277,6 +321,249 @@ async function composeStoreScreenshots(browserInstance) {
     }
   }
   await writePreviewGallery();
+}
+
+/**
+ * Renders store artwork that is not a device screenshot: the App Store product
+ * page header and search result assets, and the Google Play feature graphic.
+ * Each asset declares an art safe area; the headline must stay inside it and
+ * at least one device must overlap it, so cropped placements keep their focus.
+ */
+async function composeCreativeAssets(browserInstance) {
+  const robotoUrl = await dataUrl(path.join(repoRoot, "src/assets/fonts/Roboto/Roboto-VariableFont_wdth,wght.ttf"), "font/ttf");
+  const markerUrl = await dataUrl(path.join(repoRoot, "src/assets/fonts/PermanentMarker-Regular.ttf"), "font/ttf");
+
+  for (const locale of selectedLocales) {
+    const copy = await loadLocaleCopy(locale);
+    for (const asset of selectedCreativeAssets) {
+      const outputPath = path.join(repoRoot, renderPathPattern(asset.outputPathPattern, locale, { id: asset.id }));
+      await ensureDir(path.dirname(outputPath));
+      const page = await browserInstance.newPage({
+        viewport: asset.output,
+        deviceScaleFactor: 1,
+        colorScheme: "dark",
+      });
+      await page.setContent(await buildCreativeAssetHtml({ asset, locale, copy, robotoUrl, markerUrl }), { waitUntil: "load" });
+      await page.evaluate(() => document.fonts?.ready);
+      await validateCreativeAsset(page, `${locale.id}/${asset.id}`);
+      await page.screenshot({ path: outputPath, fullPage: false, animations: "disabled" });
+      await page.close();
+      await assertOpaquePng(outputPath);
+      console.log(`[store-screenshots] wrote ${path.relative(repoRoot, outputPath)}`);
+    }
+  }
+}
+
+async function buildCreativeAssetHtml({ asset, locale, copy, robotoUrl, markerUrl }) {
+  const assetCopy = copy[asset.copyKey];
+  if (!assetCopy?.title) {
+    throw new Error(`Missing copy key "${asset.copyKey}" for ${locale.id}`);
+  }
+  const device = config.devices.find((item) => item.id === asset.device);
+  const frameDataUrl = await loadFrameAssetDataUrl(device);
+  const placements = [];
+  for (const placement of asset.placements) {
+    placements.push(renderDeviceFrame({
+      device,
+      placement: { systemUi: config.captures.find(capture => capture.id === placement.capture)?.systemUi, ...placement },
+      imageDataUrl: await dataUrl(requireCapture(locale, device, placement.capture), "image/png"),
+      frameDataUrl,
+    }));
+  }
+
+  let backdrop = "";
+  if (asset.backdrop) {
+    const backdropDevice = config.devices.find((item) => item.id === asset.backdrop.device);
+    const backdropUrl = await dataUrl(requireCapture(locale, backdropDevice, asset.backdrop.capture), "image/png");
+    backdrop = `<img class="backdrop" src="${backdropUrl}" alt="">`;
+  }
+
+  const { text, safeArea, output } = asset;
+  const align = text.align ?? "left";
+  return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    @font-face {
+      font-family: "Roboto Store";
+      src: url("${robotoUrl}") format("truetype");
+      font-weight: 100 900;
+      font-display: block;
+    }
+    @font-face {
+      font-family: "Marker Store";
+      src: url("${markerUrl}") format("truetype");
+      font-display: block;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      width: ${output.width}px;
+      height: ${output.height}px;
+      margin: 0;
+      overflow: hidden;
+      background: ${asset.background};
+    }
+    body {
+      font-family: "Roboto Store", system-ui, sans-serif;
+      color: ${asset.foreground};
+    }
+    .canvas {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: ${asset.background};
+    }
+    .backdrop {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: ${asset.backdrop?.opacity ?? 1};
+    }
+    .shade {
+      position: absolute;
+      inset: 0;
+      background: ${asset.shade ?? "none"};
+      z-index: 1;
+      ${asset.shadeClearBottom
+        // Google requires its map attribution to stay legible, so the strip
+        // that holds the logo and "Map data" notice is left unshaded.
+        ? `mask-image: linear-gradient(to top, transparent ${asset.shadeClearBottom}px, #000 ${Math.round(asset.shadeClearBottom * 1.8)}px);`
+        : ""}
+    }
+    .copy {
+      position: absolute;
+      left: ${text.x}px;
+      top: ${text.y}px;
+      width: ${text.width}px;
+      height: ${text.height}px;
+      display: flex;
+      flex-direction: column;
+      justify-content: ${text.verticalAlign ?? "center"};
+      text-align: ${align};
+      z-index: 20;
+    }
+    .brand {
+      margin: 0 0 ${Math.round(text.fontSize * 0.28)}px;
+      color: ${asset.brand ?? asset.accent};
+      font-family: "Marker Store", "Roboto Store", sans-serif;
+      font-size: ${Math.round(text.fontSize * 0.42)}px;
+      line-height: 1;
+    }
+    .title {
+      margin: 0;
+      color: ${asset.accent};
+      font-size: ${text.fontSize}px;
+      font-weight: 800;
+      line-height: 1.02;
+      letter-spacing: 0;
+      text-wrap: balance;
+    }
+    .subtitle {
+      margin: ${Math.round(text.subtitleSize * 0.62)}px 0 0;
+      color: ${asset.muted};
+      font-size: ${text.subtitleSize}px;
+      line-height: 1.3;
+      font-weight: 450;
+      text-wrap: balance;
+    }
+    .safe-area {
+      position: absolute;
+      left: ${safeArea.x}px;
+      top: ${safeArea.y}px;
+      width: ${safeArea.width}px;
+      height: ${safeArea.height}px;
+      pointer-events: none;
+    }
+    ${deviceFrameCss(device)}
+    .device { z-index: var(--z, 10); }
+  </style>
+</head>
+<body>
+  <main class="canvas">
+    ${backdrop}
+    <div class="shade"></div>
+    <section class="copy">
+      ${asset.showBrand ? '<p class="brand">PK Spot</p>' : ""}
+      <h1 class="title">${escapeHtml(assetCopy.title)}</h1>
+      ${assetCopy.subtitle ? `<p class="subtitle">${escapeHtml(assetCopy.subtitle)}</p>` : ""}
+    </section>
+    ${placements.join("\n")}
+    <div class="safe-area"></div>
+  </main>
+</body>
+</html>`;
+}
+
+async function validateCreativeAsset(page, label) {
+  const errors = await page.evaluate(async () => {
+    await Promise.all([...document.images].map(image => image.decode()));
+    const copy = document.querySelector('.copy');
+    const title = copy.querySelector('.title');
+    const fits = () => copy.scrollHeight <= copy.clientHeight && copy.scrollWidth <= copy.clientWidth &&
+      [...copy.children].every(child => child.scrollWidth <= child.clientWidth);
+    const originalSize = parseFloat(getComputedStyle(title).fontSize);
+    // Longer localized headlines shrink a little before they are allowed to fail.
+    for (let size = originalSize; size >= originalSize * 0.72 && !fits(); size -= 1) {
+      title.style.fontSize = `${size}px`;
+    }
+    const safe = document.querySelector('.safe-area').getBoundingClientRect();
+    const inside = (box) => box.left >= safe.left - 0.5 && box.right <= safe.right + 0.5 &&
+      box.top >= safe.top - 0.5 && box.bottom <= safe.bottom + 0.5;
+    const failures = [];
+    if (!fits()) failures.push('Text overflows its box');
+    for (const element of copy.children) {
+      // Horizontal extent from the text itself (block elements span the box),
+      // vertical extent from the line boxes (glyph boxes overhang tight lines).
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const text = range.getBoundingClientRect();
+      const lines = element.getBoundingClientRect();
+      if (!inside({ left: text.left, right: text.right, top: lines.top, bottom: lines.bottom })) {
+        failures.push(`"${element.textContent}" leaves the art safe area`);
+      }
+    }
+    const devices = [...document.querySelectorAll('.device')].map(device => device.getBoundingClientRect());
+    if (devices.length && !devices.some(box => box.right > safe.left && box.left < safe.right && box.bottom > safe.top && box.top < safe.bottom)) {
+      failures.push('No device overlaps the art safe area');
+    }
+    if (!document.fonts.check('800 96px "Roboto Store"')) failures.push('Headline font did not load');
+    return failures;
+  });
+  if (errors.length) throw new Error(`${label}: ${errors.join('; ')}`);
+}
+
+/** Apple and Google reject artwork with an alpha channel, so flatten it here. */
+async function assertOpaquePng(filePath) {
+  const { default: sharp } = await import("sharp");
+  const metadata = await sharp(filePath).metadata();
+  if (!metadata.hasAlpha) return;
+  const flattened = await sharp(filePath).flatten({ background: "#000000" }).png().toBuffer();
+  await writeFile(filePath, flattened);
+}
+
+function requireCapture(locale, device, captureId) {
+  const capturePath = getDeviceScreenshotPath(locale, device, captureId);
+  if (!existsSync(capturePath)) {
+    throw new Error(
+      `Missing capture ${path.relative(repoRoot, capturePath)}. Run without --skip-capture first.`,
+    );
+  }
+  return capturePath;
+}
+
+function getCreativeAssetCaptures(asset) {
+  return [
+    ...asset.placements.map((placement) => ({ device: asset.device, capture: placement.capture })),
+    ...(asset.backdrop ? [asset.backdrop] : []),
+  ];
+}
+
+function getCreativeAssetDeviceIds(assets) {
+  return [...new Set(assets.flatMap((asset) => getCreativeAssetCaptures(asset).map((item) => item.device)))];
 }
 
 function getSceneLayout(scene, device) {
@@ -417,6 +704,24 @@ async function buildSceneHtml({
       letter-spacing: 0;
       text-wrap: balance;
     }
+    ${deviceFrameCss(device)}
+  </style>
+</head>
+<body>
+  <main class="canvas">
+    <section class="copy" data-max-bottom="${text.y + text.maxHeight}">
+      <h1 class="title">${escapeHtml(sceneCopy.title)}</h1>
+      <p class="subtitle">${escapeHtml(sceneCopy.subtitle)}</p>
+    </section>
+    ${placements.join("\n")}
+  </main>
+</body>
+</html>`;
+}
+
+/** Styles for phone and tablet frames, shared by screenshots and creative assets. */
+function deviceFrameCss(device) {
+  return `
     .device {
       position: absolute;
       left: var(--x);
@@ -605,18 +910,7 @@ async function buildSceneHtml({
       background: rgba(246, 248, 255, 0.68);
       box-shadow: 0 1px 8px rgba(0, 0, 0, 0.42);
     }
-  </style>
-</head>
-<body>
-  <main class="canvas">
-    <section class="copy" data-max-bottom="${text.y + text.maxHeight}">
-      <h1 class="title">${escapeHtml(sceneCopy.title)}</h1>
-      <p class="subtitle">${escapeHtml(sceneCopy.subtitle)}</p>
-    </section>
-    ${placements.join("\n")}
-  </main>
-</body>
-</html>`;
+`;
 }
 
 async function loadFrameAssetDataUrl(device) {
@@ -818,7 +1112,10 @@ async function installNativeLikeEnvironment(
     const applySafeArea = () => {
       const root = document.documentElement;
       if (!root) return;
-      root.classList.add("native-platform", `platform-${nativePlatform}`);
+      // "web" devices (for example the wide map backdrop) render the browser layout.
+      if (nativePlatform !== "web") {
+        root.classList.add("native-platform", `platform-${nativePlatform}`);
+      }
       root.style.setProperty("--safe-area-inset-top", `${safeArea.top}px`);
       root.style.setProperty("--safe-area-inset-right", `${safeArea.right}px`);
       root.style.setProperty("--safe-area-inset-bottom", `${safeArea.bottom}px`);
@@ -861,6 +1158,8 @@ async function applyCaptureStyles(page, device, capture) {
       }
 
       ${hiddenSelectors ? `${hiddenSelectors} { visibility: hidden !important; }` : ""}
+
+      ${capture.css ?? ""}
     `,
   });
 }
@@ -923,7 +1222,7 @@ function getDeviceScreenshotPath(locale, device, captureId) {
     repoRoot,
     args.deviceScreenshotRoot ?? device.deviceScreenshotRoot ?? config.deviceScreenshotRoot ?? config.captureRoot,
   );
-  return path.join(root, locale.id, device.id, `${captureId}.png`);
+  return path.join(root, locale.id, device.captureFrom ?? device.id, `${captureId}.png`);
 }
 
 function getFinalScreenshotPath(locale, device, index) {
@@ -983,6 +1282,7 @@ function parseArgs(rawArgs) {
     else if (arg === "--locales") result.locales = rawArgs[++index]?.split(",");
     else if (arg === "--devices") result.devices = rawArgs[++index]?.split(",");
     else if (arg === "--scenes") result.scenes = rawArgs[++index]?.split(",");
+    else if (arg === "--assets") result.assets = rawArgs[++index]?.split(",");
     else throw new Error(`Unknown option: ${arg}`);
   }
   return result;
@@ -1027,6 +1327,9 @@ function printSelection() {
   console.log(`Locales: ${selectedLocales.map((locale) => locale.id).join(", ")}`);
   console.log(`Devices: ${selectedDevices.map((device) => device.id).join(", ")}`);
   console.log(`Scenes: ${selectedScenes.map((scene) => scene.id).join(", ")}`);
+  if (outputMode === "creative") {
+    console.log(`Creative assets: ${selectedCreativeAssets.map((asset) => asset.id).join(", ")}`);
+  }
   console.log(`Captures: ${selectedCaptures.map((capture) => capture.id).join(", ")}`);
   console.log("Outputs:");
   for (const device of selectedDevices) {
@@ -1047,10 +1350,12 @@ function printHelp() {
 Options:
   --build                Rebuild the localized screenshot SSR bundle before rendering.
   --base-url <url>       App server URL. Defaults to config or STORE_SCREENSHOT_BASE_URL.
-  --mode <mode>          Output mode: device or composed.
+  --mode <mode>          Output mode: composed (default), device, or creative
+                         (App Store header/search results, Play feature graphic).
   --locales <ids>        Comma-separated locale ids, for example en-US,de-DE.
   --devices <ids>        Comma-separated device ids, for example iphone65,ipad129.
   --scenes <ids>         Comma-separated scene ids, for example discover,details.
+  --assets <ids>         Creative mode only: comma-separated creative asset ids.
   --no-ssr-server        Do not auto-start the local screenshot SSR server.
   --skip-capture         Recompose from fastlane/generated/device-screenshots.
   --capture-only         Capture app routes without composing final store screenshots.
@@ -1064,6 +1369,10 @@ Render from the local localized SSR build:
 
 Rebuild that SSR bundle first:
   npm run screenshots:store -- --build
+
+Render the iPhone Duo screenshots and the creative assets:
+  npm run screenshots:store -- --devices iphoneDuoOuter,iphoneDuoInner
+  npm run screenshots:store -- --mode creative
 `);
 }
 

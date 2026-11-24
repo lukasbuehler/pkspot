@@ -203,6 +203,9 @@ __pycache__
 
 /fastlane/generated/*
 !/fastlane/generated/screenshots/
+# Artwork fastlane cannot upload (iPhone Duo screenshots, App Store header and
+# search result assets); uploaded by hand in App Store Connect.
+!/fastlane/generated/manual-upload/
 !/fastlane/generated/screenshots/ios/
 
 /fastlane/generated/screenshots/ios/*

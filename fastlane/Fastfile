@@ -62,6 +62,10 @@ platform :ios do
     deliver(**options)
   end
 
+  # deliver uploads the iPhone 6.5", iPhone 6.3" and iPad sets. It does not
+  # know the iPhone Duo sizes or the product page header and search result
+  # assets, so those are rendered to fastlane/generated/manual-upload/ios and
+  # uploaded in App Store Connect (Product Page Information).
   desc "Upload App Store screenshots for PK Spot"
   lane :screenshots do
     options = {

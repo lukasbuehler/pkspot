@@ -23,5 +23,13 @@
     "Des sauts de précision et une nouvelle ligne le long des murs.",
     "Une session du soir au bord de la rivière.",
     "Retour aux bases. Je me sens plus à l’aise."
-  ]
+  ],
+  "header": {
+    "title": "Trouve ton prochain Spot",
+    "subtitle": "Spots, jams et communautés locales près de chez toi."
+  },
+  "searchResults": {
+    "title": "Ta carte du Parkour",
+    "subtitle": "Spots, jams et communautés du monde entier."
+  }
 }

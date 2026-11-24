@@ -23,5 +23,13 @@
     "Practiqué saltos de precisión y encontré una nueva línea por los muros.",
     "Una sesión al atardecer junto al río.",
     "De vuelta a lo básico. Cada vez con más confianza."
-  ]
+  ],
+  "header": {
+    "title": "Encuentra tu próximo Spot",
+    "subtitle": "Spots, jams y comunidades locales cerca de ti."
+  },
+  "searchResults": {
+    "title": "Tu mapa de Parkour",
+    "subtitle": "Spots, jams y comunidades en todo el mundo."
+  }
 }
