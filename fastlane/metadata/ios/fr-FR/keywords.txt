@@ -1,1 +1,1 @@
-carte,entraînement,traceur,freerun,extérieur,intérieur,salle,lieux,événements,séances,journal
+spotmap,carte,freerunning,freerun,traceur,entraînement,calendrier,rencontres,salle,indoor,crew

@@ -180,6 +180,8 @@ __pycache__
 !/fastlane/metadata/ios/en-US/**
 !/fastlane/metadata/ios/es-ES/
 !/fastlane/metadata/ios/es-ES/**
+!/fastlane/metadata/ios/es-MX/
+!/fastlane/metadata/ios/es-MX/**
 !/fastlane/metadata/ios/fr-FR/
 !/fastlane/metadata/ios/fr-FR/**
 !/fastlane/metadata/ios/it/
