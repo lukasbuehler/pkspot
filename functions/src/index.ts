@@ -234,6 +234,7 @@ export { generateSitemapOnSchedule } from "./sitemapFunctions";
 // } from "./socialCardFunctions";
 
 export { cleanupOnUserDelete } from "./authFunctions";
+export { exportMyUserData } from "./userDataExportFunctions";
 export { assignSignupNumberOnCreate } from "./userSignupFunctions";
 // Restore Credentials are intentionally not exported until the security and
 // device-transfer checks in DEPLOYMENT_TASKS.md are complete.

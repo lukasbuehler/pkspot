@@ -9303,6 +9303,61 @@
         <source>All settings</source>
       </segment>
     </unit>
+    <unit id="settings.dataExport.checkAgain">
+      <segment>
+        <source> Check again </source>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.description">
+      <segment>
+        <source> Download a copy of your PK Spot data as a ZIP file: your profile, check-ins, training log, contributions, reports and uploaded photos. The data is in JSON, a format other apps can read. </source>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.download">
+      <segment>
+        <source>Download ZIP</source>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.failed">
+      <segment>
+        <source> We couldn&apos;t prepare your export. Please try again later. </source>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.inProgress">
+      <segment>
+        <source> Your export is still being prepared. Please check again in a minute. </source>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.newLink">
+      <segment>
+        <source> Get a new link </source>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.prepare">
+      <segment>
+        <source>Prepare export</source>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.preparingHelp">
+      <segment>
+        <source> This can take a few minutes. </source>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.ready">
+      <segment>
+        <source> Your export from <ph id="0" equiv="INTERPOLATION" disp="{{ result.created_at | date: &quot;medium&quot; }}"/> is ready (<ph id="1" equiv="INTERPOLATION_1" disp="{{ sizeLabel() }}"/>). </source>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.readyHelp">
+      <segment>
+        <source> The download link works for 15 minutes. You can create a new export with up-to-date data from <ph id="0" equiv="INTERPOLATION" disp="{{ result.next_export_available_at | date: &quot;medium&quot; }}"/>. </source>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.title">
+      <segment>
+        <source> Export your data </source>
+      </segment>
+    </unit>
     <unit id="settings.developer.capture.clear">
       <segment>
         <source>Clear capture</source>

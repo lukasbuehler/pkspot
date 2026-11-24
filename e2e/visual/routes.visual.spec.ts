@@ -736,6 +736,35 @@ test.describe("Route visual regression @visual", () => {
     await expect(dialog).toHaveScreenshot("local-legend-data-confirm-mobile.png");
   });
 
+  test.describe("account data export", () => {
+    // The card formats dates in the browser's zone; pin it for stable baselines.
+    test.use({timezoneId: "Europe/Zurich"});
+
+    test("offers the data export download in account settings", async ({page}) => {
+      await page.addInitScript(() => {
+        (window as typeof window & {__PKSPOT_SCREENSHOT_DATA_EXPORT__?: unknown}).__PKSPOT_SCREENSHOT_DATA_EXPORT__ = {
+          status: "ready",
+          export_id: "2026-11-24-visual",
+          download_url: "https://storage.example/visual-export.zip",
+          url_expires_at: "2026-11-24T12:15:00.000Z",
+          created_at: "2026-11-24T12:00:00.000Z",
+          next_export_available_at: "2026-11-25T12:00:00.000Z",
+          size_bytes: 3_565_158,
+          reused: false,
+        };
+      });
+      await prepareRoute(page, {name: "data-export", path: "/settings/account", signedIn: true,
+        fixedTime: "2026-11-24T12:00:00Z", viewport: mobileViewport});
+      const card = page.locator("app-data-export-card");
+      await card.scrollIntoViewIfNeeded();
+      await card.getByRole("button", {name: "Export vorbereiten", exact: true}).click();
+      await expect(card.getByRole("link", {name: "ZIP herunterladen"}))
+        .toHaveAttribute("href", "https://storage.example/visual-export.zip");
+      expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await expect(card).toHaveScreenshot("data-export-ready-mobile.png");
+    });
+  });
+
   test("loads YouTube only after consent and resets permissions from Settings", async ({page}) => {
     const requests: string[] = [];
     await page.route(/https:\/\/(?:www\.)?(?:youtube(?:-nocookie)?\.com|i\.ytimg\.com)\//, async route => {

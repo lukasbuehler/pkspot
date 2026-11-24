@@ -23,6 +23,9 @@ export const cleanupOnUserDelete = functions.auth
     const { deleteTrainingDataForUser } = await import("./trainingSummaryFunctions");
     await deleteTrainingDataForUser(userId);
     await db.doc(`age_assurance_external_limits/${userId}`).delete();
+    // A data export is a full copy of the account; it must not outlive it.
+    const { deleteUserDataExports } = await import("./userDataExportFunctions");
+    await deleteUserDataExports(userId);
 
     // Batch delete logic for followers and following
     // Note: If a user has thousands of followers, this might need chunking,
