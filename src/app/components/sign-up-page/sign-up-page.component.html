@@ -11,6 +11,20 @@
     </p>
     <a matButton="filled" routerLink="/map" i18n="@@signup.age_block.map">Go to the map</a>
   </section>
+  } @else if (unsavedAgeBand()) {
+  <section class="auth-card" role="alert" aria-labelledby="sign-up-age-save-title">
+    <h2 id="sign-up-age-save-title" class="mat-headline-small" i18n="@@signup.age_save.title">
+      Your age range was not saved
+    </h2>
+    <p class="mat-body-medium" i18n="@@signup.age_save.body">
+      Your account was created. Check your connection and try again. If you
+      skip this, PK Spot asks again later.
+    </p>
+    <div class="d-flex gap-2 justify-content-end">
+      <button matButton type="button" (click)="skipAgeBand()" i18n="@@signup.age_save.skip">Skip for now</button>
+      <button matButton="filled" type="button" [disabled]="isSubmitting()" (click)="saveAgeBand()" i18n="@@signup.age_save.retry">Try again</button>
+    </div>
+  </section>
   } @else {
   <section class="auth-card">
     <h2 class="mat-headline-small" i18n>Create a new account</h2>

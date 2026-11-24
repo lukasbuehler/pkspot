@@ -10,10 +10,10 @@ import {
   AgeEligibilityInput,
   AgeEligibilityUser,
   activeAgeRegionEntry,
-  adultActionAllowed,
   ageDeclarationChange,
   evaluateAgeEligibility,
   hasAdultFeatureEligibility,
+  selfDeclaredAdultFlag,
   hasVerifiedAdultAgePolicy,
   locationSignalState,
   platformAgeRequirementApplies,
@@ -387,7 +387,7 @@ describe("evaluateAgeEligibility location rule (native)", () => {
       adult_features: "suspended",
       basis: "self_declared",
       reason: "region_requires_verification",
-      suspended_by: "native",
+      requires_app_refresh: true,
       self_declaration_established: true,
     });
   });
@@ -397,11 +397,11 @@ describe("evaluateAgeEligibility location rule (native)", () => {
       ...user,
       age_eligibility: established({
         adult_features: "suspended",
-        suspended_by: "native",
+        requires_app_refresh: true,
       }),
     });
     expect(decision.adult_features).toBe("allowed");
-    expect(decision.suspended_by).toBeUndefined();
+    expect(decision.requires_app_refresh).toBeUndefined();
   });
 
   it("drops establishment once a minor signal appears", () => {
@@ -441,42 +441,42 @@ describe("evaluateAgeEligibility on web and at actions", () => {
   });
 
   it("suspends with a restricted IP", () => {
-    expect(web(established(), GB)).toMatchObject({
-      adult_features: "suspended",
-      suspended_by: "web",
-    });
-    expect(web(established(), GB, "action").suspended_by).toBe("action");
+    const decision = web(established(), GB, "action");
+    expect(decision.adult_features).toBe("suspended");
+    expect(decision.requires_app_refresh).toBeUndefined();
   });
 
-  it("resumes its own suspension but not the app's", () => {
-    const byWeb = established({ adult_features: "suspended", suspended_by: "web" });
-    const byNative = established({
+  it("lifts an IP-only suspension but not one only the app can lift", () => {
+    const byIp = established({ adult_features: "suspended" });
+    const appOnly = established({
       adult_features: "suspended",
-      suspended_by: "native",
+      requires_app_refresh: true,
     });
-    expect(web(byWeb, CH).adult_features).toBe("allowed");
-    expect(web(byNative, CH)).toMatchObject({
+    expect(web(byIp, CH).adult_features).toBe("allowed");
+    expect(web(appOnly, CH)).toMatchObject({
       adult_features: "suspended",
-      suspended_by: "native",
+      requires_app_refresh: true,
     });
+    expect(evaluate({ ...user, age_eligibility: appOnly }).adult_features)
+      .toBe("allowed");
   });
 
-  it("leaves a restrict-list suspension to the app", () => {
-    const byList = established({
+  it("keeps the app-only flag through a restricted web check", () => {
+    // Otherwise a restricted and then a clear web check would lift a
+    // suspension the store country caused.
+    const appOnly = established({
       adult_features: "suspended",
-      suspended_by: "restrict_list",
+      requires_app_refresh: true,
     });
-    expect(web(byList, CH)).toMatchObject({
-      adult_features: "suspended",
-      suspended_by: "restrict_list",
-    });
-    expect(
-      evaluate({ ...user, age_eligibility: byList }).adult_features,
-    ).toBe("allowed");
+    const restricted = web(appOnly, GB);
+    expect(restricted.requires_app_refresh).toBe(true);
+    expect(web(restricted, CH).adult_features).toBe("suspended");
   });
 
-  it("keeps the earlier state without an IP", () => {
-    expect(web(established(), undefined).adult_features).toBe("allowed");
+  it("keeps the earlier state and region without an IP", () => {
+    const decision = web(established({ region: CH }), undefined);
+    expect(decision.adult_features).toBe("allowed");
+    expect(decision.region).toEqual(CH);
     expect(web(undefined, undefined).reason).toBe("app_required");
   });
 });
@@ -484,10 +484,7 @@ describe("evaluateAgeEligibility on web and at actions", () => {
 describe("hasAdultFeatureEligibility", () => {
   const enabled = { selfDeclarationEnabled: true };
   const disabled = { selfDeclarationEnabled: false };
-  const selfDeclaredAdult: AgeEligibilityUser = {
-    age_declaration: declared(),
-    age_eligibility: established(),
-  };
+  const selfDeclaredAdult: AgeEligibilityUser = { self_declared_adult: true };
 
   it("accepts verified adults with or without the switch", () => {
     expect(hasAdultFeatureEligibility({ age_policy: verifiedPolicy }, disabled))
@@ -499,19 +496,15 @@ describe("hasAdultFeatureEligibility", () => {
     expect(hasAdultFeatureEligibility(selfDeclaredAdult, disabled)).toBe(false);
   });
 
-  it("rejects suspended, unestablished and minor records", () => {
-    expect(hasAdultFeatureEligibility({
-      ...selfDeclaredAdult,
-      age_eligibility: established({ adult_features: "suspended" }),
-    }, enabled)).toBe(false);
-    expect(hasAdultFeatureEligibility({
-      ...selfDeclaredAdult,
-      age_eligibility: established({ self_declaration_established: false }),
-    }, enabled)).toBe(false);
-    expect(hasAdultFeatureEligibility({
-      ...selfDeclaredAdult,
-      age_declaration: declared("16_to_17"),
-    }, enabled)).toBe(false);
+  it("sets the public flag only for an accepted self-declaration", () => {
+    expect(selfDeclaredAdultFlag(established())).toBe(true);
+    expect(selfDeclaredAdultFlag(established({ adult_features: "suspended" })))
+      .toBe(false);
+    expect(
+      selfDeclaredAdultFlag(established({ self_declaration_established: false })),
+    ).toBe(false);
+    expect(selfDeclaredAdultFlag(established({ basis: "verified" }))).toBe(false);
+    expect(hasAdultFeatureEligibility({}, enabled)).toBe(false);
   });
 
   it("re-checks platform signals written after the decision", () => {
@@ -540,16 +533,6 @@ describe("hasAdultFeatureEligibility", () => {
     })).toBe(false);
   });
 
-  it("requires a clear action IP only for self-declared adults", () => {
-    expect(adultActionAllowed(selfDeclaredAdult, "clear", enabled)).toBe(true);
-    expect(adultActionAllowed(selfDeclaredAdult, "restricted", enabled))
-      .toBe(false);
-    expect(adultActionAllowed(selfDeclaredAdult, "missing", enabled))
-      .toBe(false);
-    expect(
-      adultActionAllowed({ age_policy: verifiedPolicy }, "restricted", enabled),
-    ).toBe(true);
-  });
 });
 
 describe("ageDeclarationChange", () => {
@@ -592,7 +575,7 @@ describe("restrictListSuspension", () => {
       adult_features: "suspended",
       basis: "self_declared",
       reason: "region_requires_verification",
-      suspended_by: "restrict_list",
+      requires_app_refresh: true,
       self_declaration_established: true,
       evaluated_at_raw_ms: NOW,
     });

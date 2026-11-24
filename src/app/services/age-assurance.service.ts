@@ -397,16 +397,13 @@ export class AgeAssuranceService {
 
   /**
    * The 18+ check for features (public profile, community events and
-   * sessions): verified platform or provider evidence, or a self-declared
-   * adult the server accepted for the current region.
+   * sessions): the shared rule Functions apply, covering verified evidence
+   * and server-accepted self-declarations.
    */
   hasAdultFeatureEligibility(): boolean {
     // Resolved on use: the self-declared path is separate from the platform
     // assurance flows this service owns.
-    return (
-      this.hasVerifiedAdultEligibility() ||
-      this._injector.get(AgeEligibilityService).hasAdultFeatures()
-    );
+    return this._injector.get(AgeEligibilityService).hasAdultFeatures();
   }
 
   adultEvidenceStrength(): AgeEvidenceStrength {
