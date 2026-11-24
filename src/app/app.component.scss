@@ -377,8 +377,9 @@ a:has(> app-mat3-nav-button):focus-visible {
 
 // Hidden until it receives keyboard focus, then shown above everything.
 .skip-link {
+  --skip-link-top: max(8px, var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
   position: fixed;
-  top: max(8px, var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  top: var(--skip-link-top);
   left: 8px;
   z-index: 1000;
   padding: 10px 16px;
@@ -387,7 +388,8 @@ a:has(> app-mat3-nav-button):focus-visible {
   color: var(--mat-sys-on-primary);
   font: var(--mat-sys-label-large);
   text-decoration: none;
-  transform: translateY(calc(-100% - 24px));
+  // Also move past the safe-area offset, or it peeks out under the status bar.
+  transform: translateY(calc(-100% - 24px - var(--skip-link-top)));
   transition: transform 120ms ease;
 
   &:focus-visible {
