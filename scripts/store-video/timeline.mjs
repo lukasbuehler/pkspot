@@ -68,6 +68,10 @@ export function planTimeline(storyboard, takes, caption) {
       const start = at(popout.from);
       const end = at(popout.to);
       if (!(end > start)) throw new Error(`Shot "${shot.id}": popout "${popout.rect}" ends before it starts.`);
+      const highlight = popout.highlight ? take.markers[popout.highlight]?.rect : null;
+      if (popout.highlight && !highlight) {
+        throw new Error(`Shot "${shot.id}": take "${shot.take}" has no rect marker "${popout.highlight}" to highlight.`);
+      }
       popouts.push({
         take: shot.take,
         start,
@@ -75,6 +79,7 @@ export function planTimeline(storyboard, takes, caption) {
         mediaStart: mediaIn + start - t,
         rect,
         scale: popout.scale ?? 1.2,
+        highlight,
       });
     }
     if (shot.countUp) {

@@ -87,12 +87,20 @@ const TAKES = {
     setup: () => ({ mapView: world.discoverView }),
     prepare: (page) => waitForMap(page),
     async run(page, rec) {
-      rec.mark("flight");
-      await flyMap(page, rec, world.flight.from, world.discoverView, world.flight.seconds, { reverse: true });
+      // Europe holds still for the Spot count, then the map falls to the city.
+      rec.mark("europe");
+      await flyMap(page, rec, world.flight.from, world.discoverView, world.flight.seconds, { reverse: true, hold: world.flight.hold });
       rec.mark("city");
+      rec.markAt("zoom", rec.now() - world.flight.seconds);
       await rec.goLive();
-      // A calm look at the map overview before the tap.
-      await page.waitForTimeout(4600);
+      await page.waitForTimeout(world.overviewSeconds * 1000);
+      // Selecting a Spot snaps the camera onto it. Fly there first, one frame
+      // at a time, so the tap only lights up the pin and opens the sheet.
+      await rec.pause();
+      rec.mark("approach");
+      await flyMap(page, rec, world.discoverView, await spotFocusCamera(page), world.approachSeconds);
+      await rec.goLive();
+      await page.waitForTimeout(400);
       const marker = await spotMarker(page);
       await rec.tap(page, marker, "tapSpot");
       await page.locator("app-spot-details img").first().waitFor({ timeout: 30_000 });
@@ -106,7 +114,7 @@ const TAKES = {
       }
       await page.waitForTimeout(900);
       await rec.markRect("photoCard", page.locator("app-spot-details app-img-carousel img").first());
-      await page.waitForTimeout(1800);
+      await page.waitForTimeout(1500);
       const next = page.locator("app-spot-details app-img-carousel button").filter({ hasText: "chevron_right" }).first();
       if (await next.isVisible().catch(() => false)) await rec.tap(page, next, "nextPhoto");
       await page.waitForTimeout(2500);
@@ -119,8 +127,8 @@ const TAKES = {
     async run(page, rec) {
       await rec.goLive();
       await page.waitForTimeout(1200);
-      // Today may have no events; open the busiest upcoming day in view.
-      const day = await busiestDay(page);
+      // Open the storyboard's event day; its artwork is cleared for use.
+      const day = await eventDay(page, world.event.slug);
       await rec.tap(page, page.locator(`app-continuous-event-calendar .day-cell[data-day="${day}"] time`), "tapDay");
       await page.locator("app-continuous-event-calendar .day-agenda app-event-discovery-list").waitFor({ timeout: 15_000 });
       await page.waitForTimeout(300);
@@ -158,13 +166,14 @@ const TAKES = {
       rec.mark("banner");
       await page.waitForTimeout(700);
       await rec.markRect("bannerCard", banner);
+      await rec.markRect("checkInButton", banner.locator("button[mat-flat-button]"));
       await page.waitForTimeout(1700);
       await rec.tap(page, banner.locator("button[mat-flat-button]"), "tapCheckIn");
       await page.locator("app-check-in-reward-sheet .reward__actions").waitFor({ timeout: 30_000 });
       rec.mark("reward");
       // The confirmed check-in opens today's session, which the log then lists.
       await page.evaluate(todaySession, { spot: world.spot, now: Date.parse(config.fixedTime), uid: config.mockAuthUser.uid });
-      await page.waitForTimeout(1800);
+      await page.waitForTimeout(1500);
       await rec.tap(page, page.locator("app-check-in-reward-sheet .reward__actions a"), "tapStats");
       await page.locator("app-training-log-page").waitFor({ timeout: 30_000 });
       await page.waitForTimeout(400);
@@ -177,8 +186,12 @@ const TAKES = {
       await smoothScroll(page, 200, 900);
       await page.waitForTimeout(300);
       await rec.markRect("graph", page.locator("app-training-log-page app-training-activity-contribution-graph"));
-      await page.waitForTimeout(2600);
-      // Room for the end card, which keeps the last screen on the phone.
+      await page.waitForTimeout(1900);
+      // Back to the map for the end card.
+      await rec.tap(page, page.locator(".floating-bottom-navigation a").first(), "tapMap");
+      // The map starts again; the edit cuts to it once it is drawn.
+      await waitForMap(page, 2500);
+      rec.mark("mapReady");
       await page.waitForTimeout(3000);
       rec.mark("end");
     },
@@ -368,10 +381,10 @@ async function countSpots() {
   return { spots, countedAt: new Date().toISOString() };
 }
 
-async function waitForMap(page) {
+async function waitForMap(page, settleMs = 6000) {
   await page.waitForSelector(".gm-style app-marker", { timeout: 60_000 });
   await page.waitForFunction(() => document.querySelectorAll(".gm-style img").length > 10);
-  await page.waitForTimeout(6000);
+  await page.waitForTimeout(settleMs);
 }
 
 // Moves the real Google map from one view to another, one output frame at a
@@ -381,7 +394,7 @@ async function waitForMap(page) {
 // shrinks with the zoom as well. With reverse, the camera
 // starts at "to", records the way back to "from" and stores the frames in
 // playback order, then returns to "to" for the live recording.
-async function flyMap(page, rec, from, to, seconds, { reverse = false } = {}) {
+async function flyMap(page, rec, from, to, seconds, { reverse = false, hold = 0 } = {}) {
   await page.evaluate(() => {
     // The store build keeps Angular's debug API, which exposes the map.
     const host = document.querySelector("app-google-map-2d");
@@ -424,15 +437,19 @@ async function flyMap(page, rec, from, to, seconds, { reverse = false } = {}) {
     await rec.still();
   }
   if (reverse) {
-    rec.reverseStills(frames);
+    // A still hold on "from" before the move, recorded last.
+    const holdFrames = Math.round(hold * fps);
+    if (holdFrames) await rec.still(holdFrames);
+    rec.reverseStills(frames + holdFrames);
     await moveTo({ center: { lat: to.lat, lng: to.lng }, zoom: to.zoom });
     await page.waitForTimeout(3000);
   }
 }
 
-// The upcoming day in view with the most events, from the calendar's own model.
-function busiestDay(page) {
-  return page.evaluate(() => {
+// The first upcoming day of the event that is in view, from the calendar's
+// own model.
+function eventDay(page, slug) {
+  return page.evaluate((slug) => {
     const host = document.querySelector("app-continuous-event-calendar");
     const calendar = globalThis.ng?.getComponent(host)?.calendar?.();
     if (!calendar) throw new Error("Could not read the event calendar.");
@@ -447,13 +464,25 @@ function busiestDay(page) {
       const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
       return !!hit && label.closest(".day-cell").contains(hit);
     };
-    const days = calendar.days.filter((day) => !day.isPast && day.events.length > 0 && visible(day.key));
-    if (!days.length) {
-      const busy = calendar.days.filter((day) => day.events.length).map((day) => `${day.key}:${day.events.length}${day.isPast ? "p" : ""}${visible(day.key) ? "v" : ""}`);
-      throw new Error(`No upcoming day with events is in view (${busy.join(" ") || "no events"}; ${calendar.days.length} days).`);
+    const days = calendar.days.filter((day) => day.events.some((event) => event.slug === slug || event.id === slug));
+    const day = days.find((item) => !item.isPast && visible(item.key));
+    if (!day) {
+      throw new Error(`The event "${slug}" has no upcoming day in view (its days: ${days.map((item) => item.key).join(", ") || "none"}).`);
     }
-    return days.sort((a, b) => b.events.length - a.events.length)[0].key;
-  });
+    return day.key;
+  }, slug);
+}
+
+// Where the app puts the camera when the Spot is selected: on the Spot, at
+// the map's focus zoom or closer.
+function spotFocusCamera(page) {
+  const { lat, lng } = world.spot;
+  return page.evaluate(({ lat, lng }) => {
+    const spotMap = globalThis.ng?.getComponent(document.querySelector("app-spot-map"));
+    const focusZoom = spotMap?.focusZoom?.();
+    if (!Number.isFinite(focusZoom)) throw new Error("Could not read the map's focus zoom.");
+    return { lat, lng, zoom: Math.max(globalThis.__storeVideoMap.getZoom(), focusZoom) };
+  }, { lat, lng });
 }
 
 function spotMarker(page) {
@@ -532,8 +561,12 @@ async function startRecording(page, framesDir) {
     frames.push({ file: save(Buffer.from(frame.data, "base64")), t: Math.max(t, frames.at(-1)?.t ?? 0) });
   });
   const recorder = {
+    now,
     mark(name, extra) {
-      markers[name] = { t: Number(now().toFixed(3)), ...(extra ?? {}) };
+      recorder.markAt(name, now(), extra);
+    },
+    markAt(name, t, extra) {
+      markers[name] = { t: Number(t.toFixed(3)), ...(extra ?? {}) };
     },
     async markRect(name, locator) {
       const box = await locator.boundingBox();
@@ -566,11 +599,21 @@ async function startRecording(page, framesDir) {
       });
       await page.touchscreen.tap(x, y);
     },
-    async still() {
+    /** One screenshot, held for `count` frames. */
+    async still(count = 1) {
       if (liveSince !== null) throw new Error("still() needs a paused recorder.");
-      const data = await page.screenshot({ type: "jpeg", quality: 94 });
-      frames.push({ file: save(data), t: base });
-      base += 1 / fps;
+      const file = save(await page.screenshot({ type: "jpeg", quality: 94 }));
+      for (let index = 0; index < count; index += 1) {
+        frames.push({ file, t: base });
+        base += 1 / fps;
+      }
+    },
+    /** Stops the live recording so stepped stills can follow. */
+    async pause() {
+      if (liveSince === null) return;
+      base = now();
+      liveSince = null;
+      await cdp.send("Page.stopScreencast");
     },
     /** Plays the last `count` stills backwards; their times stay put. */
     reverseStills(count) {

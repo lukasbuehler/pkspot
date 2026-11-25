@@ -29,7 +29,8 @@
         "lng": 8.9,
         "zoom": 4.6
       },
-      "seconds": 2.8
+      "seconds": 2.8,
+      "hold": 2.3
     },
     "home": [
       47.39835,
@@ -53,28 +54,34 @@
         "name": "Irchel"
       }
     ],
-    "historyWeeks": 20
+    "historyWeeks": 20,
+    "overviewSeconds": 1.3,
+    "approachSeconds": 1.3,
+    "event": {
+      "slug": "swissjam26",
+      "name": "Swiss Championships 2026"
+    }
   },
   "takes": {
     "discover": {
-      "label": "Zürich → Europe, played backwards (stepped) → map overview → Spot page"
+      "label": "Europe hold → fall to Zürich (recorded backwards) → overview → fly to the Spot → Spot page"
     },
     "events": {
-      "label": "Event calendar → busiest upcoming day"
+      "label": "Event calendar → the storyboard event's day"
     },
     "train": {
       "label": "Train page"
     },
     "checkin": {
-      "label": "GPS fix at the Spot → check-in → training log with the activity graph"
+      "label": "GPS fix at the Spot → check-in → training log with the activity graph → back to the map"
     }
   },
   "shots": [
     {
       "id": "hook",
       "take": "discover",
-      "in": "flight",
-      "out": "city",
+      "in": "europe",
+      "out": "zoom",
       "theme": "discover",
       "countUp": {
         "label": "preview.spotsWorldwide",
@@ -89,20 +96,33 @@
       ]
     },
     {
+      "id": "flight",
+      "take": "discover",
+      "in": "continue",
+      "out": "city",
+      "theme": "discover",
+      "camera": [
+        {
+          "at": 0,
+          "view": "full"
+        }
+      ]
+    },
+    {
       "id": "map",
       "take": "discover",
       "in": "continue",
       "out": "tapSpot",
       "theme": "discover",
       "caption": "preview.map",
-      "captionDelay": 0.7,
+      "captionDelay": 0.1,
       "camera": [
         {
           "at": 0,
           "view": "full"
         },
         {
-          "at": 1.0,
+          "at": 0.8,
           "view": "framed"
         }
       ]
@@ -111,7 +131,7 @@
       "id": "spot",
       "take": "discover",
       "in": "continue",
-      "out": "nextPhoto+0.4",
+      "out": "nextPhoto+0.3",
       "theme": "discover",
       "caption": "preview.spot",
       "popouts": [
@@ -126,8 +146,8 @@
     {
       "id": "events",
       "take": "events",
-      "in": "tapDay-0.7",
-      "out": "scroll+2.0",
+      "in": "tapDay-0.6",
+      "out": "scroll+1.8",
       "theme": "event",
       "caption": "preview.events",
       "statusBackground": "#0e0e11"
@@ -136,7 +156,7 @@
       "id": "train",
       "take": "train",
       "in": "scroll-0.3",
-      "out": "scroll+2.0",
+      "out": "scroll+1.8",
       "theme": "discover",
       "caption": "preview.train",
       "statusBackground": "#0e0e11"
@@ -159,7 +179,8 @@
           "rect": "bannerCard",
           "from": "bannerCard+0.05",
           "to": "tapCheckIn-0.1",
-          "scale": 1.12
+          "scale": 1.28,
+          "highlight": "checkInButton"
         }
       ]
     },
@@ -167,7 +188,7 @@
       "id": "log",
       "take": "checkin",
       "in": "continue",
-      "out": "graph+1.6",
+      "out": "tapMap+0.05",
       "theme": "discover",
       "caption": "preview.log",
       "statusBackground": "#0e0e11",
@@ -183,21 +204,9 @@
             "focus": "graph",
             "canvasY": 0.6
           }
-        }
-      ]
-    },
-    {
-      "id": "end",
-      "take": "checkin",
-      "in": "continue",
-      "duration": 2.3,
-      "theme": "end",
-      "endCard": true,
-      "endCardDelay": 0.3,
-      "statusBackground": "#0e0e11",
-      "camera": [
+        },
         {
-          "at": 0,
+          "at": "graph+1.2",
           "view": {
             "zoom": 1.3,
             "focus": "graph",
@@ -205,12 +214,31 @@
           }
         },
         {
-          "at": 0.9,
+          "at": "graph+1.7",
+          "view": "framed"
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "take": "checkin",
+      "in": "mapReady",
+      "duration": 2.4,
+      "theme": "end",
+      "endCard": true,
+      "endCardDelay": 0.5,
+      "camera": [
+        {
+          "at": 0,
+          "view": "framed"
+        },
+        {
+          "at": 0.6,
           "view": "aside"
         }
       ]
     }
   ],
   "crossfade": 0.3,
-  "notes": "Times are seconds. 'in'/'out' name a take marker plus an offset ('tapSpot-3.2'); 'continue' carries on where the previous shot of the same take stopped, with no cut. A shot needs 'out' or 'duration'. Camera 'at' is seconds from the shot's start or a take marker. Views: full (screen fills the canvas), framed (phone below the caption), aside (end card), or {zoom, focusY | focus, canvasY}: a punch-in, zoom relative to full screen, on a screen point (focusY 0 = top, 1 = bottom, or focus = a marker with a rect) placed at canvasY of the canvas height. popouts lift a marker's rect out of the phone between 'from' and 'to'. countUp counts a capture stat up (rounded down to roundTo) with a label. statusBackground backs the overlaid status bar on pages that scroll under it. Captions are keys into scripts/store-screenshots/locales/<locale>.json; **word** is highlighted."
+  "notes": "Times are seconds. 'in'/'out' name a take marker plus an offset ('tapSpot-3.2'); 'continue' carries on where the previous shot of the same take stopped, with no cut. A shot needs 'out' or 'duration'. Camera 'at' is seconds from the shot's start or a take marker. Views: full (screen fills the canvas), framed (phone below the caption), aside (end card), or {zoom, focusY | focus, canvasY}: a punch-in, zoom relative to full screen, on a screen point (focusY 0 = top, 1 = bottom, or focus = a marker with a rect) placed at canvasY of the canvas height. popouts lift a marker's rect out of the phone between 'from' and 'to'; 'highlight' names a rect inside it to ring. countUp counts a capture stat up (rounded down to roundTo) with a label. statusBackground backs the overlaid status bar on pages that scroll under it. Captions are keys into scripts/store-screenshots/locales/<locale>.json; **word** is highlighted."
 }

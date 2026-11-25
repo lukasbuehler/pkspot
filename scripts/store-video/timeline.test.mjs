@@ -57,7 +57,12 @@ test("pop-outs, focus views and the count read the take's markers and stats", ()
       ...takes.a,
       duration: 20,
       stats: { spots: 7220 },
-      markers: { ...takes.a.markers, end: { t: 19.5 }, card: { t: 4, rect: { x: 0.1, y: 0.5, w: 0.8, h: 0.2 } } },
+      markers: {
+        ...takes.a.markers,
+        end: { t: 19.5 },
+        card: { t: 4, rect: { x: 0.1, y: 0.5, w: 0.8, h: 0.2 } },
+        button: { t: 4, rect: { x: 0.6, y: 0.55, w: 0.2, h: 0.05 } },
+      },
     },
     b: takes.b,
   };
@@ -66,7 +71,7 @@ test("pop-outs, focus views and the count read the take's markers and stats", ()
       { id: "hook", take: "a", in: "start", out: "card", theme: "x", countUp: { label: "count", stat: "spots", roundTo: 1000 } },
       {
         id: "lift", take: "a", in: "continue", out: "end", theme: "x",
-        popouts: [{ rect: "card", from: "card+0.5", to: "card+2", scale: 1.3 }],
+        popouts: [{ rect: "card", from: "card+0.5", to: "card+2", scale: 1.3, highlight: "button" }],
         camera: [{ at: 0, view: "framed" }, { at: "card+1", view: { zoom: 1.2, focus: "card" } }],
       },
     ],
@@ -76,6 +81,7 @@ test("pop-outs, focus views and the count read the take's markers and stats", ()
   assert.equal(plan.popouts[0].start, 4.5);
   assert.equal(plan.popouts[0].duration, 1.5);
   assert.equal(plan.popouts[0].mediaStart, 4.5);
+  assert.deepEqual(plan.popouts[0].highlight, { x: 0.6, y: 0.55, w: 0.2, h: 0.05 });
   const zoom = plan.camera.find((key) => typeof key.view === "object");
   assert.ok(Math.abs(zoom.view.focusY - 0.6) < 1e-9);
   assert.equal(zoom.view.focus, undefined);

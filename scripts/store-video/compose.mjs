@@ -117,7 +117,8 @@ function renderHtml(plan, locale, copy) {
           <div id="pop${index}" class="popout" style="left:${fmt(left)}px; top:${fmt(top)}px; width:${fmt(popout.rect.w * frame.screen.width)}px; height:${fmt(popout.rect.h * frame.screen.height)}px">
             <video id="pop${index}v" class="clip" src="assets/takes/${popout.take}.mp4" muted playsinline
               data-start="${fmt(popout.start)}" data-duration="${fmt(popout.duration)}" data-media-start="${fmt(popout.mediaStart)}" data-track-index="6"
-              style="left:${fmt(-popout.rect.x * frame.screen.width)}px; top:${fmt(-popout.rect.y * frame.screen.height)}px"></video>
+              style="left:${fmt(-popout.rect.x * frame.screen.width)}px; top:${fmt(-popout.rect.y * frame.screen.height)}px"></video>${popout.highlight ? `
+            <div id="pop${index}ring" class="popout-ring" style="left:${fmt((popout.highlight.x - popout.rect.x) * frame.screen.width)}px; top:${fmt((popout.highlight.y - popout.rect.y) * frame.screen.height)}px; width:${fmt(popout.highlight.w * frame.screen.width)}px; height:${fmt(popout.highlight.h * frame.screen.height)}px"></div>` : ""}
           </div>`;
   }).join("");
   const captions = plan.captions.map((caption, index) => `
@@ -185,13 +186,21 @@ function renderHtml(plan, locale, copy) {
     const end = popout.start + popout.duration;
     tweens.push(`tl.set("#pop${index}", { opacity: 1 }, ${fmt(popout.start)});`);
     tweens.push(`tl.fromTo("#pop${index}", { scale: 1, boxShadow: "0 0 0 rgba(0,0,0,0)" }, { scale: ${popout.scale}, boxShadow: "0 60px 120px rgba(0,0,0,0.55)", duration: ${fmt(lift)}, ease: "back.out(1.6)", immediateRender: false }, ${fmt(popout.start)});`);
-    tweens.push(`tl.fromTo("#dim", { opacity: 0 }, { opacity: 0.5, duration: ${fmt(lift)}, ease: "power2.out", immediateRender: false }, ${fmt(popout.start)});`);
+    tweens.push(`tl.fromTo("#dim", { opacity: 0 }, { opacity: ${popout.highlight ? 0.65 : 0.5}, duration: ${fmt(lift)}, ease: "power2.out", immediateRender: false }, ${fmt(popout.start)});`);
+    if (popout.highlight) {
+      // A ring that pulses outward from the button, twice, while it is lifted.
+      const pulse = Math.max(0.5, (popout.duration - lift * 1.7) / 2);
+      for (let beat = 0; beat < 2; beat += 1) {
+        tweens.push(`tl.fromTo("#pop${index}ring", { opacity: 0.95, scale: 1 }, { opacity: 0, scale: 1.18, duration: ${fmt(pulse * 0.9)}, ease: "power2.out", immediateRender: false }, ${fmt(popout.start + lift + beat * pulse)});`);
+      }
+    }
     tweens.push(`tl.to("#pop${index}", { scale: 1, boxShadow: "0 0 0 rgba(0,0,0,0)", duration: ${fmt(lift * 0.7)}, ease: "power2.in" }, ${fmt(end - lift * 0.7)});`);
     tweens.push(`tl.to("#dim", { opacity: 0, duration: ${fmt(lift * 0.7)}, ease: "power2.in" }, ${fmt(end - lift * 0.7)});`);
     tweens.push(`tl.set("#pop${index}", { opacity: 0 }, ${fmt(end)});`);
   });
   if (plan.count) {
-    const countUp = Math.min(2.2, plan.count.duration - 0.4);
+    // Counts up quickly, then holds so the number can be read.
+    const countUp = Math.min(1.5, plan.count.duration * 0.6);
     tweens.push(`tl.fromTo("#count .count-inner", { opacity: 0, y: 30, scale: 0.92 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out", immediateRender: false }, ${fmt(plan.count.start + 0.15)});`);
     tweens.push(`const counter = { value: 0 };
       const countText = document.getElementById("count-value");
@@ -246,6 +255,10 @@ function renderHtml(plan, locale, copy) {
       .popout {
         position: absolute; z-index: 35; overflow: hidden; opacity: 0; border-radius: ${12 * screenScale}px;
         transform-origin: 50% 50%;
+      }
+      .popout-ring {
+        position: absolute; z-index: 1; opacity: 0; border-radius: 999px; transform-origin: 50% 50%;
+        box-shadow: 0 0 0 ${fmt(3 * screenScale)}px #fff, 0 0 ${fmt(14 * screenScale)}px ${fmt(4 * screenScale)}px rgba(255, 255, 255, 0.55);
       }
       .popout video { position: absolute; width: ${frame.screen.width}px; height: ${frame.screen.height}px; object-fit: cover; }
       #statusbar {
