@@ -168,12 +168,13 @@ function renderHtml(plan, locale, copy) {
     tweens.push(`tl.to("#scrim", { opacity: ${view.scrim}, duration: ${fmt(duration)}, ease: "power2.inOut" }, ${fmt(from.t)});`);
   }
   // A slow drift and a slight tilt per shot, alternating, so the phone never
-  // sits dead still. Kept under 3 degrees.
-  const drift = (side) => ({ rotationY: -2.4 * side, rotationX: 1.2, y: -6 * side });
+  // sits dead still. Kept under 3 degrees. Each shot starts exactly where the
+  // previous one ended, so a cut inside one take never makes the phone jump.
+  const drift = (side) => ({ rotationY: -2.4 * side, rotationX: 1.2 * side, y: -6 * side });
   plan.shots.forEach((shot, index) => {
     const side = index % 2 ? 1 : -1;
     // A loop's last drift ends where the first one starts.
-    const to = storyboard.loop && index === plan.shots.length - 1 ? drift(-1) : { rotationY: 2.4 * side, rotationX: -1.2, y: 6 * side };
+    const to = storyboard.loop && index === plan.shots.length - 1 ? drift(-1) : drift(-side);
     tweens.push(`tl.fromTo("#rig", ${JSON.stringify(drift(side))}, { ...${JSON.stringify(to)}, duration: ${fmt(shot.duration)}, ease: "sine.inOut", immediateRender: false }, ${fmt(shot.start)});`);
   });
   plan.segments.forEach((segment, index) => {
@@ -341,13 +342,23 @@ function renderHtml(plan, locale, copy) {
         display: flex; align-items: center; justify-content: center;
       }
       .endcard-inner {
+        position: relative;
         display: flex; flex-direction: column; align-items: center; gap: ${Math.round(H * 0.03)}px;
-        padding: ${Math.round(H * 0.05)}px ${Math.round(W * 0.1)}px; border-radius: 48px;
-        background: radial-gradient(ellipse at center, rgba(14, 14, 17, 0.86) 35%, rgba(14, 14, 17, 0) 72%);
+        padding: ${Math.round(H * 0.05)}px ${Math.round(W * 0.1)}px;
       }
-      .endcard img { width: ${Math.round(W * 0.7)}px; height: auto; }
+      /* A wide, dark backing that fades with the card, so the logo and slogan
+         read over any part of the map. */
+      .endcard-inner::before {
+        content: ""; position: absolute; z-index: -1; inset: -${Math.round(H * 0.1)}px -${Math.round(W * 0.2)}px;
+        background: radial-gradient(closest-side, rgba(8, 8, 10, 0.92) 0%, rgba(8, 8, 10, 0.82) 50%, rgba(8, 8, 10, 0) 100%);
+      }
+      .endcard img {
+        width: ${Math.round(W * 0.7)}px; height: auto;
+        filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9)) drop-shadow(0 8px 36px rgba(0, 0, 0, 0.8));
+      }
       .endcard p {
         color: #fff; text-align: center; font-weight: 800; font-size: ${Math.round(W * 0.066)}px; line-height: 1.12;
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95), 0 4px 18px rgba(0, 0, 0, 0.9), 0 8px 40px rgba(0, 0, 0, 0.8);
       }
     </style>
   </head>
