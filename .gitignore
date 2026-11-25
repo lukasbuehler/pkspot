@@ -158,6 +158,7 @@ src-tauri*
 /playwright/.cache/
 e2e/**/*.png-snapshots/
 /output/store-screenshots/
+/output/store-video/
 
 __pycache__
 

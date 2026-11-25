@@ -196,7 +196,7 @@
   .stats small { font-size: 11px; text-transform: none; letter-spacing: 0; }
   .section-title { font-size: 21px; font-weight: 700; margin: 18px 20px 10px; }
   .shots { display: flex; gap: 10px; padding: 0 20px; }
-  .shots img { width: 236px; border-radius: 22px; border: .5px solid rgba(255,255,255,.12); flex: none; }
+  .shots img, .shots video { width: 236px; border-radius: 22px; border: .5px solid rgba(255,255,255,.12); flex: none; }
 
   /* Search results */
   .search-top { padding: 58px 16px 0; }
@@ -258,7 +258,7 @@
   .mac .stats b { font-size: 22px; }
   .mac .section-title { margin: 22px 30px 12px; font-size: 24px; }
   .mac .shots { padding: 0 30px 30px; gap: 16px; }
-  .mac .shots img { width: 330px; border-radius: 12px; }
+  .mac .shots img, .mac .shots video { width: 330px; border-radius: 12px; }
 </style>
 </head>
 <body class="show-safe">
@@ -404,7 +404,11 @@
       element.textContent = data[element.dataset.text] ?? STORE[element.dataset.text] ?? '';
     }
     for (const row of document.querySelectorAll('[data-shots]')) {
-      row.replaceChildren(...data[row.dataset.shots].slice(0, Number(row.dataset.count)).map((src) => Object.assign(new Image(), { src, alt: '' })));
+      const preview = row.dataset.shots === 'iphone' && data.appPreview
+        ? [Object.assign(document.createElement('video'), { src: data.appPreview, autoplay: true, muted: true, loop: true, playsInline: true })]
+        : [];
+      const images = data[row.dataset.shots].map((src) => Object.assign(new Image(), { src, alt: '' }));
+      row.replaceChildren(...[...preview, ...images].slice(0, Number(row.dataset.count)));
     }
     // The search slot takes an image or a 3:2 video; show whichever was rendered.
     const banner = document.querySelector('.banner');

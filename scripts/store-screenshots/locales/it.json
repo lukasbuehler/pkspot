@@ -29,5 +29,15 @@
       "Trova gli Spot.",
       "Incontra la community."
     ]
+  },
+  "preview": {
+    "spotsWorldwide": "Spot nel mondo",
+    "map": "Spot e jam **vicino a te**",
+    "spot": "Informati **prima di andare**",
+    "events": "Trova il tuo prossimo **jam**",
+    "train": "Pianifica la tua **sessione**",
+    "checkIn": "Fai check‑in allo **Spot**",
+    "everySession": "Ogni sessione **conta**",
+    "log": "Racconta il tuo **allenamento**"
   }
 }
