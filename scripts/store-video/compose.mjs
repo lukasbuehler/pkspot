@@ -128,7 +128,7 @@ function renderHtml(plan, locale, copy) {
   const count = plan.count ? `
     <div id="count" class="clip count" data-start="${fmt(plan.count.start)}" data-duration="${fmt(plan.count.duration)}" data-track-index="9">
       <div class="count-inner">
-        <strong><span id="count-value">${countFormat.format(plan.count.value)}</span><em>+</em></strong>
+        <strong><span id="count-value">${countFormat.format(0)}</span><em>+</em></strong>
         <span>${escapeHtml(plan.count.label)}</span>
       </div>
     </div>` : "";
@@ -296,6 +296,8 @@ function renderHtml(plan, locale, copy) {
         display: flex; align-items: center; justify-content: center;
       }
       .count-inner {
+        /* Hidden until its fade-in, which starts a moment into the clip. */
+        opacity: 0;
         display: flex; flex-direction: column; align-items: center; gap: ${Math.round(H * 0.006)}px;
         padding: ${Math.round(H * 0.02)}px ${Math.round(W * 0.08)}px; border-radius: 48px;
         background: radial-gradient(ellipse at center, rgba(14, 14, 17, 0.78) 30%, rgba(14, 14, 17, 0) 72%);

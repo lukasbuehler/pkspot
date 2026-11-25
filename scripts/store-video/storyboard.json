@@ -57,10 +57,10 @@
   },
   "takes": {
     "discover": {
-      "label": "Europe → Zürich (stepped) → Spot page"
+      "label": "Zürich → Europe, played backwards (stepped) → map overview → Spot page"
     },
     "events": {
-      "label": "Events list"
+      "label": "Event calendar → busiest upcoming day"
     },
     "train": {
       "label": "Train page"
@@ -111,7 +111,7 @@
       "id": "spot",
       "take": "discover",
       "in": "continue",
-      "out": "nextPhoto+0.6",
+      "out": "nextPhoto+0.4",
       "theme": "discover",
       "caption": "preview.spot",
       "popouts": [
@@ -126,8 +126,8 @@
     {
       "id": "events",
       "take": "events",
-      "in": "scroll-0.3",
-      "out": "scroll+2.4",
+      "in": "tapDay-0.7",
+      "out": "scroll+2.0",
       "theme": "event",
       "caption": "preview.events",
       "statusBackground": "#0e0e11"
@@ -136,7 +136,7 @@
       "id": "train",
       "take": "train",
       "in": "scroll-0.3",
-      "out": "scroll+2.2",
+      "out": "scroll+2.0",
       "theme": "discover",
       "caption": "preview.train",
       "statusBackground": "#0e0e11"
@@ -190,7 +190,7 @@
       "id": "end",
       "take": "checkin",
       "in": "continue",
-      "duration": 2.6,
+      "duration": 2.3,
       "theme": "end",
       "endCard": true,
       "endCardDelay": 0.3,

@@ -81,15 +81,18 @@ async function recordTake(locale, takeId, stats) {
 // storyboard trims, it never stretches.
 const TAKES = {
   discover: {
-    setup: () => ({ mapView: world.flight.from }),
+    // The city loads first: the flight is recorded zooming out from it and
+    // played backwards, so every frame of the fall shows a settled map with
+    // its markers instead of markers popping in on arrival.
+    setup: () => ({ mapView: world.discoverView }),
     prepare: (page) => waitForMap(page),
     async run(page, rec) {
-      // Stepped: Europe down to the city, one map render per frame.
       rec.mark("flight");
-      await flyMap(page, rec, world.flight.from, world.discoverView, world.flight.seconds);
+      await flyMap(page, rec, world.flight.from, world.discoverView, world.flight.seconds, { reverse: true });
       rec.mark("city");
       await rec.goLive();
-      await page.waitForTimeout(3000);
+      // A calm look at the map overview before the tap.
+      await page.waitForTimeout(4600);
       const marker = await spotMarker(page);
       await rec.tap(page, marker, "tapSpot");
       await page.locator("app-spot-details img").first().waitFor({ timeout: 30_000 });
@@ -103,7 +106,7 @@ const TAKES = {
       }
       await page.waitForTimeout(900);
       await rec.markRect("photoCard", page.locator("app-spot-details app-img-carousel img").first());
-      await page.waitForTimeout(2200);
+      await page.waitForTimeout(1800);
       const next = page.locator("app-spot-details app-img-carousel button").filter({ hasText: "chevron_right" }).first();
       if (await next.isVisible().catch(() => false)) await rec.tap(page, next, "nextPhoto");
       await page.waitForTimeout(2500);
@@ -111,14 +114,19 @@ const TAKES = {
     },
   },
   events: {
-    setup: () => ({ path: "/events" }),
-    prepare: (page) => page.locator("app-events-page").waitFor({ timeout: 30_000 }).then(() => page.waitForTimeout(4000)),
+    setup: () => ({ path: "/events?view=calendar" }),
+    prepare: (page) => page.locator("app-events-page app-continuous-event-calendar").waitFor({ timeout: 30_000 }).then(() => page.waitForTimeout(4000)),
     async run(page, rec) {
       await rec.goLive();
       await page.waitForTimeout(1200);
+      // Today may have no events; open the busiest upcoming day in view.
+      const day = await busiestDay(page);
+      await rec.tap(page, page.locator(`app-continuous-event-calendar .day-cell[data-day="${day}"] time`), "tapDay");
+      await page.locator("app-continuous-event-calendar .day-agenda app-event-discovery-list").waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(300);
       rec.mark("scroll");
-      await smoothScroll(page, 900, 3200);
-      await page.waitForTimeout(1200);
+      await smoothScroll(page, 340, 1400);
+      await page.waitForTimeout(2500);
       rec.mark("end");
     },
   },
@@ -156,7 +164,7 @@ const TAKES = {
       rec.mark("reward");
       // The confirmed check-in opens today's session, which the log then lists.
       await page.evaluate(todaySession, { spot: world.spot, now: Date.parse(config.fixedTime), uid: config.mockAuthUser.uid });
-      await page.waitForTimeout(2200);
+      await page.waitForTimeout(1800);
       await rec.tap(page, page.locator("app-check-in-reward-sheet .reward__actions a"), "tapStats");
       await page.locator("app-training-log-page").waitFor({ timeout: 30_000 });
       await page.waitForTimeout(400);
@@ -367,9 +375,13 @@ async function waitForMap(page) {
 }
 
 // Moves the real Google map from one view to another, one output frame at a
-// time. Zoom is eased; the centre follows the zoom so the destination stays
-// put on screen, like a camera falling towards it.
-async function flyMap(page, rec, from, to, seconds) {
+// time. Zoom is eased. The destination keeps its place on screen and glides
+// to the centre as the eased time runs, like a camera falling towards it:
+// its offset from the centre in pixels shrinks smoothly, so in degrees it
+// shrinks with the zoom as well. With reverse, the camera
+// starts at "to", records the way back to "from" and stores the frames in
+// playback order, then returns to "to" for the live recording.
+async function flyMap(page, rec, from, to, seconds, { reverse = false } = {}) {
   await page.evaluate(() => {
     // The store build keeps Angular's debug API, which exposes the map.
     const host = document.querySelector("app-google-map-2d");
@@ -378,28 +390,70 @@ async function flyMap(page, rec, from, to, seconds) {
     map.setOptions({ isFractionalZoomEnabled: true });
     globalThis.__storeVideoMap = map;
   });
+  // Waits for "idle" and, when new tiles load, for "tilesloaded" too: idle
+  // can fire while tiles for the new view are still blank.
+  const moveTo = (camera) => page.evaluate(({ center, zoom }) => new Promise((resolve) => {
+    const { event } = globalThis.google.maps;
+    const map = globalThis.__storeVideoMap;
+    let idle = false;
+    let tiles = false;
+    let grace = null;
+    const finish = () => { clearTimeout(timer); clearTimeout(grace); setTimeout(resolve, 80); };
+    const timer = setTimeout(finish, 4000);
+    event.addListenerOnce(map, "tilesloaded", () => { tiles = true; if (idle) finish(); });
+    event.addListenerOnce(map, "idle", () => {
+      idle = true;
+      // Cached tiles fire no "tilesloaded"; give them a moment to paint.
+      if (tiles) finish(); else grace = setTimeout(finish, 450);
+    });
+    map.moveCamera({ center, zoom });
+  }), camera);
   const frames = Math.round(seconds * fps);
-  const startScale = 2 ** from.zoom;
-  const endScale = 2 ** to.zoom;
-  for (let index = 0; index < frames; index += 1) {
+  for (let step = 0; step < frames; step += 1) {
+    const index = reverse ? frames - 1 - step : step;
     const t = index / (frames - 1);
     const eased = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
     const zoom = from.zoom + (to.zoom - from.zoom) * eased;
-    const pull = (2 ** zoom - startScale) / (endScale - startScale);
-    await page.evaluate(({ center, zoom }) => new Promise((resolve) => {
-      const map = globalThis.__storeVideoMap;
-      const done = () => setTimeout(resolve, 60);
-      const timer = setTimeout(done, 2500);
-      globalThis.google.maps.event.addListenerOnce(map, "idle", () => { clearTimeout(timer); done(); });
-      map.moveCamera({ center, zoom });
-    }), {
-      center: { lat: from.lat + (to.lat - from.lat) * pull, lng: from.lng + (to.lng - from.lng) * pull },
+    const offset = 2 ** (from.zoom - zoom) * (1 - eased);
+    await moveTo({
+      center: { lat: to.lat + (from.lat - to.lat) * offset, lng: to.lng + (from.lng - to.lng) * offset },
       zoom,
     });
     // Markers for the new bounds render a moment after the camera settles.
     await page.waitForTimeout(index === frames - 1 ? 1500 : 140);
     await rec.still();
   }
+  if (reverse) {
+    rec.reverseStills(frames);
+    await moveTo({ center: { lat: to.lat, lng: to.lng }, zoom: to.zoom });
+    await page.waitForTimeout(3000);
+  }
+}
+
+// The upcoming day in view with the most events, from the calendar's own model.
+function busiestDay(page) {
+  return page.evaluate(() => {
+    const host = document.querySelector("app-continuous-event-calendar");
+    const calendar = globalThis.ng?.getComponent(host)?.calendar?.();
+    if (!calendar) throw new Error("Could not read the event calendar.");
+    // The weeks scroll inside their own box, which clips the cells.
+    const frame = host.querySelector(".calendar-scroll").getBoundingClientRect();
+    // The day number is the tap target; event bars cover the rest of a cell.
+    const visible = (key) => {
+      const label = host.querySelector(`.day-cell[data-day="${key}"] time`);
+      const box = label?.getBoundingClientRect();
+      if (!box || box.top < frame.top || box.bottom > frame.bottom) return false;
+      // Nothing on top of it, like the tab bar or the floating "+" button.
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return !!hit && label.closest(".day-cell").contains(hit);
+    };
+    const days = calendar.days.filter((day) => !day.isPast && day.events.length > 0 && visible(day.key));
+    if (!days.length) {
+      const busy = calendar.days.filter((day) => day.events.length).map((day) => `${day.key}:${day.events.length}${day.isPast ? "p" : ""}${visible(day.key) ? "v" : ""}`);
+      throw new Error(`No upcoming day with events is in view (${busy.join(" ") || "no events"}; ${calendar.days.length} days).`);
+    }
+    return days.sort((a, b) => b.events.length - a.events.length)[0].key;
+  });
 }
 
 function spotMarker(page) {
@@ -517,6 +571,13 @@ async function startRecording(page, framesDir) {
       const data = await page.screenshot({ type: "jpeg", quality: 94 });
       frames.push({ file: save(data), t: base });
       base += 1 / fps;
+    },
+    /** Plays the last `count` stills backwards; their times stay put. */
+    reverseStills(count) {
+      const tail = frames.slice(-count);
+      if (tail.length !== count || liveSince !== null) throw new Error("reverseStills() needs that many stills.");
+      const files = tail.map((frame) => frame.file).reverse();
+      tail.forEach((frame, index) => { frame.file = files[index]; });
     },
     async goLive() {
       liveSince = wall();
