@@ -23,13 +23,19 @@ test('device outputs match accepted store screenshot sizes', () => {
   assert.deepEqual(device('iphone63').viewport, device('iphone65').viewport);
 });
 
-test('iOS devices are captured in the Simulator at the store sizes', () => {
+test('the iPhone Duo is captured in the Simulator at the store sizes', () => {
   // The open Duo's set is landscape: the same inner display size, turned.
   assert.deepEqual(device('iphoneDuoInnerLandscape').output, { width: 2853, height: 2007 });
   assert.equal(device('iphoneDuoInnerLandscape').simulator.orientation, 'landscape');
   assert.ok(config.defaultDevices.includes('iphoneDuoInnerLandscape'));
   assert.ok(!config.defaultDevices.includes('iphoneDuoInner'), 'one inner Duo set');
-  for (const id of ['iphone65', 'ipad129', 'iphoneDuoOuter', 'iphoneDuoInnerLandscape']) {
+  // Only the Duo needs the Simulator: iPhone 17 and iPad keep the browser
+  // captures, whose tab bar matches the iOS versions before 27.
+  assert.deepEqual(config.devices.filter(item => item.simulator).map(item => item.id), ['iphoneDuoOuter', 'iphoneDuoInnerLandscape']);
+  // The closed Duo leads with the IMAX Spot.
+  assert.equal(device('iphoneDuoOuter').sceneOrder[0], 'details');
+  assert.deepEqual([...device('iphoneDuoOuter').sceneOrder].sort(), config.scenes.map(scene => scene.id).sort());
+  for (const id of ['iphoneDuoOuter', 'iphoneDuoInnerLandscape']) {
     const { simulator, frame, output } = device(id);
     assert.match(simulator.deviceType, /^com\.apple\.CoreSimulator\.SimDeviceType\./, id);
     const { screen } = frame.asset;

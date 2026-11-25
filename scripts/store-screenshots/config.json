@@ -141,9 +141,6 @@
             "height": 2622
           }
         }
-      },
-      "simulator": {
-        "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPhone-17"
       }
     },
     {
@@ -236,6 +233,7 @@
           }
         }
       },
+      "sceneOrder": ["details", "discover", "event", "community", "training"],
       "simulator": {
         "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
         "display": "LCD",
@@ -369,9 +367,6 @@
             "height": 2752
           }
         }
-      },
-      "simulator": {
-        "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB"
       }
     },
     {
@@ -599,7 +594,8 @@
       "path": "/{appLocale}/train/log",
       "waitForSelector": ".session-card",
       "fixture": "training",
-      "scrollToSelector": "app-training-activity-contribution-graph",
+      "openSelectors": [".activity-details mat-expansion-panel-header"],
+      "scrollToSelector": ".activity-details",
       "systemUi": {
         "statusBackground": "#0e0e11"
       },

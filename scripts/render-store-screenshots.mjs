@@ -179,7 +179,8 @@ async function captureAppRoutes(browserInstance) {
       try {
         const deviceCaptureIds = captureIdsByDevice.get(device.id);
         for (const capture of selectedCaptures.filter(item => deviceCaptureIds.has(item.id))) {
-          // One retry: the dev-mode SSR server occasionally fails a single render.
+          // Two retries: the dev-mode SSR server occasionally fails a render (an
+          // Angular i18n hydration assertion that production builds skip).
           for (let attempt = 1; ; attempt += 1) {
             const page = await context.newPage();
             try {
@@ -232,6 +233,11 @@ async function captureAppRoutes(browserInstance) {
                   await page.waitForTimeout(500);
                 }
               }
+              // Opens collapsed parts the shot shows, such as an expansion panel.
+              for (const selector of capture.openSelectors ?? []) {
+                await page.locator(selector).first().click();
+                await page.waitForTimeout(500);
+              }
               if (capture.scrollToSelector) {
                 const target = page.locator(capture.scrollToSelector).first();
                 await target.evaluate((element, clearance) => {
@@ -280,7 +286,7 @@ async function captureAppRoutes(browserInstance) {
               );
               break;
             } catch (error) {
-              if (attempt >= 2) throw error;
+              if (attempt >= 3) throw error;
               console.warn(`[store-screenshots] retrying ${locale.id}/${device.id}/${capture.id}: ${error.message.split("\n")[0]}`);
               await page.close();
             }
@@ -316,7 +322,7 @@ async function composeStoreScreenshots(browserInstance) {
         const layout = getSceneLayout(scene, device);
         if (!layout) continue;
 
-        const outputPath = getFinalScreenshotPath(locale, device, scene.index);
+        const outputPath = getFinalScreenshotPath(locale, device, sceneIndex(scene, device));
         await ensureDir(path.dirname(outputPath));
 
         const html = await buildSceneHtml({
@@ -940,6 +946,12 @@ function getCreativeAssetDeviceIds(assets) {
   return [...new Set(assets.flatMap((asset) => getCreativeAssetCaptures(asset).map((item) => item.device)))];
 }
 
+/** The scene's place in a device's set: "sceneOrder" lets one device lead with another scene. */
+function sceneIndex(scene, device) {
+  const position = device.sceneOrder?.indexOf(scene.id) ?? -1;
+  return position >= 0 ? position + 1 : scene.index;
+}
+
 function getSceneLayout(scene, device) {
   if (scene.layouts?.[device.id]) return scene.layouts[device.id];
   const layout = config.layouts?.[device.id];
@@ -975,9 +987,9 @@ async function writePreviewGallery() {
   await ensureDir(previewRoot);
   const galleryDevices = config.devices.filter(device => config.defaultDevices.includes(device.id));
   const sections = config.locales.flatMap(locale => galleryDevices.map(device => {
-    const figures = config.scenes.filter(scene => getSceneLayout(scene, device) && existsSync(getFinalScreenshotPath(locale, device, scene.index))).map(scene => {
-      const src = path.relative(previewRoot, getFinalScreenshotPath(locale, device, scene.index));
-      return `<figure><a href="${escapeHtml(src)}" target="_blank"><img src="${escapeHtml(src)}" alt="${escapeHtml(scene.id)}" loading="lazy"></a><figcaption>${scene.index}. ${escapeHtml(scene.id)}</figcaption></figure>`;
+    const figures = config.scenes.filter(scene => getSceneLayout(scene, device) && existsSync(getFinalScreenshotPath(locale, device, sceneIndex(scene, device)))).sort((a, b) => sceneIndex(a, device) - sceneIndex(b, device)).map(scene => {
+      const src = path.relative(previewRoot, getFinalScreenshotPath(locale, device, sceneIndex(scene, device)));
+      return `<figure><a href="${escapeHtml(src)}" target="_blank"><img src="${escapeHtml(src)}" alt="${escapeHtml(scene.id)}" loading="lazy"></a><figcaption>${sceneIndex(scene, device)}. ${escapeHtml(scene.id)}</figcaption></figure>`;
     }).join('');
     if (!figures) return '';
     return `<section><h2>${escapeHtml(locale.id)} / ${escapeHtml(device.name)}</h2><div class="screenshots">${figures}</div></section>`;

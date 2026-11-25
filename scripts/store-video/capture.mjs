@@ -26,7 +26,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { installSceneFixtures } from "../store-screenshots/fixtures.mjs";
+import { installSceneFixtures, weatherFixture } from "../store-screenshots/fixtures.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../..");
@@ -257,7 +257,7 @@ async function openApp(locale, { path: routePath = "/map", mapView, geolocation 
       __PKSPOT_STORE_SCREENSHOT__: true,
       __PKSPOT_SCREENSHOT_AUTH_USER__: config.mockAuthUser,
       __PKSPOT_SCREENSHOT_LOCAL_LEGEND__: true,
-      __PKSPOT_SCREENSHOT_WEATHER__: weatherFixture(geolocation ?? [mapView?.lat ?? spot.lat, mapView?.lng ?? spot.lng]),
+      __PKSPOT_SCREENSHOT_WEATHER__: weatherFixture(config, geolocation ?? [mapView?.lat ?? spot.lat, mapView?.lng ?? spot.lng]),
       __PKSPOT_SCREENSHOT_CHECK_IN_RESPONSE__: {
         checkInId: "store-video-check-in",
         sessionRecordId: "store-session-today",
@@ -318,36 +318,6 @@ function appendHistory({ uid, now, spots, weeks }) {
 
 // A dry August afternoon at the Spot. Weather comes from a Function that the
 // local build cannot call, so the take uses the visual tests' fixture hook.
-function weatherFixture([lat, lng]) {
-  const now = new Date(config.fixedTime);
-  now.setUTCMinutes(0, 0, 0);
-  const hour = (offset) => new Date(now.getTime() + offset * 3_600_000).toISOString();
-  return {
-    provider: "open-meteo",
-    mode: "current-and-near-future",
-    location: { lat, lng },
-    countryCode: "CH",
-    generatedAt: now.toISOString(),
-    expiresAt: "2099-01-01T00:00:00Z",
-    timeZone: "Europe/Zurich",
-    current: { time: hour(0), temperatureC: 24, condition: "clear", precipitationMm: 0, precipitationProbabilityPercent: 0, isDay: true },
-    forecast: Array.from({ length: 12 }, (_, index) => ({
-      time: hour(index + 1),
-      temperatureC: 24 - Math.floor(index / 3),
-      condition: index < 6 ? "clear" : "mostly-clear",
-      precipitationMm: 0,
-      precipitationProbabilityPercent: 0,
-      isDay: index < 7,
-    })),
-    insights: {
-      summary: "Dry all day",
-      precipitationRisk: "low",
-      sunExposure: "high",
-      surfaceDrying: { status: "likely_dry", confidence: "high", factors: [] },
-    },
-  };
-}
-
 function todaySession({ spot, now, uid }) {
   const sessions = globalThis.__PKSPOT_SCREENSHOT_TRAINING_SESSIONS__ ?? [];
   sessions.unshift({

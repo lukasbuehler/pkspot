@@ -21,6 +21,7 @@ export function buildScenarioScript({ id, globals, localStorage, fixedTime, css,
     cssAfterLoad: capture.cssAfterLoad ?? "",
     expandSheet: capture.expandSheet === true,
     scrollToSelector: capture.scrollToSelector ?? null,
+    openSelectors: capture.openSelectors ?? [],
     dismissSelectors: capture.dismissSelectors ?? [],
     cssBeforeScreenshot: capture.cssBeforeScreenshot ?? "",
   };
@@ -105,6 +106,10 @@ function runScenario({ id, globals, localStorage: seeds, fixedTime, css, steps }
         await waitFor(() => handle.getBoundingClientRect().top < innerHeight * 0.4, "the open sheet");
         await sleep(500);
       }
+    }
+    for (const selector of steps.openSelectors) {
+      document.querySelector(selector)?.click();
+      await sleep(500);
     }
     if (steps.scrollToSelector) {
       const target = document.querySelector(steps.scrollToSelector);
