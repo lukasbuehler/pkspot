@@ -30,7 +30,7 @@
         "zoom": 4.6
       },
       "seconds": 2.8,
-      "hold": 2.3
+      "hold": 2.6
     },
     "home": [
       47.39835,
@@ -60,7 +60,8 @@
     "event": {
       "slug": "swissjam26",
       "name": "Swiss Championships 2026"
-    }
+    },
+    "outroSeconds": 1.3
   },
   "takes": {
     "discover": {
@@ -146,8 +147,8 @@
     {
       "id": "events",
       "take": "events",
-      "in": "tapDay-0.6",
-      "out": "scroll+1.8",
+      "in": "tapDay-0.5",
+      "out": "scroll+1.6",
       "theme": "event",
       "caption": "preview.events",
       "statusBackground": "#0e0e11"
@@ -156,7 +157,7 @@
       "id": "train",
       "take": "train",
       "in": "scroll-0.3",
-      "out": "scroll+1.8",
+      "out": "scroll+1.6",
       "theme": "discover",
       "caption": "preview.train",
       "statusBackground": "#0e0e11"
@@ -220,25 +221,43 @@
       ]
     },
     {
-      "id": "end",
+      "id": "home",
       "take": "checkin",
       "in": "mapReady",
-      "duration": 2.4,
-      "theme": "end",
+      "out": "europe",
+      "theme": "discover",
       "endCard": true,
-      "endCardDelay": 0.5,
+      "endCardDelay": 1.0,
       "camera": [
         {
           "at": 0,
           "view": "framed"
         },
         {
-          "at": 0.6,
-          "view": "aside"
+          "at": "zoomOut",
+          "view": "framed"
+        },
+        {
+          "at": "europe",
+          "view": "full"
+        }
+      ]
+    },
+    {
+      "id": "outro",
+      "take": "discover",
+      "in": "europe",
+      "duration": 1.1,
+      "theme": "discover",
+      "camera": [
+        {
+          "at": 0,
+          "view": "full"
         }
       ]
     }
   ],
   "crossfade": 0.3,
-  "notes": "Times are seconds. 'in'/'out' name a take marker plus an offset ('tapSpot-3.2'); 'continue' carries on where the previous shot of the same take stopped, with no cut. A shot needs 'out' or 'duration'. Camera 'at' is seconds from the shot's start or a take marker. Views: full (screen fills the canvas), framed (phone below the caption), aside (end card), or {zoom, focusY | focus, canvasY}: a punch-in, zoom relative to full screen, on a screen point (focusY 0 = top, 1 = bottom, or focus = a marker with a rect) placed at canvasY of the canvas height. popouts lift a marker's rect out of the phone between 'from' and 'to'; 'highlight' names a rect inside it to ring. countUp counts a capture stat up (rounded down to roundTo) with a label. statusBackground backs the overlaid status bar on pages that scroll under it. Captions are keys into scripts/store-screenshots/locales/<locale>.json; **word** is highlighted."
+  "notes": "Times are seconds. 'in'/'out' name a take marker plus an offset ('tapSpot-3.2'); 'continue' carries on where the previous shot of the same take stopped, with no cut. A shot needs 'out' or 'duration'. Camera 'at' is seconds from the shot's start or a take marker. Views: full (screen fills the canvas), framed (phone below the caption), aside (small phone), or {zoom, focusY | focus, canvasY}: a punch-in, zoom relative to full screen, on a screen point (focusY 0 = top, 1 = bottom, or focus = a marker with a rect) placed at canvasY of the canvas height. popouts lift a marker's rect out of the phone between 'from' and 'to'; 'highlight' names a rect inside it to ring. countUp counts a capture stat up (rounded down to roundTo) with a label. statusBackground backs the overlaid status bar on pages that scroll under it. Captions are keys into scripts/store-screenshots/locales/<locale>.json; **word** is highlighted. loop: the last frame matches the first (the opening Europe view), the end card also opens the preview and fades out, and the drift ends where it starts.",
+  "loop": true
 }

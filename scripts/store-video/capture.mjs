@@ -114,7 +114,7 @@ const TAKES = {
       }
       await page.waitForTimeout(900);
       await rec.markRect("photoCard", page.locator("app-spot-details app-img-carousel img").first());
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(1300);
       const next = page.locator("app-spot-details app-img-carousel button").filter({ hasText: "chevron_right" }).first();
       if (await next.isVisible().catch(() => false)) await rec.tap(page, next, "nextPhoto");
       await page.waitForTimeout(2500);
@@ -192,7 +192,13 @@ const TAKES = {
       // The map starts again; the edit cuts to it once it is drawn.
       await waitForMap(page, 2500);
       rec.mark("mapReady");
-      await page.waitForTimeout(3000);
+      await page.waitForTimeout(300);
+      // Out to the Europe view the preview opens on, so it can loop.
+      await rec.pause();
+      rec.mark("zoomOut");
+      await flyMap(page, rec, await mapCamera(page), world.flight.from, world.outroSeconds);
+      rec.mark("europe");
+      await rec.still(Math.round(fps * 0.8));
       rec.mark("end");
     },
   },
@@ -421,15 +427,21 @@ async function flyMap(page, rec, from, to, seconds, { reverse = false, hold = 0 
     });
     map.moveCamera({ center, zoom });
   }), camera);
+  // The path is always worked out as a fall from the wide view to the close
+  // one; a zoom-out runs it backwards. The ease is symmetric, so both match.
+  const zoomIn = to.zoom >= from.zoom;
+  const wide = zoomIn ? from : to;
+  const close = zoomIn ? to : from;
   const frames = Math.round(seconds * fps);
   for (let step = 0; step < frames; step += 1) {
     const index = reverse ? frames - 1 - step : step;
     const t = index / (frames - 1);
-    const eased = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
-    const zoom = from.zoom + (to.zoom - from.zoom) * eased;
-    const offset = 2 ** (from.zoom - zoom) * (1 - eased);
+    const u = zoomIn ? t : 1 - t;
+    const eased = u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2;
+    const zoom = wide.zoom + (close.zoom - wide.zoom) * eased;
+    const offset = 2 ** (wide.zoom - zoom) * (1 - eased);
     await moveTo({
-      center: { lat: to.lat + (from.lat - to.lat) * offset, lng: to.lng + (from.lng - to.lng) * offset },
+      center: { lat: close.lat + (wide.lat - close.lat) * offset, lng: close.lng + (wide.lng - close.lng) * offset },
       zoom,
     });
     // Markers for the new bounds render a moment after the camera settles.
@@ -471,6 +483,17 @@ function eventDay(page, slug) {
     }
     return day.key;
   }, slug);
+}
+
+// The map's camera right now.
+function mapCamera(page) {
+  return page.evaluate(() => {
+    const host = document.querySelector("app-google-map-2d");
+    const map = globalThis.ng?.getComponent(host)?.googleMap?.googleMap;
+    if (!map) throw new Error("Could not reach the Google map instance.");
+    const center = map.getCenter();
+    return { lat: center.lat(), lng: center.lng(), zoom: map.getZoom() };
+  });
 }
 
 // Where the app puts the camera when the Spot is selected: on the Spot, at

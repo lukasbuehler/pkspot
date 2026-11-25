@@ -71,11 +71,14 @@ for (const locale of locales) {
   const renderDir = path.join(repoRoot, "output/store-video/renders", locale.id);
   mkdirSync(renderDir, { recursive: true });
   const master = path.join(renderDir, "master.mp4");
+  // HyperFrames keeps GBs of extracted frames and refuses to start below
+  // 1 GB free. Clear them before each render too: a failed render leaves its
+  // cache behind.
+  const renderCache = path.join(os.tmpdir(), `hyperframes-extract-cache-${process.getuid()}`);
+  if (args["clear-render-cache"]) rmSync(renderCache, { recursive: true, force: true });
   execFileSync("npx", ["--yes", HYPERFRAMES, "render", buildDir, "--quality", "delivery", "--fps", String(storyboard.output.fps),
     "--video-frame-format", "png", "--quiet", "--output", master], { stdio: "inherit" });
-  if (args["clear-render-cache"]) {
-    rmSync(path.join(os.tmpdir(), `hyperframes-extract-cache-${process.getuid()}`), { recursive: true, force: true });
-  }
+  if (args["clear-render-cache"]) rmSync(renderCache, { recursive: true, force: true });
   const preview = path.join(renderDir, "app-preview.mp4");
   execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", master,
     "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
@@ -83,6 +86,8 @@ for (const locale of locales) {
     "-vf", `scale=${storyboard.output.width}:${storyboard.output.height}:flags=lanczos,fps=${storyboard.output.fps},format=yuv420p`,
     "-c:v", "libx264", "-profile:v", "high", "-level", "4.0", "-b:v", "11M", "-maxrate", "12M", "-bufsize", "24M",
     "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", preview]);
+  // The master is only an intermediate; the preview is the deliverable.
+  rmSync(master, { force: true });
   console.log(`[store-video] ${locale.id}: ${path.relative(repoRoot, preview)}`);
 }
 
@@ -133,13 +138,19 @@ function renderHtml(plan, locale, copy) {
         <span>${escapeHtml(plan.count.label)}</span>
       </div>
     </div>` : "";
-  const endCard = plan.endCard ? `
-    <div id="endcard" class="clip endcard" data-start="${fmt(plan.endCard.start)}" data-duration="${fmt(plan.endCard.duration)}" data-track-index="10">
+  // A looping preview ends on its first frame, so the end card also opens
+  // it and fades out: the loop shows no jump.
+  const introSeconds = storyboard.loop && plan.endCard ? 0.45 : 0;
+  const endCardTag = (id, start, duration) => `
+    <div id="${id}" class="clip endcard" data-start="${fmt(start)}" data-duration="${fmt(duration)}" data-track-index="10">
       <div class="endcard-inner">
         <img src="assets/logo.png" alt="PK Spot" />
         <p>${copy.slogan.lines.map(escapeHtml).join("<br />")}</p>
       </div>
-    </div>` : "";
+    </div>`;
+  const endCard = plan.endCard
+    ? endCardTag("endcard", plan.endCard.start, plan.endCard.duration) + (introSeconds ? endCardTag("introcard", 0, introSeconds) : "")
+    : "";
 
   const tweens = [];
   // Camera: where the phone sits.
@@ -158,9 +169,12 @@ function renderHtml(plan, locale, copy) {
   }
   // A slow drift and a slight tilt per shot, alternating, so the phone never
   // sits dead still. Kept under 3 degrees.
+  const drift = (side) => ({ rotationY: -2.4 * side, rotationX: 1.2, y: -6 * side });
   plan.shots.forEach((shot, index) => {
     const side = index % 2 ? 1 : -1;
-    tweens.push(`tl.fromTo("#rig", { rotationY: ${-2.4 * side}, rotationX: 1.2, y: ${-6 * side} }, { rotationY: ${2.4 * side}, rotationX: -1.2, y: ${6 * side}, duration: ${fmt(shot.duration)}, ease: "sine.inOut", immediateRender: false }, ${fmt(shot.start)});`);
+    // A loop's last drift ends where the first one starts.
+    const to = storyboard.loop && index === plan.shots.length - 1 ? drift(-1) : { rotationY: 2.4 * side, rotationX: -1.2, y: 6 * side };
+    tweens.push(`tl.fromTo("#rig", ${JSON.stringify(drift(side))}, { ...${JSON.stringify(to)}, duration: ${fmt(shot.duration)}, ease: "sine.inOut", immediateRender: false }, ${fmt(shot.start)});`);
   });
   plan.segments.forEach((segment, index) => {
     if (index === 0) return;
@@ -200,13 +214,14 @@ function renderHtml(plan, locale, copy) {
   });
   if (plan.count) {
     // Counts up quickly, then holds so the number can be read.
-    const countUp = Math.min(1.5, plan.count.duration * 0.6);
-    tweens.push(`tl.fromTo("#count .count-inner", { opacity: 0, y: 30, scale: 0.92 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out", immediateRender: false }, ${fmt(plan.count.start + 0.15)});`);
+    const countStart = plan.count.start + 0.15 + introSeconds;
+    const countUp = Math.min(1.5, (plan.count.duration - introSeconds) * 0.6);
+    tweens.push(`tl.fromTo("#count .count-inner", { opacity: 0, y: 30, scale: 0.92 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out", immediateRender: false }, ${fmt(countStart)});`);
     tweens.push(`const counter = { value: 0 };
       const countText = document.getElementById("count-value");
       const countFormat = new Intl.NumberFormat(${JSON.stringify(locale.id)});
       tl.fromTo(counter, { value: 0 }, { value: ${plan.count.value}, duration: ${fmt(countUp)}, ease: "power2.out", immediateRender: false,
-        onUpdate: () => { countText.textContent = countFormat.format(Math.round(counter.value / 10) * 10); } }, ${fmt(plan.count.start + 0.15)});`);
+        onUpdate: () => { countText.textContent = countFormat.format(Math.round(counter.value / 10) * 10); } }, ${fmt(countStart)});`);
     tweens.push(`tl.to("#count .count-inner", { opacity: 0, y: -20, duration: 0.3, ease: "power2.in" }, ${fmt(plan.count.start + plan.count.duration - 0.3)});`);
   }
   if (storyboard.statusBar === "overlay") {
@@ -217,6 +232,9 @@ function renderHtml(plan, locale, copy) {
   }
   if (plan.endCard) {
     tweens.push(`tl.fromTo("#endcard .endcard-inner", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out", immediateRender: false }, ${fmt(plan.endCard.start + 0.05)});`);
+    if (introSeconds) {
+      tweens.push(`tl.fromTo("#introcard .endcard-inner", { opacity: 1 }, { opacity: 0, duration: ${fmt(introSeconds - 0.1)}, ease: "power1.in", immediateRender: true }, 0.1);`);
+    }
   }
 
   const statusBar = storyboard.statusBar === "overlay" ? `
@@ -317,11 +335,19 @@ function renderHtml(plan, locale, copy) {
       }
       .count strong { color: #fff; font-weight: 900; font-size: ${Math.round(W * 0.2)}px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
       .count span:last-child { color: #fff; font-weight: 800; font-size: ${Math.round(W * 0.062)}px; }
-      .endcard { position: absolute; z-index: 60; left: 0; right: 0; top: ${Math.round(H * 0.15)}px; height: ${Math.round(H * 0.3)}px; }
-      .endcard-inner { display: flex; flex-direction: column; align-items: center; gap: ${Math.round(H * 0.035)}px; }
+      /* Over the full-screen map, where the count sits at the start. */
+      .endcard {
+        position: absolute; z-index: 60; left: 0; right: 0; top: ${Math.round(H * 0.26)}px; height: ${Math.round(H * 0.32)}px;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .endcard-inner {
+        display: flex; flex-direction: column; align-items: center; gap: ${Math.round(H * 0.03)}px;
+        padding: ${Math.round(H * 0.05)}px ${Math.round(W * 0.1)}px; border-radius: 48px;
+        background: radial-gradient(ellipse at center, rgba(14, 14, 17, 0.86) 35%, rgba(14, 14, 17, 0) 72%);
+      }
       .endcard img { width: ${Math.round(W * 0.7)}px; height: auto; }
       .endcard p {
-        color: var(--fg); text-align: center; font-weight: 800; font-size: ${Math.round(W * 0.066)}px; line-height: 1.12;
+        color: #fff; text-align: center; font-weight: 800; font-size: ${Math.round(W * 0.066)}px; line-height: 1.12;
       }
     </style>
   </head>
