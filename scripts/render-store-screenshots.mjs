@@ -82,7 +82,9 @@ for (const device of selectedDevices) {
   captureIdsByDevice.set(source.id, sourceIds);
   captureIdsByDevice.delete(device.id);
 }
-const captureDevices = config.devices.filter((device) => captureIdsByDevice.get(device.id)?.size);
+// iOS devices with "simulator" are captured by scripts/store-screenshots/simulator.mjs,
+// which shows the native tab bar and status bar; this script only composes them.
+const captureDevices = config.devices.filter((device) => !device.simulator && captureIdsByDevice.get(device.id)?.size);
 const captureIds = new Set([...captureIdsByDevice.values()].flatMap((ids) => [...ids]));
 const selectedCaptures = config.captures.filter((capture) =>
   captureIds.has(capture.id),
@@ -1002,7 +1004,9 @@ async function buildSceneHtml({
     const capturePath = getDeviceScreenshotPath(locale, device, placement.capture);
     if (!existsSync(capturePath)) {
       throw new Error(
-        `Missing capture ${path.relative(repoRoot, capturePath)}. Run without --skip-capture first.`,
+        device.simulator
+          ? `Missing capture ${path.relative(repoRoot, capturePath)}. Capture it with "npm run screenshots:simulator -- --devices ${device.id}".`
+          : `Missing capture ${path.relative(repoRoot, capturePath)}. Run without --skip-capture first.`,
       );
     }
 
@@ -1018,6 +1022,11 @@ async function buildSceneHtml({
 
   const text = layout.text;
   const textAlign = text.align ?? "left";
+  // A scene may override its colours per device, for example over a photo.
+  scene = { ...scene, ...(layout.colors ?? {}) };
+  const photo = layout.photo
+    ? `<img class="photo" src="${await dataUrl(path.join(repoRoot, layout.photo.path), "image/jpeg")}" alt="">`
+    : "";
   return `<!doctype html>
 <html>
 <head>
@@ -1076,11 +1085,19 @@ async function buildSceneHtml({
       letter-spacing: 0;
       text-wrap: balance;
     }
+    .photo {
+      position: absolute;
+      left: ${layout.photo?.x ?? 0}px;
+      top: ${layout.photo?.y ?? 0}px;
+      width: ${layout.photo?.width ?? 0}px;
+      filter: ${layout.photo?.filter ?? "none"};
+    }
     ${deviceFrameCss(device)}
   </style>
 </head>
 <body>
   <main class="canvas">
+    ${photo}
     <section class="copy" data-max-bottom="${text.y + text.maxHeight}">
       <h1 class="title">${escapeHtml(sceneCopy.title)}</h1>
       <p class="subtitle">${escapeHtml(sceneCopy.subtitle)}</p>
@@ -1333,7 +1350,7 @@ function renderSystemUiOverlay({ device, placement, asset }) {
   const style = getSystemUiStyle(device, placement, asset, systemUi);
   const statusBar = systemUi.statusBar
     ? `<div class="device-status-bar">
-        <span class="device-status-time">${escapeHtml(systemUi.time ?? "13:37")}</span>
+        <span class="device-status-time">${escapeHtml(systemUi.time ?? "9:41")}</span>
         <span class="device-status-icons">
           <span class="device-signal-icon"><span></span><span></span><span></span><span></span></span>
           <span class="device-battery-icon"></span>
@@ -1348,12 +1365,13 @@ function renderSystemUiOverlay({ device, placement, asset }) {
 }
 
 function getSystemUi(device, placement) {
-  if (config.systemUi === false || device.systemUi === false || placement.systemUi === false) {
+  // Simulator captures already show the real status bar and home indicator.
+  if (device.simulator || config.systemUi === false || device.systemUi === false || placement.systemUi === false) {
     return { statusBar: false, gestureBar: false };
   }
 
   return {
-    time: "13:37",
+    time: "9:41",
     statusBar: true,
     gestureBar: true,
     ...(config.systemUi ?? {}),

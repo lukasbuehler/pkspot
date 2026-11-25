@@ -1,6 +1,12 @@
 // These browser-only seeds use the same service hooks as the route visual tests.
 // They never sign in to Firebase or write sample history to an account.
 export async function installSceneFixtures(page, capture, copy, config) {
+  const globals = getSceneFixtureGlobals(capture, copy, config);
+  await page.addInitScript((seeds) => Object.assign(globalThis, seeds), globals);
+}
+
+/** The fixture globals of a capture, for Playwright or the Simulator's injected script. */
+export function getSceneFixtureGlobals(capture, copy, config) {
   const uid = config.mockAuthUser.uid;
   const globals = {
     __PKSPOT_SCREENSHOT_EXCLUDE_LINKED_GOOGLE_PLACES__:
@@ -54,5 +60,5 @@ export async function installSceneFixtures(page, capture, copy, config) {
     globals.__PKSPOT_SCREENSHOT_RECOVERY_PAUSES__ = [];
   }
 
-  await page.addInitScript((seeds) => Object.assign(globalThis, seeds), globals);
+  return globals;
 }

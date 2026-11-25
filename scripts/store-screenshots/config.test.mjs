@@ -23,6 +23,34 @@ test('device outputs match accepted store screenshot sizes', () => {
   assert.deepEqual(device('iphone63').viewport, device('iphone65').viewport);
 });
 
+test('iOS devices are captured in the Simulator at the store sizes', () => {
+  // The open Duo's set is landscape: the same inner display size, turned.
+  assert.deepEqual(device('iphoneDuoInnerLandscape').output, { width: 2853, height: 2007 });
+  assert.equal(device('iphoneDuoInnerLandscape').simulator.orientation, 'landscape');
+  assert.ok(config.defaultDevices.includes('iphoneDuoInnerLandscape'));
+  assert.ok(!config.defaultDevices.includes('iphoneDuoInner'), 'one inner Duo set');
+  for (const id of ['iphone65', 'ipad129', 'iphoneDuoOuter', 'iphoneDuoInnerLandscape']) {
+    const { simulator, frame, output } = device(id);
+    assert.match(simulator.deviceType, /^com\.apple\.CoreSimulator\.SimDeviceType\./, id);
+    const { screen } = frame.asset;
+    assert.ok(Math.abs(screen.width / screen.height - output.width / output.height) < 0.01, `${id} frame screen aspect`);
+  }
+  // Each Duo display is captured on its own: the outer one closed, the inner one open.
+  assert.notEqual(device('iphoneDuoOuter').simulator.display, device('iphoneDuoInnerLandscape').simulator.display);
+  // Not charging: the green charging ring distracts in the store.
+  assert.notEqual(config.simulator.statusBar.batteryState, 'charging');
+  assert.equal(config.simulator.statusBar.time, config.systemUi.time, 'iOS and Android show the same time');
+});
+
+test('scene photos exist', async () => {
+  const { existsSync } = await import('node:fs');
+  for (const scene of config.scenes) {
+    for (const [id, layout] of Object.entries(scene.layouts ?? {})) {
+      if (layout.photo) assert.ok(existsSync(new URL(`../../${layout.photo.path}`, import.meta.url)), `${scene.id}/${id} photo`);
+    }
+  }
+});
+
 test('creative assets use the store sizes and art safe areas', () => {
   assert.deepEqual(asset('appStoreHeader').output, { width: 3840, height: 1646 });
   assert.deepEqual(asset('appStoreHeader').safeArea, { x: 1097, y: 493, width: 1646, height: 661 });

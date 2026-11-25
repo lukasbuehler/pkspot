@@ -28,6 +28,7 @@
     "prepare": "git config core.hooksPath .githooks || true",
     "screenshots:store": "node scripts/render-store-screenshots.mjs",
     "screenshots:mockup": "node scripts/store-screenshots/write-mockup.mjs",
+    "screenshots:simulator": "node scripts/store-screenshots/simulator.mjs",
     "video:store:capture": "node scripts/store-video/capture.mjs",
     "video:store:compose": "node scripts/store-video/compose.mjs",
     "test:store-screenshots": "node --test scripts/store-screenshots/*.test.mjs scripts/store-video/*.test.mjs",
