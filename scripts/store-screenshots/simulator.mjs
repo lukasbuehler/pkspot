@@ -170,7 +170,8 @@ async function askPosture(udid, device) {
   if (!process.stdin.isTTY) {
     // Run from another tool: wait until the display lights up instead of asking.
     console.log(`\n[simulator] ${device.name}: put the Simulator in "${posture}". Waiting for display ${display}…`);
-    for (let index = 0; index < 300; index += 1) {
+    // Up to 30 minutes: you may be away from the Simulator for a while.
+    for (let index = 0; index < 900; index += 1) {
       if (await isDisplayLit(udid, display)) return;
       await sleep(2000);
     }
