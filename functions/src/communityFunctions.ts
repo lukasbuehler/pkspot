@@ -1509,11 +1509,20 @@ const rebuildCommunityPagesForImportedSpots = async (
   db: admin.firestore.Firestore,
   importId: string
 ): Promise<number> => {
-  const spotsSnapshot = await db
-    .collection(SPOTS_COLLECTION)
-    .where("import_id", "==", importId)
-    .get();
-  const importedSpots = spotsSnapshot.docs
+  // The Functions importer writes both fields; scripted imports so far only
+  // wrote `source`. Matching only `import_id` left their Spots without pages.
+  const importedDocs = new Map<
+    string,
+    FirebaseFirestore.QueryDocumentSnapshot
+  >();
+  for (const field of ["import_id", "source"] as const) {
+    const snapshot = await db
+      .collection(SPOTS_COLLECTION)
+      .where(field, "==", importId)
+      .get();
+    for (const doc of snapshot.docs) importedDocs.set(doc.id, doc);
+  }
+  const importedSpots = [...importedDocs.values()]
     .filter((doc) => isSpotRuntimeDoc(doc.id))
     .map((doc) => ({ id: doc.id, data: doc.data() as SpotSchema }));
   const importCountryCodes = [
@@ -1579,7 +1588,7 @@ const rebuildCommunityPagesForImportedSpots = async (
 
   let batch = db.batch();
   let batchSize = 0;
-  for (const spotDoc of spotsSnapshot.docs) {
+  for (const spotDoc of importedDocs.values()) {
     batch.update(spotDoc.ref, {
       community_rebuild_deferred: FieldValue.delete(),
     });

@@ -400,7 +400,8 @@ async function testImportedSpotCommunityRebuild() {
     batch.set(db.collection("spots").doc(spot.id), {
       ...spot.data,
       source: importId,
-      import_id: importId,
+      // Scripted imports wrote only `source`; the rebuild must find them too.
+      ...(index < 3 ? { import_id: importId } : {}),
       community_rebuild_deferred: true,
       landing: {
         countryCode: "CH",
