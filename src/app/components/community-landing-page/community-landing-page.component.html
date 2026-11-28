@@ -910,6 +910,9 @@
                           <mat-hint>
                             @if (override.radiusKm !== null) {
                               Active at {{ override.radiusKm }} km
+                            } @else if (override.circleRadiusKm) {
+                              Not active · circle is
+                              {{ override.circleRadiusKm }} km
                             } @else {
                               Not active
                             }

@@ -3186,6 +3186,10 @@ const buildRegionOverrideAdminState = async (
     regionName,
     center,
     radiusKm: saved?.radius_km ?? null,
+    circleRadiusKm:
+      typeof target.bounds_radius_m === "number" && target.bounds_radius_m > 0 ?
+        Math.round(target.bounds_radius_m / 100) / 10 :
+        null,
     minRadiusKm: COMMUNITY_REGION_OVERRIDE_MIN_RADIUS_KM,
     maxRadiusKm: COMMUNITY_REGION_OVERRIDE_MAX_RADIUS_KM,
     localities,

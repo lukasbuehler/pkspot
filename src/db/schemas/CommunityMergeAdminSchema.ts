@@ -33,6 +33,11 @@ export interface CommunityRegionOverrideAdminSchema {
   center: { lat: number; lng: number };
   /** The saved radius, or null when no override is active. */
   radiusKm: number | null;
+  /**
+   * The community circle on the map (`bounds_radius_m` in km), offered as the
+   * starting radius. Missing from older function deployments.
+   */
+  circleRadiusKm?: number | null;
   minRadiusKm: number;
   maxRadiusKm: number;
   localities: CommunityRegionOverrideLocalitySchema[];

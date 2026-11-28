@@ -42,6 +42,7 @@ const legacyFirestoreFieldExceptions = new Set<string>([
   "CommunityRegionOverrideLocalitySchema.distanceKm",
   "CommunityRegionOverrideAdminSchema.regionName",
   "CommunityRegionOverrideAdminSchema.radiusKm",
+  "CommunityRegionOverrideAdminSchema.circleRadiusKm",
   "CommunityRegionOverrideAdminSchema.minRadiusKm",
   "CommunityRegionOverrideAdminSchema.maxRadiusKm",
   "CommunityPageSchema.communityKey",

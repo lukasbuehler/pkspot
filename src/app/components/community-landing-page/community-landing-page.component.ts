@@ -106,8 +106,27 @@ interface CommunityInfoCardView {
   priority: number;
 }
 
-/** Suggested radius before an admin has saved one for a community. */
+/** Fallback radius when a community has neither a saved radius nor a circle. */
 const DEFAULT_REGION_OVERRIDE_RADIUS_KM = 30;
+
+/**
+ * The radius the admin control starts at: the saved one, otherwise the
+ * community's own circle on the map, so saving without changes includes the
+ * localities inside that circle.
+ */
+export function initialRegionOverrideRadiusKm(
+  override: CommunityRegionOverrideAdminSchema | null | undefined,
+): number {
+  if (override?.radiusKm != null) return override.radiusKm;
+  const circle = override?.circleRadiusKm;
+  if (typeof circle !== "number" || !(circle > 0)) {
+    return DEFAULT_REGION_OVERRIDE_RADIUS_KM;
+  }
+  return Math.min(
+    override!.maxRadiusKm,
+    Math.max(override!.minRadiusKm, Math.ceil(circle)),
+  );
+}
 
 @Component({
   selector: "app-community-landing-page",
@@ -864,7 +883,7 @@ export class CommunityLandingPageComponent {
       this.mergedUnpublishedLocalities.set(state.mergedLocalities);
       this.regionOverride.set(state.regionOverride ?? null);
       this.regionOverrideRadiusKm.set(
-        state.regionOverride?.radiusKm ?? DEFAULT_REGION_OVERRIDE_RADIUS_KM,
+        initialRegionOverrideRadiusKm(state.regionOverride),
       );
       if (
         !state.candidates.some(
