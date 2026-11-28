@@ -21,11 +21,15 @@ import {
 import { Event as PkEvent } from "../../db/models/Event";
 import { AssetUrlService } from "./asset-url.service";
 import {
-  EVENT_ORGANIZER_KINDS,
   deriveEventOrganizerSearchFields,
+  isEventOrganizerKind,
   type EventOrganizerKind,
   type EventOrganizerSearchFields,
 } from "../../db/schemas/EventOrganizerSearchFields";
+import {
+  eventOrganizerPreviewFields,
+  type EventOrganizerPreviewFields,
+} from "../components/events-page/event-search-preview-from-event";
 import type { EventRSVPCountsSchema } from "../../db/schemas/EventRSVPSchema";
 import type {
   EventCategory,
@@ -1411,17 +1415,7 @@ export class SearchService {
    */
   private _readEventOrganizer(
     doc: Record<string, unknown> | undefined,
-  ): Pick<
-    EventSearchPreview,
-    | "organizerKind"
-    | "organizerName"
-    | "organizerOrganizationId"
-    | "organizerSlug"
-    | "organizerLogoSrc"
-    | "organizerLogoBackgroundColor"
-    | "organizerUserId"
-    | "organizerAvatarSrc"
-  > {
+  ): EventOrganizerPreviewFields {
     const fields: EventOrganizerSearchFields = isEventOrganizerKind(
       doc?.["organizer_kind"],
     )
@@ -1435,26 +1429,9 @@ export class SearchService {
             : undefined,
           organizer_name: readString(doc?.["organizer_name"]),
         });
-    const kind = isEventOrganizerKind(fields.organizer_kind)
-      ? fields.organizer_kind
-      : undefined;
-    if (!kind) return {};
-
-    const logoUrl = readString(fields.organizer_logo_url);
-    return {
-      organizerKind: kind,
-      organizerName: readString(fields.organizer_display_name),
-      organizerOrganizationId: readString(fields.organizer_organization_id),
-      organizerSlug: readString(fields.organizer_organization_slug),
-      organizerLogoSrc: logoUrl
-        ? this._assetUrls.resolveBundledAssetUrl(logoUrl)
-        : undefined,
-      organizerLogoBackgroundColor: readString(
-        fields.organizer_logo_background_color,
-      ),
-      organizerUserId: readString(fields.organizer_user_id),
-      organizerAvatarSrc: readString(fields.organizer_user_avatar_url),
-    };
+    return eventOrganizerPreviewFields(fields, (url) =>
+      this._assetUrls.resolveBundledAssetUrl(url),
+    );
   }
 
   /**
@@ -2832,10 +2809,6 @@ export class SearchService {
       places: null,
     };
   }
-}
-
-function isEventOrganizerKind(value: unknown): value is EventOrganizerKind {
-  return (EVENT_ORGANIZER_KINDS as readonly unknown[]).includes(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
