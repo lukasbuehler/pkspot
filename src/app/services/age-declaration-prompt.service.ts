@@ -5,6 +5,7 @@ import {
   AgeBandDialogComponent,
   AgeBandDialogData,
 } from "../components/age-band-dialog/age-band-dialog.component";
+import { AgeAssuranceService } from "./age-assurance.service";
 import { AgeEligibilityService } from "./age-eligibility.service";
 import { AgeRegionSignalsService } from "./age-region-signals.service";
 import { readDeviceAppleAgeRange } from "./device-age-range";
@@ -16,7 +17,9 @@ import { AuthenticationService } from "./firebase/authentication.service";
  * rules apply and no Apple range is stored, it first explains and asks
  * Apple, also for accounts that already declared one. Signed out, it does
  * the same once per device where Apple says age rules apply, and keeps the
- * answer on the device.
+ * answer on the device. After that, once per launch, it asks for what Apple
+ * requires for this release's significant change, so Apple's sheet never
+ * appears on top of these dialogs.
  */
 @Injectable({ providedIn: "root" })
 export class AgeDeclarationPromptService {
@@ -24,6 +27,8 @@ export class AgeDeclarationPromptService {
   private readonly regionSignals = inject(AgeRegionSignalsService);
   private readonly auth = inject(AuthenticationService);
   private readonly dialog = inject(MatDialog);
+  private readonly ageAssurance = inject(AgeAssuranceService);
+  private significantChangeAsked = false;
   private promptedUid: string | null = null;
   private promptedSignedOut = false;
 
@@ -37,7 +42,7 @@ export class AgeDeclarationPromptService {
         return;
       }
       this.promptedSignedOut = true;
-      untracked(() => void this.promptSignedOut());
+      untracked(() => void this.promptSignedOut().then(() => this.askSignificantChange()));
     });
 
     effect(() => {
@@ -50,7 +55,7 @@ export class AgeDeclarationPromptService {
       const uid = untracked(() => this.auth.user.uid);
       if (!uid || uid === this.promptedUid) return;
       this.promptedUid = uid;
-      untracked(() => void this.prompt(uid));
+      untracked(() => void this.prompt(uid).then(() => this.askSignificantChange()));
     });
   }
 
@@ -62,11 +67,7 @@ export class AgeDeclarationPromptService {
     }
     if (this.auth.user.uid) return;
     const data: AgeBandDialogData = { askApple: true, signedOut: true };
-    this.dialog.open(AgeBandDialogComponent, {
-      data,
-      autoFocus: "dialog",
-      maxWidth: "min(560px, calc(100vw - 32px))",
-    });
+    await this.openAndWait(data);
   }
 
   private async prompt(uid: string): Promise<void> {
@@ -85,10 +86,21 @@ export class AgeDeclarationPromptService {
       askApple,
       ...(current ? {} : { suggested: this.ageEligibility.suggestedBand() }),
     };
-    this.dialog.open(AgeBandDialogComponent, {
+    await this.openAndWait(data);
+  }
+
+  private async openAndWait(data: AgeBandDialogData): Promise<void> {
+    const ref = this.dialog.open(AgeBandDialogComponent, {
       data,
       autoFocus: "dialog",
       maxWidth: "min(560px, calc(100vw - 32px))",
     });
+    await firstValueFrom(ref.afterClosed());
+  }
+
+  private async askSignificantChange(): Promise<void> {
+    if (this.significantChangeAsked) return;
+    this.significantChangeAsked = true;
+    await this.ageAssurance.requestSignificantChangeApproval();
   }
 }

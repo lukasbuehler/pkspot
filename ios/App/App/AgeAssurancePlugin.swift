@@ -9,6 +9,20 @@ import StoreKit
 import DeclaredAgeRange
 #endif
 
+#if canImport(PermissionKit)
+import PermissionKit
+#endif
+
+/// Where the answer to Apple's significant-change question is kept. Only the
+/// current update's id and its status ("pending", "approved", "declined"),
+/// so the age signal can report it.
+private enum SignificantChangeStore {
+    static let updateId = "pkspot.significantChange.updateId"
+    static let status = "pkspot.significantChange.status"
+    static let acknowledged = "pkspot.significantChange.acknowledged"
+    static let parentalConsentFeature = "significantAppChangeRequiresParentalConsent"
+}
+
 @objc(AgeAssurancePlugin)
 public class AgeAssurancePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "AgeAssurancePlugin"
@@ -18,8 +32,37 @@ public class AgeAssurancePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getAgeSignal", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getAppleAttestKey", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getBoundAppleAgeSignal", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "getRegionSignals", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "getRegionSignals", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestSignificantChangeApproval", returnType: CAPPluginReturnPromise)
     ]
+
+    override public func load() {
+        #if canImport(PermissionKit)
+        if #available(iOS 26.2, *) { listenForSignificantChangeResponses() }
+        #endif
+    }
+
+    /// Asks for what Apple requires for a significant app update (Texas Bus. &
+    /// Com. Code s. 121.053): a parent's approval for a supervised child, or a
+    /// one-time notice for an adult. Asks once per `updateId`. Resolves
+    /// `status`: "not_required", "acknowledged", "pending", "approved",
+    /// "declined" or "unavailable".
+    @objc func requestSignificantChangeApproval(_ call: CAPPluginCall) {
+        guard let updateId = call.getString("updateId"), !updateId.isEmpty,
+              let description = call.getString("description"), !description.isEmpty else {
+            call.reject("An update id and description are required", "invalid-argument")
+            return
+        }
+        Task { @MainActor in
+            let defaults = UserDefaults.standard
+            if defaults.string(forKey: SignificantChangeStore.updateId) != updateId {
+                defaults.set(updateId, forKey: SignificantChangeStore.updateId)
+                defaults.removeObject(forKey: SignificantChangeStore.status)
+                defaults.removeObject(forKey: SignificantChangeStore.acknowledged)
+            }
+            call.resolve(["status": await significantChangeStatus(description: description)])
+        }
+    }
 
     @objc func openVerificationBrowser(_ call: CAPPluginCall) {
         guard let raw = call.getString("url"), let url = URL(string: raw),
@@ -191,12 +234,24 @@ public class AgeAssurancePlugin: CAPPlugin, CAPBridgedPlugin {
                 if let lower = range.lowerBound { result["ageLower"] = lower }
                 if let upper = range.upperBound { result["ageUpper"] = upper }
                 if let declaration = range.ageRangeDeclaration { result["ageRangeDeclaration"] = String(describing: declaration) }
+                if Self.legacyParentalConsentRequired(range) {
+                    var features = result["requiredRegulatoryFeatures"] as? [String] ?? []
+                    features.append(SignificantChangeStore.parentalConsentFeature)
+                    result["requiredRegulatoryFeatures"] = features
+                }
             case .declinedSharing:
                 result["available"] = true
                 result["response"] = "declined"
             @unknown default:
                 result["available"] = false
                 result["response"] = "unavailable"
+            }
+            // Reported the same way as Play's significantChangeStatus: until a
+            // parent approved the current update, it counts as pending.
+            if let features = result["requiredRegulatoryFeatures"] as? [String],
+               features.contains(SignificantChangeStore.parentalConsentFeature) {
+                result["significantChangeStatus"] =
+                    UserDefaults.standard.string(forKey: SignificantChangeStore.status) ?? "pending"
             }
             return result
         } catch {
@@ -217,6 +272,89 @@ public class AgeAssurancePlugin: CAPPlugin, CAPBridgedPlugin {
         }
 
         return signal
+    }
+
+    /// iOS 26.2 and 26.3 report the parental consent need on the shared range;
+    /// later versions list it in `requiredRegulatoryFeatures` instead.
+    @available(iOS 26.0, *)
+    private static func legacyParentalConsentRequired(_ range: AgeRangeService.AgeRange) -> Bool {
+        if #available(iOS 26.4, *) { return false }
+        if #available(iOS 26.2, *) {
+            return range.activeParentalControls.contains(.significantAppChangeApprovalRequired)
+        }
+        return false
+    }
+    #endif
+
+    private enum SignificantChangeRequirement { case none, adultNotice, parentalConsent }
+
+    @MainActor
+    private func significantChangeStatus(description: String) async -> String {
+        #if canImport(PermissionKit) && canImport(DeclaredAgeRange)
+        guard #available(iOS 26.2, *) else { return "not_required" }
+        let defaults = UserDefaults.standard
+        switch await Self.significantChangeRequirement() {
+        case .none:
+            return "not_required"
+        case .adultNotice:
+            guard #available(iOS 26.4, *) else { return "not_required" }
+            if defaults.bool(forKey: SignificantChangeStore.acknowledged) { return "acknowledged" }
+            guard let scene = bridge?.viewController?.view.window?.windowScene else { return "unavailable" }
+            do {
+                try await AgeRangeService.shared.showSignificantUpdateAcknowledgment(
+                    in: scene, updateDescription: description)
+                defaults.set(true, forKey: SignificantChangeStore.acknowledged)
+                return "acknowledged"
+            } catch {
+                return "unavailable"
+            }
+        case .parentalConsent:
+            // Asked once per update: the parent's answer arrives later through
+            // `responses(for:)`, possibly on another launch.
+            if let status = defaults.string(forKey: SignificantChangeStore.status) { return status }
+            guard let viewController = bridge?.viewController else { return "unavailable" }
+            do {
+                let question = PermissionQuestion(
+                    significantAppUpdateTopic: SignificantAppUpdateTopic(description: description))
+                try await AskCenter.shared.ask(question, in: viewController)
+                defaults.set("pending", forKey: SignificantChangeStore.status)
+                return "pending"
+            } catch {
+                return "unavailable"
+            }
+        }
+        #else
+        return "not_required"
+        #endif
+    }
+
+    #if canImport(PermissionKit) && canImport(DeclaredAgeRange)
+    @available(iOS 26.2, *)
+    private static func significantChangeRequirement() async -> SignificantChangeRequirement {
+        let service = AgeRangeService.shared
+        if #available(iOS 26.4, *) {
+            guard let features = try? await service.requiredRegulatoryFeatures else { return .none }
+            if features.contains(.significantAppChangeRequiresParentalConsent) { return .parentalConsent }
+            if features.contains(.significantAppChangeRequiresAdultNotification) { return .adultNotice }
+            return .none
+        }
+        // 26.2 and 26.3 only say whether age features apply. Apple rejects the
+        // question for an account that needs no consent, which reads as
+        // "unavailable" and is asked again on a later launch.
+        return (try? await service.isEligibleForAgeFeatures) == true ? .parentalConsent : .none
+    }
+
+    /// Stores each parent's answer for the current update. The next age signal
+    /// (sent at the next launch) carries it to the server; re-sending at once
+    /// would show Apple's age sheet unprompted.
+    @available(iOS 26.2, *)
+    private func listenForSignificantChangeResponses() {
+        Task {
+            for await response in AskCenter.shared.responses(for: SignificantAppUpdateTopic.self) {
+                let status = response.choice.answer == .approval ? "approved" : "declined"
+                UserDefaults.standard.set(status, forKey: SignificantChangeStore.status)
+            }
+        }
     }
     #endif
 }

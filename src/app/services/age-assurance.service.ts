@@ -31,6 +31,12 @@ import {
   writeDeviceAppleAgeRange,
 } from "./device-age-range";
 
+/**
+ * The current significant change (Texas Bus. & Com. Code s. 121.053). Change
+ * the id only for a new significant change: Apple then asks parents again.
+ */
+const SIGNIFICANT_CHANGE_UPDATE_ID = "2026-12-age-ranges-terms-8";
+
 interface AgeAssurancePlugin {
   getAgeSignal(): Promise<PlatformAgeSignal>;
   getAppleAttestKey(input: { uid: string }): Promise<{ keyId: string }>;
@@ -46,6 +52,10 @@ interface AgeAssurancePlugin {
     integrityToken: string;
   }>;
   openVerificationBrowser(input: {url: string}): Promise<void>;
+  requestSignificantChangeApproval(input: {
+    updateId: string;
+    description: string;
+  }): Promise<{ status: string }>;
   openPlayStoreListing(): Promise<void>;
 }
 
@@ -220,6 +230,41 @@ export class AgeAssuranceService {
     };
     writeDeviceAppleAgeRange(result);
     return result;
+  }
+
+  /**
+   * iPhone: asks for what Apple requires for this release's significant
+   * change (age ranges, region checks, new Terms): a parent's approval for a
+   * supervised child, or a one-time notice for an adult. The native side
+   * asks once per update and does nothing where Apple requires neither.
+   * Android needs no code: the change is declared in Play Console.
+   */
+  async requestSignificantChangeApproval(): Promise<string | undefined> {
+    if (!isPlatformBrowser(this._platformId) || Capacitor.getPlatform() !== "ios") {
+      return undefined;
+    }
+    try {
+      const { status } = await NativeAgeAssurance.requestSignificantChangeApproval({
+        updateId: SIGNIFICANT_CHANGE_UPDATE_ID,
+        description: $localize`:@@age.significant_change.description:PK Spot now asks for an age range, checks the region before opening features for people aged 18 or older, and has new Terms of Service.`,
+      });
+      // iPhone does not re-send its age signal on its own. A parent's answer
+      // the server has not seen yet is sent now, so an approval unblocks.
+      const stored =
+        this._authService.user.data?.data?.age_policy?.assurance
+          ?.significant_change_status;
+      if (
+        (status === "approved" || status === "declined") &&
+        this._authService.user.uid &&
+        stored !== status
+      ) {
+        void this.recheckNativeAgePolicyForCurrentUser();
+      }
+      return status;
+    } catch (error) {
+      console.warn("[AgeAssurance] Significant change request failed", error);
+      return undefined;
+    }
   }
 
   async openPlayStoreListing(): Promise<void> {
