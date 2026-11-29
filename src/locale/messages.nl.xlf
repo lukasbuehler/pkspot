@@ -8937,6 +8937,12 @@
         <target>@jouwgebruikersnaam, kanaal/ID of volledige profiel-URL</target>
       </segment>
     </unit>
+    <unit id="embed.event_countries_limit">
+      <segment state="translated">
+        <source>You can choose up to <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> countries.</source>
+        <target>Je kunt maximaal <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> landen kiezen.</target>
+      </segment>
+    </unit>
     <unit id="embedded-promo-powered-by">
       <segment state="initial">
         <source>Powered by</source>

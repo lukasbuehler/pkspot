@@ -69,6 +69,16 @@ describe("buildIcsCalendar", () => {
     expect(lines).toContain("REFRESH-INTERVAL;VALUE=DURATION:PT6H");
   });
 
+  it("keeps the real end of events shorter than an hour", () => {
+    const lines = unfold(
+      buildIcsCalendar(
+        [{ ...exact, endSeconds: exact.startSeconds + 30 * 60 }],
+        { now: NOW },
+      ),
+    );
+    expect(lines).toContain("DTEND:20261205T103000Z");
+  });
+
   it("truncates long descriptions", () => {
     const lines = unfold(
       buildIcsCalendar([{ ...exact, description: "x".repeat(5000), url: undefined }], { now: NOW }),

@@ -3397,6 +3397,11 @@
         <source>@yourhandle, channel/id, or full profile URL</source>
       </segment>
     </unit>
+    <unit id="embed.event_countries_limit">
+      <segment>
+        <source>You can choose up to <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> countries.</source>
+      </segment>
+    </unit>
     <unit id="embedded-promo-powered-by">
       <segment>
         <source>Powered by</source>

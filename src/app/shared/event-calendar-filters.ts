@@ -45,8 +45,12 @@ const CATEGORY_SET: ReadonlySet<string> = new Set(EVENT_CALENDAR_CATEGORIES);
 const REGION_SET: ReadonlySet<string> = new Set(EVENT_REGION_KEYS);
 const TIER_SET: ReadonlySet<string> = new Set(["formal", "community"]);
 const SERIES_ID_PATTERN = /^[\w-]{1,80}$/u;
-/** Keeps feed and Typesense filter strings bounded for hand-edited URLs. */
-const MAX_VALUES_PER_FILTER = 20;
+/**
+ * Keeps feed and Typesense filter strings bounded for hand-edited URLs.
+ * Pickers that write these filters stop at the same number.
+ */
+export const EVENT_CALENDAR_MAX_VALUES_PER_FILTER = 20;
+const MAX_VALUES_PER_FILTER = EVENT_CALENDAR_MAX_VALUES_PER_FILTER;
 
 export const EMPTY_EVENT_CALENDAR_FILTERS: EventCalendarFilters = {
   communities: [],

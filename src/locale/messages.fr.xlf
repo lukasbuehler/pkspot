@@ -8775,6 +8775,12 @@
         <target>@votreidentifiant, chaîne/ID ou URL complète du profil</target>
       </segment>
     </unit>
+    <unit id="embed.event_countries_limit">
+      <segment state="translated">
+        <source>You can choose up to <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> countries.</source>
+        <target>Tu peux choisir jusqu’à <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> pays.</target>
+      </segment>
+    </unit>
     <unit id="embedded-promo-powered-by">
       <segment state="initial">
         <source>Powered by</source>

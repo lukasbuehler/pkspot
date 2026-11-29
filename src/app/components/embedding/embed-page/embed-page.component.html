@@ -40,10 +40,17 @@
             (ngModelChange)="onEventCountriesChange($event)"
           >
             @for (country of countryOptions; track country.code) {
-              <mat-option [value]="country.code">{{ country.label }}</mat-option>
+              <mat-option
+                [value]="country.code"
+                [disabled]="eventCountryLimitReached() && !selectedEventCountries().has(country.code)"
+              >{{ country.label }}</mat-option>
             }
           </mat-select>
-          <mat-hint i18n>Leave empty to show events from every country.</mat-hint>
+          @if (eventCountryLimitReached()) {
+            <mat-hint i18n="@@embed.event_countries_limit">You can choose up to {{ maxEventCountries }} countries.</mat-hint>
+          } @else {
+            <mat-hint i18n>Leave empty to show events from every country.</mat-hint>
+          }
         </mat-form-field>
         <mat-form-field class="w-100 mb-3" appearance="outline">
           <mat-label i18n>Continents</mat-label>

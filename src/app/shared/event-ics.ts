@@ -121,10 +121,11 @@ export function buildIcsEventLines(event: IcsEvent, now: Date): string[] {
     lines.push(`DTSTART;VALUE=DATE:${startDate}`, `DTEND;VALUE=DATE:${endDate}`);
   } else {
     const start = new Date(event.startSeconds * 1000);
-    // Calendar apps reject an end before the start; keep at least one hour.
-    const end = new Date(
-      Math.max(event.endSeconds, event.startSeconds + 3600) * 1000,
-    );
+    // Calendar apps reject an end that is not after the start; only then
+    // fall back to one hour. Shorter events keep their real end.
+    const endSeconds =
+      event.endSeconds > event.startSeconds ? event.endSeconds : event.startSeconds + 3600;
+    const end = new Date(endSeconds * 1000);
     lines.push(`DTSTART:${icsUtcTimestamp(start)}`, `DTEND:${icsUtcTimestamp(end)}`);
   }
   lines.push(`SUMMARY:${escapeIcsText(event.name)}`);

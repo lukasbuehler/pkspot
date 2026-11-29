@@ -31,6 +31,8 @@ import {
 } from "../../event-calendar-subscribe-dialog/event-calendar-subscribe-dialog.component";
 
 const PAGE_SIZE = 12;
+/** The most results one search request returns. */
+const SEARCH_PAGE_LIMIT = 250;
 
 /**
  * Upcoming-events list for partner websites, such as a national association
@@ -95,20 +97,34 @@ export class EmbeddedEventsPageComponent {
       communityKeys: this._communityKeys(),
       limit: this.limit(),
     }),
-    loader: ({ params, abortSignal }) =>
-      this._search.searchEventDiscovery({
-        areaKeys: params.communityKeys,
-        countryCodes: params.filters.countries,
-        regionKeys: params.filters.regions,
-        categories: params.filters.categories,
-        listingTiers: params.filters.listingTiers,
-        seriesIds: params.filters.seriesIds,
-        endsAfterSeconds: Math.floor(Date.now() / 1000),
-        sort: "upcoming",
-        page: 1,
-        perPage: params.limit,
-        abortSignal,
-      }),
+    loader: async ({ params, abortSignal }) => {
+      // Search returns at most SEARCH_PAGE_LIMIT per page, so longer lists
+      // load the pages they cover and join them.
+      const perPage = Math.min(params.limit, SEARCH_PAGE_LIMIT);
+      const pageCount = Math.ceil(params.limit / perPage);
+      const endsAfterSeconds = Math.floor(Date.now() / 1000);
+      const pages = await Promise.all(
+        Array.from({ length: pageCount }, (_, index) =>
+          this._search.searchEventDiscovery({
+            areaKeys: params.communityKeys,
+            countryCodes: params.filters.countries,
+            regionKeys: params.filters.regions,
+            categories: params.filters.categories,
+            listingTiers: params.filters.listingTiers,
+            seriesIds: params.filters.seriesIds,
+            endsAfterSeconds,
+            sort: "upcoming",
+            page: index + 1,
+            perPage,
+            abortSignal,
+          }),
+        ),
+      );
+      return {
+        ...pages[0],
+        items: pages.flatMap((page) => page.items).slice(0, params.limit),
+      };
+    },
   });
   readonly result = computed(() =>
     this.eventsResource.hasValue() ? this.eventsResource.value() : null,

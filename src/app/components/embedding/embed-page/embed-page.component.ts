@@ -38,6 +38,7 @@ import { ActivatedRoute, ParamMap, Router } from "@angular/router";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   EMPTY_EVENT_CALENDAR_FILTERS,
+  EVENT_CALENDAR_MAX_VALUES_PER_FILTER,
   type EventCalendarFilters,
   eventCalendarFilterParams,
   eventCountryFlag,
@@ -160,6 +161,12 @@ export class EmbedPageComponent {
   eventFilters = signal<EventCalendarFilters>(EMPTY_EVENT_CALENDAR_FILTERS);
   showSubscribeButton = signal(true);
   readonly eventCommunityKey = computed(() => this.eventFilters().communities[0] ?? "");
+  readonly maxEventCountries = EVENT_CALENDAR_MAX_VALUES_PER_FILTER;
+  /** The feed and the embed read at most this many countries. */
+  readonly eventCountryLimitReached = computed(
+    () => this.eventFilters().countries.length >= this.maxEventCountries,
+  );
+  readonly selectedEventCountries = computed(() => new Set(this.eventFilters().countries));
   readonly countryOptions = EVENT_COUNTRY_CODES.map((code) => ({
     code,
     label: `${eventCountryFlag(code)} ${eventCountryName(code, this._locale)}`,
@@ -325,7 +332,8 @@ export class EmbedPageComponent {
     });
   }
 
-  onEventCountriesChange(countries: string[]): void {
+  onEventCountriesChange(selection: string[]): void {
+    const countries = selection.slice(0, this.maxEventCountries);
     this.eventFilters.update((filters) => ({ ...filters, countries }));
     this._analytics.trackEvent("embed_option_changed", {
       ...this.embedAnalyticsProperties(),
