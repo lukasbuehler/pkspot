@@ -12,68 +12,21 @@
       </mat-button-toggle-group>
     }
 
-    @if (areaChips().length > 0) {
-      <app-filter-chips-bar
-        ngSkipHydration
-        class="area-filters"
-        [presetFilters]="areaChips()"
-        [selectedFilters]="selectedAreas()"
-        [showFiltersChip]="false"
-        [showClearChip]="false"
-        appearance="solid"
-        selectionRole="primary"
-        ariaLabel="Community"
-        i18n-ariaLabel="@@events.community_filter_label"
-        (filterToggled)="areaCleared.emit()"
-      />
-    }
-
-    @if (detailChips().length > 0) {
+    @if (detailChips().length > 0 || hasDialogFilters()) {
       <!-- These lists shrink to the selected chips while hydrating; reusing the server chips scrambled their order. -->
       <app-filter-chips-bar
         ngSkipHydration
         class="detail-filters"
         [presetFilters]="detailChips()"
         [selectedFilters]="selectedDetails()"
-        [showFiltersChip]="false"
+        [showFiltersChip]="hasDialogFilters()"
+        [customFilterActive]="dialogFiltersActive()"
         [showClearChip]="false"
+        (filtersClick)="openFilters()"
         appearance="solid"
-        selectionRole="primary"
         ariaLabel="Filters"
         i18n-ariaLabel="@@filters_chip_label"
         (filterToggled)="toggleDetail($event)"
-      />
-    }
-
-    @if (regionChips().length > 0) {
-      <app-filter-chips-bar
-        ngSkipHydration
-        class="region-filters"
-        [presetFilters]="regionChips()"
-        [selectedFilters]="selectedRegions()"
-        [showFiltersChip]="false"
-        [showClearChip]="false"
-        appearance="solid"
-        selectionRole="primary"
-        ariaLabel="Filter by region"
-        i18n-ariaLabel
-        (filterToggled)="toggleRegion($event)"
-      />
-    }
-
-    @if (countryChips().length > 0) {
-      <app-filter-chips-bar
-        ngSkipHydration
-        class="country-filters"
-        [presetFilters]="countryChips()"
-        [selectedFilters]="selectedCountries()"
-        [showFiltersChip]="false"
-        [showClearChip]="false"
-        appearance="solid"
-        selectionRole="primary"
-        ariaLabel="Filter by country"
-        i18n-ariaLabel
-        (filterToggled)="toggleCountry($event)"
       />
     }
 
@@ -82,7 +35,7 @@
       <span i18n>Subscribe</span>
     </button>
 
-    @if (hasFilters()) {
+    @if (showClearFilters() && hasFilters()) {
       <button mat-button type="button" (click)="filtersCleared.emit()">
         <mat-icon>filter_alt_off</mat-icon>
         <span i18n>Clear filters</span>

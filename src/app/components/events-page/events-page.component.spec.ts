@@ -688,6 +688,33 @@ describe("EventsPageComponent", () => {
     expect(eventsService.getEvents).not.toHaveBeenCalled();
   });
 
+  it("applies every filters dialog change in one navigation", () => {
+    const { component, router } = createComponent();
+    router.navigate.mockClear();
+
+    component.applyDialogFilters({
+      regions: ["europe", "asia"],
+      countryCodes: ["CH"],
+      seriesIds: ["visual-series"],
+      listingTiers: [],
+      dateRange: null,
+    });
+
+    expect(router.navigate).toHaveBeenCalledOnce();
+    expect(router.navigate).toHaveBeenLastCalledWith([], {
+      relativeTo: expect.anything(),
+      queryParams: {
+        region: "europe,asia",
+        country: "ch",
+        series: "visual-series",
+        tier: null,
+        dates: null,
+      },
+      queryParamsHandling: "merge",
+      replaceUrl: false,
+    });
+  });
+
   it("updates shareable query parameters for navigation and filters", () => {
     const { component, router } = createComponent();
 

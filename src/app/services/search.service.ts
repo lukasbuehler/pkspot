@@ -20,6 +20,16 @@ import {
 } from "../components/spot-map/spot-filter-config";
 import { Event as PkEvent } from "../../db/models/Event";
 import { AssetUrlService } from "./asset-url.service";
+import {
+  deriveEventOrganizerSearchFields,
+  isEventOrganizerKind,
+  type EventOrganizerKind,
+  type EventOrganizerSearchFields,
+} from "../../db/schemas/EventOrganizerSearchFields";
+import {
+  eventOrganizerPreviewFields,
+  type EventOrganizerPreviewFields,
+} from "../components/events-page/event-search-preview-from-event";
 import type { EventRSVPCountsSchema } from "../../db/schemas/EventRSVPSchema";
 import type {
   EventCategory,
@@ -34,6 +44,7 @@ import type {
   EventTicketBadge,
   EventTicketOptionSchema,
   EventTimingSchema,
+  EventSchema as PkEventSchema,
 } from "../../db/schemas/EventSchema";
 import type { UserReferenceSchema } from "../../db/schemas/UserSchema";
 import { getSpotPriority } from "../../db/schemas/SpotPriority";
@@ -1334,6 +1345,7 @@ export class SearchService {
       hasOrganization:
         doc?.has_organization === true ||
         doc?.organizer?.type === "organization",
+      ...this._readEventOrganizer(doc),
       hasVenueSpot: doc?.has_venue_spot === true || venueSpotCount > 0,
       venueSpotCount,
       startSeconds: SearchService._readInt(doc?.start_seconds),
@@ -1402,6 +1414,33 @@ export class SearchService {
   }
 
   /**
+   * Read the flat organizer fields of an `events_v1` hit. A document that
+   * has not been reindexed yet has no `organizer_kind`; it falls back to the
+   * nested `organizer`, `organizer_user` and `organizer_name` fields when the
+   * hit still carries them, and otherwise yields no organizer.
+   */
+  private _readEventOrganizer(
+    doc: Record<string, unknown> | undefined,
+  ): EventOrganizerPreviewFields {
+    const fields: EventOrganizerSearchFields = isEventOrganizerKind(
+      doc?.["organizer_kind"],
+    )
+      ? (doc as EventOrganizerSearchFields)
+      : deriveEventOrganizerSearchFields({
+          organizer: isRecord(doc?.["organizer"])
+            ? (doc["organizer"] as unknown as PkEventSchema["organizer"])
+            : undefined,
+          organizer_user: isRecord(doc?.["organizer_user"])
+            ? (doc["organizer_user"] as unknown as UserReferenceSchema)
+            : undefined,
+          organizer_name: readString(doc?.["organizer_name"]),
+        });
+    return eventOrganizerPreviewFields(fields, (url) =>
+      this._assetUrls.resolveBundledAssetUrl(url),
+    );
+  }
+
+  /**
    * Construct a (partial) `Event` model from a Typesense hit. Suitable for
    * the map-island, which only reads name, status, promo-region geometry,
    * and badge logo. The synthesized `bounds` is an approximation derived
@@ -1455,6 +1494,7 @@ export class SearchService {
       start: { seconds: startSeconds, nanoseconds: 0 },
       end: { seconds: endSeconds, nanoseconds: 0 },
       time_zone: preview.timeZone,
+      timing: preview.timing,
       lifecycle_status: preview.lifecycleStatus,
       promo_starts_at:
         preview.promoStartsAtSeconds !== undefined
@@ -1498,6 +1538,7 @@ export class SearchService {
       is_promoted: preview.isSponsored,
       is_sponsored: preview.isSponsored,
       has_organization: preview.hasOrganization,
+      ...SearchService._organizerSchemaFromPreview(preview),
       has_venue_spot: preview.hasVenueSpot,
       venue_spot_count: preview.venueSpotCount,
       external_source: preview.externalProvider
@@ -1970,10 +2011,26 @@ export class SearchService {
       "is_promoted",
       "is_sponsored",
       "has_organization",
+      "organizer_kind",
+      "organizer_display_name",
+      "organizer_organization_id",
+      "organizer_organization_slug",
+      "organizer_logo_url",
+      "organizer_logo_background_color",
+      "organizer_user_id",
+      "organizer_user_avatar_url",
       "has_venue_spot",
       "venue_spot_count",
       "start_seconds",
       "end_seconds",
+      // Without timing and time zone, map Events cannot tell date-only Events
+      // from exact ones, so cards showed day boundaries as times.
+      "active_until_seconds",
+      "timing",
+      "time_zone",
+      "lifecycle_status",
+      "listing_tier",
+      "rsvp_counts",
       "promo_starts_at_seconds",
       "location",
       "location_raw",
@@ -2596,6 +2653,49 @@ export class SearchService {
     };
   }
 
+  /**
+   * Rebuild the event-document organizer fields from a preview so the
+   * `Event` model built from a hit resolves `organizerName` as usual.
+   */
+  private static _organizerSchemaFromPreview(
+    preview: EventSearchPreview,
+  ): Pick<PkEventSchema, "organizer" | "organizer_user" | "organizer_name"> {
+    switch (preview.organizerKind) {
+      case "organization":
+        return preview.organizerOrganizationId
+          ? {
+              organizer: {
+                type: "organization",
+                organization: {
+                  id: preview.organizerOrganizationId,
+                  name: preview.organizerName ?? "",
+                  slug:
+                    preview.organizerSlug ?? preview.organizerOrganizationId,
+                  logo_url: preview.organizerLogoSrc,
+                  logo_background_color: preview.organizerLogoBackgroundColor,
+                },
+              },
+            }
+          : {};
+      case "user":
+        return preview.organizerUserId
+          ? {
+              organizer_user: {
+                uid: preview.organizerUserId,
+                display_name: preview.organizerName,
+                profile_picture: preview.organizerAvatarSrc,
+              },
+            }
+          : {};
+      case "name":
+        return preview.organizerName
+          ? { organizer_name: preview.organizerName }
+          : {};
+      default:
+        return {};
+    }
+  }
+
   private static _emptyRsvpCounts(): EventRSVPCountsSchema {
     return { going: 0, interested: 0, notgoing: 0, total: 0 };
   }
@@ -2909,7 +3009,23 @@ export interface EventSearchPreview {
   sponsorLogoFit?: "cover" | "contain";
   sponsorLogoBackgroundColor?: string;
   isSponsored: boolean;
+  /** Legacy flag; true for an organization organizer. */
   hasOrganization: boolean;
+  /**
+   * Who hosts the event. Undefined when the event names no organizer; a
+   * community-tier event without one reads as organized by the community.
+   */
+  organizerKind?: EventOrganizerKind;
+  /** Organization name, community member name, or plain organizer name. */
+  organizerName?: string;
+  organizerOrganizationId?: string;
+  /** Organization slug, for linking to the organization page. */
+  organizerSlug?: string;
+  organizerLogoSrc?: string;
+  organizerLogoBackgroundColor?: string;
+  /** Community organizer's user id, for linking to the profile. */
+  organizerUserId?: string;
+  organizerAvatarSrc?: string;
   hasVenueSpot: boolean;
   venueSpotCount: number;
   /** Unix seconds; undefined only if the indexer hasn't run yet. */

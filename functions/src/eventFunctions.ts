@@ -1,4 +1,4 @@
-import { GeoPoint, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, GeoPoint, Timestamp } from "firebase-admin/firestore";
 import {
   onDocumentCreated,
   onDocumentWritten,
@@ -23,6 +23,10 @@ import {
 } from "../../src/db/schemas/EventCommunities";
 import { getSpotCommunityCandidates } from "../../src/scripts/CommunityHelpers";
 import { EVENT_DISCOVERY_COLLECTION } from "../../src/db/schemas/EventDiscoverySchema";
+import {
+  EVENT_ORGANIZER_SEARCH_FIELD_NAMES,
+  deriveEventOrganizerSearchFields,
+} from "../../src/db/schemas/EventOrganizerSearchFields";
 import { normalizeEventModel } from "../../src/db/schemas/EventNormalization";
 import {
   eventCompatibilityWindow,
@@ -35,6 +39,10 @@ import {
   EventRSVPSchema,
 } from "../../src/db/schemas/EventRSVPSchema";
 import { eventTimeZoneAt } from "./event-time-zone";
+import {
+  makeOrganizationReference,
+  organizationReferenceMatches,
+} from "./organizationVerificationHelpers";
 
 const MAINTENANCE_COLLECTION = "maintenance";
 const RUN_BACKFILL_EVENT_TYPESENSE_DOC = `${MAINTENANCE_COLLECTION}/run-backfill-event-typesense-fields`;
@@ -85,6 +93,7 @@ const TYPESENSE_HELPER_FIELDS = [
   "promo_region_center",
   "promo_region_radius_m",
   "has_organization",
+  ...EVENT_ORGANIZER_SEARCH_FIELD_NAMES,
   "has_venue_spot",
   "venue_spot_count",
   "series_roles",
@@ -792,7 +801,9 @@ const _addTypesenseFields = async (
   out.listing_tier = eventData.listing_tier ?? "formal";
 
   out.promo_starts_at_seconds = _timestampSeconds(eventData.promo_starts_at);
+  // Kept for older clients; newer cards read the organizer fields below.
   out.has_organization = eventData.organizer?.type === "organization";
+  Object.assign(out, deriveEventOrganizerSearchFields(eventData));
   out.venue_spot_count = _venueSpotCount(eventData);
   out.has_venue_spot = out.venue_spot_count > 0;
   const isPromoted = eventData.is_promoted ?? eventData.is_sponsored;
@@ -948,6 +959,38 @@ const _addTypesenseFields = async (
   return _removeUndefinedValues(out);
 };
 
+/**
+ * Events embed a snapshot of their organizer organization. Refresh it from
+ * `organizations/{id}` so the event page, cards and search show the current
+ * name and logo, even when an editor saves an older snapshot back. Returns an
+ * `organizer` patch only when the snapshot is out of date; a missing
+ * organization leaves the snapshot untouched.
+ */
+const _refreshedOrganizerPatch = async (
+  eventData: EventSchema,
+): Promise<Pick<EventSchema, "organizer">> => {
+  if (eventData.organizer?.type !== "organization") return {};
+  const organizationId = eventData.organizer.organization?.id;
+  if (typeof organizationId !== "string" || organizationId.length === 0) {
+    return {};
+  }
+
+  const organization = await admin
+    .firestore()
+    .doc(`organizations/${organizationId}`)
+    .get();
+  if (!organization.exists) return {};
+
+  const reference = makeOrganizationReference(
+    organizationId,
+    organization.data() ?? {},
+  );
+  if (organizationReferenceMatches(eventData.organizer.organization, reference)) {
+    return {};
+  }
+  return { organizer: { type: "organization", organization: reference } };
+};
+
 const _getChangedFields = (
   currentData: EventSchema,
   proposedData: Partial<EventSchema>
@@ -982,7 +1025,7 @@ const _getChangedFields = (
   for (const field of SERVER_DERIVED_EVENT_FIELDS) {
     if (field in proposed) continue;
     if (current[field] !== undefined) {
-      out[field] = admin.firestore.FieldValue.delete();
+      out[field] = FieldValue.delete();
     }
   }
 
@@ -1087,7 +1130,7 @@ const _syncSpotUpcomingEventPreviews = async (
 
   await spotRef.update({
     upcoming_events:
-      previews.length > 0 ? previews : admin.firestore.FieldValue.delete(),
+      previews.length > 0 ? previews : FieldValue.delete(),
   });
 };
 
@@ -1131,9 +1174,14 @@ export const updateEventFieldsOnWrite = onDocumentWritten(
         fields: normalized.invalid,
       });
     }
+    const organizerPatch = await _refreshedOrganizerPatch({
+      ...normalizationInput,
+      ...normalized.patch,
+    } as EventSchema);
     const normalizedData = {
       ...normalizationInput,
       ...normalized.patch,
+      ...organizerPatch,
     } as EventSchema;
     const locationRemoved =
       beforeData?.location_raw !== undefined &&
@@ -1144,6 +1192,7 @@ export const updateEventFieldsOnWrite = onDocumentWritten(
     const changed = {
       ...publicationCompatibility,
       ...normalized.patch,
+      ...organizerPatch,
       ..._getChangedFields(afterData, derived),
     };
     if (Object.keys(changed).length === 0) return null;
@@ -1238,8 +1287,9 @@ export const countEventRsvpsOnWrite = onDocumentWritten(
 /**
  * Backfill helper. Create a doc at
  * `maintenance/run-backfill-event-typesense-fields` (any contents) to
- * recompute the Typesense fields on every event in the database. The doc
- * is deleted on completion so a future create re-triggers the job.
+ * recompute the Typesense fields on every event in the database and refresh
+ * stale organizer organization snapshots. The doc is deleted on completion so
+ * a future create re-triggers the job.
  */
 export const updateAllEventsWithTypesenseFields = onDocumentCreated(
   { document: RUN_BACKFILL_EVENT_TYPESENSE_DOC, timeoutSeconds: 540 },
@@ -1249,9 +1299,14 @@ export const updateAllEventsWithTypesenseFields = onDocumentCreated(
     for (const doc of events.docs) {
       if (!isEventRuntimeDoc(doc.id)) continue;
 
-      const eventData = doc.data() as EventSchema;
+      const storedData = doc.data() as EventSchema;
+      const organizerPatch = await _refreshedOrganizerPatch(storedData);
+      const eventData = { ...storedData, ...organizerPatch } as EventSchema;
       const derived = await _addTypesenseFields(eventData);
-      const changed = _getChangedFields(eventData, derived);
+      const changed = {
+        ...organizerPatch,
+        ..._getChangedFields(storedData, derived),
+      };
 
       if (Object.keys(changed).length > 0) {
         await doc.ref.update(changed);
