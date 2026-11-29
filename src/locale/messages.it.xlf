@@ -8775,6 +8775,12 @@
         <target>@tuonomeutente, canale/ID o URL completa del profilo</target>
       </segment>
     </unit>
+    <unit id="embed.event_community_label">
+      <segment state="translated">
+        <source>Community</source>
+        <target>Community</target>
+      </segment>
+    </unit>
     <unit id="embed.event_countries_limit">
       <segment state="translated">
         <source>You can choose up to <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> countries.</source>

@@ -3397,6 +3397,11 @@
         <source>@yourhandle, channel/id, or full profile URL</source>
       </segment>
     </unit>
+    <unit id="embed.event_community_label">
+      <segment>
+        <source>Community</source>
+      </segment>
+    </unit>
     <unit id="embed.event_countries_limit">
       <segment>
         <source>You can choose up to <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> countries.</source>

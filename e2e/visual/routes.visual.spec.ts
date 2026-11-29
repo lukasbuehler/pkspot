@@ -856,14 +856,16 @@ test.describe("Route visual regression @visual", () => {
       viewport: mobileViewport, eventIndexFixture: true, fixedTime: "2026-07-20T12:00:00.000Z",
     });
 
-    const chip = page.locator("app-event-discovery-toolbar .area-filters");
-    await expect(chip).toContainText("Basel");
+    // The community shows as a selected chip in the filter row.
+    const chip = page.locator("app-event-discovery-toolbar .detail-filters mat-chip-option", { hasText: "Basel" });
+    await expect(chip).toHaveCount(1);
     await expect(page.locator("app-event-discovery-toolbar")).toHaveScreenshot(
       "events-filtered-community-toolbar.png", { maxDiffPixels: 500 },
     );
 
     await expect(page.locator("[ngh]")).toHaveCount(0);
-    await page.locator("app-event-discovery-toolbar button", { hasText: "Abonnieren" }).click();
+    // On a phone the button shows only its icon; its name stays.
+    await page.locator("app-event-discovery-toolbar").getByRole("button", { name: "Abonnieren" }).click();
     const dialog = page.locator("mat-dialog-container");
     await expect(dialog).toContainText("Basel");
     await expect(dialog.getByRole("textbox")).toHaveValue(
@@ -876,7 +878,7 @@ test.describe("Route visual regression @visual", () => {
     // Removing the chip clears the community from the URL.
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await chip.locator("mat-chip-option, mat-chip, button").first().click();
+    await chip.click();
     await expect(page).not.toHaveURL(/area=/u);
   });
 

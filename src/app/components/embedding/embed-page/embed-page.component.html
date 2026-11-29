@@ -28,6 +28,8 @@
         <div class="mb-3">
           <app-entity-reference-autocomplete
             kind="community"
+            label="Community"
+            i18n-label="@@embed.event_community_label"
             [value]="eventCommunityKey()"
             (selectionChange)="onEventCommunitySelection($event)"
           />
