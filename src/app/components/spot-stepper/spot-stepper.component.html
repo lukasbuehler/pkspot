@@ -15,9 +15,15 @@
       </button>
       <div class="stepper__title">
         @if (isSaved()) {
-          <span class="stepper__eyebrow stepper__eyebrow--saved">
+          <span class="stepper__eyebrow stepper__eyebrow--saved" role="status">
             <mat-icon aria-hidden="true">check_circle</mat-icon>
             <span i18n="@@spotStepper.savedEyebrow">Spot added</span>
+          </span>
+          <span class="stepper__count" i18n="@@spotStepper.optionalCount">Optional extras</span>
+        } @else if (isSubmitted()) {
+          <span class="stepper__eyebrow stepper__eyebrow--saved" role="status">
+            <mat-progress-spinner mode="indeterminate" diameter="14" aria-hidden="true" />
+            <span i18n="@@spotStepper.savingEyebrow">Adding your Spot…</span>
           </span>
           <span class="stepper__count" i18n="@@spotStepper.optionalCount">Optional extras</span>
         } @else {
@@ -27,7 +33,7 @@
           </span>
         }
       </div>
-      @if (isSaved()) {
+      @if (isSubmitted()) {
         <button matIconButton type="button" (click)="close()" i18n-aria-label="@@spotStepper.finish" aria-label="Finish">
           <mat-icon>close</mat-icon>
         </button>
@@ -193,10 +199,10 @@
           </h2>
           <div class="step__hint-row">
             <p class="step__hint" i18n="@@spotStepper.type.hint">Pick the one that fits best.</p>
-            @if (isSkip()) {
-              <button matButton type="button" (click)="next()" i18n="@@spotStepper.skip">Skip</button>
+            @if (showSkip()) {
+              <button matButton type="button" (click)="tapNext()" i18n="@@spotStepper.skip">Skip</button>
             } @else {
-              <button matButton="filled" type="button" (click)="next()" i18n="@@spotStepper.next">Next</button>
+              <button matButton="filled" type="button" (click)="tapNext()" i18n="@@spotStepper.next">Next</button>
             }
           </div>
           <mat-selection-list
@@ -228,10 +234,10 @@
           </h2>
           <div class="step__hint-row">
             <p class="step__hint" i18n="@@spotStepper.access.hint">Tell others what to expect when they arrive.</p>
-            @if (isSkip()) {
-              <button matButton type="button" (click)="next()" i18n="@@spotStepper.skip">Skip</button>
+            @if (showSkip()) {
+              <button matButton type="button" (click)="tapNext()" i18n="@@spotStepper.skip">Skip</button>
             } @else {
-              <button matButton="filled" type="button" (click)="next()" i18n="@@spotStepper.next">Next</button>
+              <button matButton="filled" type="button" (click)="tapNext()" i18n="@@spotStepper.next">Next</button>
             }
           </div>
           <mat-selection-list
@@ -276,6 +282,7 @@
                 type="button"
                 class="step__amenity"
                 [class.is-on]="amenity.on"
+                [class.is-suggested]="!amenity.on && amenityHints().has(amenity.key)"
                 [attr.aria-pressed]="amenity.on"
                 (click)="toggleAmenity(amenity.key)"
               >
@@ -284,6 +291,20 @@
               </button>
             }
           </div>
+          @if (amenityHints().size > 0) {
+            <!-- Only a pointer to the map's OpenStreetMap layer; the person
+                 decides what the Spot has. -->
+            <p class="step__map-hint">
+              <mat-icon aria-hidden="true">map</mat-icon>
+              @if (hintsToilet() && hintsWater()) {
+                <span i18n="@@spotStepper.details.hintBoth">OpenStreetMap shows a toilet and drinking water within 50 m. Tap them if the Spot has them.</span>
+              } @else if (hintsToilet()) {
+                <span i18n="@@spotStepper.details.hintToilet">OpenStreetMap shows a toilet within 50 m. Tap it if the Spot has one.</span>
+              } @else {
+                <span i18n="@@spotStepper.details.hintWater">OpenStreetMap shows drinking water within 50 m. Tap it if the Spot has it.</span>
+              }
+            </p>
+          }
           <button matButton type="button" class="step__more" (click)="openAmenitiesDialog()">
             <mat-icon>tune</mat-icon>
             <span i18n="@@spotStepper.details.more">More amenities</span>
@@ -303,6 +324,11 @@
             ></textarea>
           </mat-form-field>
 
+          @if (saveFailed()) {
+            <p class="step__error" role="alert" i18n="@@spotStepper.saveFailed">
+              Your Spot could not be saved. Your answers are still here, so try again.
+            </p>
+          }
           <!-- Progress buttons stay enabled so the spinner keeps its colour on
                the filled button; their handlers ignore taps while busy. -->
           <div class="step__actions">
@@ -355,14 +381,14 @@
                 <span i18n="@@spotStepper.media.received">Photos received</span>
               </span>
             }
-            @if (hasStagedPhotos() || photosUploading()) {
+            @if (hasStagedPhotos() || photosUploading() || photosWaitForSave()) {
               <button
                 matButton="filled"
                 type="button"
                 class="step__upload"
                 [disabled]="hasIncompletePhotoCrop()"
-                [showProgress]="photosUploading()"
-                [attr.aria-busy]="photosUploading()"
+                [showProgress]="photosUploading() || photosWaitForSave()"
+                [attr.aria-busy]="photosUploading() || photosWaitForSave()"
                 (click)="uploadPhotos()"
               >
                 <mat-icon>upload</mat-icon>
@@ -438,6 +464,8 @@
           animate.enter="step--enter-thanks"
           [name]="name()"
           [rewards]="rewards()"
+          [saving]="!isSaved()"
+          [finishing]="finishWhenSaved()"
           (done)="finish()"
         ></app-spot-stepper-thanks>
       }

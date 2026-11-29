@@ -51,6 +51,10 @@
     width: 18px;
     height: 18px;
   }
+
+  mat-progress-spinner {
+    margin-inline-end: 2px;
+  }
 }
 
 .stepper__count {
@@ -204,15 +208,22 @@
   margin-inline-start: -12px;
 }
 
-// Single-choice lists: whole rows are the targets.
+// Single-choice lists: whole rows are the targets, outlined like the
+// outline card so they read as things to tap.
 .step__options {
+  display: grid;
+  gap: 8px;
   padding: 0;
 
   ::ng-deep .mat-mdc-list-option {
     height: auto;
     min-height: 48px;
     padding-block: 8px;
+    border: 1px solid var(--mat-sys-outline-variant);
     border-radius: 14px;
+    transition:
+      border-color 160ms var(--spot-stepper-ease),
+      background-color 160ms var(--spot-stepper-ease);
   }
 
   // Names and descriptions wrap instead of being cut off, so the list's
@@ -247,6 +258,7 @@
   }
 
   ::ng-deep .mdc-list-item--selected {
+    border-color: var(--mat-sys-primary);
     background: var(--mat-sys-primary-container);
 
     .mdc-list-item__primary-text,
@@ -257,9 +269,7 @@
 }
 
 .step__options--grid {
-  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
-  gap: 4px;
 }
 
 .step__amenities {
@@ -274,6 +284,31 @@
 
 .step__amenity.is-on mat-icon {
   animation: spot-stepper-pop 280ms var(--spot-stepper-ease) both;
+}
+
+// A toilet or drinking water the map shows nearby: the button glows to say
+// "check this", but stays unticked until the person taps it.
+.step__amenity.is-suggested {
+  border-color: var(--mat-sys-primary);
+  color: var(--mat-sys-primary);
+  animation: spot-stepper-glow 2.4s ease-in-out infinite;
+}
+
+.step__map-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: -4px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+
+  mat-icon {
+    flex: none;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--mat-sys-primary);
+  }
 }
 
 .step__more {
@@ -388,6 +423,16 @@
   }
 }
 
+@keyframes spot-stepper-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--mat-sys-primary) 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--mat-sys-primary) 28%, transparent);
+  }
+}
+
 @keyframes spot-stepper-pop {
   0% {
     transform: scale(0.6);
@@ -410,7 +455,13 @@
   .step--enter-thanks,
   .step__status,
   .step__amenity.is-on mat-icon,
+  .step__amenity.is-suggested,
   .step__star.is-on mat-icon {
     animation: none;
+  }
+
+  // Without the pulse, a steady ring still marks the suggestion.
+  .step__amenity.is-suggested {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--mat-sys-primary) 24%, transparent);
   }
 }

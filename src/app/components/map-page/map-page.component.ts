@@ -586,13 +586,21 @@ export class MapPageComponent
     }
     return closed;
   });
+  /** Counts failed stepper saves; each one sends the stepper back to its last question. */
+  readonly spotStepperSaveFailures = signal(0);
+
   async onSpotStepperSave(draft: LocalSpot): Promise<void> {
-    if (!this.spotMap) return;
+    if (!this.spotMap) {
+      this.spotStepperSaveFailures.update((count) => count + 1);
+      return;
+    }
     this._spotStepperResult.set({ draft, saved: null });
     const saved = await this.spotMap.saveSpot(draft);
     // On failure the draft stays open in the stepper (the map keeps editing
-    // it) and the save path has already told the person why.
+    // it) and the save path has already told the person why. The stepper
+    // has moved on while saving, so it is sent back to its last question.
     this._spotStepperResult.set(saved ? { draft, saved } : null);
+    if (!saved) this.spotStepperSaveFailures.update((count) => count + 1);
   }
 
   onSpotStepperDiscard(): void {

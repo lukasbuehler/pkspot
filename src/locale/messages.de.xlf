@@ -16625,6 +16625,24 @@
         <target> Tippe an, was der Spot hat. Lass weg, wo du dir nicht sicher bist. </target>
       </segment>
     </unit>
+    <unit id="spotStepper.details.hintBoth">
+      <segment state="translated">
+        <source>OpenStreetMap shows a toilet and drinking water within 50 m. Tap them if the Spot has them.</source>
+        <target>OpenStreetMap zeigt eine Toilette und Trinkwasser im Umkreis von 50 m. Tippe sie an, wenn der Spot sie hat.</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.hintToilet">
+      <segment state="translated">
+        <source>OpenStreetMap shows a toilet within 50 m. Tap it if the Spot has one.</source>
+        <target>OpenStreetMap zeigt eine Toilette im Umkreis von 50 m. Tippe sie an, wenn der Spot eine hat.</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.hintWater">
+      <segment state="translated">
+        <source>OpenStreetMap shows drinking water within 50 m. Tap it if the Spot has it.</source>
+        <target>OpenStreetMap zeigt Trinkwasser im Umkreis von 50 m. Tippe es an, wenn der Spot welches hat.</target>
+      </segment>
+    </unit>
     <unit id="spotStepper.details.more">
       <segment state="initial">
         <source>More amenities</source>
@@ -16853,6 +16871,18 @@
         <target>Spot hinzugefügt</target>
       </segment>
     </unit>
+    <unit id="spotStepper.saveFailed">
+      <segment state="translated">
+        <source> Your Spot could not be saved. Your answers are still here, so try again. </source>
+        <target> Dein Spot konnte nicht gespeichert werden. Deine Antworten sind noch da, versuche es also noch einmal. </target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.savingEyebrow">
+      <segment state="translated">
+        <source>Adding your Spot…</source>
+        <target>Dein Spot wird hinzugefügt…</target>
+      </segment>
+    </unit>
     <unit id="spotStepper.skip">
       <segment state="initial">
         <source>Skip</source>
@@ -16921,8 +16951,8 @@
     </unit>
     <unit id="spotStepper.thanks.done">
       <segment state="translated">
-        <source> Done </source>
-        <target> Fertig </target>
+        <source>Done</source>
+        <target>Fertig</target>
       </segment>
     </unit>
     <unit id="spotStepper.thanks.rank">
@@ -16959,6 +16989,12 @@
       <segment state="translated">
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is on the map now. Everyone who trains around <ph id="1" equiv="INTERPOLATION_1" disp="{{ locality }}"/> can find it.</source>
         <target><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> ist jetzt auf der Karte. Alle, die in <ph id="1" equiv="INTERPOLATION_1" disp="{{ locality }}"/> trainieren, können den Spot ab jetzt finden.</target>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.saving">
+      <segment state="translated">
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is being added to the map.</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> wird gerade zur Karte hinzugefügt.</target>
       </segment>
     </unit>
     <unit id="spotStepper.thanks.spotsAdded">

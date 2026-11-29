@@ -13099,6 +13099,21 @@
         <source> Tap what the Spot has. Leave anything you are not sure about. </source>
       </segment>
     </unit>
+    <unit id="spotStepper.details.hintBoth">
+      <segment>
+        <source>OpenStreetMap shows a toilet and drinking water within 50 m. Tap them if the Spot has them.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.hintToilet">
+      <segment>
+        <source>OpenStreetMap shows a toilet within 50 m. Tap it if the Spot has one.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.hintWater">
+      <segment>
+        <source>OpenStreetMap shows drinking water within 50 m. Tap it if the Spot has it.</source>
+      </segment>
+    </unit>
     <unit id="spotStepper.details.more">
       <segment>
         <source>More amenities</source>
@@ -13289,6 +13304,16 @@
         <source>Spot added</source>
       </segment>
     </unit>
+    <unit id="spotStepper.saveFailed">
+      <segment>
+        <source> Your Spot could not be saved. Your answers are still here, so try again. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.savingEyebrow">
+      <segment>
+        <source>Adding your Spot…</source>
+      </segment>
+    </unit>
     <unit id="spotStepper.skip">
       <segment>
         <source>Skip</source>
@@ -13346,7 +13371,7 @@
     </unit>
     <unit id="spotStepper.thanks.done">
       <segment>
-        <source> Done </source>
+        <source>Done</source>
       </segment>
     </unit>
     <unit id="spotStepper.thanks.rank">
@@ -13377,6 +13402,11 @@
     <unit id="spotStepper.thanks.reachLocality">
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is on the map now. Everyone who trains around <ph id="1" equiv="INTERPOLATION_1" disp="{{ locality }}"/> can find it.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.saving">
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is being added to the map.</source>
       </segment>
     </unit>
     <unit id="spotStepper.thanks.spotsAdded">

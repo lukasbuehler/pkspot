@@ -42,6 +42,10 @@ export class SpotStepperThanksComponent {
   readonly name = input.required<string>();
   /** What the server has confirmed so far; parts arrive over a few seconds. */
   readonly rewards = input.required<SpotStepperRewards>();
+  /** The Spot is still being saved, so it is not on the map yet. */
+  readonly saving = input(false);
+  /** Done was tapped while saving; the stepper closes once the Spot is saved. */
+  readonly finishing = input(false);
   /** The person is finished. */
   readonly done = output<void>();
 

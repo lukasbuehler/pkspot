@@ -11,6 +11,7 @@ import { SpotEditLeaveService } from "../../guards/spot-edit-leave.guard";
 import { AnalyticsService } from "../../services/analytics.service";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { MediaUploadStatusService } from "../../services/firebase/firestore/media-upload-status.service";
+import { OsmDataService } from "../../services/osm-data.service";
 import { SpotReviewsService } from "../../services/firebase/firestore/spot-reviews.service";
 import { MediaUpload } from "../media-upload/media-upload.component";
 import type { SpotStepperLeaveChoice } from "./spot-stepper-leave-dialog/spot-stepper-leave-dialog.component";
@@ -62,6 +63,7 @@ describe("SpotStepperComponent", () => {
   let trackLocalUpload: ReturnType<typeof vi.fn>;
   let leaveChoice: SpotStepperLeaveChoice;
   let openDialog: ReturnType<typeof vi.fn>;
+  let amenitiesNear: Map<string, number>;
 
   const host = () => fixture.nativeElement as HTMLElement;
   const question = () => host().querySelector(".step:last-child .step__question")?.textContent?.trim();
@@ -76,6 +78,7 @@ describe("SpotStepperComponent", () => {
     trackLocalUpload = vi.fn();
     leaveChoice = "keep";
     openDialog = vi.fn(() => ({ afterClosed: () => of(leaveChoice) }));
+    amenitiesNear = new Map();
     await TestBed.configureTestingModule({
       imports: [SpotStepperComponent],
       providers: [
@@ -89,6 +92,10 @@ describe("SpotStepperComponent", () => {
         },
         { provide: SpotReviewsService, useValue: { updateSpotReview } },
         { provide: MediaUploadStatusService, useValue: { trackLocalUpload } },
+        {
+          provide: OsmDataService,
+          useValue: { loadedAmenitiesNear: () => amenitiesNear },
+        },
         {
           provide: SpotStepperRewardsService,
           useValue: {
@@ -211,6 +218,118 @@ describe("SpotStepperComponent", () => {
     vi.advanceTimersByTime(400);
     expect(draft.access()).toBe(SpotAccess.Public);
     expect(component.phase()).toBe("details");
+  });
+
+  it("keeps Skip in place after a pick and ignores a late tap on the next question", async () => {
+    vi.useFakeTimers();
+    fixture.componentRef.setInput("initialStep", "type");
+    fixture.componentRef.setInput("spot", (draft = newDraft()));
+    component.setName("Riverside Walls");
+
+    component.pickType({ options: [{ value: SpotTypes.Park }] } as never);
+    // Answered, but the button does not turn into Next while it moves on.
+    expect(component.isSkip()).toBe(false);
+    expect(component.showSkip()).toBe(true);
+
+    vi.advanceTimersByTime(330);
+    expect(component.phase()).toBe("access");
+    expect(component.showSkip()).toBe(true);
+
+    // A tap meant for the type question's button lands on access's Skip.
+    component.tapNext();
+    expect(component.phase()).toBe("access");
+
+    vi.advanceTimersByTime(500);
+    component.tapNext();
+    expect(component.phase()).toBe("details");
+  });
+
+  it("points out a toilet the map shows nearby without ticking it", async () => {
+    amenitiesNear = new Map([["wc", 30]]);
+    fixture.componentRef.setInput("initialStep", "details");
+    fixture.componentRef.setInput("spot", (draft = newDraft()));
+    await fixture.whenStable();
+
+    const suggested = host().querySelectorAll<HTMLButtonElement>(".step__amenity.is-suggested");
+    expect(suggested.length).toBe(1);
+    expect(suggested[0].textContent).toMatch(/toilet|WC/i);
+    expect(host().querySelector(".step__map-hint")?.textContent).toContain(
+      "OpenStreetMap shows a toilet within 50 m",
+    );
+    expect(draft.amenities()?.wc).toBeUndefined();
+
+    suggested[0].click();
+    await fixture.whenStable();
+    expect(draft.amenities()?.wc).toBe(true);
+    expect(host().querySelector(".step__amenity.is-suggested")).toBeNull();
+    expect(trackEvent).toHaveBeenCalledWith(
+      "spot_contribution_amenity_hint_used",
+      expect.objectContaining({ amenity: "wc" }),
+    );
+  });
+
+  it("moves on to the optional asks while the Spot saves", async () => {
+    const saves = vi.fn();
+    const dones = vi.fn();
+    component.save.subscribe(saves);
+    component.done.subscribe(dones);
+    fixture.componentRef.setInput("initialStep", "details");
+    fixture.componentRef.setInput("spot", (draft = newDraft()));
+    component.setName("Riverside Walls");
+    await fixture.whenStable();
+
+    component.submit();
+    await fixture.whenStable();
+    expect(saves).toHaveBeenCalledTimes(1);
+    expect(component.phase()).toBe("media");
+    expect(host().querySelector(".stepper__eyebrow")?.textContent).toContain("Adding your Spot");
+
+    // A rating before the save is done waits for the Spot's ID.
+    component.next();
+    component.rating.set(4);
+    await component.saveRating();
+    await fixture.whenStable();
+    expect(component.phase()).toBe("thanks");
+    expect(updateSpotReview).not.toHaveBeenCalled();
+    expect(host().querySelector(".thanks__lead")?.textContent).toContain("is being added");
+
+    // Done waits for the save too.
+    button(/Done/)!.click();
+    expect(dones).not.toHaveBeenCalled();
+
+    const saved = new Spot("new-spot" as SpotId, draft.data(), "en");
+    fixture.componentRef.setInput("savedSpot", saved);
+    await fixture.whenStable();
+    expect(updateSpotReview).toHaveBeenCalledWith(
+      expect.objectContaining({ spot: { id: "new-spot", name: "Riverside Walls" }, rating: 4 }),
+    );
+    expect(dones).toHaveBeenCalledWith(saved);
+    expect(saves).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes back to the last question with the answers when the save fails", async () => {
+    fixture.componentRef.setInput("initialStep", "details");
+    fixture.componentRef.setInput("spot", (draft = newDraft()));
+    component.setName("Riverside Walls");
+    component.setDescription("Low walls.");
+    await fixture.whenStable();
+
+    component.submit();
+    await fixture.whenStable();
+    expect(component.phase()).toBe("media");
+
+    fixture.componentRef.setInput("saveFailures", 1);
+    await fixture.whenStable();
+    expect(component.phase()).toBe("details");
+    expect(host().querySelector(".step__error")?.textContent).toContain("could not be saved");
+    expect(component.description()).toBe("Low walls.");
+
+    // Trying again sends a new save.
+    const saves = vi.fn();
+    component.save.subscribe(saves);
+    component.submit();
+    expect(saves).toHaveBeenCalledTimes(1);
+    expect(component.phase()).toBe("media");
   });
 
   it("toggles amenities and saves the draft from the last question", async () => {

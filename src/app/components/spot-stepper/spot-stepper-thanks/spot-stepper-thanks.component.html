@@ -11,8 +11,10 @@
   <h2 #question class="thanks__title" tabindex="-1" i18n="@@spotStepper.thanks.title">
     Thank you!
   </h2>
-  <p class="thanks__lead">
-    @if (rewards().locality; as locality) {
+  <p class="thanks__lead" aria-live="polite">
+    @if (saving()) {
+      <span i18n="@@spotStepper.thanks.saving">{{ name() }} is being added to the map.</span>
+    } @else if (rewards().locality; as locality) {
       <span i18n="@@spotStepper.thanks.reachLocality">{{ name() }} is on the map now. Everyone who trains around {{ locality }} can find it.</span>
     } @else {
       <span i18n="@@spotStepper.thanks.reach">{{ name() }} is on the map now. Everyone who trains nearby can find it.</span>
@@ -107,8 +109,16 @@
   </ul>
 
   <div class="thanks__actions">
-    <button matButton="filled" type="button" (click)="done.emit()" i18n="@@spotStepper.thanks.done">
-      Done
+    <!-- Done stays enabled while the Spot saves; the stepper closes once it is saved. -->
+    <button
+      matButton="filled"
+      type="button"
+      [showProgress]="finishing()"
+      [attr.aria-busy]="finishing()"
+      (click)="done.emit()"
+    >
+      <span i18n="@@spotStepper.thanks.done">Done</span>
+      <mat-progress-spinner progressIndicator diameter="18" mode="indeterminate" />
     </button>
   </div>
 </div>

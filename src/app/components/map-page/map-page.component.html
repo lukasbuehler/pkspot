@@ -21,6 +21,7 @@
         [spot]="panel.draft"
         [savedSpot]="panel.saved"
         [isSaving]="spotMap?.isSavingSpot() ?? false"
+        [saveFailures]="spotStepperSaveFailures()"
         (save)="onSpotStepperSave($event)"
         (discard)="onSpotStepperDiscard()"
         (phaseChange)="onSpotStepperPhaseChange($event)"
