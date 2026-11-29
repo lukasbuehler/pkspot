@@ -1340,6 +1340,40 @@ export class SpotDetailsComponent
     this.markFactLineEnds();
   });
 
+  // The Spot's own signals (type, amenities, address, rating) can change
+  // while spot() stays the same object, and a fact can move to the next line
+  // without the header changing size (it already had two lines). Neither the
+  // effect above nor the resize observers notice that, so watch the facts'
+  // content too. Class toggles are attribute changes, which are not watched,
+  // so marking never re-triggers itself.
+  private _factLineEndsFrame: number | null = null;
+  private readonly _factsMutationEffect = effect((onCleanup) => {
+    const container = this._headerFacts()?.nativeElement;
+    if (!container || typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(() => this._scheduleFactLineEnds());
+    observer.observe(container, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    onCleanup(() => {
+      observer.disconnect();
+      if (this._factLineEndsFrame !== null) {
+        cancelAnimationFrame(this._factLineEndsFrame);
+        this._factLineEndsFrame = null;
+      }
+    });
+  });
+
+  /** Runs markFactLineEnds once per frame, however many changes arrive. */
+  private _scheduleFactLineEnds(): void {
+    if (this._factLineEndsFrame !== null) return;
+    this._factLineEndsFrame = requestAnimationFrame(() => {
+      this._factLineEndsFrame = null;
+      this.markFactLineEnds();
+    });
+  }
+
   /**
    * Marks header facts that end a wrapped line, so their trailing dot is
    * hidden. The dot keeps its space (only made invisible), and that space sits
