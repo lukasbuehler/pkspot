@@ -10,6 +10,15 @@ import {
   type CreatedEmulatorUser,
 } from "../fixtures/firebase-emulators";
 
+
+/**
+ * The baselines come from macOS, while CI renders on Ubuntu with different
+ * font antialiasing (491 of the action row's ~12,000 pixels). The global
+ * limit of 100 pixels would win over a ratio, so raise the pixel limit here.
+ * These shots guard the button layout, which the bounding-box checks below
+ * also cover.
+ */
+const FONT_RENDERING_MAX_DIFF_PIXELS = 750;
 const screenshotDir = "output/playwright";
 
 test.describe("profile privacy follow request workflows", () => {
@@ -83,6 +92,7 @@ test.describe("profile privacy follow request workflows", () => {
     await expect(followButton).toContainText(/Request follow|Folgeanfrage senden/u);
     await expect(actions).toHaveScreenshot("profile-follow-action-ready.png", {
       animations: "disabled",
+      maxDiffPixels: FONT_RENDERING_MAX_DIFF_PIXELS,
     });
 
     const devtools = await context.newCDPSession(page);
@@ -98,6 +108,7 @@ test.describe("profile privacy follow request workflows", () => {
     await expect(spinner).toBeVisible();
     await expect(actions).toHaveScreenshot("profile-follow-action-loading.png", {
       animations: "disabled",
+      maxDiffPixels: FONT_RENDERING_MAX_DIFF_PIXELS,
     });
 
     const [buttonBox, spinnerBox] = await Promise.all([
@@ -134,16 +145,21 @@ test.describe("profile privacy follow request workflows", () => {
     await expect(followButton).toContainText(/Requested|Angefragt/u);
     await expect(followButton).toHaveAttribute("aria-busy", "false");
     await expect(followButton.locator("mat-spinner")).toBeHidden();
-    const notificationPrompt = page.locator(
-      "app-notification-opt-in-dialog",
-    );
+    // Following confirms the request and offers notifications in one inline
+    // snackbar that leaves the profile usable, rather than interrupting with
+    // the full opt-in dialog.
+    await expect(page.locator("app-notification-opt-in-dialog")).toHaveCount(0);
+    const notificationPrompt = page.locator("mat-snack-bar-container", {
+      hasText: /Follow request sent\. Get notified|Folgeanfrage gesendet\. Über Follows/u,
+    });
     await expect(notificationPrompt).toBeVisible();
-    await notificationPrompt.getByRole("button").first().click();
-    await expect(notificationPrompt).toBeHidden();
-    await page.waitForTimeout(500);
+    await expect(
+      notificationPrompt.getByRole("button", { name: /Notify me|Benachrichtigen/u }),
+    ).toBeVisible();
     await expect(followButton).toContainText(/Requested|Angefragt/u);
     await expect(actions).toHaveScreenshot("profile-follow-action-requested.png", {
       animations: "disabled",
+      maxDiffPixels: FONT_RENDERING_MAX_DIFF_PIXELS,
     });
 
     await page.screenshot({
@@ -199,6 +215,10 @@ test.describe("profile privacy follow request workflows", () => {
     await expect(followButton).toContainText(/Unfollow|Entfolgen/u);
 
     await page.goBack();
-    await expect(profile).toContainText(/No pending follow requests\.|Keine offenen Folgeanfragen\./u);
+    // With nothing left to review, the follow requests card goes away and the
+    // approved requester counts as a follower.
+    await expect(profile.getByRole("button", { name: /^1 (Follower|Followers)$/u }))
+      .toBeVisible();
+    await expect(profile).not.toContainText(/Follow requests|Folgeanfragen/u);
   });
 });
