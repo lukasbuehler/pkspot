@@ -23,6 +23,7 @@ import type {UserDataExportStateSchema} from "../../src/db/schemas/UserDataExpor
  *   `training_settings`: training summaries, Spot ranks, Local Legend opt-in.
  * - `users/{uid}/notifications`, `notification_registrations`,
  *   `report_outcomes`, `age_assurance_records`.
+ * - `user_age/{uid}`: declared age range and 18+ eligibility.
  * Collection groups (every subcollection with that name):
  * - `rsvps`, `registrations`, `live_update_subscribers` (user_id): event
  *   RSVPs, registrations and live update subscriptions.
@@ -365,6 +366,14 @@ export const USER_DATA_EXPORT_SOURCES: readonly UserDataExportSource[] = [
     // A push token lets anyone holding the file send pushes to the device. It
     // is a credential, not information about you.
     omit: ["token"],
+  },
+  {
+    // Written by the age self-declaration Functions. Until they are deployed
+    // the document does not exist and the area is empty.
+    area: "age_declaration",
+    kind: "document",
+    path: (uid) => `user_age/${uid}`,
+    description: "Your declared age range, the 18+ decision with the region it used, and any scheduled deletion of an under-13 account.",
   },
   {
     area: "age_assurance_records",

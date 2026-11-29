@@ -107,6 +107,18 @@ async function seedPerson(uid: string, marker: string, options: { suspended?: bo
       {}),
   });
   await firestore.doc(`users/${uid}/private_data/main`).set({ bookmarks: [`spot-${marker}`] });
+  // As written by the age self-declaration Functions; a frozen under-13
+  // account also has a scheduled deletion.
+  await firestore.doc(`user_age/${uid}`).set({
+    age_declaration: {
+      band: options.suspended ? "under_13" : "18_plus",
+      source: "pkspot_self_declaration",
+      declared_at_raw_ms: Date.now(),
+      version: 1,
+      note: `Age ${marker}`,
+    },
+    ...(options.suspended ? { deletion_due_raw_ms: Date.now() + 30 * 24 * 60 * 60 * 1_000 } : {}),
+  });
   await firestore.doc(`users/${uid}/log_entries/log-1`).set({
     owner_id: uid,
     note: `Training log ${marker}`,
@@ -173,7 +185,7 @@ runWithEmulator("exportMyUserData", () => {
     adminApp = undefined;
   });
 
-  it("exports only the caller's data, also for a suspended account, and rate-limits rebuilds", async () => {
+  it("exports only the caller's data, also for a frozen under-13 account, and rate-limits rebuilds", async () => {
     const alice = await signedInClient();
     const bob = await signedInClient();
     await seedPerson(alice.uid, "ALICE", { suspended: true });
@@ -220,6 +232,14 @@ runWithEmulator("exportMyUserData", () => {
           documents: [{ data: { display_name: "Profile ALICE", moderation_state: { status: "suspended" } } }],
         },
         private_data: { documents: [{ data: { bookmarks: ["spot-ALICE"] } }] },
+        age_declaration: {
+          documents: [
+            {
+              path: `user_age/${alice.uid}`,
+              data: { age_declaration: { band: "under_13", note: "Age ALICE" }, deletion_due_raw_ms: expect.any(Number) },
+            },
+          ],
+        },
         training_logs: { documents: [{ data: { note: "Training log ALICE" } }] },
         notification_devices: { documents: [{ data: { platform: "web" } }] },
         followers: { count: 1 },
@@ -277,6 +297,7 @@ runWithEmulator("exportMyUserData", () => {
       uid: bob.uid,
       areas: {
         training_logs: { documents: [{ data: { note: "Training log BOB" } }] },
+        age_declaration: { documents: [{ data: { age_declaration: { note: "Age BOB" } } }] },
         safety_cases: {
           documents: [{ role: "submitter", description: "Private details written by BOB" }],
         },

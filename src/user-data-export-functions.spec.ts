@@ -93,7 +93,8 @@ describe("user data export inventory", () => {
   it("only exports the caller's records: every query filters by the caller", () => {
     for (const source of USER_DATA_EXPORT_SOURCES) {
       if (source.kind === "document" || source.kind === "collection" || source.kind === "count") {
-        expect(source.path("UID_A")).toMatch(/^users\/UID_A(\/|$)/u);
+        // Either under the person's user document or keyed by their uid.
+        expect(source.path("UID_A")).toMatch(/^(users\/UID_A(\/|$)|[a-z_]+\/UID_A$)/u);
       }
       if (source.kind === "query") {
         expect(source.field).toMatch(/(^|\.)(uid|user_id|submitter_id|ownerUid)$/u);

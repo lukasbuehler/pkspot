@@ -23,9 +23,6 @@ export const cleanupOnUserDelete = functions.auth
     const { deleteTrainingDataForUser } = await import("./trainingSummaryFunctions");
     await deleteTrainingDataForUser(userId);
     await db.doc(`age_assurance_external_limits/${userId}`).delete();
-    // A data export is a full copy of the account; it must not outlive it.
-    const { deleteUserDataExports } = await import("./userDataExportFunctions");
-    await deleteUserDataExports(userId);
 
     // Batch delete logic for followers and following
     // Note: If a user has thousands of followers, this might need chunking,
@@ -84,6 +81,10 @@ export const cleanupOnUserDelete = functions.auth
     // App Attest key material is scoped to this account and must not outlive it.
     await db.recursiveDelete(db.collection(`users/${userId}/apple_age_keys`));
     await db.doc(`age_assurance_challenges/apple-${createHash("sha256").update(userId).digest("hex")}`).delete();
+
+    // A data export is a full copy of the account; it must not outlive it.
+    const { deleteUserDataExports } = await import("./userDataExportFunctions");
+    await deleteUserDataExports(userId);
 
     // 3. Delete the user document itself if it exists
     await db.doc(`users/${userId}`).delete();
