@@ -7,6 +7,12 @@
   display: grid;
   gap: 0;
   padding: 4px 16px 16px;
+  // The side panel on short landscape phones (iPhone, Duo outer display)
+  // reaches the bottom edge, so keep the last button above the home bar.
+  padding-block-end: max(
+    16px,
+    calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 8px)
+  );
 }
 
 // -- Header ------------------------------------------------------------------
