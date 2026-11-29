@@ -20,6 +20,7 @@ import {
   evaluateAgeEligibility,
   isDeclaredAgeBand,
   restrictListSuspension,
+  storeAgeBand,
 } from "../../src/db/utils/age-eligibility";
 import type {IsoRegion} from "../../src/db/utils/iso-region-codes";
 import {profileAccessFieldsForPrivacy} from "../../src/db/utils/profile-access";
@@ -159,6 +160,11 @@ export const setAgeDeclaration = onCall(
           ),
           declared_at_raw_ms: declaration.declared_at_raw_ms,
           version: 1,
+          // Re-derived on every save, so a later mismatch clears it.
+          matches_store:
+            storeAgeBand(user.age_policy) === declaration.band ?
+              true :
+              FieldValue.delete(),
         },
         ...writes.age,
         ...(under13 ? {deletion_due_raw_ms: nowMs + UNDER_13_DELETION_MS} : {}),

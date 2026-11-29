@@ -2156,7 +2156,7 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
             ...(verifiedAdult
               ? {
                   adult_eligibility: "verified",
-                  age_range: { lower: 18, upper: 120 },
+                  age_band: "18_plus",
                   assurance: {
                     status: "active",
                     client_integrity: "play_integrity_request_bound",

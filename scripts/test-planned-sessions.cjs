@@ -9,7 +9,7 @@ admin.initializeApp({ projectId: 'demo-pkspot' });
 const { plannedSessions, plannedSessionReminderAllowed, refreshPlannedSessionPlans, schedulePlannedSessionReminder, deletePlannedSessionData } = require('../functions/lib/functions/src/plannedSessionFunctions.js');
 const db = admin.firestore();
 const call = (uid, data) => plannedSessions.run({ data, auth: uid ? { uid, token: {} } : undefined });
-const adult = { adult_eligibility: 'verified', age_range: { lower: 18 }, assurance: { status: 'active', approval_basis: 'tested', client_integrity: 'apple_app_attest_request_bound' } };
+const adult = { adult_eligibility: 'verified', age_band: '18_plus', assurance: { status: 'active', approval_basis: 'tested', client_integrity: 'apple_app_attest_request_bound' } };
 let id, communityId;
 const details = { title: 'Training', notes: '', spotId: 'session-test-spot', startsAt: Date.now() + 3600000, endsAt: Date.now() + 7200000, timeZone: 'Europe/Zurich', audience: 'private' };
 before(async () => {

@@ -22,7 +22,10 @@ import {
 import { AuthenticationService } from "./firebase/authentication.service";
 import { FunctionsAdapterService } from "./firebase/functions-adapter.service";
 import { environment } from "../../environments/environment.default";
-import { suggestedAgeBand } from "../../db/utils/age-eligibility";
+import {
+  ageBandForRange,
+  suggestedAgeBand,
+} from "../../db/utils/age-eligibility";
 import {
   DeviceAppleAgeRange,
   writeDeviceAppleAgeRange,
@@ -205,10 +208,10 @@ export class AgeAssuranceService {
       return undefined;
     }
     const band = suggestedAgeBand({
-      age_range: {
-        ...(typeof signal.ageLower === "number" ? { lower: signal.ageLower } : {}),
-        ...(typeof signal.ageUpper === "number" ? { upper: signal.ageUpper } : {}),
-      },
+      age_band: ageBandForRange(
+        signal.ageLower ?? undefined,
+        signal.ageUpper ?? undefined,
+      ),
     });
     const result: DeviceAppleAgeRange = {
       ...(band ? { band } : {}),
@@ -446,7 +449,7 @@ export class AgeAssuranceService {
       assurance?.evidence_strength === "independently_checked" ||
       assurance?.evidence_strength === "verified_identity";
     return policy?.adult_eligibility === "verified" &&
-      policy.age_range?.lower !== undefined && policy.age_range.lower >= 18 &&
+      policy.age_band === "18_plus" &&
       assurance?.status === "active" && typeof assurance.approval_basis === "string" &&
       (assurance.client_integrity === "play_integrity_request_bound" ||
         hasApprovedOneIdAdultPolicy(policy) ||

@@ -13,7 +13,7 @@ import {
 const adultPolicy = {
   adult_features: true,
   age_policy: {
-    age_range: { lower: 18, upper: 24 },
+    age_band: "18_plus",
     adult_eligibility: "verified",
     assurance: {
       status: "active",
@@ -115,7 +115,7 @@ describe("user profile projections", () => {
     expect(
       buildPublicUserProfile({
         age_policy: {
-          age_range: { lower: 18 },
+          age_band: "18_plus",
           adult_eligibility: "not_verified",
           assurance: { evidence_strength: "self_declared" },
         },
@@ -146,7 +146,7 @@ describe("user profile projections", () => {
 
   it("keeps confirmed minors owner-only even with stale public flags", () => {
     const user = {
-      age_policy: { age_range: { lower: 13, upper: 17 } },
+      age_policy: { age_band: "under_18" },
       account_privacy: "public",
       profile_visibility: "public",
       public_profile_enabled: true,
@@ -227,7 +227,7 @@ describe("the server adult_features flag in profile projections", () => {
   it("unpublishes when a platform says minor after the flag was set", () => {
     expect(buildPublicUserProfile({
       ...flagged(true),
-      age_policy: { age_range: { lower: 16, upper: 17 } },
+      age_policy: { age_band: "16_to_17" },
     })).toBeNull();
   });
 });

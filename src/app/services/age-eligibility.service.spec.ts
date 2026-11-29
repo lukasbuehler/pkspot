@@ -201,7 +201,7 @@ describe("AgeEligibilityService", () => {
     signIn({
       age_policy: {
         adult_eligibility: "verified",
-        age_range: { lower: 18 },
+        age_band: "18_plus",
         assurance: {
           status: "active",
           client_integrity: "play_integrity_request_bound",

@@ -53,6 +53,11 @@ export type PkSpotAgeBand =
   | "13_to_15"
   | "16_to_17"
   | "18_plus"
+  /**
+   * A platform range that only places the person under 18 (for example
+   * 13–17). Treated as the most restrictive minor band, never as 16–17.
+   */
+  | "under_18"
   | "mixed_or_custom";
 
 export type AgeAssuranceConfidence =
@@ -91,6 +96,11 @@ export interface UserAgeDeclarationSchema {
   declared_at?: Timestamp | Date;
   declared_at_raw_ms: number;
   version: 1;
+  /**
+   * The range matches the one Apple or Google reported, so the person
+   * confirmed the store's range. Kept instead of the store's own data.
+   */
+  matches_store?: true;
 }
 
 /**
@@ -169,7 +179,13 @@ export interface UserAgePolicySchema {
   signal_updated_at?: Timestamp | Date;
   reason?: string;
   adult_eligibility?: "verified" | "not_verified";
+  /** The only age data kept from an Apple or Google signal. */
   age_band?: PkSpotAgeBand;
+  /**
+   * OneID's own 18+ threshold (`{lower: 18}`) only. Raw Apple and Google
+   * ranges are never stored (Texas Bus. & Com. Code s. 121.055); older
+   * copies are deleted on the next store write and by a one-off cleanup.
+   */
   age_range?: {
     lower?: number;
     upper?: number;
@@ -208,13 +224,6 @@ export interface UserAgePolicySchema {
       | "legacy_client_asserted_policy"
       | "client_relay_not_cryptographically_bound"
       | "platform_account_or_device_may_be_shared";
-    age_range_source?:
-      | "tier_a"
-      | "tier_b"
-      | "tier_c"
-      | "tier_d"
-      | "unknown";
-    age_range_declaration?: string;
     significant_change_status?:
       | "approved"
       | "pending"

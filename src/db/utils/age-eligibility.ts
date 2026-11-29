@@ -30,6 +30,7 @@ import type {
 import type {
   AgeLocationSignalState,
   DeclaredAgeBand,
+  PkSpotAgeBand,
   UserAgeDeclarationSchema,
   UserAgeEligibilitySchema,
   UserAgePolicySchema,
@@ -75,6 +76,33 @@ export function consentAgeConfirmed(
   return band === "16_to_17" || band === "18_plus";
 }
 
+/** The band an Apple or Google age signal reported, if any. */
+export function storeAgeBand(
+  policy: UserAgePolicySchema | undefined,
+): DeclaredAgeBand | undefined {
+  return policy?.source === "android_play_age_signals" ||
+    policy?.source === "ios_declared_age_range"
+    ? suggestedAgeBand(policy)
+    : undefined;
+}
+
+/**
+ * Maps a store age range to a PK Spot band. Only the band is ever stored.
+ * A range that only says "under 18" (for example 13–17) becomes
+ * `under_18`, the most restrictive minor band, never 16–17.
+ */
+export function ageBandForRange(lower?: number, upper?: number): PkSpotAgeBand {
+  if (upper !== undefined && upper <= 12) return "under_13";
+  if (lower !== undefined && lower >= 18) return "18_plus";
+  if (lower !== undefined && upper !== undefined) {
+    if (lower >= 16 && upper <= 17) return "16_to_17";
+    if (lower >= 13 && upper <= 15) return "13_to_15";
+  }
+  if (upper !== undefined && upper <= 17) return "under_18";
+  if (lower !== undefined || upper !== undefined) return "mixed_or_custom";
+  return "unknown";
+}
+
 /**
  * The band a platform age range points to, offered to the person to confirm.
  * Undefined when the range spans more than one band.
@@ -82,14 +110,14 @@ export function consentAgeConfirmed(
 export function suggestedAgeBand(
   policy: UserAgePolicySchema | undefined,
 ): DeclaredAgeBand | undefined {
-  const lower = policy?.age_range?.lower;
-  const upper = policy?.age_range?.upper;
-  if (typeof upper === "number" && upper < 13) return "under_13";
-  if (typeof lower === "number" && lower >= 18) return "18_plus";
-  if (typeof upper !== "number" || typeof lower !== "number") return undefined;
-  if (lower >= 16 && upper <= 17) return "16_to_17";
-  if (lower >= 13 && upper <= 15) return "13_to_15";
-  return undefined;
+  const band = policy?.age_band;
+  // "under_18" fits more than one range, so there is nothing to suggest.
+  return band === "under_13" ||
+    band === "13_to_15" ||
+    band === "16_to_17" ||
+    band === "18_plus"
+    ? band
+    : undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -176,7 +204,7 @@ export function hasVerifiedAdultAgePolicy(
   const assurance = policy?.assurance;
   return (
     policy?.adult_eligibility === "verified" &&
-    (policy.age_range?.lower ?? -1) >= 18 &&
+    policy.age_band === "18_plus" &&
     assurance?.status === "active" &&
     REQUEST_BOUND_INTEGRITY.has(assurance.client_integrity ?? "") &&
     typeof assurance.approval_basis === "string" &&
@@ -184,20 +212,23 @@ export function hasVerifiedAdultAgePolicy(
   );
 }
 
-const MINOR_PLATFORM_BANDS = new Set(["under_13", "13_to_15", "16_to_17"]);
+const MINOR_PLATFORM_BANDS = new Set([
+  "under_13",
+  "13_to_15",
+  "16_to_17",
+  "under_18",
+]);
 const MINOR_PARTICIPATION_STATES = new Set([
   "read_only_age_restricted",
   "needs_parental_consent",
 ]);
 
-/** A platform range, band or supervision state places the person under 18. */
+/** A platform band or supervision state places the person under 18. */
 export function platformAgeSaysMinor(
   policy: UserAgePolicySchema | undefined,
 ): boolean {
   if (!policy) return false;
-  const upper = policy.age_range?.upper;
   return (
-    (typeof upper === "number" && upper < 18) ||
     MINOR_PLATFORM_BANDS.has(policy.age_band ?? "") ||
     MINOR_PARTICIPATION_STATES.has(policy.participation_state ?? "")
   );

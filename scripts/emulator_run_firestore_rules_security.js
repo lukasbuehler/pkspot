@@ -389,7 +389,7 @@ async function seedSecurityFixture() {
       source: "android_play_age_signals",
       platform: "android",
       adult_eligibility: "verified",
-      age_range: { lower: 18 },
+      age_band: "18_plus",
       assurance: {
         signal_version: 3,
         evidence_strength: "independently_checked",
@@ -399,7 +399,6 @@ async function seedSecurityFixture() {
         approval_basis:
           "google_play:platform_age_signal:tier_c:request_bound:v1",
         limitation: "platform_account_or_device_may_be_shared",
-        age_range_source: "tier_c",
       },
     },
   });

@@ -124,13 +124,13 @@ async function run(){
   await assert.rejects(call(id),error=>error.code==='aborted');
   renderer.renderShareCard=original;
   assert.equal((await bucket.getFiles({prefix:'share_cards/'}))[0].length,0,'Aborted uploads are removed');
-  const adult={display_name:'Public athlete',public_profile_enabled:true,public_search:true,
-    age_policy:{adult_eligibility:'verified',age_range:{lower:18},assurance:{status:'active',client_integrity:'apple_app_attest_request_bound'}}};
+  const adult={display_name:'Public athlete',public_profile_enabled:true,public_search:true,adult_features:true,
+    age_policy:{adult_eligibility:'verified',age_band: '18_plus',assurance:{status:'active',client_integrity:'apple_app_attest_request_bound'}}};
   // The public HTTP image gate rechecks every entity even before invalidation runs.
   for (const [kind,collection,publicData,restrictions] of [
     ['event','events',{name:'Public event',published:true},[{visibility:'private'},{discoverability:{audience:'followers'}},{viewer_policy:{min_age:18}},{published:false}]],
     ['community','community_pages',{displayName:'Town',published:true},[{published:false},{redirect_to_community_key:'elsewhere'}]],
-    ['profile','users',adult,[{public_search:false},{account_privacy:'private'},{profile_visibility:'followers'},{age_policy:{age_range:{upper:17}}},{moderation_state:{status:'suspended'}}]],
+    ['profile','users',adult,[{public_search:false},{account_privacy:'private'},{profile_visibility:'followers'},{age_policy:{age_band:'under_18'}},{moderation_state:{status:'suspended'}}]],
   ]) {
     const entityId=`privacy-${kind}`, entity=db.doc(`${collection}/${entityId}`);
     const query=`${endpoint}?kind=${kind}&id=${entityId}`;

@@ -18,6 +18,7 @@ import {
   suggestedAgeBand,
   hasVerifiedAdultAgePolicy,
   locationSignalState,
+  platformAgeSaysMinor,
   platformAgeRequirementApplies,
   restrictListSuspension,
 } from "./age-eligibility";
@@ -73,7 +74,7 @@ const verifiedPolicy: UserAgePolicySchema = {
   participation_state: "allowed",
   source: "ios_declared_age_range",
   adult_eligibility: "verified",
-  age_range: { lower: 18 },
+  age_band: "18_plus",
   assurance: {
     status: "active",
     client_integrity: "apple_app_attest_request_bound",
@@ -222,7 +223,7 @@ describe("evaluateAgeEligibility precedence", () => {
   it("1. a platform minor range wins over a declared adult band", () => {
     const decision = evaluate({
       age_declaration: declared(),
-      age_policy: { age_range: { lower: 16, upper: 17 } },
+      age_policy: { age_band: "16_to_17" },
     });
     expect(decision.reason).toBe("minor");
   });
@@ -292,7 +293,7 @@ describe("evaluateAgeEligibility precedence", () => {
   it("2. a platform 18+ range alone is not a declaration", () => {
     const decision = evaluate({
       age_policy: {
-        age_range: { lower: 18 },
+        age_band: "18_plus",
         assurance: { evidence_strength: "self_declared" },
       },
     });
@@ -496,7 +497,7 @@ describe("hasAdultFeatureEligibility", () => {
   it("lets a platform minor signal written later veto the flag", () => {
     expect(hasAdultFeatureEligibility({
       adult_features: true,
-      age_policy: { age_range: { lower: 13, upper: 15 } },
+      age_policy: { age_band: "13_to_15" },
     })).toBe(false);
   });
 
@@ -512,13 +513,25 @@ describe("hasAdultFeatureEligibility", () => {
     ).toBe(false);
   });
 
-  it("offers the band a platform range points to", () => {
-    expect(suggestedAgeBand({ age_range: { upper: 12 } })).toBe("under_13");
-    expect(suggestedAgeBand({ age_range: { lower: 13, upper: 15 } })).toBe("13_to_15");
-    expect(suggestedAgeBand({ age_range: { lower: 16, upper: 17 } })).toBe("16_to_17");
-    expect(suggestedAgeBand({ age_range: { lower: 18 } })).toBe("18_plus");
-    expect(suggestedAgeBand({ age_range: { lower: 13, upper: 17 } })).toBeUndefined();
+  it("offers the stored platform band", () => {
+    expect(suggestedAgeBand({ age_band: "under_13" })).toBe("under_13");
+    expect(suggestedAgeBand({ age_band: "13_to_15" })).toBe("13_to_15");
+    expect(suggestedAgeBand({ age_band: "16_to_17" })).toBe("16_to_17");
+    expect(suggestedAgeBand({ age_band: "18_plus" })).toBe("18_plus");
+    // "Under 18" fits more than one range: nothing to suggest.
+    expect(suggestedAgeBand({ age_band: "under_18" })).toBeUndefined();
+    expect(suggestedAgeBand({ age_band: "mixed_or_custom" })).toBeUndefined();
     expect(suggestedAgeBand(undefined)).toBeUndefined();
+  });
+
+  it("treats an under-18 platform band as a minor, never as 16 or 17", () => {
+    expect(platformAgeSaysMinor({ age_band: "under_18" })).toBe(true);
+    expect(consentAgeConfirmed(suggestedAgeBand({ age_band: "under_18" }))).toBe(false);
+    const decision = evaluate({
+      age_declaration: declared(),
+      age_policy: { age_band: "under_18" },
+    });
+    expect(decision.reason).toBe("minor");
   });
 
   it("needs a declared 16 or older for consent-based features", () => {
