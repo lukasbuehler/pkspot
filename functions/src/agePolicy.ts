@@ -1,5 +1,7 @@
 import {createHash} from "node:crypto";
+import {FieldValue} from "firebase-admin/firestore";
 import {HttpsError} from "firebase-functions/v2/https";
+import {ageBandForRange} from "../../src/db/utils/age-eligibility";
 
 export type AgeParticipationState =
   | "allowed"
@@ -22,6 +24,11 @@ export type PkSpotAgeBand =
   | "13_to_15"
   | "16_to_17"
   | "18_plus"
+  /**
+   * A platform range that only places the person under 18 (for example
+   * 13–17). Treated as the most restrictive minor band, never as 16–17.
+   */
+  | "under_18"
   | "mixed_or_custom";
 
 export type AgeAssuranceConfidence =
@@ -82,11 +89,12 @@ export interface ServerAgePolicy {
   platform: NativeAgeSignal["platform"];
   reason: string;
   adult_eligibility: "verified" | "not_verified";
+  /**
+   * The only age data kept from a store signal. The raw range and the store's
+   * own declaration fields are never stored (Texas Bus. & Com. Code
+   * s. 121.055): writers delete any older copies.
+   */
   age_band: PkSpotAgeBand;
-  age_range?: {
-    lower?: number;
-    upper?: number;
-  };
   required_regulatory_features?: string[];
   assurance: {
     signal_version: 2 | 3;
@@ -104,8 +112,6 @@ export interface ServerAgePolicy {
     limitation?:
       | "client_relay_not_cryptographically_bound"
       | "platform_account_or_device_may_be_shared";
-    age_range_source?: NativeAgeSignal["ageRangeSource"];
-    age_range_declaration?: string;
     significant_change_status?: NativeAgeSignal["significantChangeStatus"];
   };
 }
@@ -267,31 +273,7 @@ export const sanitizeNativeAgeSignal = (value: unknown): NativeAgeSignal => {
   };
 };
 
-export const ageBandForRange = (
-  lower?: number,
-  upper?: number
-): PkSpotAgeBand => {
-  if (upper !== undefined && upper <= 12) return "under_13";
-  if (lower !== undefined && lower >= 18) return "18_plus";
-  if (
-    lower !== undefined &&
-    upper !== undefined &&
-    lower >= 16 &&
-    upper <= 17
-  ) {
-    return "16_to_17";
-  }
-  if (
-    lower !== undefined &&
-    upper !== undefined &&
-    lower >= 13 &&
-    upper <= 15
-  ) {
-    return "13_to_15";
-  }
-  if (lower !== undefined || upper !== undefined) return "mixed_or_custom";
-  return "unknown";
-};
+export {ageBandForRange};
 
 export const evidenceStrengthForSignal = (
   signal: NativeAgeSignal
@@ -350,10 +332,12 @@ export const participationStateForSignal = (
   signal: NativeAgeSignal
 ): AgeParticipationState => {
   const requiredFeatures = signal.requiredRegulatoryFeatures ?? [];
+  // Apple lists the feature for as long as the law applies; a parent's
+  // approval of the current significant change lifts it.
   if (
-    requiredFeatures.includes(
+    (requiredFeatures.includes(
       "significantAppChangeRequiresParentalConsent"
-    ) ||
+    ) && signal.significantChangeStatus !== "approved") ||
     signal.significantChangeStatus === "pending" ||
     signal.significantChangeStatus === "declined"
   ) {
@@ -457,18 +441,6 @@ export const buildServerAgePolicy = (
     reason: reasonForSignal(signal, participationState),
     adult_eligibility: adultEligibility,
     age_band: ageBand,
-    ...(signal.ageLower !== undefined || signal.ageUpper !== undefined ?
-      {
-        age_range: {
-          ...(signal.ageLower !== undefined ?
-            {lower: signal.ageLower} :
-            {}),
-          ...(signal.ageUpper !== undefined ?
-            {upper: signal.ageUpper} :
-            {}),
-        },
-      } :
-      {}),
     ...(signal.requiredRegulatoryFeatures?.length ?
       {
         required_regulatory_features:
@@ -491,18 +463,35 @@ export const buildServerAgePolicy = (
       limitation: context.cryptographicallyBound ?
         "platform_account_or_device_may_be_shared" :
         "client_relay_not_cryptographically_bound",
-      ...(signal.ageRangeSource ?
-        {age_range_source: signal.ageRangeSource} :
-        {}),
-      ...(signal.ageRangeDeclaration ?
-        {age_range_declaration: signal.ageRangeDeclaration} :
-        {}),
       ...(signal.significantChangeStatus ?
         {significant_change_status: signal.significantChangeStatus} :
         {}),
     },
   };
 };
+
+/**
+ * The `users/{uid}.age_policy` write for a store signal. Writes merge, so
+ * the raw store fields older versions kept are deleted on every write.
+ * @param {ServerAgePolicy} policy Policy from `buildServerAgePolicy`.
+ * @param {object} assurance Assurance fields to store on the user.
+ * @param {unknown} evaluatedAt Evaluation timestamp.
+ * @return {object} The `age_policy` value for a merge write.
+ */
+export const storeAgePolicyWrite = (
+  policy: ServerAgePolicy,
+  assurance: Record<string, unknown>,
+  evaluatedAt: unknown
+): Record<string, unknown> => ({
+  ...policy,
+  age_range: FieldValue.delete(),
+  assurance: {
+    ...assurance,
+    age_range_source: FieldValue.delete(),
+    age_range_declaration: FieldValue.delete(),
+  },
+  signal_updated_at: evaluatedAt,
+});
 
 const bindingValue = (value: unknown): string => {
   if (value === undefined || value === null) return "";

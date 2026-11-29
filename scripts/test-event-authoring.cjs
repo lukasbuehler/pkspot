@@ -14,7 +14,7 @@ test('editing a community event preserves RSVP aggregates and legacy missing tot
   await db.doc(`users/${uid}`).set({
     public_profile_enabled: true,
     adult_features: true,
-    age_policy: { adult_eligibility: 'verified', age_range: { lower: 18 },
+    age_policy: { adult_eligibility: 'verified', age_band: '18_plus',
       assurance: { status: 'active', approval_basis: 'tested', client_integrity: 'apple_app_attest_request_bound' } },
   });
   const details = {...input, locality: 'Zurich', countryCode: 'CH', visibility: 'public'};

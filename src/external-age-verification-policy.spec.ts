@@ -43,7 +43,7 @@ describe("OneID trust boundary", () => {
     expect(hasApprovedOneIdAdultPolicy(v2)).toBe(true);
   });
   it("does not replace valid independent native evidence on either outcome", () => {
-    const native: UserAgePolicySchema = {...policy, source: "ios_declared_age_range", assurance: {...policy.assurance, client_integrity: "apple_app_attest_request_bound"}};
+    const native: UserAgePolicySchema = {...policy, source: "ios_declared_age_range", age_band: "18_plus", assurance: {...policy.assurance, client_integrity: "apple_app_attest_request_bound"}};
     expect(shouldApplyOneIdPolicy(native, false)).toBe(false);
     expect(shouldApplyOneIdPolicy(native, true)).toBe(false);
   });

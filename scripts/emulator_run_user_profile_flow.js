@@ -141,7 +141,7 @@ async function main() {
         source: "android_play_age_signals",
         platform: "android",
         adult_eligibility: "verified",
-        age_range: { lower: 18 },
+        age_band: "18_plus",
         assurance: {
           signal_version: 3,
           evidence_strength: "independently_checked",
@@ -151,7 +151,6 @@ async function main() {
           approval_basis:
             "google_play:platform_age_signal:tier_c:request_bound:v1",
           limitation: "platform_account_or_device_may_be_shared",
-          age_range_source: "tier_c",
         },
       },
       creationDate: now,
@@ -169,7 +168,7 @@ async function main() {
         participation_state: "allowed",
         source: "manual",
         platform: "web",
-        age_range: { lower: 18 },
+        age_band: "18_plus",
       },
     }),
     db.doc("users/minor").set({
@@ -185,7 +184,7 @@ async function main() {
         participation_state: "allowed",
         source: "manual",
         platform: "web",
-        age_range: { lower: 13, upper: 17 },
+        age_band: "under_18",
       },
     }),
     db.doc("users/viewer").set({

@@ -19,7 +19,7 @@ export function validateOneIdThresholdResult(claims: Record<string, unknown>, us
 export function shouldApplyOneIdPolicy(previous: UserAgePolicySchema | undefined, verified: boolean): boolean {
   if (!verified) return previous?.source === "oneid_age_check";
   const independent = previous?.source !== "oneid_age_check" && previous?.adult_eligibility === "verified" &&
-    (previous.age_range?.lower ?? -1) >= 18 && previous.assurance?.status === "active" &&
+    previous.age_band === "18_plus" && previous.assurance?.status === "active" &&
     ["play_integrity_request_bound", "apple_app_attest_request_bound"].includes(previous.assurance.client_integrity ?? "");
   return !independent;
 }

@@ -26,6 +26,9 @@ const {
   dueUnder13Accounts,
   reconcileAgeEligibility,
 } = require(`${lib}/functions/src/ageEligibilityFunctions.js`);
+const {updateAgePolicy, updateAgePolicyV2} =
+  require(`${lib}/functions/src/userFunctions.js`);
+const {minimiseStoreAgeData} = require("./minimise_store_age_data.cjs");
 const {setLocalLegendParticipation} =
   require(`${lib}/functions/src/trainingSummaryFunctions.js`);
 const {requireAdultFeatureAction, loadAgeRegions} =
@@ -35,7 +38,7 @@ const {signGeoRegionToken} = require(`${lib}/src/db/utils/geo-region-token.js`);
 const ANDROID = {appId: "1:294969617102:android:7dc490ae0f078f00313e9f"};
 const VERIFIED = {
   adult_eligibility: "verified",
-  age_range: {lower: 18},
+  age_band: "18_plus",
   assurance: {
     status: "active",
     approval_basis: "tested",
@@ -344,4 +347,100 @@ test("declaring under 16 withdraws Local Legend and deletes all its data", async
     setLocalLegendParticipation.run({auth: {uid: "legend"}, data: {enabled: true}}),
     "failed-precondition",
   );
+});
+
+test("a declaration records whether it matches the store's band", async () => {
+  await db.doc("users/store-teen").set({
+    display_name: "Teen",
+    age_policy: {source: "ios_declared_age_range", age_band: "16_to_17"},
+  });
+  await declare("store-teen", "16_to_17");
+  assert.equal((await age("store-teen")).age_declaration.matches_store, true);
+  await declare("store-teen", "13_to_15");
+  assert.equal((await age("store-teen")).age_declaration.matches_store, undefined);
+});
+
+test("store age signals keep only the band and delete older raw fields", async () => {
+  const legacy = {
+    source: "android_play_age_signals",
+    age_range: {lower: 13, upper: 17},
+    assurance: {age_range_source: "tier_a", age_range_declaration: "selfdeclared"},
+  };
+  await db.doc("users/store-raw").set({display_name: "Raw", age_policy: legacy});
+  await updateAgePolicyV2.run({
+    auth: {uid: "store-raw"},
+    app: ANDROID,
+    data: {signal: {
+      platform: "android",
+      source: "android_play_age_signals",
+      available: true,
+      response: "shared",
+      ageSignalsStatus: "shared",
+      ageLower: 13,
+      ageUpper: 17,
+      ageRangeSource: "tier_b",
+    }},
+  });
+  const policy = (await user("store-raw")).age_policy;
+  assert.equal(policy.age_band, "under_18");
+  assert.equal(policy.age_range, undefined);
+  assert.equal(policy.assurance.age_range_source, undefined);
+  assert.equal(policy.assurance.age_range_declaration, undefined);
+  const records = await db.collection("users/store-raw/age_assurance_records").get();
+  assert.equal(records.size, 1);
+  assert.equal(records.docs[0].data().age_band, "under_18");
+  assert.equal("age_range" in records.docs[0].data(), false);
+
+  // Older apps still send the client-asserted policy with a raw range.
+  await db.doc("users/store-raw").update({age_policy: legacy});
+  await updateAgePolicy.run({
+    auth: {uid: "store-raw"},
+    data: {policy: {
+      participation_state: "allowed",
+      source: "ios_declared_age_range",
+      platform: "ios",
+      age_range: {lower: 16, upper: 17},
+    }},
+  });
+  const old = (await user("store-raw")).age_policy;
+  assert.equal(old.age_band, "16_to_17");
+  assert.equal(old.age_range, undefined);
+  assert.equal(old.assurance.age_range_source, undefined);
+});
+
+test("the one-off cleanup keeps bands, deletes raw store fields, leaves OneID", async () => {
+  await db.doc("users/old-teen").set({
+    display_name: "Old",
+    age_policy: {
+      source: "ios_declared_age_range",
+      age_band: "mixed_or_custom",
+      age_range: {lower: 13, upper: 17},
+      assurance: {age_range_declaration: "selfdeclared", status: "active"},
+    },
+  });
+  await db.doc("users/old-teen/age_assurance_records/r1").set({
+    source: "ios_declared_age_range",
+    age_range: {lower: 13, upper: 17},
+    assurance: {age_range_declaration: "selfdeclared"},
+  });
+  await db.doc("users/oneid-adult").set({
+    display_name: "OneID",
+    age_policy: {source: "oneid_age_check", age_band: "18_plus", age_range: {lower: 18}},
+  });
+
+  const dry = await minimiseStoreAgeData(db, {apply: false});
+  assert.ok(dry.users >= 1 && dry.records >= 1);
+  assert.deepEqual((await user("old-teen")).age_policy.age_range, {lower: 13, upper: 17});
+
+  await minimiseStoreAgeData(db, {apply: true});
+  const policy = (await user("old-teen")).age_policy;
+  assert.equal(policy.age_band, "under_18");
+  assert.equal(policy.age_range, undefined);
+  assert.equal(policy.assurance.age_range_declaration, undefined);
+  assert.equal(policy.assurance.status, "active");
+  const record = (await db.doc("users/old-teen/age_assurance_records/r1").get()).data();
+  assert.equal(record.age_range, undefined);
+  assert.equal(record.assurance.age_range_declaration, undefined);
+  assert.deepEqual((await user("oneid-adult")).age_policy.age_range, {lower: 18});
+  assert.deepEqual(await minimiseStoreAgeData(db, {apply: false}), {users: 0, records: 0});
 });
