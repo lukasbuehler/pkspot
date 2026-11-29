@@ -9014,6 +9014,12 @@
         <target>Auf YouTube ansehen</target>
       </segment>
     </unit>
+    <unit id="age.significant_change.description">
+      <segment state="translated">
+        <source>PK Spot now asks for an age range, checks the region before opening features for people aged 18 or older, and has new Terms of Service.</source>
+        <target>PK Spot fragt jetzt nach einer Altersgruppe, prüft die Region, bevor Funktionen für Personen ab 18 Jahren freigeschaltet werden, und hat neue Nutzungsbedingungen.</target>
+      </segment>
+    </unit>
     <unit id="age_band.13_to_15">
       <segment state="translated">
         <source>13 to 15</source>
