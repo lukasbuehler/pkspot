@@ -1320,6 +1320,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    // A new Spot has nothing to restore on discard.
+    delete this.uneditedSpot;
     this.selectedSpot.set(
       new LocalSpot(
         {
@@ -1546,10 +1548,19 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     // reset paths of editing polygon
     this.isEditing.set(false);
 
-    if (!this.uneditedSpot) {
-      // there is no backup unedited spot of the selected spot, therefore this is a newly created spot
-      // delete local newly created spots
-      //this.removeNewSpotFromLoadedSpotsAndUpdate();
+    // The backup only counts when it is of the Spot being edited. A backup
+    // left from an earlier save must not bring that Spot back (and move the
+    // map to it) when a new draft is thrown away.
+    const selected = this.selectedSpot();
+    const backup = this.uneditedSpot;
+    const isBackupOfSelected =
+      backup instanceof Spot &&
+      selected instanceof Spot &&
+      backup.id === selected.id;
+
+    if (!isBackupOfSelected) {
+      // A new Spot that was never saved: just drop the draft.
+      delete this.uneditedSpot;
       this.selectedSpot.set(null);
     } else {
       // set the selected spot to be the backup unedited spot
