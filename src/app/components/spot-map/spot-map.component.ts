@@ -1553,24 +1553,18 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     // map to it) when a new draft is thrown away.
     const selected = this.selectedSpot();
     const backup = this.uneditedSpot;
-    const isBackupOfSelected =
+    delete this.uneditedSpot;
+
+    if (
       backup instanceof Spot &&
       selected instanceof Spot &&
-      backup.id === selected.id;
-
-    if (!isBackupOfSelected) {
-      // A new Spot that was never saved: just drop the draft.
-      delete this.uneditedSpot;
-      this.selectedSpot.set(null);
+      backup.id === selected.id
+    ) {
+      // Restore the Spot as it was before the edit.
+      this.selectedSpot.set(backup);
     } else {
-      // set the selected spot to be the backup unedited spot
-      this.selectedSpot.set(this.uneditedSpot);
-
-      delete this.uneditedSpot;
-
-      // reset the map to show the unedited spot
-      // this.updateSpotInLoadedSpots(this.selectedSpot);
-      // this.updateVisibleSpots();
+      // A new Spot that was never saved: just drop the draft.
+      this.selectedSpot.set(null);
     }
   }
 
