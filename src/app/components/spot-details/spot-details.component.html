@@ -757,12 +757,6 @@
               {{ spot()!.locationString() }}
             </p>
           }
-          @if (communityKeys().length > 0) {
-            <app-community-links
-              class="mt-2"
-              [communityKeys]="communityKeys()"
-            />
-          }
         </div>
 
         <p
@@ -903,6 +897,16 @@
             }
           </div>
         }
+
+        <!-- Communities come after the reviews: they lead away from this
+             Spot, so the Spot's own information comes first. -->
+        @if (communityKeys().length > 0) {
+          <div class="mb-4">
+            <mat-divider class="my-3"></mat-divider>
+            <app-community-links [communityKeys]="communityKeys()" />
+          </div>
+        }
+
         @if (pendingVoteCount() > 0) {
           <div class="pending-vote-banner mb-4">
             <mat-icon>where_to_vote</mat-icon>
