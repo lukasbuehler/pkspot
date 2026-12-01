@@ -23,6 +23,7 @@ const {
 const {
   connectAuthEmulator,
   getAuth,
+  signInAnonymously,
   signInWithCustomToken,
   signOut,
 } = require("firebase/auth");
@@ -95,6 +96,16 @@ async function createClient(uid, email) {
   }
 
   return { app, auth, db, uid };
+}
+
+/**
+ * A Firebase anonymous account. Reports must treat it like a guest, because
+ * anyone holding the public API key could create one if the provider were on.
+ */
+async function createAnonymousAccountClient() {
+  const client = await createClient();
+  const credential = await signInAnonymously(client.auth);
+  return { ...client, uid: credential.user.uid };
 }
 
 async function assertAllowed(label, operation) {
@@ -2386,6 +2397,54 @@ async function testChallengeVisibility(anon, owner, other) {
   );
 }
 
+async function testAnonymousAccountReports() {
+  const anonymousAccount = await createAnonymousAccountClient();
+  // The same payloads from a full account must succeed, so each denial below
+  // comes from the anonymous provider and not from an invalid payload.
+  const fullAccount = await createClient("report-control-user");
+  const payloads = (uid) => ({
+    media: {
+      kind: "media",
+      media: { type: "image", src: "https://example.com/photo.jpg" },
+      context: "spot",
+      spotId: "public-spot",
+      targetId: "public-spot",
+      reason: "person did not consent",
+      comment: "",
+      user: { uid },
+      createdAt: new Date(),
+    },
+    spot: {
+      spot: { id: "public-spot", name: "Public Spot" },
+      reason: "torn down",
+      user: { uid },
+      createdAt: new Date(),
+    },
+    profile: {
+      reportedUser: { uid: "other", display_name: "Other" },
+      reason: "other",
+      comment: "Suspicious profile.",
+      user: { uid },
+      createdAt: Timestamp.now(),
+    },
+  });
+  const writes = (client, suffix) => {
+    const data = payloads(client.uid);
+    return [
+      ["root media report", () => setDoc(doc(client.db, `reports/media-${suffix}`), data.media)],
+      ["legacy media report", () => setDoc(doc(client.db, `media_reports/legacy-${suffix}`), data.media)],
+      ["Spot report", () => setDoc(doc(client.db, `spots/public-spot/reports/spot-${suffix}`), data.spot)],
+      ["profile report", () => addDoc(collection(client.db, "user_reports"), data.profile)],
+    ];
+  };
+  for (const [label, write] of writes(fullAccount, "full-account")) {
+    await assertAllowed(`full account writes a ${label}`, write);
+  }
+  for (const [label, write] of writes(anonymousAccount, "anonymous-account")) {
+    await assertDenied(`anonymous account cannot write a ${label}`, write);
+  }
+}
+
 async function testReportPrivacy(anon, owner, other, adminUser) {
   const spotReport = {
     spot: { id: "public-spot", name: "Public Spot" },
@@ -2448,8 +2507,18 @@ async function testReportPrivacy(anon, owner, other, adminUser) {
       },
     })
   );
-  await assertAllowed("affected guest can create a serious media report", () =>
+  // Guests must use the submitMediaReport callable and its App Check gate.
+  await assertDenied("guest cannot write a serious media report directly", () =>
     setDoc(doc(anon.db, "reports/anonymous-media-report"), {
+      ...mediaReport,
+      reason: "person did not consent",
+      user: {
+        email: "reporter@example.com",
+      },
+    })
+  );
+  await assertDenied("guest cannot write a legacy media report directly", () =>
+    setDoc(doc(anon.db, "media_reports/anonymous-legacy-report"), {
       ...mediaReport,
       reason: "person did not consent",
       user: {
@@ -2616,6 +2685,7 @@ async function main() {
   await testPostAndImportGuards(anon, owner, other, adminUser);
   await testChallengeVisibility(anon, owner, other);
   await testReportPrivacy(anon, owner, other, adminUser);
+  await testAnonymousAccountReports();
   await testQueriesDoNotBypassRules(owner, other);
   await testNotificationRegistrationGuards(anon, owner, other, adminUser);
   await testUserProfilePrivacyCutover(anon, owner, other, adminUser);
