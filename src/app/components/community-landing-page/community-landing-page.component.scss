@@ -336,6 +336,14 @@
   padding: 0 24px 24px;
 }
 
+// The content scrolls instead of its sections shrinking. Without this the
+// danger zone, a mat-expansion-panel with overflow: hidden, has a min-height
+// of 0 as a flex item, so it shrank to the space left and cut off the
+// locality list and the radius controls with no way to scroll to them.
+.community-knowledge-dialog-content > * {
+  flex-shrink: 0;
+}
+
 .community-directory-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
