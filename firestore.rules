@@ -1007,6 +1007,14 @@ service cloud.firestore {
         ));
     }
 
+    // Reports count only full accounts as signed in. If anonymous sign-in were
+    // ever enabled, anyone holding the public API key could mint such a uid
+    // and skip the guest abuse controls.
+    function isFullAccountReporter() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
     function validModerationReportUser(userRef) {
       return userRef is map
         && userRef.keys().hasOnly([
@@ -1045,7 +1053,7 @@ service cloud.firestore {
     }
 
     function validSpotReport(spotId) {
-      return request.auth.uid != null
+      return isFullAccountReporter()
         && request.resource.data.keys().hasAll([
           'spot',
           'reason',
@@ -1095,7 +1103,7 @@ service cloud.firestore {
         // Guests must use the submitMediaReport callable, which applies the
         // server-side abuse controls. Direct writes remain for signed-in
         // pre-1.2 clients only.
-        && request.auth != null
+        && isFullAccountReporter()
         && request.resource.data.comment is string
         && request.resource.data.comment.size() <= 2000
         && (!('kind' in request.resource.data) || request.resource.data.kind == 'media')
@@ -1108,7 +1116,7 @@ service cloud.firestore {
     }
 
     function validUserReport() {
-      return request.auth.uid != null
+      return isFullAccountReporter()
         && request.resource.data.keys().hasOnly([
           'reportedUser',
           'reason',

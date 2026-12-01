@@ -18,6 +18,7 @@ import type {
 } from "../../src/db/schemas/ReportLifecycleSchema";
 import {
   isActiveReport,
+  fullAccountUid,
   recordValue,
   reportClaimId,
   reportReasons,
@@ -248,7 +249,7 @@ export const submitMediaReport = onCall(
     }
     const reasons = [...new Set(rawReasons)];
 
-    const uid = request.auth?.uid;
+    const uid = fullAccountUid(request.auth);
     if (!uid && !areGuestMediaReportReasons(reasons)) {
       throw new HttpsError(
         "unauthenticated",

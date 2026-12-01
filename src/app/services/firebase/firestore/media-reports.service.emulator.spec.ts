@@ -3,6 +3,7 @@ import { CustomProvider, initializeAppCheck } from "firebase/app-check";
 import {
   connectAuthEmulator,
   getAuth,
+  signInAnonymously,
   signInWithCustomToken,
   signOut,
   type Auth,
@@ -208,6 +209,44 @@ runWithEmulator("media report submission callable", () => {
         comment: "",
       }),
     ).rejects.toThrow(/sign in/i);
+  }, timeoutMs);
+
+  it("treats anonymous accounts as guests", async () => {
+    const credential = await signInAnonymously(auth);
+    const submit = httpsCallable<
+      SubmitMediaReportRequest,
+      SubmitMediaReportResponse
+    >(functions, "submitMediaReport");
+
+    // Quality reasons need a full account, as for guests.
+    await expect(
+      submit({
+        media: { type: "image", src: "https://example.test/anonymous-duplicate.jpg" },
+        reason: "duplicate",
+        comment: "",
+      }),
+    ).rejects.toThrow(/sign in/i);
+
+    // Serious reasons are accepted like a guest report: no uid is recorded,
+    // so the report cannot flag the media publicly.
+    const result = await submit({
+      media: { type: "image", src: "https://example.test/anonymous-serious.jpg" },
+      reason: "illegal or unsafe content",
+      comment: "",
+      reporterEmail: "anonymous@example.test",
+      context: "media",
+      targetId: "anonymous-target",
+    });
+    const report = await waitForReport(
+      result.data.reportId,
+      (data) => data["submission"]?.["ip_hash"],
+    );
+    expect(report["user"]?.["uid"]).toBeUndefined();
+    expect(report["user"]).not.toHaveProperty("uid");
+    expect(report["submission"]).toEqual(
+      expect.objectContaining({ authenticated: false, app_check: true }),
+    );
+    expect(JSON.stringify(report)).not.toContain(credential.user.uid);
   }, timeoutMs);
 
   it("accepts authenticated quality reports and resolves account identity", async () => {

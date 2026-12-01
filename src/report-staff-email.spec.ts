@@ -1,21 +1,44 @@
 // @vitest-environment node
 import {beforeEach, describe, expect, it, vi} from "vitest";
 
-const mocks = vi.hoisted(() => ({deliver: vi.fn()}));
+const mocks = vi.hoisted(() => ({deliver: vi.fn(), store: new Map<string, Record<string, unknown>>()}));
 vi.mock("../functions/node_modules/firebase-functions/lib/params/index.js", () => ({defineSecret: () => ({value: () => "test-key"})}));
-vi.mock("../functions/node_modules/firebase-functions/lib/logger/index.js", () => ({info: vi.fn(), error: vi.fn()}));
+vi.mock("../functions/node_modules/firebase-functions/lib/logger/index.js", () => ({info: vi.fn(), warn: vi.fn(), error: vi.fn()}));
 vi.mock("../functions/node_modules/firebase-functions/lib/v2/providers/firestore.js", () => ({
   onDocumentCreated: (_options: unknown, handler: unknown) => handler,
   onDocumentWritten: (_options: unknown, handler: unknown) => handler,
 }));
-vi.mock("../functions/node_modules/firebase-admin/lib/index.js", () => ({
-  firestore: () => ({doc: () => ({get: async () => ({data: () => ({name: {en: {text: "Target Spot"}}})})})}),
-  auth: () => ({getUser: async () => ({email: "member@example.org", emailVerified: true})}),
+vi.mock("../functions/node_modules/firebase-admin/lib/firestore/index.js", () => ({
+  Timestamp: {now: () => "now", fromMillis: (ms: number) => ({ms})},
 }));
+vi.mock("../functions/node_modules/firebase-admin/lib/index.js", () => {
+  // Target names resolve from Spot documents; quota counters and delivery
+  // documents live in an in-memory store so transactions can be exercised.
+  const snapshot = (path: string) => ({
+    exists: mocks.store.has(path) || path.startsWith("spots/"),
+    data: () => mocks.store.get(path) ?? (path.startsWith("spots/") ? {name: {en: {text: "Target Spot"}}} : undefined),
+  });
+  return {
+    firestore: () => ({
+      doc: (path: string) => ({path, get: async () => snapshot(path)}),
+      runTransaction: async (fn: (transaction: unknown) => Promise<unknown>) => fn({
+        get: async (ref: {path: string}) => snapshot(ref.path),
+        set: (ref: {path: string}, data: Record<string, unknown>) =>
+          mocks.store.set(ref.path, {...mocks.store.get(ref.path), ...data}),
+      }),
+    }),
+    auth: () => ({getUser: async () => ({email: "member@example.org", emailVerified: true})}),
+  };
+});
 vi.mock("../functions/src/staffEmailDelivery", () => ({deliverStaffEmail: mocks.deliver}));
 
 import {buildReportStaffEmail} from "../functions/src/reportStaffEmail";
-import {onSpotReportStaffEmailWrite} from "../functions/src/reportStaffEmailFunctions";
+import {
+  onRootReportStaffEmailCreate,
+  onSpotReportStaffEmailWrite,
+  STAFF_EMAILS_PER_SENDER_PER_HOUR,
+  staffEmailSenderKey,
+} from "../functions/src/reportStaffEmailFunctions";
 
 const guestMediaReport = {
   kind: "media",
@@ -132,7 +155,10 @@ describe("Spot report staff email trigger", () => {
     });
   const canonical = {spot: {id: "s1", name: "Wall"}, reasons: ["unsafe"], user: {uid: "u1"}, status: "open", submission: {canonical: true}};
 
-  beforeEach(() => mocks.deliver.mockReset());
+  beforeEach(() => {
+    mocks.deliver.mockReset();
+    mocks.store.clear();
+  });
 
   it("emails once when a report becomes canonical", async () => {
     await write(undefined, canonical);
@@ -145,5 +171,58 @@ describe("Spot report staff email trigger", () => {
     await write(canonical, {...canonical, comment: "edited"});
     await write(undefined, {...canonical, status: "superseded", submission: {canonical: false}});
     expect(mocks.deliver).not.toHaveBeenCalled();
+  });
+});
+
+describe("report staff email sender cap", () => {
+  const handler = onRootReportStaffEmailCreate as unknown as (event: unknown) => Promise<void>;
+  const HOUR = 60 * 60 * 1000;
+  const create = (reportId: string, data: Record<string, unknown>, createdAtMs = 10 * HOUR) =>
+    handler({
+      params: {reportId},
+      data: {data: () => data, ref: {path: `reports/${reportId}`}, createTime: {toMillis: () => createdAtMs}},
+    });
+  const signedIn = {kind: "media", reason: "unsafe", media: {src: "https://example.org/p.jpg"}, user: {uid: "u1"}};
+
+  beforeEach(() => {
+    mocks.deliver.mockReset();
+    mocks.store.clear();
+  });
+
+  it("keys senders by account, guest network hash, and exempts the scanner", () => {
+    expect(staffEmailSenderKey(signedIn)).toBe("uid:u1");
+    expect(staffEmailSenderKey({user: {}, submission: {ip_hash: "abc"}})).toBe("guest:abc");
+    expect(staffEmailSenderKey({source: "scanner", user: {uid: "system_media_scanner"}})).toBeUndefined();
+  });
+
+  it("emails at most the hourly cap per sender and records the skipped ones", async () => {
+    for (let index = 0; index <= STAFF_EMAILS_PER_SENDER_PER_HOUR; index++) {
+      await create(`r${index}`, signedIn);
+    }
+    expect(mocks.deliver).toHaveBeenCalledTimes(STAFF_EMAILS_PER_SENDER_PER_HOUR);
+    expect(mocks.store.get(`report_email_delivery/media_r${STAFF_EMAILS_PER_SENDER_PER_HOUR}`)).toMatchObject({
+      rate_limit_decision: "limited",
+      status: "rate_limited",
+    });
+    await create("next-hour", signedIn, 11 * HOUR);
+    await create("other-user", {...signedIn, user: {uid: "u2"}});
+    expect(mocks.deliver).toHaveBeenCalledTimes(STAFF_EMAILS_PER_SENDER_PER_HOUR + 2);
+  });
+
+  it("counts a retried trigger only once", async () => {
+    for (let attempt = 0; attempt < STAFF_EMAILS_PER_SENDER_PER_HOUR + 2; attempt++) {
+      await create("same", signedIn);
+    }
+    expect(mocks.deliver).toHaveBeenCalledTimes(STAFF_EMAILS_PER_SENDER_PER_HOUR + 2);
+    const counters = [...mocks.store.entries()].filter(([path]) => path.startsWith("report_rate_limits/"));
+    expect(counters).toHaveLength(1);
+    expect(counters[0][1]["count"]).toBe(1);
+  });
+
+  it("never caps scanner reports", async () => {
+    for (let index = 0; index <= STAFF_EMAILS_PER_SENDER_PER_HOUR; index++) {
+      await create(`scanner_${index}`, {source: "scanner", reason: "suggestive", user: {uid: "system_media_scanner"}});
+    }
+    expect(mocks.deliver).toHaveBeenCalledTimes(STAFF_EMAILS_PER_SENDER_PER_HOUR + 1);
   });
 });
