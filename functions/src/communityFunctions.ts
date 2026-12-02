@@ -3318,13 +3318,14 @@ const removeCommunityRegionOverrideImpl = async (
   const existing = (await overrideRef.get()).data() as
     | CommunityRegionOverrideSchema
     | undefined;
-  if (!existing) {
-    return { ok: true, addedLocalityCount: 0, removedLocalityCount: 0 };
+  // A removal that failed after the delete leaves merges or pages behind. A
+  // retry then finds no override, so it still reconciles (every country with
+  // region merges, since the override's country is gone) and rebuilds.
+  if (existing) {
+    await overrideRef.delete();
   }
-
-  await overrideRef.delete();
   const result = await reconcileCommunityRegionOverrides(db, {
-    countryCodes: [existing.country_code],
+    countryCodes: existing ? [existing.country_code] : undefined,
   });
   const rebuild = await rebuildAllCommunityPagesForDb(db);
   await recordRegionOverrideRun(db, targetCommunityKey, result, rebuild);
