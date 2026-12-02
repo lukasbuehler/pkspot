@@ -5,6 +5,7 @@ import {
   enableFirebaseEmulatorsForPage,
   firebaseEmulatorE2eEnabled,
   resetFirebaseEmulators,
+  seedDeclaredAdult,
   seedAuthenticatedFirestoreDocument,
   signInThroughAccount,
   type CreatedEmulatorUser,
@@ -64,6 +65,8 @@ test.describe("profile privacy follow request workflows", () => {
       profile_visibility: "public",
       verified_email: true,
     }, requester.idToken);
+    await seedDeclaredAdult(request, owner.uid);
+    await seedDeclaredAdult(request, requester.uid);
 
     await enableFirebaseEmulatorsForPage(page);
   });
