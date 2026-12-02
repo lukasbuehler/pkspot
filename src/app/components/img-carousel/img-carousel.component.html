@@ -32,7 +32,7 @@
                 type="button"
                 mat-icon-button
                 class="video-mute-button"
-                [attr.aria-label]="videoMuted() ? 'Unmute video' : 'Mute video'"
+                [attr.aria-label]="videoMuted() ? unmuteVideoLabel : muteVideoLabel"
                 (click)="togglePreviewVideoMuted($event)"
               >
                 <mat-icon>{{
@@ -44,7 +44,7 @@
             ) {
               <img
                 [ngSrc]="getImageSrc($index, mediaObj)"
-                [alt]="imageDescription()"
+                [alt]="imageAlts()[$index] ?? imageDescription()"
                 fill
                 [priority]="$index === 0"
                 [attr.referrerpolicy]="getReferrerPolicyForMedia(mediaObj)"
@@ -71,6 +71,14 @@
           }
 
           }
+          <!-- Keyboard and screen-reader way into the viewer. Pointer taps
+               reach the scroll layer underneath, which keeps swiping smooth. -->
+          <button
+            type="button"
+            class="photo-open-button"
+            [attr.aria-label]="openPhotoLabels()[$index] ?? openPhotoLabels()[0]"
+            (click)="imageClick($index)"
+          ></button>
           @if (isImageProcessing($index, mediaObj)) {
             <!-- Show processing placeholder while resized image isn't ready -->
             <div class="processing-overlay">
@@ -166,8 +174,13 @@
           }
         </div>
         <div class="processing-overlay processing-overlay-with-label">
-          <mat-spinner diameter="34"></mat-spinner>
-          <span i18n="@@media.processing.status">Processing</span>
+          @if (upload.heldForReview) {
+            <mat-icon>hourglass_top</mat-icon>
+            <span i18n="@@media.processing.held_for_review">Waiting for review</span>
+          } @else {
+            <mat-spinner diameter="34"></mat-spinner>
+            <span i18n="@@media.processing.status">Processing</span>
+          }
         </div>
       </div>
     }
@@ -180,7 +193,7 @@
         [style.aspect-ratio]="trailingPhotoAspectRatio"
       >
         <div class="spot-img-frame">
-          <img [src]="photo.src" [alt]="imageDescription()" />
+          <img [src]="photo.src" [alt]="trailingPhotoAlt()" />
         </div>
         @if (photo.attribution) {
           <span class="trailing-photo-attribution" [title]="photo.attribution">

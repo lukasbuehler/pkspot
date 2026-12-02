@@ -18,6 +18,7 @@ import {persistAuthoritativeReporter} from "./reportIdentity";
 import {closeSafetyCaseForWithdrawnSource} from "./safetyCaseProjectionFunctions";
 import {
   isActiveReport,
+  fullAccountUid,
   recordValue,
   refreshSpotReportProjection,
   reportClaimId,
@@ -273,7 +274,7 @@ export const onSpotReportCreate = onDocumentCreated(
 export const submitSpotReport = onCall<SubmitSpotReportRequest, Promise<SubmitSpotReportResponse>>(
   {secrets: reportSecrets},
   async (request) => {
-    const uid = request.auth?.uid;
+    const uid = fullAccountUid(request.auth);
     if (!uid) throw new HttpsError("unauthenticated", "Sign in to report a Spot.");
     const spotId = cleanText(request.data?.spotId, "spotId", 128, true)!;
     const reasons = cleanSpotReasons(request.data?.reasons);

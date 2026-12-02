@@ -43,8 +43,15 @@ import { EventsService } from "./events.service";
 const firestoreHost = process.env["FIRESTORE_EMULATOR_HOST"];
 const authHost = process.env["FIREBASE_AUTH_EMULATOR_HOST"];
 const runWithEmulator = firestoreHost && authHost ? describe : describe.skip;
-const rsvpIntegrationTimeoutMs = 45_000;
-const eventTypesenseIntegrationTimeoutMs = 20_000;
+/**
+ * Trigger-driven fields can lag well behind the write on a busy emulator: in
+ * CI the full suite queues over a thousand trigger runs before this file, and
+ * the emulator runs them one by one. Poll for up to 30 s (120 × 250 ms).
+ */
+const TRIGGER_WAIT_ATTEMPTS = 120;
+// Test budgets cover up to five sequential trigger waits on a busy emulator.
+const rsvpIntegrationTimeoutMs = 180_000;
+const eventTypesenseIntegrationTimeoutMs = 180_000;
 let adminApp: admin.app.App | undefined;
 
 function adminDb(): admin.firestore.Firestore {
@@ -69,7 +76,7 @@ async function waitForRsvpCounts(
     total: number;
   },
 ): Promise<void> {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < TRIGGER_WAIT_ATTEMPTS; attempt += 1) {
     const snapshot = await adminDb().doc(`events/${eventId}`).get();
     const counts = snapshot.data()?.["rsvp_counts"];
     if (
@@ -90,7 +97,7 @@ async function waitForSpotEventRsvpCounts(
   eventId: string,
   expectedGoing: number,
 ): Promise<void> {
-  for (let attempt = 0; attempt < 80; attempt += 1) {
+  for (let attempt = 0; attempt < TRIGGER_WAIT_ATTEMPTS; attempt += 1) {
     const snapshot = await adminDb().doc(`spots/${spotId}`).get();
     const previews = snapshot.data()?.["upcoming_events"];
     const preview = Array.isArray(previews)
@@ -108,7 +115,7 @@ async function waitForNotificationIntent(
   intentId: string,
   status: "pending" | "cancelled",
 ): Promise<admin.firestore.DocumentData> {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < TRIGGER_WAIT_ATTEMPTS; attempt += 1) {
     const snapshot = await adminDb()
       .doc(`notification_intents/${intentId}`)
       .get();
@@ -127,7 +134,7 @@ async function waitForInAppNotification(
   notificationId: string,
   active: boolean,
 ): Promise<admin.firestore.DocumentData> {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < TRIGGER_WAIT_ATTEMPTS; attempt += 1) {
     const snapshot = await adminDb()
       .doc(`users/${userId}/notifications/${notificationId}`)
       .get();
@@ -140,7 +147,7 @@ async function waitForInAppNotification(
 }
 
 async function waitForEventTypesenseFields(eventId: string): Promise<void> {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < TRIGGER_WAIT_ATTEMPTS; attempt += 1) {
     const snapshot = await adminDb().doc(`events/${eventId}`).get();
     const data = snapshot.data();
     if (
@@ -168,7 +175,7 @@ async function waitForEventTypesenseFields(eventId: string): Promise<void> {
 }
 
 async function waitForNoAreaEventBounds(eventId: string): Promise<void> {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < TRIGGER_WAIT_ATTEMPTS; attempt += 1) {
     const snapshot = await adminDb().doc(`events/${eventId}`).get();
     const data = snapshot.data();
     if (
@@ -193,7 +200,7 @@ async function waitForEventField(
   field: string,
   expected: unknown,
 ): Promise<admin.firestore.DocumentData> {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < TRIGGER_WAIT_ATTEMPTS; attempt += 1) {
     const snapshot = await adminDb().doc(`events/${eventId}`).get();
     if (snapshot.data()?.[field] === expected) return snapshot.data()!;
     await sleep(250);
@@ -208,7 +215,7 @@ async function waitForEventDiscovery(
   exists: boolean,
   matches: (data: admin.firestore.DocumentData | undefined) => boolean = () => true,
 ): Promise<admin.firestore.DocumentData | undefined> {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < TRIGGER_WAIT_ATTEMPTS; attempt += 1) {
     const snapshot = await adminDb().doc(`event_discovery/${eventId}`).get();
     const data = snapshot.data();
     if (snapshot.exists === exists && matches(data)) return data;
@@ -223,7 +230,7 @@ async function waitForMaintenanceStatus(
   documentId: string,
   status: "DONE" | "DONE_WITH_ERRORS" | "ERROR",
 ): Promise<admin.firestore.DocumentData> {
-  for (let attempt = 0; attempt < 80; attempt += 1) {
+  for (let attempt = 0; attempt < TRIGGER_WAIT_ATTEMPTS; attempt += 1) {
     const snapshot = await adminDb().doc(`maintenance/${documentId}`).get();
     if (snapshot.data()?.["status"] === status) return snapshot.data()!;
     await sleep(250);
@@ -871,6 +878,10 @@ runWithEmulator("EventsService emulator integration", () => {
         bounds_radius_m: expect.any(Number),
         promo_region_radius_m: 150_000,
         has_organization: true,
+        organizer_kind: "organization",
+        organizer_display_name: "Organization A",
+        organizer_organization_id: "org-a",
+        organizer_organization_slug: "org-a",
         has_venue_spot: true,
         venue_spot_count: 2,
         time_zone: "Europe/Zurich",
@@ -879,6 +890,113 @@ runWithEmulator("EventsService emulator integration", () => {
           lng: 8.548509576285669,
         },
       }),
+    );
+    expect(data).not.toHaveProperty("organizer_user_id");
+
+    // Replacing the organization with a plain name clears the stale
+    // organization fields on the event and in the discovery projection.
+    await adminDb().doc(`events/${eventId}`).update({
+      organizer: admin.firestore.FieldValue.delete(),
+      organizer_name: "Jam crew",
+    });
+    let replaced: admin.firestore.DocumentData | undefined;
+    let projected: admin.firestore.DocumentData | undefined;
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      replaced = (await adminDb().doc(`events/${eventId}`).get()).data();
+      projected = (
+        await adminDb().doc(`event_discovery/${eventId}`).get()
+      ).data();
+      if (
+        replaced?.["organizer_kind"] === "name" &&
+        projected?.["organizer_kind"] === "name"
+      ) {
+        break;
+      }
+      await sleep(250);
+    }
+    for (const document of [replaced, projected]) {
+      expect(document).toEqual(
+        expect.objectContaining({
+          has_organization: false,
+          organizer_kind: "name",
+          organizer_display_name: "Jam crew",
+        }),
+      );
+      expect(document).not.toHaveProperty("organizer_organization_id");
+      expect(document).not.toHaveProperty("organizer_organization_slug");
+    }
+  }, eventTypesenseIntegrationTimeoutMs);
+
+  it("refreshes the organizer snapshot from the organization", async () => {
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const organizationId = `org-snapshot-${suffix}`;
+    const eventId = `organizer-snapshot-${suffix}`;
+    const organizationRef = adminDb().doc(`organizations/${organizationId}`);
+    await organizationRef.set({
+      name: "Snapshot Crew",
+      slug: organizationId,
+      logo_url: "https://example.test/crew.png",
+      logo_background_color: "transparent",
+      active: true,
+    });
+
+    // An editor saves an older snapshot without the logo.
+    await adminDb().doc(`events/${eventId}`).set({
+      name: "Organizer snapshot event",
+      start: { seconds: 1_780_311_600, nanoseconds: 0 },
+      end: { seconds: 1_780_318_800, nanoseconds: 0 },
+      organizer: {
+        type: "organization",
+        organization: { id: organizationId, name: "Old name", slug: organizationId },
+      },
+    });
+
+    const waitForOrganizer = async (logoUrl: string) => {
+      let event: admin.firestore.DocumentData | undefined;
+      let projected: admin.firestore.DocumentData | undefined;
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        event = (await adminDb().doc(`events/${eventId}`).get()).data();
+        projected = (
+          await adminDb().doc(`event_discovery/${eventId}`).get()
+        ).data();
+        if (
+          event?.["organizer_logo_url"] === logoUrl &&
+          projected?.["organizer_logo_url"] === logoUrl
+        ) {
+          break;
+        }
+        await sleep(250);
+      }
+      return { event, projected };
+    };
+
+    const linked = await waitForOrganizer("https://example.test/crew.png");
+    expect(linked.event?.["organizer"]).toEqual({
+      type: "organization",
+      organization: {
+        id: organizationId,
+        name: "Snapshot Crew",
+        slug: organizationId,
+        logo_url: "https://example.test/crew.png",
+        logo_background_color: "transparent",
+      },
+    });
+    expect(linked.projected).toEqual(
+      expect.objectContaining({
+        organizer_display_name: "Snapshot Crew",
+        organizer_logo_url: "https://example.test/crew.png",
+        organizer_logo_background_color: "transparent",
+      }),
+    );
+
+    await organizationRef.update({ logo_url: "https://example.test/crew-2.png" });
+
+    const updated = await waitForOrganizer("https://example.test/crew-2.png");
+    expect(updated.event?.["organizer"]?.organization?.logo_url).toBe(
+      "https://example.test/crew-2.png",
+    );
+    expect(updated.projected?.["organizer_logo_url"]).toBe(
+      "https://example.test/crew-2.png",
     );
   }, eventTypesenseIntegrationTimeoutMs);
 

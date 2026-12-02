@@ -31,6 +31,8 @@ export {
   rebuildAllCommunityPages,
   rebuildCommunityEventPreviewsOnEventWrite,
   getCommunityMergeAdminState,
+  setCommunityRegionOverride,
+  removeCommunityRegionOverride,
   mergeUnpublishedLocality,
   unmergeUnpublishedLocality,
 } from "./communityFunctions";
@@ -105,7 +107,10 @@ export {
   previewSpotDuplicateResolution,
   resolveSpotDuplicate,
 } from "./spotDuplicateFunctions";
-export { syncVerifiedSpotOrganizationSnapshots } from "./organizationFunctions";
+export {
+  syncEventOrganizationSnapshots,
+  syncVerifiedSpotOrganizationSnapshots,
+} from "./organizationFunctions";
 export {
   processImportChunkOnCreate,
   retryFailedImportChunksOnCreate,
@@ -190,6 +195,12 @@ export {
 // contact message functions
 export { onContactMessageCreate } from "./contactMessageFunctions";
 export { onContactMessageEmailCreate } from "./contactEmailFunctions";
+export {
+  onRootReportStaffEmailCreate,
+  onLegacyMediaReportStaffEmailCreate,
+  onSpotReportStaffEmailWrite,
+  onUserReportStaffEmailCreate,
+} from "./reportStaffEmailFunctions";
 export { onContactMessageReceiptCreate } from "./contactReceiptFunctions";
 
 // spot report functions

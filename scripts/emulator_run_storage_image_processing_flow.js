@@ -247,6 +247,18 @@ async function assertOriginalArchived(
   assert.equal(originalStillExists, false);
 }
 
+// The moderation Function writes the "approved" review status before it
+// deletes the intake upload, so an intake file can outlive that status briefly.
+async function waitForFileMissing(filePath, timeoutMs = 15_000) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    const [exists] = await bucket.file(filePath).exists();
+    if (!exists) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  assert.fail(`${filePath} should not exist`);
+}
+
 async function assertFileMissing(filePath) {
   const [exists] = await bucket.file(filePath).exists();
   assert.equal(exists, false, `${filePath} should not exist`);
@@ -413,7 +425,7 @@ async function main() {
   const moderatedReview = await waitForReviewStatus(moderatedUploadId, "approved");
   assert.equal(moderatedReview.data().approved_path, moderatedApprovedPath);
   assert.equal(moderatedReview.data().scan_result.reason, undefined);
-  await assertFileMissing(moderatedIntakePath);
+  await waitForFileMissing(moderatedIntakePath);
   await assertDerivativesForOriginal(moderatedApprovedPath, {
     uid,
     upload_id: moderatedUploadId,
@@ -457,7 +469,7 @@ async function main() {
   );
   assert.equal(organizationReview.data().target_kind, "organization");
   assert.equal(organizationReview.data().target_id, organizationId);
-  await assertFileMissing(organizationIntakePath);
+  await waitForFileMissing(organizationIntakePath);
   await assertDerivativesForOriginal(organizationApprovedPath, {
     uid,
     upload_id: organizationUploadId,
@@ -613,7 +625,7 @@ async function main() {
     "media-moderation-admin"
   );
   assert.equal(releasedReview.data().approved_path, reviewApprovedPath);
-  await assertFileMissing(reviewIntakePath);
+  await waitForFileMissing(reviewIntakePath);
   await waitForFile(`${ARCHIVE_PREFIX}/${reviewApprovedPath}`);
   const resolvedReport = await db
     .collection("reports")
@@ -621,6 +633,56 @@ async function main() {
     .get();
   assert.equal(resolvedReport.data().status, "resolved");
   assert.equal(resolvedReport.data().moderation_resolution, "manual_safe");
+
+  console.log("Checking exact re-uploads fold into one moderation decision...");
+  const duplicateTarget = `dup-target-${suffix}`;
+  const uploadHeld = async (uploadId) => {
+    await bucket.upload(ORIGINAL_IMAGE, {
+      destination: `media_intake/${uid}/${uploadId}/${uploadId}.jpg`,
+      resumable: false,
+      metadata: {
+        contentType: "image/jpeg",
+        metadata: {
+          uid,
+          upload_id: uploadId,
+          destination_folder: "spot_pictures",
+          destination_filename: uploadId,
+          target_kind: "post",
+          target_id: duplicateTarget,
+          emulator_safety_result: "block",
+        },
+      },
+    });
+    return waitForReviewStatus(uploadId, "needs_review");
+  };
+  const originalHeldId = `held-original-${suffix}`;
+  const duplicateHeldId = `held-duplicate-${suffix}`;
+  await uploadHeld(originalHeldId);
+  await waitForMediaReport(`media_upload_reviews/${originalHeldId}`);
+  const duplicateHeld = await uploadHeld(duplicateHeldId);
+  assert.equal(
+    duplicateHeld.data().duplicate_of,
+    `media_upload_reviews/${originalHeldId}`
+  );
+  assert.equal(
+    (await db.doc(`reports/scanner_${duplicateHeldId}`).get()).exists,
+    false,
+    "an exact re-upload must not open a second scanner report"
+  );
+  const heldStatus = await db.doc(`media_upload_status/${duplicateHeldId}`).get();
+  assert.equal(heldStatus.data().status, "failed");
+  assert.equal(heldStatus.data().held_for_review, true);
+
+  await callables.markSafe({ review_id: originalHeldId });
+  await waitForReviewStatus(originalHeldId, "approved");
+  const closedDuplicate = await waitForReviewStatus(duplicateHeldId, "dismissed");
+  assert.equal(closedDuplicate.data().manual_review.decision, "duplicate");
+  const closedStatus = await db.doc(`media_upload_status/${duplicateHeldId}`).get();
+  assert.equal(closedStatus.data().status, "failed");
+  assert.equal(closedStatus.data().held_for_review, false);
+  const originalStatus = await db.doc(`media_upload_status/${originalHeldId}`).get();
+  assert.equal(originalStatus.data().status, "published");
+  assert.equal(originalStatus.data().held_for_review, false);
 
   console.log("Checking reconciliation of legacy false scan failures...");
   const staleUploadId = `stale-approved-${suffix}`;

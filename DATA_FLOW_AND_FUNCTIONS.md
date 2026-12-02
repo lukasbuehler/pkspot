@@ -170,7 +170,7 @@ CPU, timeout, and instance limits.
 | Private training summaries | `users/{uid}/session_records/{id}` (check-in and manual sessions) | owner-read-only `users/{uid}/training_months/{YYYY-MM}` and `training_spots/{spotId}`; server-only `spot_legend_tallies/{month}_{spotId}_{uid}` for open months | `onSessionRecordWrittenUpdateTrainingSummary` recomputes the affected month in a transaction. Only proximity-verified check-ins (`verified` on the visit, or `check_in_lookup.accepted_for_aggregate` for older visits) produce verified days and tallies; manual sessions and self-reported durations never do. Tallies exist only for the current month and, for two grace days, the previous one. Removing your own visits withdraws a published rank immediately. |
 | Private Spot ranks (Local Legend, opt-in) | `spot_legend_tallies` for open months, only for participants | owner-read-only `users/{uid}/training_ranks/{YYYY-MM}` | Participation lives in owner-read-only `users/{uid}/training_settings/local_legend`, written only by `setLocalLegendParticipation`: joining copies the person's open-month tallies from their summaries, leaving deletes all their tallies (published ranks stay as hidden private history). Session triggers write tallies only for participants. `deleteMySpotRank` removes one finished month's rank from the owner's history. `publishSpotRanksNightly` (03:30 Europe/Zurich) ranks each Spot and writes only changed entries. A rank needs two verified days and at least three accounts with a verified day at the Spot that month; otherwise the entry says `too_few_people`. Ranks are Olympic-style with a tie count and never name or count other people. After the grace days the month is published as `final` and its tallies are deleted; the person's own document stays as rank history. |
 | Follow graph | `users/{uid}/following`, `followers`, and `follow_requests` | `users.follower_count`, `following_count`, notification intents | Both edge directions are intentionally stored; actions must keep them consistent. |
-| Organization relationships | Spot `stewardship` / `management` | embedded organization snapshot and `organizations/{id}/verified_spots` / `managed_spots` | Organization name/logo changes fan out to every linked Spot and index entry. |
+| Organization relationships | Spot `stewardship` / `management`; Event `organizer` | embedded organization snapshot and `organizations/{id}/verified_spots` / `managed_spots` | Organization name/logo changes fan out to every linked Spot, index entry, and organized Event. Event writes also refresh a stale organizer snapshot from the organization. |
 | Import provenance | private `imports/{importId}` metadata | sanitized `spots.public_import_provenance` | The Spot projection is the public read path. The callable is a cached compatibility fallback. |
 | Media upload | quarantined `media_intake/...` object and metadata | review/status docs, approved Storage object, Spot edit or profile URL, resized derivatives | Intake is not public until scanning/approval and side effects complete. |
 | Notifications | deterministic `notification_intents/{intentId}` | `users/{uid}/notifications/{intentId}` plus FCM delivery | The intent is durable/cancelable. The user feed is a projection; FCM acceptance is not proof of display. |
@@ -358,7 +358,9 @@ remain listed in the complete inventory below.
 4. When needed, it performs nine z16 neighboring-tile queries, filters candidates
    to 5 metres, and stores `duplicate_check`.
 5. It rebuilds every community candidate derived from the Spot's before/after
-   address/landing state.
+   address/landing state. First, if a `community_region_overrides` radius in
+   the Spot's region covers it and its locality has no merge or published page,
+   it absorbs that locality as a `region_override` merge (see below).
 6. It writes the Spot only when a derived value changed, preventing an infinite
    self-trigger loop.
 
@@ -540,8 +542,29 @@ N_spots R
 + 1 trigger status write
 ```
 
+Before rebuilding, the manual trigger reconciles region override merges, which
+adds two country Spot queries per country with an override.
+
 This is not a cheap per-request operation. It is a maintenance job and should be
 run with the production checklist and logs open.
+
+### Community region overrides
+
+`community_region_overrides/{targetKey}` (server-only) stores a country, a
+first-level region, a fixed centre, and `radius_km` for one locality community.
+Every locality of that region whose Spot centre lies within the radius, and
+that has no explicit merge and no published page of its own, is stored as an
+ordinary `community_merges` record with `source_origin: "region_override"` and a
+redirect placeholder page. All merge readers therefore work unchanged. The
+nearest centre wins where radii overlap, and override targets are never
+absorbed. The country check means an override never crosses a border.
+
+- Saving or removing an override reconciles its country (two country Spot
+  queries, page reads per locality, and one merge write batch per added or
+  released locality), then runs the full rebuild.
+- Spot writes and import completion only add localities. A Spot write reads the
+  overrides of its country (one query) and runs the country reconcile only when
+  its unmerged locality falls inside a radius.
 
 ### Import completion and provenance
 
@@ -996,12 +1019,13 @@ Source modules: [`spotCreationFunctions.ts`](functions/src/spotCreationFunctions
 
 | Export | Trigger/interface | Primary interaction and cost shape |
 | --- | --- | --- |
-| `updateEventFieldsOnWrite` | write `events/{eventId}` | Normalizes canonical/compatibility/search fields; 0..1 Event write. |
+| `updateEventFieldsOnWrite` | write `events/{eventId}` | Normalizes canonical/compatibility/search fields and refreshes a stale organizer organization snapshot; 0..1 organization read; 0..1 Event write. |
 | `syncEventDiscoveryOnEventWrite` | write `events/{eventId}` | One discovery set/delete. |
 | `countEventRsvpsOnWrite` | write `events/{eventId}/rsvps/{uid}` | `R_e R + 1 Event W`. |
 | `syncSpotUpcomingEventsOnEventWrite` | write `event_discovery/{eventId}` | `S * (1 + E_s) R + 0..S Spot W`. |
 | `backfillSpotUpcomingEvents` | create maintenance doc | `E R + sum(1 + E_s) R + 0..S W + 1 D`. |
-| `updateAllEventsWithTypesenseFields` | create maintenance doc | `N_event R + 0..N_event W + 1 D`. |
+| `updateAllEventsWithTypesenseFields` | create maintenance doc | Also refreshes stale organizer snapshots: `N_event R + 0..N_event organization R + 0..N_event W + 1 D`. |
+| `syncEventOrganizationSnapshots` | update `organizations/{organizationId}` | One Event query by `organizer.organization.id`; one write per stale organizer snapshot. |
 | `backfillEventModel` | admin callable | Paged canonical event normalization, dry-run capable; per page up to `P R + P W`. |
 | `backfillEventTiming` | admin callable | Paged timing normalization, dry-run capable. |
 | `backfillEventTimingOnCreate` | create maintenance doc | Same timing repair with maintenance state. |
@@ -1055,6 +1079,8 @@ Source: [`eventRegistrationFunctions.ts`](functions/src/eventRegistrationFunctio
 | `getCommunityMergeAdminState` | admin callable | Reads target/source pages, Spot groups, aliases, and merge state to preview choices. |
 | `mergeUnpublishedLocality` | admin callable | Validates pages/groups, writes merge/redirect/aliases/authored-card changes, then rebuilds. |
 | `unmergeUnpublishedLocality` | admin callable | Reads merge/source aliases, restores source and aliases, removes merge, then rebuilds affected state. |
+| `setCommunityRegionOverride` | admin callable | Writes `community_region_overrides/{targetKey}`, reconciles `region_override` merges for its country, then runs the full rebuild. |
+| `removeCommunityRegionOverride` | admin callable | Deletes the override, releases its `region_override` merges and placeholders, then runs the full rebuild. |
 | `saveCommunityKnowledge` | authenticated callable | Creates or updates a community knowledge edit; approved path can update public/private card data. |
 | `reviewCommunityEdit` | admin/reviewer callable | Reads edit/community authority and writes decision plus public/private community content. |
 
@@ -1289,6 +1315,7 @@ variables, retry/idempotency behavior, compatibility impact, and repair trail.
 | Export | Boundary | Data flow |
 | --- | --- | --- |
 | `onContactMessageEmailCreate` | contact creation trigger | Sends support email through Resend; records delivery state in `contact_email_delivery`. Support delivery deployed; sender receipt deploy tracked separately. |
+| `onRootReportStaffEmailCreate`, `onLegacyMediaReportStaffEmailCreate`, `onSpotReportStaffEmailWrite`, `onUserReportStaffEmailCreate` | report creation triggers | Send one support email per new canonical report (media, scanner, Spot, profile) through Resend, alongside Discord; restricted scanner matches carry no media link. Delivery state lives in `report_email_delivery`. |
 | `beginAppleAgeAssurance` | authenticated iOS App Check callable | Creates a short-lived age challenge and checks registered App Attest key state. Disabled pending device validation. |
 | `finishAppleAgeAssurance` | authenticated iOS App Check callable | Verifies the bound App Attest response, consumes the challenge, and stores only key/counter and derived policy/evidence. Disabled pending device validation. |
 
