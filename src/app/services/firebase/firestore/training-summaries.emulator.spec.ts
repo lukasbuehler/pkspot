@@ -217,6 +217,17 @@ runWithEmulator("private training summaries and Spot ranks", () => {
     await expect(setDoc(doc(regular.firestore, `users/${regular.uid}/training_settings/local_legend`), { enabled: true }))
       .rejects.toMatchObject({ code: "permission-denied" });
 
+    // Local Legend is consent-based: joining needs a declared 16 or older.
+    await expect(regular.setLegend({ enabled: true })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    await db().doc(`user_age/${regular.uid}`).set({
+      age_declaration: {
+        band: "18_plus",
+        source: "pkspot_self_declaration",
+        declared_at_raw_ms: Date.now(),
+        version: 1,
+      },
+    });
+
     // Joining never imports earlier check-ins.
     await regular.setLegend({ enabled: true });
     expect((await tallyRef.get()).data()).toMatchObject({ verified_days: 0, spot_id: spotId });
