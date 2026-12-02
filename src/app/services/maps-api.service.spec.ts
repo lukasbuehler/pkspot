@@ -44,6 +44,10 @@ describe("MapsApiService library loading", () => {
       isApiLoaded: () => true,
       _isApiLoaded: () => true,
       executeWithConsent: <T>(work: () => Promise<T>) => work(),
+      // Field initializers do not run on a prototype-created service.
+      _autocompleteSessionToken: null,
+      _autocompleteSessionStartedAt: 0,
+      _autocompleteSessionPredictions: new Map(),
       ...overrides,
     }) as MapsApiService;
 
@@ -131,6 +135,7 @@ describe("MapsApiService library loading", () => {
     const nearby = vi.fn().mockResolvedValue({ places: [] });
     const importLibrary = vi.fn().mockResolvedValue({
       AutocompleteSuggestion: { fetchAutocompleteSuggestions: suggestions },
+      AutocompleteSessionToken: class {},
       Place: class {
         static searchNearby = nearby;
         fetchFields = fetchFields;
@@ -148,6 +153,44 @@ describe("MapsApiService library loading", () => {
     expect(suggestions).toHaveBeenCalledOnce();
     expect(fetchFields).toHaveBeenCalledWith({ fields: getGooglePlaceFields("location") });
     expect(nearby).toHaveBeenCalledOnce();
+  });
+
+  it("bills autocomplete keystrokes and the picked place as one session", async () => {
+    const pickedFetchFields = vi.fn().mockResolvedValue(undefined);
+    const toPlace = vi.fn(() => ({ fetchFields: pickedFetchFields }));
+    const prediction = { placeId: "picked", text: { text: "Gym, Zurich" }, types: [], toPlace };
+    const suggestions = vi.fn().mockResolvedValue({ suggestions: [{ placePrediction: prediction }] });
+    const directFetchFields = vi.fn().mockResolvedValue(undefined);
+    class Token {}
+    const importLibrary = vi.fn().mockResolvedValue({
+      AutocompleteSuggestion: { fetchAutocompleteSuggestions: suggestions },
+      AutocompleteSessionToken: Token,
+      Place: class {
+        fetchFields = directFetchFields;
+      },
+    });
+    vi.stubGlobal("google", { maps: { importLibrary } });
+    const service = createService();
+
+    await service.autocompletePlaceSearch("Gy");
+    await service.autocompletePlaceSearch("Gym");
+    const [first, second] = suggestions.mock.calls.map(([request]) => request.sessionToken);
+    expect(first).toBeInstanceOf(Token);
+    expect(second).toBe(first);
+
+    // Picking a suggestion fetches it through the prediction, which carries
+    // the session token, and ends the session.
+    await service.getGooglePlaceById("picked", "location");
+    expect(toPlace).toHaveBeenCalledOnce();
+    expect(pickedFetchFields).toHaveBeenCalledOnce();
+    expect(directFetchFields).not.toHaveBeenCalled();
+
+    await service.autocompletePlaceSearch("Park");
+    expect(suggestions.mock.calls[2][0].sessionToken).not.toBe(first);
+
+    // A place that did not come from this session is fetched directly.
+    await service.getGooglePlaceById("other", "location");
+    expect(directFetchFields).toHaveBeenCalledOnce();
   });
 });
 
@@ -219,14 +262,24 @@ describe("MapsApiService place detail fields", () => {
     );
   });
 
-  it("reserves Enterprise fields for rich place cards", () => {
-    expect(getGooglePlaceFields("rich")).toEqual(
-      expect.arrayContaining([
-        "rating",
-        "regularOpeningHours",
-        "websiteURI",
-      ]),
+  it("keeps the Spot card's place preview out of the Enterprise tier", () => {
+    const fields = getGooglePlaceFields("card");
+    expect(fields).toEqual(
+      expect.arrayContaining(["displayName", "photos", "googleMapsURI"]),
     );
+    // Any one of these bills every card view as Place Details Enterprise.
+    for (const enterpriseField of [
+      "rating",
+      "userRatingCount",
+      "regularOpeningHours",
+      "currentOpeningHours",
+      "websiteURI",
+      "nationalPhoneNumber",
+      "internationalPhoneNumber",
+      "priceLevel",
+    ]) {
+      expect(fields).not.toContain(enterpriseField);
+    }
   });
 
   it("attaches App Check tokens to Google Maps requests", async () => {
