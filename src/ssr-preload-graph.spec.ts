@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { createPreloadGraph } from "../scripts/preload-graph.mjs";
+import { prepareSsrDocument } from "./ssr-document";
+import { expandModulePreloads, PRELOAD_GRAPH_GLOBAL, type PreloadGraph } from "./ssr-preload-graph";
+
+// main.bootstrap -> shared; map-route -> map-deep -> shared; analytics is a
+// dynamic import only, so it must never be hinted.
+const metafile = {
+  outputs: {
+    "main-A.js": { entryPoint: "src/main.ts", imports: [{ path: "bootstrap-B.js", kind: "dynamic-import" }] },
+    "bootstrap-B.js": { entryPoint: "src/main.bootstrap.ts", imports: [{ path: "shared-C.js", kind: "import-statement" }] },
+    "shared-C.js": { imports: [{ path: "analytics-F.js", kind: "dynamic-import" }] },
+    "map-route-D.js": { entryPoint: "src/app/components/map-page/map-page.component.ts", imports: [{ path: "map-deep-E.js", kind: "import-statement" }] },
+    "map-deep-E.js": { imports: [{ path: "shared-C.js", kind: "import-statement" }] },
+    "analytics-F.js": { imports: [] },
+    "styles-G.css": { imports: [] },
+  },
+};
+
+const hints = (html: string) => [...html.matchAll(/<link rel="(?:pkspot-)?modulepreload" href="([^"]+)">/gu)].map((m) => m[1]);
+
+describe("full modulepreload hints for SSR pages", () => {
+  const graph = createPreloadGraph(metafile) as PreloadGraph;
+
+  it("builds the static import graph and the bootstrap closure", () => {
+    expect(graph.files).toEqual(["main-A.js", "bootstrap-B.js", "shared-C.js", "map-route-D.js", "map-deep-E.js", "analytics-F.js"]);
+    expect(graph.bootstrap.map((index) => graph.files[index]).sort()).toEqual(["bootstrap-B.js", "shared-C.js"]);
+  });
+
+  it("adds every statically imported chunk of the hinted route and the bootstrap once", () => {
+    const html = '<body><app-root></app-root><link rel="modulepreload" href="map-route-D.js">\n</body>';
+    const expanded = expandModulePreloads(html, graph);
+    expect(hints(expanded)).toEqual(["map-route-D.js", "bootstrap-B.js", "map-deep-E.js", "shared-C.js"]);
+    // Dynamic imports, such as analytics, stay lazy.
+    expect(expanded).not.toContain("analytics-F.js");
+    expect(expanded.endsWith("\n</body>")).toBe(true);
+  });
+
+  it("leaves pages without hints or without a graph unchanged", () => {
+    const withoutHints = "<body><app-root></app-root></body>";
+    expect(expandModulePreloads(withoutHints, graph)).toBe(withoutHints);
+    const hinted = '<link rel="modulepreload" href="map-route-D.js">';
+    expect(expandModulePreloads(hinted, undefined)).toBe(hinted);
+  });
+
+  it("keeps all hints held back for the first-visit welcome", () => {
+    const global = globalThis as Record<string, unknown>;
+    global[PRELOAD_GRAPH_GLOBAL] = graph;
+    try {
+      const document = prepareSsrDocument('<link rel="modulepreload" href="map-route-D.js"></body>');
+      expect(document).not.toContain('<link rel="modulepreload"');
+      expect(hints(document)).toHaveLength(4);
+    } finally {
+      delete global[PRELOAD_GRAPH_GLOBAL];
+    }
+  });
+});
