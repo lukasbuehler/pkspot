@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   createEmulatorUser,
+  seedDeclaredAdult,
   defaultFirebaseEmulatorSettings,
   enableFirebaseEmulatorsForPage,
   firebaseEmulatorE2eEnabled,
@@ -36,6 +37,7 @@ test.describe("authenticated Firebase emulator workflows", () => {
       password: "correct-horse-battery-staple",
       displayName: "E2E Authenticated User",
     });
+    await seedDeclaredAdult(request, user.uid);
     await seedFirestoreDocument(request, `users/${user.uid}`, {
       display_name: user.displayName,
       verified_email: true,
