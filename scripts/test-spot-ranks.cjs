@@ -76,6 +76,11 @@ test('withdrawal clears the whole current month, preserves history, and rejoinin
   context.mock.method(Date, 'now', () => now);
   const month = '2091-11';
   const call = enabled => setLocalLegendParticipation.run({auth: {uid}, data: {enabled}});
+  // Joining Local Legend needs a declared 16 or older.
+  await assert.rejects(call(true), {code: 'failed-precondition'});
+  await db.doc(`user_age/${uid}`).set({
+    age_declaration: {band: '16_to_17', source: 'pkspot_self_declaration', declared_at_raw_ms: now, version: 1},
+  });
   await db.doc(`users/${uid}/session_records/before`).set({
     source: 'check_in', started_at_raw_ms: now - 1000, time_zone: 'Europe/Zurich',
     spot_visits: [{spot_id: 'withdraw-spot', check_in_id: 'old', arrived_at_raw_ms: now - 1000, verified: true}],
