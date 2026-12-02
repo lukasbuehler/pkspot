@@ -5,6 +5,16 @@ import {publicSpotWarningForReasons} from "./spotPublicWarning";
 
 export type UnknownRecord = Record<string, unknown>;
 
+/**
+ * The caller's uid when it belongs to a full account. Anonymous Firebase
+ * accounts count as guests for reports: if anonymous sign-in were enabled,
+ * anyone holding the public API key could mint one and skip guest controls.
+ */
+export const fullAccountUid = (
+  auth: {uid: string; token: {firebase?: {sign_in_provider?: string}}} | undefined,
+): string | undefined =>
+  auth && auth.token.firebase?.sign_in_provider !== "anonymous" ? auth.uid : undefined;
+
 export const recordValue = (value: unknown): UnknownRecord =>
   value && typeof value === "object" && !Array.isArray(value) ?
     value as UnknownRecord :
