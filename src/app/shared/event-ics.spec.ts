@@ -56,6 +56,20 @@ describe("buildIcsCalendar", () => {
     expect(lines.some((line) => line.startsWith("DTSTART:"))).toBe(false);
   });
 
+  it("falls back to the timed entry when an all-day end date is malformed", () => {
+    const build = () =>
+      unfold(
+        buildIcsCalendar(
+          [{ ...exact, dateOnly: { startDate: "2026-12-05", endDate: "abc" } }],
+          { now: NOW },
+        ),
+      );
+    expect(build).not.toThrow();
+    const lines = build();
+    expect(lines).toContain("DTSTART:20261205T100000Z");
+    expect(lines.some((line) => line.startsWith("DTSTART;VALUE=DATE"))).toBe(false);
+  });
+
   it("marks cancelled and free-time entries and never ends before the start", () => {
     const lines = unfold(
       buildIcsCalendar(

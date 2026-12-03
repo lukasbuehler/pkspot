@@ -58,10 +58,16 @@ function icsDate(dateKey: string): string | null {
   return DATE_KEY_PATTERN.test(dateKey) ? dateKey.replace(/-/gu, "") : null;
 }
 
-/** All-day DTEND is exclusive, so the entry ends the day after `endDate`. */
-function nextDateKey(dateKey: string): string {
+/**
+ * All-day DTEND is exclusive, so the entry ends the day after `endDate`.
+ * Null for a malformed key: the rules accept any string as an end date, and
+ * one bad event must not throw and break the whole feed.
+ */
+function nextDateKey(dateKey: string): string | null {
+  if (!DATE_KEY_PATTERN.test(dateKey)) return null;
   const [year, month, day] = dateKey.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  return Number.isNaN(next.getTime()) ? null : next.toISOString().slice(0, 10);
 }
 
 /**
@@ -116,7 +122,8 @@ export function buildIcsEventLines(event: IcsEvent, now: Date): string[] {
     `DTSTAMP:${icsUtcTimestamp(now)}`,
   ];
   const startDate = event.dateOnly ? icsDate(event.dateOnly.startDate) : null;
-  const endDate = event.dateOnly ? icsDate(nextDateKey(event.dateOnly.endDate)) : null;
+  const endKey = event.dateOnly ? nextDateKey(event.dateOnly.endDate) : null;
+  const endDate = endKey ? icsDate(endKey) : null;
   if (startDate && endDate) {
     lines.push(`DTSTART;VALUE=DATE:${startDate}`, `DTEND;VALUE=DATE:${endDate}`);
   } else {
