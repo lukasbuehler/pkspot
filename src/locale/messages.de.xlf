@@ -3151,7 +3151,7 @@
     <unit id="7733953409417762446">
       <segment state="initial">
         <source>An unknown error has occured on sign in. Please try again.</source>
-        <target>Ein unbekannter Fehler ist aufgetrete bei der Anmeldung. Bitte versueche es erneut.</target>
+        <target>Bei der Anmeldung ist ein unbekannter Fehler aufgetreten. Bitte versuche es erneut.</target>
       </segment>
     </unit>
     <unit id="7734361235492917247">
