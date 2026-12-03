@@ -11179,9 +11179,14 @@
         <source>Reason for rollback</source>
       </segment>
     </unit>
-    <unit id="7733953409417762446">
+    <unit id="sign_in.error.network">
       <segment>
-        <source>An unknown error has occured on sign in. Please try again.</source>
+        <source>Could not reach PK Spot. Check your connection and try again.</source>
+      </segment>
+    </unit>
+    <unit id="sign_in.error.unknown">
+      <segment>
+        <source>An unknown error occurred on sign in. Please try again.</source>
       </segment>
     </unit>
     <unit id="7734361235492917247">

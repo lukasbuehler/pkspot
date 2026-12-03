@@ -3148,9 +3148,15 @@
         <target>Motivo della revoca</target>
       </segment>
     </unit>
-    <unit id="7733953409417762446">
-      <segment state="initial">
-        <source>An unknown error has occured on sign in. Please try again.</source>
+    <unit id="sign_in.error.network">
+      <segment state="translated">
+        <source>Could not reach PK Spot. Check your connection and try again.</source>
+        <target>Impossibile raggiungere PK Spot. Controlla la connessione e riprova.</target>
+      </segment>
+    </unit>
+    <unit id="sign_in.error.unknown">
+      <segment state="translated">
+        <source>An unknown error occurred on sign in. Please try again.</source>
         <target>Si è verificato un errore sconosciuto durante l&apos;accesso. Per favore riprova.</target>
       </segment>
     </unit>

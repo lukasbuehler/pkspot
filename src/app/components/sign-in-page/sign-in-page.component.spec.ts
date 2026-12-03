@@ -83,6 +83,21 @@ describe("SignInPageComponent", () => {
     expect(TestBed.inject(Router).url).toBe("/map");
   });
 
+  it.each([
+    ["auth/network-request-failed", "Could not reach PK Spot. Check your connection and try again."],
+    ["auth/something-new", "An unknown error occurred on sign in. Please try again."],
+  ])("explains the sign-in error %s", (code, message) => {
+    const explain = (SignInPageComponent.prototype as unknown as {
+      _getSignInErrorMessage(code: string): string;
+    })._getSignInErrorMessage;
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect(explain.call({}, code)).toBe(message);
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
   it("points its canonical at /account, not the /sign-in redirect", async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl("/account", SignInPageComponent);

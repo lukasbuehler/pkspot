@@ -3250,9 +3250,15 @@
         <target>Reden voor intrekking</target>
       </segment>
     </unit>
-    <unit id="7733953409417762446">
-      <segment state="initial">
-        <source>An unknown error has occured on sign in. Please try again.</source>
+    <unit id="sign_in.error.network">
+      <segment state="translated">
+        <source>Could not reach PK Spot. Check your connection and try again.</source>
+        <target>PK Spot is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.</target>
+      </segment>
+    </unit>
+    <unit id="sign_in.error.unknown">
+      <segment state="translated">
+        <source>An unknown error occurred on sign in. Please try again.</source>
         <target>Er is een onbekende fout opgetreden bij het inloggen. Probeer het alstublieft opnieuw.</target>
       </segment>
     </unit>
