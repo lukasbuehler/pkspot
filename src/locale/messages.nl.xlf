@@ -1334,6 +1334,144 @@
         <target>Taal kiezen</target>
       </segment>
     </unit>
+    <unit id="seo.about.description">
+      <segment state="translated">
+        <source>Learn more about PK Spot and our mission to connect the parkour and freerunning community.</source>
+        <target>Lees meer over PK Spot en onze missie om de parkour- en freerunning-community te verbinden.</target>
+      </segment>
+    </unit>
+    <unit id="seo.about.title">
+      <segment state="translated">
+        <source>About</source>
+        <target>Over ons</target>
+      </segment>
+    </unit>
+    <unit id="seo.event.title">
+      <segment state="translated">
+        <source>Event</source>
+        <target>Evenement</target>
+      </segment>
+    </unit>
+    <unit id="seo.events.description">
+      <segment state="translated">
+        <source>Discover upcoming parkour and freerunning events near you.</source>
+        <target>Ontdek aankomende parkour- en freerunning-evenementen bij jou in de buurt.</target>
+      </segment>
+    </unit>
+    <unit id="seo.events.title">
+      <segment state="translated">
+        <source>Events</source>
+        <target>Evenementen</target>
+      </segment>
+    </unit>
+    <unit id="seo.impressum.description">
+      <segment state="translated">
+        <source>Legal information and contact details for PK Spot.</source>
+        <target>Juridische informatie en contactgegevens van PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="seo.impressum.title">
+      <segment state="translated">
+        <source>Impressum</source>
+        <target>Colofon</target>
+      </segment>
+    </unit>
+    <unit id="seo.list.community_spots">
+      <segment state="translated">
+        <source><ph id="0" equiv="name" disp="pageData.displayName"/> Parkour Spots</source>
+        <target>Parkour Spots in <ph id="0" equiv="name" disp="pageData.displayName"/></target>
+      </segment>
+    </unit>
+    <unit id="seo.list.dry_spots">
+      <segment state="translated">
+        <source>Dry Parkour Spots</source>
+        <target>Droge parkour Spots</target>
+      </segment>
+    </unit>
+    <unit id="seo.list.dry_spots_short">
+      <segment state="translated">
+        <source>Dry Spots</source>
+        <target>Droge Spots</target>
+      </segment>
+    </unit>
+    <unit id="seo.list.spots">
+      <segment state="translated">
+        <source>Parkour Spots</source>
+        <target>Parkour Spots</target>
+      </segment>
+    </unit>
+    <unit id="seo.list.top_rated_spots">
+      <segment state="translated">
+        <source>Top Rated Spots</source>
+        <target>Best beoordeelde Spots</target>
+      </segment>
+    </unit>
+    <unit id="seo.post.description">
+      <segment state="translated">
+        <source>Check out this post on PK Spot.</source>
+        <target>Bekijk dit bericht op PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="seo.post.title">
+      <segment state="translated">
+        <source>Post</source>
+        <target>Bericht</target>
+      </segment>
+    </unit>
+    <unit id="seo.privacy.description">
+      <segment state="translated">
+        <source>Read our privacy policy to understand how we protect and handle your data.</source>
+        <target>Lees ons privacybeleid om te zien hoe we je gegevens beschermen en verwerken.</target>
+      </segment>
+    </unit>
+    <unit id="seo.privacy.title">
+      <segment state="translated">
+        <source>Privacy Policy</source>
+        <target>Privacybeleid</target>
+      </segment>
+    </unit>
+    <unit id="seo.profile.fallback_description">
+      <segment state="translated">
+        <source>Check out this user&apos;s profile and achievements on PK Spot.</source>
+        <target>Bekijk het profiel en de prestaties op PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="seo.profile.fallback_title">
+      <segment state="translated">
+        <source><ph id="0" equiv="userId" disp="userId"/> Profile</source>
+        <target>Profiel van <ph id="0" equiv="userId" disp="userId"/></target>
+      </segment>
+    </unit>
+    <unit id="seo.profile.title">
+      <segment state="translated">
+        <source>User Profile</source>
+        <target>Profiel</target>
+      </segment>
+    </unit>
+    <unit id="seo.support.description">
+      <segment state="translated">
+        <source>Find answers to common questions or reach out to us directly. Get help with your account, using the map, or technical issues.</source>
+        <target>Vind antwoorden op veelgestelde vragen of neem direct contact op. Hulp bij je account, de kaart of technische problemen.</target>
+      </segment>
+    </unit>
+    <unit id="seo.support.title">
+      <segment state="translated">
+        <source>Support &amp; Resources</source>
+        <target>Ondersteuning en hulp</target>
+      </segment>
+    </unit>
+    <unit id="seo.terms.description">
+      <segment state="translated">
+        <source>Read our terms of service to understand the rules and guidelines for using PK Spot.</source>
+        <target>Lees onze servicevoorwaarden om de regels en richtlijnen voor PK Spot te kennen.</target>
+      </segment>
+    </unit>
+    <unit id="seo.terms.title">
+      <segment state="translated">
+        <source>Terms of Service</source>
+        <target>Servicevoorwaarden</target>
+      </segment>
+    </unit>
     <unit id="session_planner.form.add_co_host">
       <segment state="initial">
         <source> Add co-host </source>

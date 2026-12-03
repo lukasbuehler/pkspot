@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { RESPONSE_INIT } from "@angular/core";
 import { SpotLoadError } from "../../db/models/SpotLoadError";
 import { DOCUMENT } from "@angular/common";
@@ -204,6 +206,16 @@ describe("contentResolver", () => {
       errorLog.mockRestore();
       warnLog.mockRestore();
     }
+  });
+
+  it("localizes every fallback title and description it sets", () => {
+    const source = readFileSync(
+      join(process.cwd(), "src/app/resolvers/content.resolver.ts"),
+      "utf8",
+    );
+    // A plain string literal here renders English in every locale.
+    expect(source).not.toMatch(/setStaticPageMetaTags\(\s*["'`]/);
+    expect(source).not.toMatch(/setStaticPageMetaTags\([^;]*?,\s*["'][A-Z]/s);
   });
 
   describe("profile routes", () => {

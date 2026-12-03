@@ -9408,6 +9408,121 @@
         <source>Select language</source>
       </segment>
     </unit>
+    <unit id="seo.about.description">
+      <segment>
+        <source>Learn more about PK Spot and our mission to connect the parkour and freerunning community.</source>
+      </segment>
+    </unit>
+    <unit id="seo.about.title">
+      <segment>
+        <source>About</source>
+      </segment>
+    </unit>
+    <unit id="seo.event.title">
+      <segment>
+        <source>Event</source>
+      </segment>
+    </unit>
+    <unit id="seo.events.description">
+      <segment>
+        <source>Discover upcoming parkour and freerunning events near you.</source>
+      </segment>
+    </unit>
+    <unit id="seo.events.title">
+      <segment>
+        <source>Events</source>
+      </segment>
+    </unit>
+    <unit id="seo.impressum.description">
+      <segment>
+        <source>Legal information and contact details for PK Spot.</source>
+      </segment>
+    </unit>
+    <unit id="seo.impressum.title">
+      <segment>
+        <source>Impressum</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.community_spots">
+      <segment>
+        <source><ph id="0" equiv="name" disp="pageData.displayName"/> Parkour Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.dry_spots">
+      <segment>
+        <source>Dry Parkour Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.dry_spots_short">
+      <segment>
+        <source>Dry Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.spots">
+      <segment>
+        <source>Parkour Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.top_rated_spots">
+      <segment>
+        <source>Top Rated Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.post.description">
+      <segment>
+        <source>Check out this post on PK Spot.</source>
+      </segment>
+    </unit>
+    <unit id="seo.post.title">
+      <segment>
+        <source>Post</source>
+      </segment>
+    </unit>
+    <unit id="seo.privacy.description">
+      <segment>
+        <source>Read our privacy policy to understand how we protect and handle your data.</source>
+      </segment>
+    </unit>
+    <unit id="seo.privacy.title">
+      <segment>
+        <source>Privacy Policy</source>
+      </segment>
+    </unit>
+    <unit id="seo.profile.fallback_description">
+      <segment>
+        <source>Check out this user&apos;s profile and achievements on PK Spot.</source>
+      </segment>
+    </unit>
+    <unit id="seo.profile.fallback_title">
+      <segment>
+        <source><ph id="0" equiv="userId" disp="userId"/> Profile</source>
+      </segment>
+    </unit>
+    <unit id="seo.profile.title">
+      <segment>
+        <source>User Profile</source>
+      </segment>
+    </unit>
+    <unit id="seo.support.description">
+      <segment>
+        <source>Find answers to common questions or reach out to us directly. Get help with your account, using the map, or technical issues.</source>
+      </segment>
+    </unit>
+    <unit id="seo.support.title">
+      <segment>
+        <source>Support &amp; Resources</source>
+      </segment>
+    </unit>
+    <unit id="seo.terms.description">
+      <segment>
+        <source>Read our terms of service to understand the rules and guidelines for using PK Spot.</source>
+      </segment>
+    </unit>
+    <unit id="seo.terms.title">
+      <segment>
+        <source>Terms of Service</source>
+      </segment>
+    </unit>
     <unit id="session_planner.form.add_co_host">
       <segment>
         <source> Add co-host </source>

@@ -316,17 +316,18 @@ async function resolveEventContent(
     }
   }
 
+  const eventsDescription = $localize`:@@seo.events.description:Discover upcoming parkour and freerunning events near you.`;
   if (eventId) {
     metaTagService.setStaticPageMetaTags(
-      "Event",
-      "Discover upcoming parkour and freerunning events near you.",
+      $localize`:@@seo.event.title:Event`,
+      eventsDescription,
       undefined,
       `/events/${eventId}`
     );
   } else {
     metaTagService.setStaticPageMetaTags(
-      "Events",
-      "Discover upcoming parkour and freerunning events near you.",
+      $localize`:@@seo.events.title:Events`,
+      eventsDescription,
       undefined,
       "/events"
     );
@@ -366,8 +367,8 @@ async function resolveUserContent(
     }
   } else {
     metaTagService.setStaticPageMetaTags(
-      "User Profile",
-      "Check out this user's profile and achievements on PK Spot.",
+      $localize`:@@seo.profile.title:User Profile`,
+      $localize`:@@seo.profile.fallback_description:Check out this user's profile and achievements on PK Spot.`,
       "assets/banner_1200x630.png",
       "/profile"
     );
@@ -381,8 +382,8 @@ function setUserFallbackMetaTags(
   userId: string
 ): void {
   metaTagService.setStaticPageMetaTags(
-    `${userId} Profile`,
-    "Check out this user's profile and achievements on PK Spot.",
+    $localize`:@@seo.profile.fallback_title:${userId}:userId: Profile`,
+    $localize`:@@seo.profile.fallback_description:Check out this user's profile and achievements on PK Spot.`,
     "assets/banner_1200x630.png",
     `/u/${userId}`
   );
@@ -403,8 +404,8 @@ async function resolvePostContent(
   const postId = route.paramMap.get("postId");
 
   metaTagService.setStaticPageMetaTags(
-    "Post",
-    "Check out this post on PK Spot.",
+    $localize`:@@seo.post.title:Post`,
+    $localize`:@@seo.post.description:Check out this post on PK Spot.`,
     undefined,
     postId ? `/post/${postId}` : undefined
   );
@@ -433,36 +434,36 @@ function resolveStaticContent(
   // Set meta tags based on static page with canonical URLs
   if (fullPath.includes("about")) {
     metaTagService.setStaticPageMetaTags(
-      "About",
-      "Learn more about PK Spot and our mission to connect the parkour and freerunning community.",
+      $localize`:@@seo.about.title:About`,
+      $localize`:@@seo.about.description:Learn more about PK Spot and our mission to connect the parkour and freerunning community.`,
       undefined,
       "/about"
     );
   } else if (fullPath.includes("support")) {
     metaTagService.setStaticPageMetaTags(
-      "Support & Resources",
-      "Find answers to common questions or reach out to us directly. Get help with your account, using the map, or technical issues.",
+      $localize`:@@seo.support.title:Support & Resources`,
+      $localize`:@@seo.support.description:Find answers to common questions or reach out to us directly. Get help with your account, using the map, or technical issues.`,
       undefined,
       "/support"
     );
   } else if (fullPath.includes("privacy-policy")) {
     metaTagService.setStaticPageMetaTags(
-      "Privacy Policy",
-      "Read our privacy policy to understand how we protect and handle your data.",
+      $localize`:@@seo.privacy.title:Privacy Policy`,
+      $localize`:@@seo.privacy.description:Read our privacy policy to understand how we protect and handle your data.`,
       undefined,
       "/privacy-policy"
     );
   } else if (fullPath.includes("terms-of-service")) {
     metaTagService.setStaticPageMetaTags(
-      "Terms of Service",
-      "Read our terms of service to understand the rules and guidelines for using PK Spot.",
+      $localize`:@@seo.terms.title:Terms of Service`,
+      $localize`:@@seo.terms.description:Read our terms of service to understand the rules and guidelines for using PK Spot.`,
       undefined,
       "/terms-of-service"
     );
   } else if (fullPath.includes("impressum")) {
     metaTagService.setStaticPageMetaTags(
-      "Impressum",
-      "Legal information and contact details for PK Spot.",
+      $localize`:@@seo.impressum.title:Impressum`,
+      $localize`:@@seo.impressum.description:Legal information and contact details for PK Spot.`,
       undefined,
       "/impressum"
     );
