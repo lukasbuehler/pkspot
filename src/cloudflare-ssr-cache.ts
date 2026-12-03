@@ -4,6 +4,7 @@ import { detectSsrLayoutHints } from "./ssr-layout-hints";
 export interface SsrCacheStore {
   match(request: Request): Promise<Response | undefined>;
   put(request: Request, response: Response): Promise<void>;
+  delete?(request: Request): Promise<boolean>;
 }
 
 export interface WorkerExecutionContext {
@@ -200,6 +201,11 @@ async function storeIfCacheable(
 ): Promise<void> {
   if (!isCacheable(response, renderBuildId)) {
     await response.body?.cancel();
+    // The page is gone now, for example a profile that turned private.
+    // Drop the old copy, or a stale hit would serve it for another week.
+    if (response.status === 404 || response.status === 410) {
+      await store.delete?.(key);
+    }
     return;
   }
   const html = knownHtml ?? await response.text();

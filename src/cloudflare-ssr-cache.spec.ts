@@ -18,6 +18,9 @@ class MemoryCache {
   async put(request: Request, response: Response) {
     this.entries.set(request.url, { body: await response.text(), headers: response.headers });
   }
+  async delete(request: Request) {
+    return this.entries.delete(request.url);
+  }
 }
 
 function setup({ deploymentId = "version-1" as string | null } = {}) {
@@ -75,6 +78,40 @@ describe("Cloudflare SSR HTML cache", () => {
     const refreshed = await request("/en/map");
     expect(refreshed.headers.get(SSR_CACHE_STATUS_HEADER)).toBe("hit");
     expect(await refreshed.text()).toContain("render 2");
+  });
+
+  it("drops a stale page once its background render answers 404", async () => {
+    // A public profile that turns private must not be served for another week.
+    const { request, render, store, advance, settle } = setup();
+    await request("/en/u/someone");
+    await settle();
+    advance(SSR_CACHE_POLICIES.visitor.freshSeconds + 1);
+    render.mockResolvedValueOnce(
+      new Response("<html ng-server-context>gone</html>", { status: 404, headers: { "Content-Type": "text/html" } }),
+    );
+    expect((await request("/en/u/someone")).headers.get(SSR_CACHE_STATUS_HEADER)).toBe("stale");
+    await settle();
+    expect(store.entries.size).toBe(0);
+    render.mockResolvedValueOnce(
+      new Response("<html ng-server-context>gone</html>", { status: 404, headers: { "Content-Type": "text/html" } }),
+    );
+    const next = await request("/en/u/someone");
+    expect(next.status).toBe(404);
+    expect(next.headers.get(SSR_CACHE_STATUS_HEADER)).toBe("miss");
+  });
+
+  it("keeps a stale page when its background render fails for another reason", async () => {
+    const { request, render, store, advance, settle } = setup();
+    await request("/en/u/someone");
+    await settle();
+    advance(SSR_CACHE_POLICIES.visitor.freshSeconds + 1);
+    render.mockResolvedValueOnce(
+      new Response("unavailable", { status: 503, headers: { "Content-Type": "text/html" } }),
+    );
+    await request("/en/u/someone");
+    await settle();
+    expect(store.entries.size).toBe(1);
+    expect(await (await request("/en/u/someone")).text()).toContain("render 1");
   });
 
   it("gives crawlers their own short-lived copy that is never served stale", async () => {
