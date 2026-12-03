@@ -235,6 +235,23 @@ test("a restrict-list entry suspends stored decisions until a clean app refresh"
   assert.equal((await decision("traveller")).adult_features, "allowed");
   assert.equal((await user("traveller")).adult_features, true);
   await db.doc("age_regions/DE").delete();
+
+  // The clean decision replaces the suspended one whole: no stale flag
+  // survives, so a later IP-only suspension resumes on the web again.
+  assert.equal((await decision("traveller")).requires_app_refresh, undefined);
+  await refresh("traveller", WEB, {ipToken: await token(GB)});
+  assert.equal((await decision("traveller")).adult_features, "suspended");
+  await refresh("traveller", WEB, {ipToken: await token(CH)});
+  assert.equal((await decision("traveller")).adult_features, "allowed");
+});
+
+test("a new decision drops the subdivision of the previous region", async () => {
+  await db.doc("users/zurich").set({display_name: "Zurich"});
+  await declare("zurich", "18_plus");
+  await nativeRefresh("zurich", {country: "CH", subdivision: "CH-ZH"});
+  assert.deepEqual((await decision("zurich")).region, {country: "CH", subdivision: "CH-ZH"});
+  await nativeRefresh("zurich", CH);
+  assert.deepEqual((await decision("zurich")).region, CH);
 });
 
 test("moving down is immediate and closes the public profile; moving up waits", async () => {

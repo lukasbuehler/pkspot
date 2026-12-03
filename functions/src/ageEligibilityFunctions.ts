@@ -30,6 +30,7 @@ import {
   ageSelfDeclarationEnabled,
   geoTokenSecret,
   loadAgeRegions,
+  replaceAgeFields,
   userAgeRef,
 } from "./adultFeatureEligibility";
 import {parseAgeLocationSignals} from "./ageLocationSignals";
@@ -151,7 +152,7 @@ export const setAgeDeclaration = onCall(
 
       const under13 = band === "under_13" && change.direction !== "same";
       const writes = ageEligibilityWrites(decision, user.adult_features);
-      transaction.set(ageRef, {
+      const ageUpdate = {
         age_declaration: {
           band: declaration.band,
           source: declaration.source,
@@ -160,15 +161,16 @@ export const setAgeDeclaration = onCall(
           ),
           declared_at_raw_ms: declaration.declared_at_raw_ms,
           version: 1,
-          // Re-derived on every save, so a later mismatch clears it.
-          matches_store:
-            storeAgeBand(user.age_policy) === declaration.band ?
-              true :
-              FieldValue.delete(),
+          // Re-derived on every save; the map is replaced whole, so a later
+          // mismatch clears it.
+          ...(storeAgeBand(user.age_policy) === declaration.band ?
+            {matches_store: true} :
+            {}),
         },
         ...writes.age,
         ...(under13 ? {deletion_due_raw_ms: nowMs + UNDER_13_DELETION_MS} : {}),
-      }, {merge: true});
+      };
+      transaction.set(ageRef, ageUpdate, replaceAgeFields(ageUpdate));
       const moderation = user.moderation_state?.status ?? "active";
       const userUpdate = {
         ...writes.user,
@@ -289,7 +291,7 @@ export const refreshAgeEligibility = onCall(
       // Decisions do not expire, so an unchanged one is not rewritten.
       if (!sameDecision(age.age_eligibility, decision)) {
         const writes = ageEligibilityWrites(decision, user.adult_features);
-        transaction.set(ageRef, writes.age, {merge: true});
+        transaction.set(ageRef, writes.age, replaceAgeFields(writes.age));
         Object.assign(userUpdate, writes.user);
       }
       if (Object.keys(userUpdate).length > 0) {
@@ -457,7 +459,7 @@ export async function reconcileAgeEligibility(uid: string): Promise<void> {
     });
     if (sameDecision(age.age_eligibility, decision)) return;
     const writes = ageEligibilityWrites(decision, user.adult_features);
-    transaction.set(ageRef, writes.age, {merge: true});
+    transaction.set(ageRef, writes.age, replaceAgeFields(writes.age));
     if (writes.user) transaction.update(userRef, writes.user);
   });
 }
