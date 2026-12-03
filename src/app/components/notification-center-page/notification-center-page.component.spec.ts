@@ -236,6 +236,29 @@ describe("NotificationCenterPageComponent", () => {
     expect(fixture.nativeElement.textContent).toContain("3 new Spots worth a look");
   });
 
+  it("words a Spot digest with a single Spot in the singular", () => {
+    const now = Date.now();
+    items.set([{
+      id: "community-spot-1",
+      type: "community_spot_digest",
+      source_path: "users/user-1/community_spot_digest_items",
+      dedupe_key: "community-spot-1",
+      path: "/map/spots/alpha",
+      payload: { spot_count: "1", top_spot_name: "Alpha" },
+      active: true,
+      created_at_raw_ms: now,
+      available_at_raw_ms: now,
+      expires_at_raw_ms: now + 86_400_000,
+      updated_at_raw_ms: now,
+    }]);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain("1 new Spot worth a look");
+    expect(text).toContain("Alpha is a fresh recommendation from a community you follow.");
+    expect(text).not.toContain("Spots");
+  });
+
   it("opens an existing Spot digest at its first Spot instead of /train", () => {
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, "navigateByUrl");

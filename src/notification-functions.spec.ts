@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   clampFcmTtlMs,
   firstSpotIdPayload,
+  notificationCopy,
 } from "../functions/src/notificationFunctions";
 
 describe("notification functions", () => {
@@ -16,6 +17,19 @@ describe("notification functions", () => {
     expect(clampFcmTtlMs(now - dayMs, now)).toBe(0);
     expect(clampFcmTtlMs(now + dayMs, now)).toBe(dayMs);
     expect(clampFcmTtlMs(now + 90 * dayMs, now)).toBe(28 * dayMs);
+  });
+
+  it.each([
+    ["en", "1 new Spot worth a look", "Alpha is a fresh recommendation from a community you follow."],
+    ["de", "1 neuer sehenswerter Spot", "Entdecke Alpha, neu empfohlen in deinen Communities."],
+  ])("words a %s Spot digest with a single Spot in the singular", (locale, title, body) => {
+    const digest = (count: string) => ({
+      type: "community_spot_digest",
+      payload: { spot_count: count, top_spot_name: "Alpha" },
+    }) as unknown as Parameters<typeof notificationCopy>[0];
+
+    expect(notificationCopy(digest("1"), locale)).toEqual({ title, body });
+    expect(notificationCopy(digest("3"), locale).title).toMatch(/^3 \S+ .*Spots/);
   });
 
   it("bounds legacy digest Spot IDs to one FCM payload item", () => {

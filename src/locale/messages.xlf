@@ -13765,14 +13765,29 @@
         <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;spot_count&quot;]"/> fresh recommendations from communities you follow.</source>
       </segment>
     </unit>
+    <unit id="notification_center.community_spot_digest.body_one">
+      <segment>
+        <source>1 fresh recommendation from communities you follow.</source>
+      </segment>
+    </unit>
     <unit id="notification_center.community_spot_digest.title">
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;spot_count&quot;]"/> new Spots worth a look</source>
       </segment>
     </unit>
+    <unit id="notification_center.community_spot_digest.title_one">
+      <segment>
+        <source>1 new Spot worth a look</source>
+      </segment>
+    </unit>
     <unit id="notification_center.community_spot_digest.top_body">
       <segment>
         <source>Starting with <ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> and more fresh recommendations.</source>
+      </segment>
+    </unit>
+    <unit id="notification_center.community_spot_digest.top_body_one">
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> is a fresh recommendation from a community you follow.</source>
       </segment>
     </unit>
     <unit id="notification_center.dismiss">

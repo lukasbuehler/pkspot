@@ -6281,16 +6281,34 @@
         <target><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;spot_count&quot;]"/> neu empfohlene Spots in deinen Communities.</target>
       </segment>
     </unit>
+    <unit id="notification_center.community_spot_digest.body_one">
+      <segment state="translated">
+        <source>1 fresh recommendation from communities you follow.</source>
+        <target>1 neu empfohlener Spot in deinen Communities.</target>
+      </segment>
+    </unit>
     <unit id="notification_center.community_spot_digest.title">
       <segment state="initial">
         <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;spot_count&quot;]"/> new Spots worth a look</source>
         <target><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;spot_count&quot;]"/> neue Spots, die einen Besuch wert sind</target>
       </segment>
     </unit>
+    <unit id="notification_center.community_spot_digest.title_one">
+      <segment state="translated">
+        <source>1 new Spot worth a look</source>
+        <target>1 neuer Spot, der einen Besuch wert ist</target>
+      </segment>
+    </unit>
     <unit id="notification_center.community_spot_digest.top_body">
       <segment state="initial">
         <source>Starting with <ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> and more fresh recommendations.</source>
         <target>Angefangen mit <ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> und weiteren frischen Empfehlungen.</target>
+      </segment>
+    </unit>
+    <unit id="notification_center.community_spot_digest.top_body_one">
+      <segment state="translated">
+        <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> is a fresh recommendation from a community you follow.</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> ist eine frische Empfehlung aus einer Community, der du folgst.</target>
       </segment>
     </unit>
     <unit id="notification_center.dismiss">

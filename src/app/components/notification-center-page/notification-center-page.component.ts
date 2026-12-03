@@ -388,6 +388,16 @@ export class NotificationCenterPageComponent {
           icon: "event_upcoming",
         };
       case "community_spot_digest":
+        // A digest may hold a single Spot.
+        if (payload["spot_count"] === "1") {
+          return {
+            title: $localize`:@@notification_center.community_spot_digest.title_one:1 new Spot worth a look`,
+            body: payload["top_spot_name"]
+              ? $localize`:@@notification_center.community_spot_digest.top_body_one:${payload["top_spot_name"]}:INTERPOLATION: is a fresh recommendation from a community you follow.`
+              : $localize`:@@notification_center.community_spot_digest.body_one:1 fresh recommendation from communities you follow.`,
+            icon: "location_city",
+          };
+        }
         return {
           title: $localize`:@@notification_center.community_spot_digest.title:${payload["spot_count"]}:INTERPOLATION: new Spots worth a look`,
           body: payload["top_spot_name"]
