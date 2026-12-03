@@ -1,11 +1,25 @@
 import { DestroyRef, Injectable, computed, inject, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import type { Subscription } from "rxjs";
-import type { InAppNotificationSchema } from "../../db/schemas/NotificationSchema";
+import {
+  NOTIFICATION_INTENT_TYPES,
+  type InAppNotificationSchema,
+  type InAppNotificationType,
+} from "../../db/schemas/NotificationSchema";
 import { AuthenticationService } from "./firebase/authentication.service";
 import { FirestoreAdapterService } from "./firebase/firestore-adapter.service";
 
 export type InAppNotificationDocument = InAppNotificationSchema & { id: string };
+
+/**
+ * Types this client can show. A later release may write new ones; older
+ * installs skip them instead of failing to render the whole inbox.
+ */
+const KNOWN_NOTIFICATION_TYPES: ReadonlySet<string> = new Set<InAppNotificationType>([
+  ...NOTIFICATION_INTENT_TYPES,
+  "check_in",
+  "weather_alert",
+]);
 
 interface ScreenshotGlobal {
   __PKSPOT_SCREENSHOT_NOTIFICATIONS__?: InAppNotificationDocument[];
@@ -30,6 +44,7 @@ export class NotificationCenterService {
     return this.storedItems().filter(
       (item) =>
         item.active &&
+        KNOWN_NOTIFICATION_TYPES.has(item.type) &&
         !item.dismissed_at_raw_ms &&
         item.available_at_raw_ms <= now &&
         item.expires_at_raw_ms > now,

@@ -76,6 +76,23 @@ describe("NotificationCenterService", () => {
     expect(service.unreadCount()).toBe(1);
   });
 
+  it("skips notification types this client does not know", async () => {
+    const now = Date.now();
+    firestore.items = [
+      notification("known", now - 1_000, now + 60_000),
+      {
+        ...notification("from-a-later-release", now - 1_000, now + 60_000),
+        type: "planned_session_invite" as InAppNotificationDocument["type"],
+      },
+    ];
+
+    const service = TestBed.inject(NotificationCenterService);
+    await service.refresh();
+
+    expect(service.items().map(({ id }) => id)).toEqual(["known"]);
+    expect(service.unreadCount()).toBe(1);
+  });
+
   it("marks a notification read and persists only client state", async () => {
     const now = Date.now();
     firestore.items = [
