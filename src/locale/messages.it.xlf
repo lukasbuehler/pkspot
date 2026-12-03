@@ -7536,10 +7536,58 @@
         <target>Preparazione layout mappa...</target>
       </segment>
     </unit>
+    <unit id="profile.report.this_user">
+      <segment state="translated">
+        <source>this user</source>
+        <target>questa persona</target>
+      </segment>
+    </unit>
     <unit id="profile.secondary_region">
       <segment state="translated">
         <source>Additional profile details</source>
         <target>Altri dettagli del profilo</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.block_failed">
+      <segment state="translated">
+        <source>Error blocking user</source>
+        <target>Impossibile bloccare l&apos;utente</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.blocked">
+      <segment state="translated">
+        <source>User blocked</source>
+        <target>Utente bloccato</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.report_submitted">
+      <segment state="translated">
+        <source>Profile report submitted</source>
+        <target>Segnalazione del profilo inviata</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.sign_in_to_follow">
+      <segment state="translated">
+        <source>You need to log in to follow!</source>
+        <target>Accedi per seguire qualcuno.</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.sign_in_to_report">
+      <segment state="translated">
+        <source>You need to log in to report a profile.</source>
+        <target>Accedi per segnalare un profilo.</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.unblock_failed">
+      <segment state="translated">
+        <source>Error unblocking user</source>
+        <target>Impossibile sbloccare l&apos;utente</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.unblocked">
+      <segment state="translated">
+        <source>User unblocked</source>
+        <target>Utente sbloccato</target>
       </segment>
     </unit>
     <unit id="profile.stats.ariaLabel">
@@ -13114,6 +13162,12 @@
         <target>Chiudi</target>
       </segment>
     </unit>
+    <unit id="common.ok">
+      <segment state="translated">
+        <source>OK</source>
+        <target>OK</target>
+      </segment>
+    </unit>
     <unit id="common.or">
       <segment state="translated">
         <source>or</source>
@@ -13627,6 +13681,24 @@
       <segment state="initial">
         <source>Add Review</source>
         <target>Aggiungi recensione</target>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.confirm">
+      <segment state="translated">
+        <source>Are you sure you want to unblock this user?</source>
+        <target>Vuoi davvero sbloccare questo utente?</target>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.effects">
+      <segment state="translated">
+        <source> You will be able to see their profile, posts, and contributions again. </source>
+        <target>Potrai di nuovo vedere il suo profilo, i suoi post e i suoi contributi.</target>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.title">
+      <segment state="translated">
+        <source>Unblock User?</source>
+        <target>Sbloccare l&apos;utente?</target>
       </segment>
     </unit>
     <unit id="update_review_label">
@@ -18227,6 +18299,42 @@
       <segment state="translated">
         <source>Not earned yet</source>
         <target>Non ancora ottenuto</target>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.confirm">
+      <segment state="translated">
+        <source>Are you sure you want to block this user?</source>
+        <target>Vuoi davvero bloccare questo utente?</target>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_images">
+      <segment state="translated">
+        <source>You will not see images they added to spots.</source>
+        <target>Non vedrai più le immagini che ha aggiunto agli Spot.</target>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_name">
+      <segment state="translated">
+        <source>You will not see their name on contributions or leaderboards.</source>
+        <target>Non vedrai più il suo nome nei contributi o nelle classifiche.</target>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_profile">
+      <segment state="translated">
+        <source>You will not see their profile.</source>
+        <target>Non vedrai più il suo profilo.</target>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effects">
+      <segment state="translated">
+        <source>Blocking this user has the following effects:</source>
+        <target>Bloccare questo utente ha i seguenti effetti:</target>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.title">
+      <segment state="translated">
+        <source>Block User?</source>
+        <target>Bloccare l&apos;utente?</target>
       </segment>
     </unit>
     <unit id="bookmark_spot_tooltip">

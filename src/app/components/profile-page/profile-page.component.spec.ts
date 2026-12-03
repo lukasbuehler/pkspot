@@ -245,6 +245,21 @@ describe("ProfilePageComponent", () => {
     );
   });
 
+  it("translates its snackbars and the block and unblock dialogs", () => {
+    const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+    // A plain string literal shows English in every locale.
+    expect(read("src/app/components/profile-page/profile-page.component.ts"))
+      .not.toMatch(/_snackbar\.open\(\s*["']/);
+    for (const dialog of ["block-user-dialog", "unblock-user-dialog"]) {
+      const template = read(`src/app/components/${dialog}/${dialog}.component.ts`);
+      const textElements = [...template.matchAll(/<(h2|p|li|button)\b([^>]*)>\s*[A-Z]/g)];
+      expect(textElements.length, dialog).toBeGreaterThan(0);
+      for (const [element, , attributes] of textElements) {
+        expect(attributes, `${dialog}: ${element}`).toContain('i18n="@@');
+      }
+    }
+  });
+
   it("keeps the Contributions heading in a custom split header", () => {
     const template = readFileSync(
       join(

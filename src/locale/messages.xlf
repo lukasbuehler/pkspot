@@ -2273,6 +2273,36 @@
         <source>Not earned yet</source>
       </segment>
     </unit>
+    <unit id="block_user_dialog.confirm">
+      <segment>
+        <source>Are you sure you want to block this user?</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_images">
+      <segment>
+        <source>You will not see images they added to spots.</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_name">
+      <segment>
+        <source>You will not see their name on contributions or leaderboards.</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_profile">
+      <segment>
+        <source>You will not see their profile.</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effects">
+      <segment>
+        <source>Blocking this user has the following effects:</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.title">
+      <segment>
+        <source>Block User?</source>
+      </segment>
+    </unit>
     <unit id="bookmark_spot_tooltip">
       <segment>
         <source>Bookmark this spot</source>
@@ -2596,6 +2626,11 @@
     <unit id="common.close">
       <segment>
         <source>Close</source>
+      </segment>
+    </unit>
+    <unit id="common.ok">
+      <segment>
+        <source>OK</source>
       </segment>
     </unit>
     <unit id="common.or">
@@ -8888,9 +8923,49 @@
         <source>Freerunner since</source>
       </segment>
     </unit>
+    <unit id="profile.report.this_user">
+      <segment>
+        <source>this user</source>
+      </segment>
+    </unit>
     <unit id="profile.secondary_region">
       <segment>
         <source>Additional profile details</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.block_failed">
+      <segment>
+        <source>Error blocking user</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.blocked">
+      <segment>
+        <source>User blocked</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.report_submitted">
+      <segment>
+        <source>Profile report submitted</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.sign_in_to_follow">
+      <segment>
+        <source>You need to log in to follow!</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.sign_in_to_report">
+      <segment>
+        <source>You need to log in to report a profile.</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.unblock_failed">
+      <segment>
+        <source>Error unblocking user</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.unblocked">
+      <segment>
+        <source>User unblocked</source>
       </segment>
     </unit>
     <unit id="profile.stats.ariaLabel">
@@ -14526,6 +14601,21 @@
       </notes>
       <segment>
         <source>Add Review</source>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.confirm">
+      <segment>
+        <source>Are you sure you want to unblock this user?</source>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.effects">
+      <segment>
+        <source> You will be able to see their profile, posts, and contributions again. </source>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.title">
+      <segment>
+        <source>Unblock User?</source>
       </segment>
     </unit>
     <unit id="update_review_label">
