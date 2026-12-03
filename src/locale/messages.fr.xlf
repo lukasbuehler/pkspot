@@ -9086,6 +9086,12 @@
         <target>Ton profil public et les autres fonctionnalités 18+ sont désactivés immédiatement.</target>
       </segment>
     </unit>
+    <unit id="age_band.confirm.community_events">
+      <segment state="translated">
+        <source> Your community events will be hidden from lists, search and the map. People with a link can still open them, and you can still cancel them. </source>
+        <target> Tes événements communautaires seront masqués des listes, de la recherche et de la carte. Les personnes qui ont un lien pourront toujours les ouvrir, et tu pourras toujours les annuler. </target>
+      </segment>
+    </unit>
     <unit id="age_band.confirm.cooldown">
       <segment state="translated">
         <source> You can lower your age range at any time. A higher range can be chosen 7 days after this change. </source>
@@ -23981,6 +23987,12 @@
       <segment state="initial">
         <source>Couldn&apos;t cancel this community event. Please try again.</source>
         <target>Impossible d’annuler cet événement communautaire. Réessaie.</target>
+      </segment>
+    </unit>
+    <unit id="community_event.cancel_still_possible">
+      <segment state="translated">
+        <source>You can still cancel this community event.</source>
+        <target>Tu peux toujours annuler cet événement communautaire.</target>
       </segment>
     </unit>
     <unit id="events.listing_tier_event">

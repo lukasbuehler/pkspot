@@ -89,6 +89,13 @@
           Your public profile and other 18+ features turn off right away.
         </p>
       }
+      @if (unlistsCommunityEvents()) {
+        <p class="mat-body-medium" i18n="@@age_band.confirm.community_events">
+          Your community events will be hidden from lists, search and the map.
+          People with a link can still open them, and you can still cancel
+          them.
+        </p>
+      }
       <p class="mat-body-medium" i18n="@@age_band.confirm.cooldown">
         You can lower your age range at any time. A higher range can be chosen
         7 days after this change.

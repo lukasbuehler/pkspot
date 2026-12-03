@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeclaredAgeBand } from "../../../db/schemas/UserSchema";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
 import { AgeEligibilityService } from "../../services/age-eligibility.service";
+import { EventsService } from "../../services/firebase/firestore/events.service";
 import {
   AgeBandDialogComponent,
   AgeBandDialogData,
@@ -18,8 +19,13 @@ describe("AgeBandDialogComponent", () => {
   let recheck: ReturnType<typeof vi.fn>;
   let deviceRequest: ReturnType<typeof vi.fn>;
   let suggestedBand: ReturnType<typeof signal<DeclaredAgeBand | undefined>>;
+  let hasMyPublicCommunityEvents: ReturnType<typeof vi.fn>;
 
-  const create = async (data: AgeBandDialogData) => {
+  const create = async (
+    data: AgeBandDialogData,
+    communityEvents: Promise<boolean> = Promise.resolve(false),
+  ) => {
+    hasMyPublicCommunityEvents = vi.fn(() => communityEvents);
     declare = vi.fn(async () => ({ ok: true, change: "down" }));
     close = vi.fn();
     suggestedBand = signal<DeclaredAgeBand | undefined>(undefined);
@@ -40,6 +46,7 @@ describe("AgeBandDialogComponent", () => {
             requestDeviceAppleAgeRange: deviceRequest,
           },
         },
+        { provide: EventsService, useValue: { hasMyPublicCommunityEvents } },
         { provide: MatDialogRef, useValue: { close } },
         { provide: MAT_DIALOG_DATA, useValue: data },
       ],
@@ -75,6 +82,42 @@ describe("AgeBandDialogComponent", () => {
     await fixture.whenStable();
     expect(text()).toContain("Change from 18 or older to 16 or 17?");
     expect(text()).toContain("turn off right away");
+  });
+
+  const lowerFromAdult = async (communityEvents: Promise<boolean>) => {
+    await create({ current: "18_plus" }, communityEvents);
+    await communityEvents.catch(() => undefined);
+    fixture.componentInstance.choice.set("16_to_17");
+    fixture.componentInstance.continue();
+    await fixture.whenStable();
+  };
+
+  it("warns that lowering the range hides published community events", async () => {
+    await lowerFromAdult(Promise.resolve(true));
+    expect(hasMyPublicCommunityEvents).toHaveBeenCalledTimes(1);
+    expect(text()).toContain("community events will be hidden");
+    expect(text()).toContain("you can still cancel");
+  });
+
+  it("leaves out the community events line when there are none", async () => {
+    await lowerFromAdult(Promise.resolve(false));
+    expect(text()).toContain("turn off right away");
+    expect(text()).not.toContain("community events");
+  });
+
+  it("shows the community events line when the check fails", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await lowerFromAdult(Promise.reject(new Error("offline")));
+    expect(text()).toContain("community events will be hidden");
+  });
+
+  it("does not check community events below 18", async () => {
+    await create({ current: "16_to_17" });
+    fixture.componentInstance.choice.set("13_to_15");
+    fixture.componentInstance.continue();
+    await fixture.whenStable();
+    expect(hasMyPublicCommunityEvents).not.toHaveBeenCalled();
+    expect(text()).not.toContain("community events");
   });
 
   it("shows when a higher range can be chosen again", async () => {

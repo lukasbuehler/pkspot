@@ -20,6 +20,7 @@ import { MatRadioButton, MatRadioGroup } from "@angular/material/radio";
 import { RouterLink } from "@angular/router";
 import type { DeclaredAgeBand } from "../../../db/schemas/UserSchema";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
+import { EventsService } from "../../services/firebase/firestore/events.service";
 import {
   AgeEligibilityService,
   SetAgeDeclarationResult,
@@ -84,6 +85,7 @@ const RANK: Readonly<Record<AgeBandChoice, number>> = {
 export class AgeBandDialogComponent {
   private readonly ageEligibility = inject(AgeEligibilityService);
   private readonly ageAssurance = inject(AgeAssuranceService);
+  private readonly events = inject(EventsService);
   private readonly dialogRef = inject(
     MatDialogRef<AgeBandDialogComponent, SetAgeDeclarationResult | undefined>,
   );
@@ -111,6 +113,15 @@ export class AgeBandDialogComponent {
     const choice = this.choice();
     return this.data.current === "18_plus" && !!choice && choice !== "18_plus";
   });
+  /**
+   * Whether the person has public community events, which a lower range
+   * unlists. Asked only when they are 18+ now; unknown (a failed read) counts
+   * as yes, so the warning shows rather than goes missing.
+   */
+  private readonly hasPublicCommunityEvents = signal(false);
+  readonly unlistsCommunityEvents = computed(
+    () => this.closesAdultFeatures() && this.hasPublicCommunityEvents(),
+  );
   readonly raises = computed(() => {
     const choice = this.choice();
     return (
@@ -119,6 +130,18 @@ export class AgeBandDialogComponent {
       RANK[choice] > RANK[this.data.current]
     );
   });
+
+  constructor() {
+    if (this.data.current === "18_plus" && !this.data.signedOut) {
+      this.events.hasMyPublicCommunityEvents().then(
+        (has) => this.hasPublicCommunityEvents.set(has),
+        (error: unknown) => {
+          console.warn("[AgeBandDialog] Could not check community events", error);
+          this.hasPublicCommunityEvents.set(true);
+        },
+      );
+    }
+  }
 
   /** Asks Apple for the age range, then offers it for confirmation. */
   async askApple(): Promise<void> {

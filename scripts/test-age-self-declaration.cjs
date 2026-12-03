@@ -38,6 +38,8 @@ const {setLocalLegendParticipation} =
 const {requireAdultFeatureAction, loadAgeRegions, adultFeaturesAllowed} =
   require(`${lib}/functions/src/adultFeatureEligibility.js`);
 const {signGeoRegionToken} = require(`${lib}/src/db/utils/geo-region-token.js`);
+const {buildEventDiscoveryProjection, isEventOpenableByKnownReference} =
+  require(`${lib}/src/db/schemas/EventDiscoverySchema.js`);
 
 const ANDROID = {appId: "1:294969617102:android:7dc490ae0f078f00313e9f"};
 const VERIFIED = {
@@ -86,6 +88,8 @@ const restrict = (code) => db.doc(`age_regions/${code}`).set({
 });
 
 before(async () => {
+  await db.recursiveDelete(db.collection("events"));
+  await db.recursiveDelete(db.collection("event_slugs"));
   await db.recursiveDelete(db.collection("users"));
   await db.recursiveDelete(db.collection("user_age"));
   await db.recursiveDelete(db.collection("age_regions"));
@@ -292,6 +296,81 @@ test("moving down is immediate and closes the public profile; moving up waits", 
   );
 });
 
+// A published community event as `createCommunityEvent` stores it.
+const seedEvent = async (id, uid, extra = {}) => {
+  const start = admin.firestore.Timestamp.fromDate(new Date("2027-01-10T12:00:00Z"));
+  const end = admin.firestore.Timestamp.fromDate(new Date("2027-01-10T14:00:00Z"));
+  await db.doc(`events/${id}`).set({
+    name: id,
+    slug: `community-event-${id}`,
+    start,
+    end,
+    country_code: "CH",
+    region_keys: ["europe"],
+    community_keys: ["country:ch"],
+    owner: {type: "user", user_id: uid},
+    created_by: {uid},
+    organizer_user: {uid, display_name: uid, profile_picture: "p.jpg"},
+    listing_tier: "community",
+    community_broadcast: "on_publish",
+    lifecycle_status: "planned",
+    publication_state: "published",
+    published: true,
+    visibility: "public",
+    discoverability: {audience: "global"},
+    ...extra,
+  });
+  await db.doc(`event_slugs/community-event-${id}`).set({event_id: id});
+};
+const event = async (id) => (await db.doc(`events/${id}`).get()).data();
+// Unlisted: out of the discovery projection (and so out of Typesense, lists,
+// the map and previews), still openable through its slug.
+const assertUnlisted = async (id, uid) => {
+  const data = await event(id);
+  assert.equal(data.visibility, "unlisted");
+  assert.deepEqual(data.discoverability, {audience: "none"});
+  assert.equal(data.community_broadcast, "none");
+  assert.deepEqual(data.region_keys, []);
+  assert.deepEqual(data.community_keys, []);
+  assert.deepEqual(data.organizer_user, {uid});
+  assert.equal(buildEventDiscoveryProjection(data), null);
+  assert.equal(isEventOpenableByKnownReference(data), true);
+  assert.equal(
+    (await db.doc(`event_slugs/community-event-${id}`).get()).data().event_id,
+    id,
+  );
+};
+const assertListed = async (id) => {
+  const data = await event(id);
+  assert.equal(data.visibility, "public");
+  assert.ok(buildEventDiscoveryProjection(data));
+};
+
+test("moving down unlists the person's public community events at once", async () => {
+  await db.doc("users/organizer-down").set({display_name: "Organizer"});
+  await declare("organizer-down", "18_plus");
+  await nativeRefresh("organizer-down");
+  await db.doc("users/organizer-down").update({public_profile_enabled: true});
+  assert.equal((await user("organizer-down")).adult_features, true);
+  await seedEvent("down-planned", "organizer-down");
+  await seedEvent("down-cancelled", "organizer-down", {lifecycle_status: "cancelled"});
+  await seedEvent("down-formal", "organizer-down", {listing_tier: "formal"});
+  await seedEvent("down-other", "someone-else");
+
+  assert.equal((await declare("organizer-down", "16_to_17")).change, "down");
+  await assertUnlisted("down-planned", "organizer-down");
+  await assertUnlisted("down-cancelled", "organizer-down");
+  assert.equal((await event("down-cancelled")).lifecycle_status, "cancelled");
+  // Only their community events: formal events and others' events stay.
+  await assertListed("down-formal");
+  await assertListed("down-other");
+
+  // Moving down again (or staying) is a no-op for events already unlisted.
+  const unlisted = await event("down-planned");
+  await declare("organizer-down", "13_to_15");
+  assert.deepEqual(await event("down-planned"), unlisted);
+});
+
 test("region evidence is ignored unless the declared range is 18+", async () => {
   await db.doc("users/teen").set({display_name: "Teen"});
   await declare("teen", "16_to_17");
@@ -385,10 +464,13 @@ test("with the switch off a self-declared adult is refused by every server check
 });
 
 test("with the switch off the cleanup clears the flag, closes the profile and keeps the decision", async () => {
+  await seedEvent("switched-jam", "switched");
+  await seedEvent("verified-jam", "switched-verified");
   await withSwitchOff(async () => {
     const kept = await age("switched");
     assert.ok(await revokeSelfDeclaredAdultFeatures({apply: false}) >= 1);
     assert.equal((await user("switched")).adult_features, true);
+    await assertListed("switched-jam");
 
     assert.ok(await revokeSelfDeclaredAdultFeatures() >= 1);
     const profile = await user("switched");
@@ -399,11 +481,15 @@ test("with the switch off the cleanup clears the flag, closes the profile and ke
     assert.equal(profile.public_search, false);
     assert.equal(buildPublicUserProfile(profile), null);
     assert.deepEqual(await age("switched"), kept);
+    await assertUnlisted("switched-jam", "switched");
 
     const verified = await user("switched-verified");
     assert.equal(verified.adult_features, true);
     assert.equal(verified.public_profile_enabled, true);
     assert.ok(buildPublicUserProfile(verified));
+    await assertListed("verified-jam");
+    assert.deepEqual((await event("verified-jam")).organizer_user.display_name,
+      "switched-verified");
     assert.equal(await revokeSelfDeclaredAdultFeatures({apply: false}), 0);
   });
 });

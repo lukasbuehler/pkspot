@@ -16939,6 +16939,11 @@
         <source> Your public profile and other 18+ features turn off right away. </source>
       </segment>
     </unit>
+    <unit id="age_band.confirm.community_events">
+      <segment>
+        <source> Your community events will be hidden from lists, search and the map. People with a link can still open them, and you can still cancel them. </source>
+      </segment>
+    </unit>
     <unit id="age_band.confirm.cooldown">
       <segment>
         <source> You can lower your age range at any time. A higher range can be chosen 7 days after this change. </source>
@@ -20169,6 +20174,11 @@
     <unit id="community_event.cancel_failed">
       <segment>
         <source>Couldn&apos;t cancel this community event. Please try again.</source>
+      </segment>
+    </unit>
+    <unit id="community_event.cancel_still_possible">
+      <segment>
+        <source>You can still cancel this community event.</source>
       </segment>
     </unit>
     <unit id="events.listing_tier_event">
