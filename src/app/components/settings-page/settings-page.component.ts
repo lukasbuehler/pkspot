@@ -354,6 +354,8 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
       $localize`Settings`,
       $localize`Manage your profile and account settings.`
     );
+    // Account settings are private; keep them out of search results.
+    this._metaTagService.setRobotsContent("noindex,nofollow");
 
     let resumeVerification = this.route.snapshot.queryParamMap.get("oneid") === "return";
     this.emailAddress = this.authService?.user?.email || "";
@@ -428,6 +430,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
         $localize`Settings - ` + point.name,
         $localize`Manage your ${point.name} settings.`
       );
+      this._metaTagService.setRobotsContent("noindex,nofollow");
     }
     // else do nothing
   }

@@ -15028,6 +15028,120 @@
         <target> Deze locatie op Google Maps® </target>
       </segment>
     </unit>
+    <unit id="page_meta.account_action.title">
+      <segment state="translated">
+        <source>Account</source>
+        <target>Account</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.duplicates.title">
+      <segment state="translated">
+        <source>Possible duplicate Spots</source>
+        <target>Mogelijk dubbele Spots</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.embed.description">
+      <segment state="translated">
+        <source>Add a PK Spot map or event to your own website.</source>
+        <target>Voeg een PK Spot kaart of evenement toe aan je eigen website.</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.embed.title">
+      <segment state="translated">
+        <source>Embed PK Spot</source>
+        <target>PK Spot inbedden</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.event_claims.title">
+      <segment state="translated">
+        <source>Event ownership claims</source>
+        <target>Eigendomsclaims voor evenementen</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.finances.title">
+      <segment state="translated">
+        <source>Finances</source>
+        <target>Financiën</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.leaderboard.title">
+      <segment state="translated">
+        <source>Leaderboard</source>
+        <target>Ranglijst</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation.title">
+      <segment state="translated">
+        <source>Moderation</source>
+        <target>Moderatie</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation_media.title">
+      <segment state="translated">
+        <source>Media upload stream</source>
+        <target>Stream met media-uploads</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation_reports.title">
+      <segment state="translated">
+        <source>Moderation reports</source>
+        <target>Moderatiemeldingen</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.my_reports.title">
+      <segment state="translated">
+        <source>My reports</source>
+        <target>Mijn meldingen</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.organization_admin.title">
+      <segment state="translated">
+        <source>Organization admin</source>
+        <target>Organisatie-admin</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.organization_reviews.title">
+      <segment state="translated">
+        <source>Organization reviews</source>
+        <target>Beoordelingen van de organisatie</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.report_update.title">
+      <segment state="translated">
+        <source>Report update</source>
+        <target>Update over je melding</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.safety_incident.title">
+      <segment state="translated">
+        <source>Safety incident</source>
+        <target>Veiligheidsincident</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.shop_orders.title">
+      <segment state="translated">
+        <source>Shop orders</source>
+        <target>Winkelbestellingen</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.train.description">
+      <segment state="translated">
+        <source>Plan your next parkour session, log your training and see where you train most.</source>
+        <target>Plan je volgende parkoursessie, houd je training bij en zie waar je het meest traint.</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.train.title">
+      <segment state="translated">
+        <source>Train</source>
+        <target>Trainen</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.training_session.title">
+      <segment state="translated">
+        <source>Training session</source>
+        <target>Trainingssessie</target>
+      </segment>
+    </unit>
     <unit id="pk.home.description">
       <segment state="initial">
         <source>PK Spot is the spot for everything parkour. Find spots, check in, discover what is happening nearby, and connect with your local community.</source>

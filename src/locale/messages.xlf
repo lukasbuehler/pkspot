@@ -8256,6 +8256,101 @@
         <source> In this area </source>
       </segment>
     </unit>
+    <unit id="page_meta.account_action.title">
+      <segment>
+        <source>Account</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.duplicates.title">
+      <segment>
+        <source>Possible duplicate Spots</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.embed.description">
+      <segment>
+        <source>Add a PK Spot map or event to your own website.</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.embed.title">
+      <segment>
+        <source>Embed PK Spot</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.event_claims.title">
+      <segment>
+        <source>Event ownership claims</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.finances.title">
+      <segment>
+        <source>Finances</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.leaderboard.title">
+      <segment>
+        <source>Leaderboard</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation.title">
+      <segment>
+        <source>Moderation</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation_media.title">
+      <segment>
+        <source>Media upload stream</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation_reports.title">
+      <segment>
+        <source>Moderation reports</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.my_reports.title">
+      <segment>
+        <source>My reports</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.organization_admin.title">
+      <segment>
+        <source>Organization admin</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.organization_reviews.title">
+      <segment>
+        <source>Organization reviews</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.report_update.title">
+      <segment>
+        <source>Report update</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.safety_incident.title">
+      <segment>
+        <source>Safety incident</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.shop_orders.title">
+      <segment>
+        <source>Shop orders</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.train.description">
+      <segment>
+        <source>Plan your next parkour session, log your training and see where you train most.</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.train.title">
+      <segment>
+        <source>Train</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.training_session.title">
+      <segment>
+        <source>Training session</source>
+      </segment>
+    </unit>
     <unit id="pk.home.description">
       <segment>
         <source>PK Spot is the spot for everything parkour. Find spots, check in, discover what is happening nearby, and connect with your local community.</source>

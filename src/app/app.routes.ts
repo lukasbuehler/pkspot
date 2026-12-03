@@ -2,6 +2,7 @@ import { Params, Routes } from "@angular/router";
 import { unsavedChangesGuard } from "./guards/unsaved-changes.guard";
 import { spotEditLeaveGuard } from "./guards/spot-edit-leave.guard";
 import { contentResolver } from "./resolvers/content.resolver";
+import { PAGE_META, pageMetaResolver } from "./resolvers/page-meta.resolver";
 import { communityLandingResolver } from "./resolvers/community-landing.resolver";
 import { environment } from "../environments/environment.default";
 import { trainingFeatureEnabled } from "./features/training-feature";
@@ -247,7 +248,8 @@ export const routes: Routes = [
             import("./components/train-page/train-page.component").then(
               (m) => m.TrainPageComponent,
             ),
-          data: { routeName: "Train" },
+          resolve: { pageMeta: pageMetaResolver },
+          data: { routeName: "Train", pageMeta: PAGE_META.train },
         },
         {
           path: "train/log",
@@ -255,7 +257,8 @@ export const routes: Routes = [
             import("./components/training-log-page/training-log-page.component").then(
               (m) => m.TrainingLogPageComponent,
             ),
-          data: { routeName: "Training Log" },
+          resolve: { pageMeta: pageMetaResolver },
+          data: { routeName: "Training Log", pageMeta: PAGE_META.trainingLog },
         },
         {
           path: "train/log/new",
@@ -263,7 +266,8 @@ export const routes: Routes = [
             import("./components/log-entry-editor/log-entry-editor.component").then(
               (m) => m.LogEntryEditorComponent,
             ),
-          data: { routeName: "New Log Entry" },
+          resolve: { pageMeta: pageMetaResolver },
+          data: { routeName: "New Log Entry", pageMeta: PAGE_META.trainingLog },
         },
         {
           path: "train/log/:entryId/edit",
@@ -271,7 +275,8 @@ export const routes: Routes = [
             import("./components/log-entry-editor/log-entry-editor.component").then(
               (m) => m.LogEntryEditorComponent,
             ),
-          data: { routeName: "Edit Log Entry" },
+          resolve: { pageMeta: pageMetaResolver },
+          data: { routeName: "Edit Log Entry", pageMeta: PAGE_META.trainingLog },
         },
         {
           path: "train/log/:entryId",
@@ -279,7 +284,8 @@ export const routes: Routes = [
             import("./components/training-session-detail/training-session-detail.component").then(
               (m) => m.TrainingSessionDetailComponent,
             ),
-          data: { routeName: "Training Session" },
+          resolve: { pageMeta: pageMetaResolver },
+          data: { routeName: "Training Session", pageMeta: PAGE_META.trainingSession },
         },
       ]
     : []),
@@ -289,7 +295,8 @@ export const routes: Routes = [
       import("./components/organization-review-inbox/organization-review-inbox.component").then(
         (m) => m.OrganizationReviewInboxComponent,
       ),
-    data: { routeName: "Organization Reviews", discoverable: false },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Organization Reviews", discoverable: false, pageMeta: PAGE_META.organizationReviews },
   },
   ...(financesFeatureEnabled
     ? [{
@@ -298,7 +305,8 @@ export const routes: Routes = [
           import("./components/finances-page/finances-page.component").then(
             (m) => m.FinancesPageComponent,
           ),
-        data: { routeName: "Finances", discoverable: false },
+        resolve: { pageMeta: pageMetaResolver },
+        data: { routeName: "Finances", discoverable: false, pageMeta: PAGE_META.finances },
       }]
     : []),
   {
@@ -307,7 +315,8 @@ export const routes: Routes = [
       import("./components/organization-admin-page/organization-admin-page.component").then(
         (m) => m.OrganizationAdminPageComponent,
       ),
-    data: { routeName: "Organization Admin", discoverable: false },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Organization Admin", discoverable: false, pageMeta: PAGE_META.organizationAdmin },
   },
   {
     path: "event-ownership-claims",
@@ -315,7 +324,8 @@ export const routes: Routes = [
       import("./components/event-ownership-claim-inbox/event-ownership-claim-inbox.component").then(
         (m) => m.EventOwnershipClaimInboxComponent,
       ),
-    data: { routeName: "Event Ownership Claims", discoverable: false },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Event Ownership Claims", discoverable: false, pageMeta: PAGE_META.eventOwnershipClaims },
   },
   {
     path: "event-ownership-claims/:claimId",
@@ -323,7 +333,8 @@ export const routes: Routes = [
       import("./components/event-ownership-claim-response/event-ownership-claim-response.component").then(
         (m) => m.EventOwnershipClaimResponseComponent,
       ),
-    data: { routeName: "Event Ownership Claim", discoverable: false },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Event Ownership Claim", discoverable: false, pageMeta: PAGE_META.eventOwnershipClaims },
   },
   {
     path: "moderation",
@@ -331,17 +342,20 @@ export const routes: Routes = [
       import("./components/moderation-dashboard-page/moderation-dashboard-page.component").then(
         (m) => m.ModerationDashboardPageComponent,
       ),
-    data: { routeName: "Moderation" },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Moderation", pageMeta: PAGE_META.moderation },
   },
   {
     path: "moderation/event-suggestions",
     loadComponent: () => import("./components/event-suggestion-review-page/event-suggestion-review-page.component").then(m => m.EventSuggestionReviewPageComponent),
-    data: {routeName: "Event Suggestions", discoverable: false},
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Event Suggestions", discoverable: false, pageMeta: PAGE_META.eventSuggestions },
   },
   {
     path: "moderation/duplicates",
     loadComponent: () => import("./components/moderation-duplicates-page/moderation-duplicates-page.component").then(m => m.ModerationDuplicatesPageComponent),
-    data: { routeName: "Duplicate Spots", discoverable: false },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Duplicate Spots", discoverable: false, pageMeta: PAGE_META.duplicateSpots },
   },
   {
     path: "moderation/reports",
@@ -349,7 +363,8 @@ export const routes: Routes = [
       import("./components/moderation-reports-page/moderation-reports-page.component").then(
         (m) => m.ModerationReportsPageComponent,
       ),
-    data: { routeName: "Moderation Reports" },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Moderation Reports", pageMeta: PAGE_META.moderationReports },
   },
   {
     path: "moderation/activity",
@@ -357,8 +372,8 @@ export const routes: Routes = [
       import("./components/activity-page/activity-page.component").then(
         (m) => m.ActivityPageComponent,
       ),
-    resolve: { content: contentResolver },
-    data: { routeName: "Moderation Activity", discoverable: false },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Moderation Activity", discoverable: false, pageMeta: PAGE_META.moderationActivity },
   },
   {
     path: "moderation/media",
@@ -366,7 +381,8 @@ export const routes: Routes = [
       import("./components/moderation-media-page/moderation-media-page.component").then(
         (m) => m.ModerationMediaPageComponent,
       ),
-    data: { routeName: "Moderation Media", discoverable: false },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Moderation Media", discoverable: false, pageMeta: PAGE_META.moderationMedia },
   },
   {
     path: "moderation/incidents/:incidentId",
@@ -374,7 +390,8 @@ export const routes: Routes = [
       import("./components/safety-incident-page/safety-incident-page.component").then(
         (m) => m.SafetyIncidentPageComponent,
       ),
-    data: { routeName: "Safety Incident", discoverable: false },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Safety Incident", discoverable: false, pageMeta: PAGE_META.safetyIncident },
   },
 
   // Embedded stuff
@@ -384,7 +401,8 @@ export const routes: Routes = [
       import("./components/embedding/embed-page/embed-page.component").then(
         (m) => m.EmbedPageComponent,
       ),
-    data: { routeName: "Embed" },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Embed", pageMeta: PAGE_META.embed },
   },
   // {
   //   path: "embed/spot",
@@ -432,7 +450,8 @@ export const routes: Routes = [
   {
     path: "embedded/results",
     loadComponent: () => import("./components/embedding/embedded-results-page/embedded-results-page.component").then(m => m.EmbeddedResultsPageComponent),
-    data: { routeName: "Embedded selection", discoverable: false },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Embedded selection", discoverable: false, pageMeta: PAGE_META.embedded },
   },
   {
     path: "embedded/map",
@@ -440,7 +459,8 @@ export const routes: Routes = [
       import("./components/embedding/embedded-map-page/embedded-map-page.component").then(
         (m) => m.EmbeddedMapPageComponent,
       ),
-    data: { routeName: "Embedded Map" },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Embedded Map", pageMeta: PAGE_META.embedded },
   },
 
   // Events
@@ -625,7 +645,8 @@ export const routes: Routes = [
       import(
         "./components/report-outcome-page/report-outcome-page.component"
       ).then((m) => m.ReportOutcomePageComponent),
-    data: { routeName: "Report update" },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Report update", pageMeta: PAGE_META.reportUpdate },
   },
   {
     path: "reports",
@@ -633,7 +654,8 @@ export const routes: Routes = [
       import("./components/my-reports-page/my-reports-page.component").then(
         (m) => m.MyReportsPageComponent,
       ),
-    data: { routeName: "My reports" },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "My reports", pageMeta: PAGE_META.myReports },
   },
 
   // Other
@@ -654,7 +676,8 @@ export const routes: Routes = [
             import("./components/support-orders-page/support-orders-page.component").then(
               (m) => m.SupportOrdersPageComponent,
             ),
-          data: { routeName: "Shop order fulfillment", discoverable: false },
+          resolve: { pageMeta: pageMetaResolver },
+          data: { routeName: "Shop order fulfillment", discoverable: false, pageMeta: PAGE_META.shopOrders },
         },
         {
           path: "shop/my-orders",
@@ -746,7 +769,8 @@ export const routes: Routes = [
       import("./components/leaderboard-page/leaderboard-page.component").then(
         (m) => m.LeaderboardPageComponent,
       ),
-    data: { routeName: "Leaderboard" },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Leaderboard", pageMeta: PAGE_META.leaderboard },
   },
 
   // Firebase Auth Action Handler (email verification, password reset, etc.)
@@ -757,7 +781,8 @@ export const routes: Routes = [
       import("./components/auth-action-page/auth-action-page.component").then(
         (m) => m.AuthActionPageComponent,
       ),
-    data: { routeName: "Auth Action" },
+    resolve: { pageMeta: pageMetaResolver },
+    data: { routeName: "Auth Action", pageMeta: PAGE_META.account },
   },
 
   {

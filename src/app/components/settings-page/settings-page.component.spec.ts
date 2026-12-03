@@ -78,7 +78,7 @@ describe("SettingsPageComponent", () => {
           },
         },
         { provide: Router, useValue: { navigate: vi.fn() } },
-        { provide: MetaTagService, useValue: { setStaticPageMetaTags: vi.fn() } },
+        { provide: MetaTagService, useValue: { setStaticPageMetaTags: vi.fn(), setRobotsContent: vi.fn() } },
         {
           provide: AgeAssuranceService,
           useValue: { hasVerifiedAdultEligibility: () => true },
