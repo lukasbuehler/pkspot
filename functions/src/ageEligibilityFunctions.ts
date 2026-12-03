@@ -18,6 +18,7 @@ import {
   ageDeclarationChange,
   consentAgeConfirmed,
   evaluateAgeEligibility,
+  hasVerifiedAdultAgePolicy,
   isDeclaredAgeBand,
   restrictListSuspension,
   storeAgeBand,
@@ -220,7 +221,10 @@ export const setAgeDeclaration = onCall(
  *
  * A call without evidence only reports the release switch and changes
  * nothing; the app makes it first and collects evidence only when the switch
- * is on. While the switch is off, nothing is evaluated or written.
+ * is on. While the switch is off, nothing is evaluated or written; the daily
+ * maintenance clears self-declared flags instead. After the switch is on
+ * again, the next call with evidence restores the flag from the kept
+ * decision.
  */
 export const refreshAgeEligibility = onCall(
   {enforceAppCheck: true, cors: true, secrets: [geoTokenSecret]},
@@ -288,12 +292,15 @@ export const refreshAgeEligibility = onCall(
         userUpdate["age_policy.platform_age_requirement"] = requirement ??
           FieldValue.delete();
       }
-      // Decisions do not expire, so an unchanged one is not rewritten.
+      // Decisions do not expire, so an unchanged one is not rewritten. The
+      // flag is compared on its own: switching self-declaration off clears
+      // it and keeps the decision, so after switching back on an unchanged
+      // decision must still restore it.
+      const writes = ageEligibilityWrites(decision, user.adult_features);
       if (!sameDecision(age.age_eligibility, decision)) {
-        const writes = ageEligibilityWrites(decision, user.adult_features);
         transaction.set(ageRef, writes.age, replaceAgeFields(writes.age));
-        Object.assign(userUpdate, writes.user);
       }
+      Object.assign(userUpdate, writes.user);
       if (Object.keys(userUpdate).length > 0) {
         transaction.update(userRef, userUpdate);
       }
@@ -409,8 +416,66 @@ export async function dueUnder13Accounts(nowMs: number): Promise<string[]> {
 }
 
 /**
+ * Clears 18+ access that rests only on a self-declared age. Run it only
+ * while the release switch is off: then a self-declared age does not count
+ * ("we don't know how old you are"). Every `users/{uid}` with
+ * `adult_features` but without verified 18+ evidence loses the flag, and its
+ * profile goes private and leaves public search, as when someone declares a
+ * lower range; the profile trigger then removes the public projection.
+ * `user_age/{uid}` keeps the declaration and the decision, so the next
+ * refresh after switching back on restores the flag. A user changed since it
+ * was read is skipped; the next run catches it.
+ * @param {object} options `apply: false` only counts; `maxPages` bounds one
+ *   run at `maxPages * 300` users with the flag.
+ * @return {Promise<number>} Users cleared, or to clear without `apply`.
+ */
+export async function revokeSelfDeclaredAdultFeatures(
+  {apply = true, maxPages = RESTRICT_MAX_PAGES}:
+    {apply?: boolean; maxPages?: number} = {},
+): Promise<number> {
+  const baseQuery = admin.firestore().collection("users")
+    .where("adult_features", "==", true)
+    .orderBy(FieldPath.documentId())
+    .limit(RESTRICT_PAGE_SIZE);
+  let revoked = 0;
+  let after: admin.firestore.QueryDocumentSnapshot | undefined;
+  for (let page = 0; page < maxPages; page++) {
+    const snapshot = await (after ? baseQuery.startAfter(after) : baseQuery)
+      .get();
+    if (snapshot.empty) return revoked;
+    const results = await Promise.all(snapshot.docs.map(async (document) => {
+      const user = document.data() as UserSchema;
+      if (hasVerifiedAdultAgePolicy(user.age_policy)) return 0;
+      if (!apply) return 1;
+      try {
+        // Fails if the user changed after this read (for example new
+        // verified evidence arrived).
+        await document.ref.update({
+          adult_features: FieldValue.delete(),
+          ...profileAccessFieldsForPrivacy("private", false),
+        }, {lastUpdateTime: document.updateTime});
+        return 1;
+      } catch (error) {
+        logger.info("Skipped a changed user while revoking 18+ access.", {
+          error,
+        });
+        return 0;
+      }
+    }));
+    revoked += results.reduce<number>((sum, count) => sum + count, 0);
+    if (snapshot.size < RESTRICT_PAGE_SIZE) return revoked;
+    after = snapshot.docs[snapshot.docs.length - 1];
+  }
+  logger.warn("Self-declared 18+ revocation stopped at the page limit.", {
+    revoked,
+  });
+  return revoked;
+}
+
+/**
  * Daily: deletes under-13 accounts whose grace period ended (the account
- * deletion cleanup removes their data), then catches restrict-list entries
+ * deletion cleanup removes their data), clears self-declared 18+ access
+ * while the release switch is off, then catches restrict-list entries
  * whose `effective_from` has passed and missed triggers.
  */
 export const dailyAgeMaintenance = onSchedule(
@@ -422,6 +487,12 @@ export const dailyAgeMaintenance = onSchedule(
         await admin.auth().deleteUser(uid);
       } catch (error) {
         logger.error("Could not delete an under-13 account.", {uid, error});
+      }
+    }
+    if (!ageSelfDeclarationEnabled.value()) {
+      const revoked = await revokeSelfDeclaredAdultFeatures();
+      if (revoked > 0) {
+        logger.info("Cleared self-declared 18+ access.", {revoked});
       }
     }
     const regions = await loadAgeRegions(nowMs, true);
@@ -457,9 +528,12 @@ export async function reconcileAgeEligibility(uid: string): Promise<void> {
       regions,
       nowMs,
     });
-    if (sameDecision(age.age_eligibility, decision)) return;
+    // As in refreshAgeEligibility, the flag can differ from an unchanged
+    // decision after the release switch changed.
     const writes = ageEligibilityWrites(decision, user.adult_features);
-    transaction.set(ageRef, writes.age, replaceAgeFields(writes.age));
+    if (!sameDecision(age.age_eligibility, decision)) {
+      transaction.set(ageRef, writes.age, replaceAgeFields(writes.age));
+    }
     if (writes.user) transaction.update(userRef, writes.user);
   });
 }

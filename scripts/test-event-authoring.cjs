@@ -30,6 +30,17 @@ test('editing a community event preserves RSVP aggregates and legacy missing tot
   assert.equal((await ref.get()).data().rsvp_counts, undefined);
 });
 after(async () => { await admin.app().delete(); });
+test('with self-declaration switched off, a self-declared organizer cannot publish', async () => {
+  // A flag without verified evidence: an age declared while the switch was on.
+  const uid = 'self-declared-organizer';
+  await db.doc(`users/${uid}`).set({public_profile_enabled: true, adult_features: true, age_policy: {}});
+  const details = {...input, locality: 'Zurich', countryCode: 'CH', visibility: 'public'};
+  await assert.rejects(call('createCommunityEvent', uid, details), (error) => {
+    assert.equal(error.code, 'permission-denied');
+    assert.equal(error.details?.reason, 'age_eligibility');
+    return true;
+  });
+});
 test('unverified admin creates formal event; ordinary unverified user cannot', async () => {
   await db.doc('users/author-admin').set({is_admin:true});
   await db.doc('users/author-user').set({is_admin:false});

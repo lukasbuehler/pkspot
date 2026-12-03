@@ -25,13 +25,17 @@ const {
   suspendSelfDeclaredUsersInRegion,
   dueUnder13Accounts,
   reconcileAgeEligibility,
+  revokeSelfDeclaredAdultFeatures,
 } = require(`${lib}/functions/src/ageEligibilityFunctions.js`);
+const {buildPublicUserProfile} =
+  require(`${lib}/functions/src/userProfileProjection.js`);
+const {sessionAdult} = require(`${lib}/functions/src/plannedSessionPolicy.js`);
 const {updateAgePolicy, updateAgePolicyV2} =
   require(`${lib}/functions/src/userFunctions.js`);
 const {minimiseStoreAgeData} = require("./minimise_store_age_data.cjs");
 const {setLocalLegendParticipation} =
   require(`${lib}/functions/src/trainingSummaryFunctions.js`);
-const {requireAdultFeatureAction, loadAgeRegions} =
+const {requireAdultFeatureAction, loadAgeRegions, adultFeaturesAllowed} =
   require(`${lib}/functions/src/adultFeatureEligibility.js`);
 const {signGeoRegionToken} = require(`${lib}/src/db/utils/geo-region-token.js`);
 
@@ -323,6 +327,104 @@ test("new evidence after the declaration opens 18+ through a reconcile", async (
   await db.doc("users/later").update({age_policy: VERIFIED});
   await reconcileAgeEligibility("later");
   assert.equal((await user("later")).adult_features, true);
+});
+
+const withSwitchOff = async (run) => {
+  process.env.AGE_SELF_DECLARATION_ENABLED = "false";
+  try {
+    await run();
+  } finally {
+    process.env.AGE_SELF_DECLARATION_ENABLED = "true";
+  }
+};
+const PUBLIC_PROFILE = {
+  account_privacy: "public",
+  profile_visibility: "public",
+  public_profile_enabled: true,
+  public_search: true,
+};
+
+test("with the switch off a self-declared adult is refused by every server check at once", async () => {
+  await db.doc("users/switched").set({display_name: "Switched"});
+  await declare("switched", "18_plus");
+  await nativeRefresh("switched");
+  await db.doc("users/switched").update(PUBLIC_PROFILE);
+  await db.doc("users/switched-verified").set({
+    display_name: "Switched verified",
+    age_policy: VERIFIED,
+    ...PUBLIC_PROFILE,
+  });
+  await declare("switched-verified", "18_plus");
+
+  const declared = await user("switched");
+  const verified = await user("switched-verified");
+  assert.equal(declared.adult_features, true);
+  assert.equal(verified.adult_features, true);
+  assert.equal(adultFeaturesAllowed(declared), true);
+  assert.equal(sessionAdult(declared), true);
+  assert.ok(buildPublicUserProfile(declared));
+
+  await withSwitchOff(async () => {
+    // The flag is still on the document; the checks refuse it anyway.
+    assert.equal((await user("switched")).adult_features, true);
+    assert.equal(adultFeaturesAllowed(declared), false);
+    assert.equal(sessionAdult(declared), false);
+    assert.equal(buildPublicUserProfile(declared), null);
+    await rejects(
+      requireAdultFeatureAction("switched", declared, await token(CH)),
+      "permission-denied",
+      "age_eligibility",
+    );
+
+    // A store-verified adult keeps every 18+ feature, without an IP check.
+    assert.equal(adultFeaturesAllowed(verified), true);
+    assert.equal(sessionAdult(verified), true);
+    assert.ok(buildPublicUserProfile(verified));
+    await requireAdultFeatureAction("switched-verified", verified, undefined);
+  });
+});
+
+test("with the switch off the cleanup clears the flag, closes the profile and keeps the decision", async () => {
+  await withSwitchOff(async () => {
+    const kept = await age("switched");
+    assert.ok(await revokeSelfDeclaredAdultFeatures({apply: false}) >= 1);
+    assert.equal((await user("switched")).adult_features, true);
+
+    assert.ok(await revokeSelfDeclaredAdultFeatures() >= 1);
+    const profile = await user("switched");
+    assert.equal(profile.adult_features, undefined);
+    assert.equal(profile.account_privacy, "private");
+    assert.equal(profile.profile_visibility, "followers");
+    assert.equal(profile.public_profile_enabled, false);
+    assert.equal(profile.public_search, false);
+    assert.equal(buildPublicUserProfile(profile), null);
+    assert.deepEqual(await age("switched"), kept);
+
+    const verified = await user("switched-verified");
+    assert.equal(verified.adult_features, true);
+    assert.equal(verified.public_profile_enabled, true);
+    assert.ok(buildPublicUserProfile(verified));
+    assert.equal(await revokeSelfDeclaredAdultFeatures({apply: false}), 0);
+  });
+});
+
+test("switching back on restores the flag on the next refresh, from the kept decision", async () => {
+  const kept = await decision("switched");
+  assert.equal(adultFeaturesAllowed(await user("switched")), false);
+  await nativeRefresh("switched");
+  const restored = await user("switched");
+  assert.equal(restored.adult_features, true);
+  assert.equal(adultFeaturesAllowed(restored), true);
+  // The unchanged decision is not rewritten; only the flag is.
+  assert.deepEqual(await decision("switched"), kept);
+  // Profile privacy is the person's own choice again.
+  assert.equal(restored.public_profile_enabled, false);
+
+  // An IP-only web refresh restores it too.
+  await withSwitchOff(() => revokeSelfDeclaredAdultFeatures());
+  assert.equal((await user("switched")).adult_features, undefined);
+  await refresh("switched", WEB, {ipToken: await token(CH)});
+  assert.equal((await user("switched")).adult_features, true);
 });
 
 test("under 13 suspends the account, schedules deletion and locks the range", async () => {

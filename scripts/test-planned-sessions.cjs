@@ -99,6 +99,24 @@ test('direct unauthenticated Firestore reads are denied even for community sessi
   const response = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/projects/demo-pkspot/databases/(default)/documents/planned_sessions/${communityId}`);
   assert.equal(response.status, 403);
 });
+test('with self-declaration switched off, a self-declared host loses community sessions at once', async () => {
+  // A flag without verified evidence: an age declared while the switch was on.
+  await db.doc('users/declared').set({ display_name: 'declared', age_policy: {}, adult_features: true });
+  const { signGeoRegionToken } = require('../functions/lib/src/db/utils/geo-region-token.js');
+  process.env.PKSPOT_GEO_TOKEN_SECRET = 'emulator-geo-token-secret-with-entropy';
+  process.env.AGE_SELF_DECLARATION_ENABLED = 'true';
+  let declaredId;
+  try {
+    const ipToken = await signGeoRegionToken({ country: 'CH' }, process.env.PKSPOT_GEO_TOKEN_SECRET, Date.now());
+    declaredId = (await call('declared', { action: 'create', session: { ...details, audience: 'community' }, ipToken })).id;
+    assert.deepEqual((await call('adult', { action: 'list', scope: 'community' })).map(view => view.session.id), [declaredId]);
+  } finally { delete process.env.AGE_SELF_DECLARATION_ENABLED; }
+  assert.deepEqual(await call('adult', { action: 'list', scope: 'community' }), []);
+  assert.equal((await call(undefined, { action: 'get', id: declaredId })).session.ownerUid, '');
+  await assert.rejects(call('declared', { action: 'list', scope: 'community' }), { code: 'permission-denied' });
+  await assert.rejects(call('declared', { action: 'create', session: { ...details, audience: 'community' } }), { code: 'permission-denied' });
+  await deletePlannedSessionData('declared');
+});
 test('authenticated clients cannot read or forge private plan documents', async () => {
   const { initializeApp, deleteApp } = require('firebase/app');
   const { connectAuthEmulator, getAuth, signInWithCustomToken } = require('firebase/auth');
