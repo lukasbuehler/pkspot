@@ -878,6 +878,13 @@ service cloud.firestore {
         );
     }
 
+    // Neither user has blocked the other. A block ends the follow
+    // relationship (see removeFollowsOnBlock) and must keep it ended.
+    function notBlockedBetween(userId, otherUserId) {
+      return !(otherUserId in get(/databases/$(database)/documents/users/$(userId)).data.get('blocked_users', []))
+        && !(userId in get(/databases/$(database)/documents/users/$(otherUserId)).data.get('blocked_users', []));
+    }
+
     function validFollowRequest(userId, requesterId) {
       return request.resource.data.keys().hasOnly([
           'display_name',
@@ -887,6 +894,7 @@ service cloud.firestore {
         ])
         && requesterId != userId
         && get(/databases/$(database)/documents/users/$(userId)).data.get('account_privacy', 'public') == 'private'
+        && notBlockedBetween(userId, requesterId)
         && (!('display_name' in request.resource.data) || (
           request.resource.data.display_name is string
           && request.resource.data.display_name.size() <= 120
@@ -903,7 +911,8 @@ service cloud.firestore {
       return request.auth.uid != null
         && request.auth.uid == userId
         && request.auth.uid != requesterId
-        && exists(/databases/$(database)/documents/users/$(userId)/follow_requests/$(requesterId));
+        && exists(/databases/$(database)/documents/users/$(userId)/follow_requests/$(requesterId))
+        && notBlockedBetween(userId, requesterId);
     }
 
     function validApprovedFollowingEdge(userId) {
@@ -1450,6 +1459,7 @@ service cloud.firestore {
             && request.auth.uid == userId
             && request.auth.uid != otherUserId
             && get(/databases/$(database)/documents/users/$(otherUserId)).data.get('account_privacy', 'public') != 'private'
+            && notBlockedBetween(userId, otherUserId)
           )
           || (
             request.auth.uid == otherUserId
@@ -1471,6 +1481,7 @@ service cloud.firestore {
             && request.auth.uid == otherUserId
             && request.auth.uid != userId
             && get(/databases/$(database)/documents/users/$(userId)).data.get('account_privacy', 'public') != 'private'
+            && notBlockedBetween(userId, otherUserId)
           )
           || (
             request.auth.uid == userId

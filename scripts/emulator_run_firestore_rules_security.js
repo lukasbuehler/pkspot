@@ -379,6 +379,22 @@ async function seedSecurityFixture() {
   batch.set(adminDb.doc("users/other"), {
     display_name: "Other",
     is_admin: false,
+    blocked_users: ["blocked-by-other"],
+  });
+  batch.set(adminDb.doc("users/blocked-by-other"), {
+    display_name: "Blocked By Other",
+    is_admin: false,
+  });
+  batch.set(adminDb.doc("users/blocker"), {
+    display_name: "Blocker",
+    is_admin: false,
+    blocked_users: ["other"],
+  });
+  batch.set(adminDb.doc("users/private-blocker"), {
+    display_name: "Private Blocker",
+    is_admin: false,
+    account_privacy: "private",
+    blocked_users: ["other"],
   });
   batch.set(adminDb.doc("users/attacker"), {
     display_name: "Attacker",
@@ -1137,6 +1153,27 @@ async function testUserPrivacyAndPrivilegeEscalation(anon, owner, other, fresh, 
   await assertAllowed("other user writes public follower edge for themself", () =>
     setDoc(doc(other.db, "users/admin/followers/other"), {
       created_at_raw_ms: 2,
+    })
+  );
+  for (const [label, path] of [
+    ["other user cannot follow someone who blocked them", "users/other/following/blocker"],
+    ["other user cannot write a follower edge on someone who blocked them", "users/blocker/followers/other"],
+    ["other user cannot follow someone they blocked", "users/other/following/blocked-by-other"],
+    ["other user cannot write a follower edge on someone they blocked", "users/blocked-by-other/followers/other"],
+  ]) {
+    await assertDenied(label, () =>
+      setDoc(doc(other.db, path), {
+        display_name: "Other",
+        start_following: Timestamp.now(),
+        start_following_raw_ms: Date.now(),
+      })
+    );
+  }
+  await assertDenied("other user cannot request to follow a private account that blocked them", () =>
+    setDoc(doc(other.db, "users/private-blocker/follow_requests/other"), {
+      display_name: "Other",
+      requested_at: Timestamp.now(),
+      requested_at_raw_ms: Date.now(),
     })
   );
   await assertDenied("other user cannot directly follow private account", () =>
