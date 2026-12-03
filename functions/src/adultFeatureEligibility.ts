@@ -131,10 +131,22 @@ export const userAgeRef = (uid: string): admin.firestore.DocumentReference =>
   admin.firestore().doc(`user_age/${uid}`);
 
 /**
- * Field values that store a decision. The decision is written as a whole
- * map, so fields from an earlier one cannot survive a merge. The public flag
- * is only written when it changes, which keeps profile projection triggers
- * quiet.
+ * Set options that replace each top-level field of `data` whole and leave
+ * the document's other fields alone. `{merge: true}` merges nested maps leaf
+ * by leaf, so a field the new decision leaves out (`requires_app_refresh`,
+ * a region subdivision) would survive from the previous one.
+ * @param {object} data Top-level fields to write.
+ * @return {admin.firestore.SetOptions} Options for `set`.
+ */
+export const replaceAgeFields = (
+  data: Record<string, unknown>,
+): admin.firestore.SetOptions => ({mergeFields: Object.keys(data)});
+
+/**
+ * Field values that store a decision. Write them with
+ * {@link replaceAgeFields}, so the decision map replaces the earlier one
+ * whole. The public flag is only written when it changes, which keeps
+ * profile projection triggers quiet.
  * @param {AgeEligibilityDecision} decision Decision to store.
  * @param {unknown} currentFlag `users/{uid}.adult_features` now.
  * @return {object} `age` fields for `user_age/{uid}`, and `user` fields for
@@ -210,7 +222,7 @@ export async function requireAdultFeatureAction(
   });
   const writes = ageEligibilityWrites(decision, ageUser.adult_features);
   const batch = admin.firestore().batch();
-  batch.set(userAgeRef(uid), writes.age, {merge: true});
+  batch.set(userAgeRef(uid), writes.age, replaceAgeFields(writes.age));
   if (writes.user) {
     batch.update(admin.firestore().doc(`users/${uid}`), writes.user);
   }
