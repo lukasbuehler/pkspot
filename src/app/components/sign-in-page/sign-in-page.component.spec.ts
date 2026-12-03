@@ -82,4 +82,18 @@ describe("SignInPageComponent", () => {
 
     expect(TestBed.inject(Router).url).toBe("/map");
   });
+
+  it("points its canonical at /account, not the /sign-in redirect", async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl("/account", SignInPageComponent);
+
+    expect(
+      TestBed.inject(MetaTagService).setStaticPageMetaTags,
+    ).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(String),
+      undefined,
+      "/account",
+    );
+  });
 });

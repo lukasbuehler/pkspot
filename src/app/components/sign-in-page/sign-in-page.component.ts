@@ -120,7 +120,8 @@ export class SignInPageComponent implements OnInit, OnDestroy, AfterViewInit {
       $localize`:@@signin.meta.title:Sign in`,
       $localize`:@@signin.meta.description:Sign in to PK Spot or create a free account to find spots, check in, and connect with your local parkour community.`,
       undefined,
-      "/sign-in",
+      // /sign-in only redirects here; the page lives at /account.
+      "/account",
     );
 
     this.signInForm = this._formBuilder.group({
