@@ -388,6 +388,27 @@ test.describe("high-priority user workflow matrix", () => {
     });
   }
 
+  test("map object panel keeps its type chips when the map search fails", async ({
+    page,
+  }) => {
+    // Without search the counts are unknown, not 0: the chips must stay.
+    const search = /search\.pkspot\.app|typesense\.net/u;
+    await page.route(search, (route) =>
+      route.fulfill({ status: 403, body: "" }),
+    );
+    const searchFailed = page.waitForResponse(
+      (response) => search.test(response.url()) && response.status() === 403,
+    );
+    await gotoWorkflow(page, "/map", workflowViewports[0]);
+    await searchFailed;
+
+    const chips = page.locator(
+      "app-map-object-panel app-filter-chips-bar mat-chip-option",
+    );
+    await expect(chips).toHaveCount(3, { timeout: 15_000 });
+    await expect(chips.first()).toBeVisible();
+  });
+
   test("map sidenav toggle closes and opens the desktop object panel", async ({
     page,
   }) => {

@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 const require = createRequire(import.meta.url);
-const { resolveCardSource, collections, storageMediaPath, shareCardMediaCandidates } = require('../../functions/lib/functions/src/shareCards/source.js');
+const { resolveCardSource, collections, storageMediaPath, shareCardMediaCandidates, siteAssetPath } = require('../../functions/lib/functions/src/shareCards/source.js');
 const { DEFAULT_STORAGE_BUCKET } = require('../../functions/lib/functions/src/storageBucket.js');
 const execute = promisify(execFile);
 let token, tokenExpires = 0;
@@ -39,6 +39,12 @@ async function readBySlug(collection, slug) {
   return document ? decodeFields(document.fields ?? {}) : undefined;
 }
 async function readPhoto(src) {
+  const assetPath = siteAssetPath(src);
+  if (assetPath) {
+    // Same rule as the function: bundled images come from our own site only.
+    const response = await fetch(`https://pkspot.app/${assetPath}`, { redirect: 'error' }).catch(() => null);
+    return response?.ok && response.headers.get('content-type')?.startsWith('image/') ? Buffer.from(await response.arrayBuffer()) : null;
+  }
   const path = storageMediaPath(src, DEFAULT_STORAGE_BUCKET);
   if (!path) return null;
   for (const candidate of shareCardMediaCandidates(path)) {

@@ -15,8 +15,11 @@ PK Spot is growing toward one app for Parkour spots, training, events, jams, and
 
 ## Download the app
 
-<a href="https://apps.apple.com/app/pk-spot-parkour-freerunning/id6757597683"><img style="height: 50px; padding: 11px" src="https://developer.apple.com/app-store/marketing/guidelines/images/badge-example-preferred_2x.png"></a>
-<a href="https://play.google.com/store/apps/details?id=com.pkspot.app"><img style="height: 71px" src="https://play.google.com/intl/en_us/badges/images/generic/en_badge_web_generic.png"></a>
+<!-- GitHub strips style attributes, so size with height and centre with align.
+     The Google badge has transparent padding (168 of its 250 px are visible),
+     so 71 px tall shows the same 48 px badge as the App Store one. -->
+<a href="https://apps.apple.com/app/pk-spot-parkour-freerunning/id6757597683"><img height="48" align="middle" alt="Download on the App Store" src="https://developer.apple.com/app-store/marketing/guidelines/images/badge-example-preferred_2x.png"></a>
+<a href="https://play.google.com/store/apps/details?id=com.pkspot.app"><img height="71" align="middle" alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/images/generic/en_badge_web_generic.png"></a>
 
 
 ## Release Notes

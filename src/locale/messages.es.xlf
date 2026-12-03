@@ -2321,6 +2321,12 @@
         <target>Marcar este Spot como visitado</target>
       </segment>
     </unit>
+    <unit id="media.processing.held_for_review">
+      <segment state="initial">
+        <source>Waiting for review</source>
+        <target>Pendiente de revisión</target>
+      </segment>
+    </unit>
     <unit id="media.google_photo_alt">
       <segment state="translated">
         <source><ph id="0" equiv="name" disp="this.imageDescription()"/> on Google Maps</source>
@@ -12676,16 +12682,6 @@
         <target>Comprobando todas las dependencias…</target>
       </segment>
     </unit>
-    <unit id="2274234887706573129">
-      <notes>
-        <note category="description">Label of the button to open the website of the spot</note>
-        <note category="meaning">Website button label</note>
-      </notes>
-      <segment state="initial">
-        <source><pc id="0" equivStart="START_TAG_MAT_ICON" equivEnd="CLOSE_TAG_MAT_ICON" type="other" dispStart="&lt;mat-icon&gt;" dispEnd="&lt;/mat-icon&gt;">language</pc> Website </source>
-        <target><pc id="0" equivStart="START_TAG_MAT_ICON" equivEnd="CLOSE_TAG_MAT_ICON" type="other" dispStart="&lt;mat-icon&gt;" dispEnd="&lt;/mat-icon&gt;">language</pc> Sitio web </target>
-      </segment>
-    </unit>
     <unit id="5804136287826733566">
       <segment state="initial">
         <source>No open reports.</source>
@@ -16179,6 +16175,12 @@
         <target> ¿Estás seguro? Deberás iniciar sesión con <ph id="0" equiv="INTERPOLATION" disp="{{ providerDisplayName }}"/> nuevamente para confirmar la eliminación. </target>
       </segment>
     </unit>
+    <unit id="4075586413193088330">
+      <segment state="initial">
+        <source>Closed as duplicate</source>
+        <target>Cerrado como duplicado</target>
+      </segment>
+    </unit>
     <unit id="4077520913910941990">
       <segment state="initial">
         <source>Label</source>
@@ -18467,6 +18469,16 @@
         <target>Cerrado temporalmente</target>
       </segment>
     </unit>
+    <unit id="googlePlacePreview.hoursOnGoogleMaps">
+      <notes>
+        <note category="description">Tells people that tapping the Google place card opens Google Maps with its opening hours and reviews</note>
+        <note category="meaning">Google place hours link</note>
+      </notes>
+      <segment state="translated">
+        <source>Hours and reviews on Google Maps</source>
+        <target>Horario y reseñas en Google Maps</target>
+      </segment>
+    </unit>
     <unit id="googlePlacePreview.photoAttributionPrefix">
       <notes>
         <note category="description">Short prefix shown before the Google Place photo author name</note>
@@ -18637,6 +18649,12 @@
       <segment state="initial">
         <source>Review PK Spot</source>
         <target>Valorar PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="1695333184022147349">
+      <segment state="initial">
+        <source>Duplicate of an earlier upload</source>
+        <target>Duplicado de una subida anterior</target>
       </segment>
     </unit>
     <unit id="settings.save_profile">

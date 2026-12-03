@@ -42,13 +42,35 @@ const RENDER_IGNORED_HEADERS = [
 ];
 
 /**
- * Click and campaign IDs that ad networks and social apps append to shared
- * links. Every click gets a unique value, so keeping them would make each
- * shared link a cache miss. The app never reads them on the server; the
- * browser keeps the original URL, so client-side analytics still sees them.
+ * Query parameters the app reads, the only ones passed to the render and the
+ * cache key. Any other name, such as a random cache-busting one, is dropped,
+ * so it gets the cached page instead of a fresh render. Tracking IDs are
+ * dropped the same way: every click has a unique value. The browser keeps the
+ * full URL, so client-side code still sees every parameter after hydration.
+ *
+ * When a page starts reading a new query parameter, add it here, or the
+ * server renders that page as if the parameter were missing.
+ * `ssr-render-query-params.spec.ts` checks the common ways of reading one.
  */
-const TRACKING_PARAM =
-  /^(utm_\w+|fbclid|gclid|gbraid|wbraid|dclid|msclkid|igshid|ttclid|twclid|li_fat_id|mc_cid|mc_eid|yclid|_gl)$/i;
+export const RENDER_QUERY_PARAMS: ReadonlySet<string> = new Set([
+  // Map, Spot and map links
+  "filter", "type", "eventFilter", "communityFilter", "community",
+  "q", "query", "ll", "coordinate", "place_id", "query_place_id", "address", "name",
+  // Events, calendars and embeds
+  "month", "day", "when", "view", "dates", "area", "country", "region",
+  "category", "tier", "series", "intent", "spotId",
+  "embedType", "eventId", "communityId", "communitySlug", "spotIds", "refs",
+  "lang", "language", "showHeader", "showMap", "showSubscribe",
+  "showGeolocation", "showSatelliteToggle",
+  // Contact, safety, sign-in and account pages
+  "topic", "source", "subjectType", "summary", "access", "notification",
+  "notificationAction", "returnTo", "returnUrl", "startWith", "mode",
+  "oobCode", "apiKey", "oneid", "checkout", "organization", "review",
+  "userID", "mid",
+  // Diagnostics and visual tests
+  "mapProfile", "photos", "report", "state", "crop", "mapdrafts", "longTitle",
+  "shortTitle", "activity",
+]);
 
 const RENDERED_AT_HEADER = "X-PKSpot-Rendered-At";
 /** Set by the renderer Worker to the build it was deployed from. */
@@ -90,7 +112,7 @@ export async function renderWithSsrCache({
   context,
   now = Date.now,
 }: CachedRenderOptions): Promise<{ response: Response; status: SsrCacheStatus }> {
-  const url = withoutTrackingParams(request.url);
+  const url = withRenderQueryParams(request.url);
   const renderRequest = withoutPersonalHeaders(request, url);
   if (!deploymentId || !store || !context) {
     return { response: await render(renderRequest), status: "bypass" };
@@ -132,10 +154,13 @@ export async function renderWithSsrCache({
   return { response, status: "miss" };
 }
 
-function withoutTrackingParams(requestUrl: string): URL {
+/** Keeps only the parameters the app reads, in a fixed order, so one page has one entry. */
+function withRenderQueryParams(requestUrl: string): URL {
   const url = new URL(requestUrl);
-  for (const name of [...url.searchParams.keys()]) {
-    if (TRACKING_PARAM.test(name)) url.searchParams.delete(name);
+  const kept = [...url.searchParams].filter(([name]) => RENDER_QUERY_PARAMS.has(name));
+  url.search = "";
+  for (const [name, value] of kept.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    url.searchParams.append(name, value);
   }
   return url;
 }

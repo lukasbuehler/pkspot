@@ -7658,6 +7658,11 @@
         <source>Review PK Spot</source>
       </segment>
     </unit>
+    <unit id="1695333184022147349">
+      <segment>
+        <source>Duplicate of an earlier upload</source>
+      </segment>
+    </unit>
     <unit id="settings.save_profile">
       <segment>
         <source>Save profile</source>
@@ -7896,6 +7901,15 @@
         <source>Temporarily closed</source>
       </segment>
     </unit>
+    <unit id="googlePlacePreview.hoursOnGoogleMaps">
+      <notes>
+        <note category="description">Tells people that tapping the Google place card opens Google Maps with its opening hours and reviews</note>
+        <note category="meaning">Google place hours link</note>
+      </notes>
+      <segment>
+        <source>Hours and reviews on Google Maps</source>
+      </segment>
+    </unit>
     <unit id="googlePlacePreview.photoAttributionPrefix">
       <notes>
         <note category="description">Short prefix shown before the Google Place photo author name</note>
@@ -7903,15 +7917,6 @@
       </notes>
       <segment>
         <source>Image:</source>
-      </segment>
-    </unit>
-    <unit id="2274234887706573129">
-      <notes>
-        <note category="description">Label of the button to open the website of the spot</note>
-        <note category="meaning">Website button label</note>
-      </notes>
-      <segment>
-        <source><pc id="0" equivStart="START_TAG_MAT_ICON" equivEnd="CLOSE_TAG_MAT_ICON" type="other" dispStart="&lt;mat-icon&gt;" dispEnd="&lt;/mat-icon&gt;">language</pc> Website </source>
       </segment>
     </unit>
     <unit id="1634758098784005644">
@@ -8494,6 +8499,11 @@
     <unit id="7708270344948043036">
       <segment>
         <source> <ph id="0" equiv="INTERPOLATION" disp="{{ member.background }}"/> </source>
+      </segment>
+    </unit>
+    <unit id="media.processing.held_for_review">
+      <segment>
+        <source>Waiting for review</source>
       </segment>
     </unit>
     <unit id="media.google_photo_alt">
@@ -9883,6 +9893,11 @@
     <unit id="4074207137823057482">
       <segment>
         <source> Are you sure? You will need to sign in with <ph id="0" equiv="INTERPOLATION" disp="{{ providerDisplayName }}"/> again to confirm deletion. </source>
+      </segment>
+    </unit>
+    <unit id="4075586413193088330">
+      <segment>
+        <source>Closed as duplicate</source>
       </segment>
     </unit>
     <unit id="3736030085204656589">
