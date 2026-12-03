@@ -130,6 +130,30 @@ describe("Cloudflare SSR HTML cache", () => {
     expect(render).toHaveBeenCalledTimes(2);
   });
 
+  it("ignores query parameters the app never reads, so random ones cannot force a render", async () => {
+    const { request, render, settle } = setup();
+    await request("/en/map/spots/imax?waf_probe=first");
+    await settle();
+    expect(new URL(render.mock.calls[0][0].url).search).toBe("");
+    for (const path of ["/en/map/spots/imax", "/en/map/spots/imax?waf_probe=second", "/en/map/spots/imax?a=1&b=2&zz"]) {
+      expect((await request(path)).headers.get(SSR_CACHE_STATUS_HEADER), path).toBe("hit");
+    }
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives each value of a parameter the app reads its own entry, in any order", async () => {
+    const { request, render, settle } = setup();
+    await request("/en/events?month=2027-01&country=CH&junk=1");
+    await settle();
+    expect(new URL(render.mock.calls[0][0].url).search).toBe("?country=CH&month=2027-01");
+    expect((await request("/en/events?country=CH&month=2027-01")).headers.get(SSR_CACHE_STATUS_HEADER)).toBe("hit");
+    expect((await request("/en/events?month=2027-02&country=CH")).headers.get(SSR_CACHE_STATUS_HEADER)).toBe("miss");
+    await settle();
+    // Repeated parameters, such as several countries, keep every value.
+    await request("/en/events?country=CH&country=DE");
+    expect(new URL(render.mock.calls[2][0].url).searchParams.getAll("country")).toEqual(["CH", "DE"]);
+  });
+
   it("starts a new cache with every deploy", async () => {
     const { request, settle } = setup();
     await request("/en/map");
