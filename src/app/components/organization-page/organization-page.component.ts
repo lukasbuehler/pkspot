@@ -6,6 +6,7 @@ import {
   DestroyRef,
   LOCALE_ID,
   OnInit,
+  RESPONSE_INIT,
   computed,
   inject,
   signal,
@@ -30,6 +31,7 @@ import { AnalyticsService } from "../../services/analytics.service";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { EventsService } from "../../services/firebase/firestore/events.service";
 import { EventCardComponent } from "../event-card/event-card.component";
+import { MetaTagService } from "../../services/meta-tag.service";
 
 @Component({
   selector: "app-organization-page",
@@ -57,6 +59,8 @@ export class OrganizationPageComponent implements OnInit {
   private readonly _eventsService = inject(EventsService);
   private readonly _locale = inject<LocaleCode>(LOCALE_ID);
   private readonly _analytics = inject(AnalyticsService);
+  private readonly _metaTags = inject(MetaTagService);
+  private readonly _serverResponse = inject(RESPONSE_INIT, { optional: true });
 
   readonly organization = signal<OrganizationDocument | null>(null);
   readonly members = signal<(OrganizationMemberSchema & { id: string })[]>([]);
@@ -128,10 +132,12 @@ export class OrganizationPageComponent implements OnInit {
         await this._organizationsService.getOrganizationBySlugOrId(slugOrId);
       if (!organization) {
         this.errorMessage.set($localize`Organization not found.`);
+        this._setUnavailable(404);
         return;
       }
 
       this.organization.set(organization);
+      this._setOrganizationMetaTags(organization);
       const userId = this._authService.authState$.getValue()?.uid;
       if (userId) {
         void this.loadOrganizationMembers(organization.id, userId);
@@ -157,9 +163,28 @@ export class OrganizationPageComponent implements OnInit {
       this.featureTelemetry.failure("organization-page", "loadOrganization", error);
       console.error("Failed to load organization page", error);
       this.errorMessage.set($localize`Could not load this organization.`);
+      if (!this.organization()) this._setUnavailable(503);
     } finally {
       this.isLoading.set(false);
     }
+  }
+
+  private _setOrganizationMetaTags(organization: OrganizationDocument): void {
+    const description =
+      organization.description?.trim() ||
+      $localize`:@@organization.meta.description:Spots and events by ${organization.name}:name: on PK Spot.`;
+    this._metaTags.setStaticPageMetaTags(
+      organization.name,
+      description,
+      organization.logo_url,
+      `/organizations/${organization.slug || organization.id}`,
+    );
+  }
+
+  /** Missing answers 404, a failed load 503; neither belongs in the index. */
+  private _setUnavailable(status: 404 | 503): void {
+    if (this._serverResponse) this._serverResponse.status = status;
+    this._metaTags.setRobotsContent("noindex,nofollow");
   }
 
   private async loadOrganizationMembers(

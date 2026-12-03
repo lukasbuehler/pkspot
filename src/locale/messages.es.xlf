@@ -182,6 +182,12 @@
         <target>Abrir mapa</target>
       </segment>
     </unit>
+    <unit id="organization.meta.description">
+      <segment state="translated">
+        <source>Spots and events by <ph id="0" equiv="name" disp="organization.name"/> on PK Spot.</source>
+        <target>Spots y eventos de <ph id="0" equiv="name" disp="organization.name"/> en PK Spot.</target>
+      </segment>
+    </unit>
     <unit id="open_google_maps_button_label">
       <segment state="initial">
         <source>Open in Google Maps</source>

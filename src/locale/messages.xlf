@@ -12434,6 +12434,11 @@
         <source>Open Map</source>
       </segment>
     </unit>
+    <unit id="organization.meta.description">
+      <segment>
+        <source>Spots and events by <ph id="0" equiv="name" disp="organization.name"/> on PK Spot.</source>
+      </segment>
+    </unit>
     <unit id="spot.public-warning.access-concern">
       <segment>
         <source>Access to this Spot may be restricted or unavailable.</source>
