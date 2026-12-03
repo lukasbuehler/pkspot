@@ -195,20 +195,19 @@ export class UsersService extends ConsentAwareService {
     }
   }
 
+  /**
+   * The public (SEO) profile, or null when there is none. A failed read
+   * rejects, so callers can tell "no such profile" from "try again".
+   */
   async getPublicUserProfileByIdOnce(userId: string): Promise<User | null> {
     if (!userId) return null;
 
-    try {
-      const profile = await this.executeWhenConsent(() =>
-        this._firestoreAdapter.getDocument<
-          PublicUserProfileSchema & { id: string }
-        >(`public_user_profiles/${userId}`)
-      );
-      return profile ? new User(profile.id, profile) : null;
-    } catch (error) {
-      console.error("Public user profile fetch failed:", error);
-      return null;
-    }
+    const profile = await this.executeWhenConsent(() =>
+      this._firestoreAdapter.getDocument<
+        PublicUserProfileSchema & { id: string }
+      >(`public_user_profiles/${userId}`)
+    );
+    return profile ? new User(profile.id, profile) : null;
   }
 
   async getUserReferenceById(

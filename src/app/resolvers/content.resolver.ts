@@ -99,6 +99,7 @@ export const contentResolver: ResolveFn<RouteContentData> = async (
     case "user":
       return await resolveUserContent(route, result, metaTagService, {
         usersService,
+        response,
       });
 
     case "post":
@@ -340,6 +341,7 @@ async function resolveUserContent(
   metaTagService: MetaTagService,
   services: {
     usersService: UsersService;
+    response: ResponseInit | null;
   }
 ): Promise<RouteContentData> {
   const userId = route.paramMap.get("userID");
@@ -352,21 +354,15 @@ async function resolveUserContent(
         result.user = user;
         metaTagService.setUserMetaTags(user, `/u/${userId}`);
       } else {
-        metaTagService.setStaticPageMetaTags(
-          `${userId} Profile`,
-          "Check out this user's profile and achievements on PK Spot.",
-          "assets/banner_1200x630.png",
-          `/u/${userId}`
-        );
+        // No public profile: unknown, or not shared publicly. Keep it out of
+        // the index, but answer 200 so a shared link still gets a preview.
+        setUserFallbackMetaTags(metaTagService, userId);
       }
     } catch (error) {
       console.error("Error loading user profile:", error);
-      metaTagService.setStaticPageMetaTags(
-        `${userId} Profile`,
-        "Check out this user's profile and achievements on PK Spot.",
-        "assets/banner_1200x630.png",
-        `/u/${userId}`
-      );
+      // A failed read may succeed later: 503, not 404.
+      if (services.response) services.response.status = 503;
+      setUserFallbackMetaTags(metaTagService, userId);
     }
   } else {
     metaTagService.setStaticPageMetaTags(
@@ -378,6 +374,19 @@ async function resolveUserContent(
   }
 
   return result;
+}
+
+function setUserFallbackMetaTags(
+  metaTagService: MetaTagService,
+  userId: string
+): void {
+  metaTagService.setStaticPageMetaTags(
+    `${userId} Profile`,
+    "Check out this user's profile and achievements on PK Spot.",
+    "assets/banner_1200x630.png",
+    `/u/${userId}`
+  );
+  metaTagService.setRobotsContent("noindex,nofollow");
 }
 
 /**

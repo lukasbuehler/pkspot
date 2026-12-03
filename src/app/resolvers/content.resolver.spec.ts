@@ -206,6 +206,49 @@ describe("contentResolver", () => {
     }
   });
 
+  describe("profile routes", () => {
+    const profileRoute = (userID: string) =>
+      ({
+        routeConfig: { path: "u/:userID" },
+        paramMap: convertToParamMap({ userID }),
+        parent: null,
+        children: [],
+      }) as unknown as ActivatedRouteSnapshot;
+
+    it("keeps a profile without a public profile out of the index", async () => {
+      const response: ResponseInit = {};
+      TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
+      TestBed.overrideProvider(UsersService, {
+        useValue: { getPublicUserProfileByIdOnce: vi.fn().mockResolvedValue(null) },
+      });
+
+      await TestBed.runInInjectionContext(() => contentResolver(profileRoute("nobody")));
+
+      // 200 so shared links to private profiles still get a link preview.
+      expect(response.status).toBeUndefined();
+      expect(getMetaContent(testDocument, 'meta[name="robots"]')).toBe("noindex,nofollow");
+    });
+
+    it("answers 503 and noindex when the profile read fails", async () => {
+      const response: ResponseInit = {};
+      TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
+      TestBed.overrideProvider(UsersService, {
+        useValue: {
+          getPublicUserProfileByIdOnce: vi.fn().mockRejectedValue(new Error("offline")),
+        },
+      });
+      const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        await TestBed.runInInjectionContext(() => contentResolver(profileRoute("someone")));
+      } finally {
+        errorLog.mockRestore();
+      }
+
+      expect(response.status).toBe(503);
+      expect(getMetaContent(testDocument, 'meta[name="robots"]')).toBe("noindex,nofollow");
+    });
+  });
+
   it("keeps backend failures visible and does not misclassify them as missing Spots", async () => {
     const response: ResponseInit = {};
     TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
