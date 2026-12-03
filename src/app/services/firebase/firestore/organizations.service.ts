@@ -229,6 +229,9 @@ export class OrganizationsService {
   }
 
   async getReviewerOrganizations(): Promise<OrganizationDocument[]> {
+    // On a reload the session and admin flag arrive after the page asks;
+    // without waiting, a reviewer gets an empty inbox.
+    await this._authService.waitForAuthorizationState();
     if (this._authService.user.data?.isAdmin === true) {
       return this.getOrganizations();
     }
