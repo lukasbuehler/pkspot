@@ -285,7 +285,7 @@ export {
   syncPublicUserProfileOnWrite,
 } from "./userProfileFunctions";
 
-export { removeFollowsOnBlock } from "./blockFunctions";
+export { refreshFollowerNameOnCreate, syncFollowEdgesOnUserWrite } from "./followEdgeFunctions";
 
 export { cleanupAllOrphanedMedia } from "./mediaCleanupFunctions";
 

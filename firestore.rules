@@ -879,7 +879,7 @@ service cloud.firestore {
     }
 
     // Neither user has blocked the other. A block ends the follow
-    // relationship (see removeFollowsOnBlock) and must keep it ended.
+    // relationship (see syncFollowEdgesOnUserWrite) and must keep it ended.
     function notBlockedBetween(userId, otherUserId) {
       return !(otherUserId in get(/databases/$(database)/documents/users/$(userId)).data.get('blocked_users', []))
         && !(userId in get(/databases/$(database)/documents/users/$(otherUserId)).data.get('blocked_users', []));

@@ -20,9 +20,9 @@ async function waitFor<T>(read: () => Promise<T>, done: (value: T) => boolean): 
   return value;
 }
 
-runWithEmulator("blocking", () => {
+runWithEmulator("follow edge maintenance", () => {
   beforeAll(() => {
-    app = admin.initializeApp({ projectId }, `block-tests-${Date.now()}`);
+    app = admin.initializeApp({ projectId }, `follow-edge-tests-${Date.now()}`);
     db = admin.firestore(app);
   });
 
@@ -66,5 +66,53 @@ runWithEmulator("blocking", () => {
       (count) => count === 1,
     );
     expect(followerCount).toBe(1);
+  }, 60_000);
+
+  it("copies a new display name to the follow edges other users hold", async () => {
+    const renamed = `renamed-${Date.now()}`;
+    const fan = `fan-${Date.now()}`;
+    const idol = `idol-${Date.now()}`;
+    await Promise.all([
+      db.doc(`users/${renamed}`).set({ display_name: "Old Name" }),
+      db.doc(`users/${fan}`).set({ display_name: "Fan" }),
+      db.doc(`users/${idol}`).set({ display_name: "Idol" }),
+    ]);
+    await Promise.all([
+      // The fan follows the renamed user; the renamed user follows the idol.
+      db.doc(`users/${fan}/following/${renamed}`).set({ display_name: "Old Name" }),
+      db.doc(`users/${renamed}/followers/${fan}`).set({ display_name: "Fan" }),
+      db.doc(`users/${renamed}/following/${idol}`).set({ display_name: "Idol" }),
+      db.doc(`users/${idol}/followers/${renamed}`).set({ display_name: "Old Name" }),
+    ]);
+
+    await db.doc(`users/${renamed}`).update({ display_name: "New Name" });
+
+    const names = await waitFor(
+      async () => Promise.all([
+        db.doc(`users/${fan}/following/${renamed}`).get(),
+        db.doc(`users/${idol}/followers/${renamed}`).get(),
+      ]).then((snapshots) => snapshots.map((snapshot) => snapshot.get("display_name"))),
+      (values) => values.every((name) => name === "New Name"),
+    );
+    expect(names).toEqual(["New Name", "New Name"]);
+    expect((await db.doc(`users/${renamed}/followers/${fan}`).get()).get("display_name")).toBe("Fan");
+  }, 60_000);
+
+  it("gives an approved follower edge the follower's current name", async () => {
+    const owner = `private-owner-${Date.now()}`;
+    const requester = `requester-${Date.now()}`;
+    await Promise.all([
+      db.doc(`users/${owner}`).set({ display_name: "Owner", account_privacy: "private" }),
+      db.doc(`users/${requester}`).set({ display_name: "Renamed Since Asking" }),
+    ]);
+
+    // Approval copies the name stored on the request, as the rules require.
+    await db.doc(`users/${owner}/followers/${requester}`).set({ display_name: "Name When Asking" });
+
+    const name = await waitFor(
+      async () => (await db.doc(`users/${owner}/followers/${requester}`).get()).get("display_name"),
+      (value) => value === "Renamed Since Asking",
+    );
+    expect(name).toBe("Renamed Since Asking");
   }, 60_000);
 });
