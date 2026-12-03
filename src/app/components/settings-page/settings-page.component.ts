@@ -371,10 +371,18 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
         this.changeDetector.markForCheck();
       });
 
-    let tab: string = this.route.snapshot.paramMap.get("tab") || "";
-    if (tab) {
-      this.openMenuPoint(tab);
-    }
+    // The component is reused between /settings/:tab URLs, so browser Back
+    // and Forward only change the param; follow it instead of the snapshot.
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const tab = params.get("tab") || "";
+        if (tab && (tab !== this.selectedPoint || !this.sectionOpen())) {
+          void this.openMenuPoint(tab).then(() =>
+            this.changeDetector.markForCheck(),
+          );
+        }
+      });
   }
 
   /** Closing or reloading the tab with unsaved edits gets the browser's own prompt. */
@@ -615,6 +623,8 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
       })
       .finally(() => {
         this.isChangingEmail = false;
+        // OnPush: the form state changed after an async call.
+        this.changeDetector.markForCheck();
       });
   }
 
@@ -670,6 +680,8 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
       })
       .finally(() => {
         this.isChangingPassword = false;
+        // OnPush: the form state changed after an async call.
+        this.changeDetector.markForCheck();
       });
   }
 
@@ -709,6 +721,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
         this.isDeletingAccount = false;
         this.showDeleteConfirmation = false;
         this.deleteAccountPassword = "";
+        this.changeDetector.markForCheck();
       });
   }
 
@@ -732,6 +745,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
               `UID Mismatch: Original ${originalUid} vs New ${newUid}`
             );
             this.isDeletingAccount = false;
+            this.changeDetector.markForCheck();
             this._snackbar.open(
               $localize`Account mismatch. Please sign in to the correct account.`,
               "OK",
@@ -753,6 +767,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
           }
 
           this.isDeletingAccount = false;
+          this.changeDetector.markForCheck();
           this._snackbar.open(
             $localize`Re-authentication failed. Account not deleted.`,
             "OK",
