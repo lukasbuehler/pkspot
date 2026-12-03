@@ -62,7 +62,7 @@ export const RENDER_QUERY_PARAMS: ReadonlySet<string> = new Set([
   "category", "tier", "series", "intent", "spotId",
   "embedType", "eventId", "communityId", "communitySlug", "spotIds", "refs",
   "lang", "language", "showHeader", "showMap", "showSubscribe",
-  "showGeolocation", "showSatelliteToggle",
+  "showGeolocation", "showSatelliteToggle", "mapFilter", "markerId", "programItemId",
   // Contact, safety, sign-in and account pages
   "topic", "source", "subjectType", "summary", "access", "notification",
   "notificationAction", "returnTo", "returnUrl", "startWith", "mode",
