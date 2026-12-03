@@ -183,6 +183,8 @@ import {
   MapObjectCounts,
   MapObjectMode,
   MapObjectTypeChip,
+  MapObjectTypeLabels,
+  mapObjectTypeChips,
 } from "../map/map-object-mode.model";
 import { MapSpotEditsPanelComponent } from "../map/map-spot-edits-panel/map-spot-edits-panel.component";
 import { MapSpotChallengesPanelComponent } from "../map/map-spot-challenges-panel/map-spot-challenges-panel.component";
@@ -798,6 +800,12 @@ export class MapPageComponent
   );
   readonly mapViewportKnown = computed(() => this._viewport() !== null);
   private _mapObjectsSearched = signal(false);
+  /**
+   * Whether the chip counts describe the current viewport. A failed search
+   * leaves them unknown, so the chips stay without numbers instead of
+   * disappearing as if the area were empty.
+   */
+  private _mapObjectCountsKnown = signal(false);
   private _mapSpotsArrived = signal(false);
   /** Events and communities for the first viewport arrive with this search. */
   readonly mapObjectsLoaded = computed(
@@ -812,46 +820,29 @@ export class MapPageComponent
    * Type chips double as counters for the visible area. "Everything" has no
    * chip: it is the state with no type selected.
    */
-  mapObjectTypeChips = computed<MapObjectTypeChip[]>(() => {
-    const counts = this._displayMapObjectCounts();
-    // Counts describe the map's viewport and arrive with its first search;
-    // before that they would read 0 and then jump.
-    const count = (value: number) =>
-      this.mapObjectsLoaded() ? value : undefined;
-    const mode = this.mapObjectMode();
-    const chips: MapObjectTypeChip[] = [
-      {
-        value: "spots",
-        count: count(counts.spots),
-        label: this._pluralizeMapObjectCount(
-          counts.spots,
-          $localize`:@@map_objects_spot_singular:Spot`,
-          $localize`:@@map_objects_spot_plural:Spots`,
-        ),
-      },
-      {
-        value: "events",
-        count: count(counts.events),
-        label: this._pluralizeMapObjectCount(
-          counts.events,
-          $localize`:@@map_objects_event_singular:Event`,
-          $localize`:@@map_objects_event_plural:Events`,
-        ),
-      },
-      {
-        value: "communities",
-        count: count(counts.communities),
-        label: this._pluralizeMapObjectCount(
-          counts.communities,
-          $localize`:@@map_objects_community_singular:Community`,
-          $localize`:@@map_objects_community_plural:Communities`,
-        ),
-      },
-    ];
-    // A type with nothing in view is a dead choice; it stays only while it is
-    // the selected type, so it can be turned off.
-    return chips.filter((chip) => chip.count !== 0 || chip.value === mode);
-  });
+  mapObjectTypeChips = computed<MapObjectTypeChip[]>(() =>
+    mapObjectTypeChips(
+      this._mapObjectCountsKnown() || this._denseMapPerformanceMode()
+        ? this._displayMapObjectCounts()
+        : null,
+      this.mapObjectMode(),
+      this._mapObjectTypeLabels,
+    ),
+  );
+  private readonly _mapObjectTypeLabels: MapObjectTypeLabels = {
+    spots: {
+      singular: $localize`:@@map_objects_spot_singular:Spot`,
+      plural: $localize`:@@map_objects_spot_plural:Spots`,
+    },
+    events: {
+      singular: $localize`:@@map_objects_event_singular:Event`,
+      plural: $localize`:@@map_objects_event_plural:Events`,
+    },
+    communities: {
+      singular: $localize`:@@map_objects_community_singular:Community`,
+      plural: $localize`:@@map_objects_community_plural:Communities`,
+    },
+  };
   showSpotFilterChips = computed(() => {
     const mode = this.mapObjectMode();
     return mode === "all" || mode === "spots";
@@ -2430,12 +2421,14 @@ export class MapPageComponent
             this._visibleMapCommunities.set(visibleCommunities);
             this._browsableMapCommunities.set(browsableCommunities);
             if (result.counts.spots === 0) this._mapSpotsArrived.set(true);
+            this._mapObjectCountsKnown.set(true);
             this._mapObjectsSearched.set(true);
           })
           .catch((err) => {
             console.warn("MapPage: failed to load map objects in bounds", err);
             if (requestVersion !== this._mapObjectSearchVersion) return;
             // The Spot list stays pending until the separate preview search settles.
+            this._mapObjectCountsKnown.set(false);
             this._mapObjectsSearched.set(true);
           });
       }, debounceMs);
@@ -3872,14 +3865,6 @@ export class MapPageComponent
       value === "jam" ||
       value === "camp"
     );
-  }
-
-  private _pluralizeMapObjectCount(
-    count: number,
-    singular: string,
-    plural: string,
-  ): string {
-    return count === 1 ? singular : plural;
   }
 
   private _mapObjectModeLabel(mode: MapObjectMode): string {
