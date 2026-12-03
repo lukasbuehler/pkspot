@@ -1,4 +1,5 @@
-import { adultFeaturesAllowed, geoTokenSecret, requireAdultFeatureAction } from "./adultFeatureEligibility";
+import { geoTokenSecret, requireAdultFeatureAction } from "./adultFeatureEligibility";
+import { unlistPublicCommunityEvents } from "./communityEventUnlisting";
 import * as admin from "firebase-admin";
 import { Timestamp } from "firebase-admin/firestore";
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
@@ -158,18 +159,6 @@ const requireAdultPublisher = async (
 ): Promise<UserSchema> => {
   const user = await requireUser(uid);
   await requireAdultFeatureAction(uid, user, ipToken);
-  return user;
-};
-
-/** Managing an existing listing (cancel) uses the stored decision only. */
-const requireAdultManager = async (uid: string): Promise<UserSchema> => {
-  const user = await requireUser(uid);
-  if (!adultFeaturesAllowed(user)) {
-    throw new HttpsError(
-      "permission-denied",
-      "An active 18+ eligibility is required to manage activities.",
-    );
-  }
   return user;
 };
 
@@ -535,7 +524,10 @@ export const cancelCommunityEvent = onCall(
   async (request): Promise<{ ok: true }> => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in to cancel a community event.");
-    await requireAdultManager(uid);
+    // Cancelling needs no 18+ access: someone who lost it (for example by
+    // lowering their declared age) can still take back what they published.
+    // Every other change to the event still goes through the 18+ check.
+    await requireUser(uid);
     const eventId = cleanText(record(request.data)["eventId"], "Event", 128)!;
     const eventRef = admin.firestore().doc(`events/${eventId}`);
     await admin.firestore().runTransaction(async (transaction) => {
@@ -763,26 +755,6 @@ export const demoteCommunityEventsWhenProfileBecomesPrivate = onDocumentUpdated(
     const before = event.data?.before.data() as UserSchema | undefined;
     const after = event.data?.after.data() as UserSchema | undefined;
     if (before?.public_profile_enabled !== true || after?.public_profile_enabled === true) return;
-    const uid = String(event.params["uid"]);
-    const communityEvents = await admin
-      .firestore()
-      .collection("events")
-      .where("owner.user_id", "==", uid)
-      .where("listing_tier", "==", "community")
-      .where("visibility", "==", "public")
-      .get();
-    for (let index = 0; index < communityEvents.docs.length; index += 400) {
-      const batch = admin.firestore().batch();
-      for (const communityEvent of communityEvents.docs.slice(index, index + 400)) {
-        batch.update(communityEvent.ref, {
-          visibility: "unlisted",
-          discoverability: { audience: "none" },
-          community_broadcast: "none",
-          region_keys: [],
-          time_updated: Timestamp.now(),
-        });
-      }
-      await batch.commit();
-    }
+    await unlistPublicCommunityEvents(String(event.params["uid"]));
   },
 );

@@ -111,3 +111,39 @@ test('custom event slug is reserved atomically and invalid or duplicate slugs do
   }
   assert.equal((await db.collection('events').get()).size, before);
 });
+
+test('after losing 18+ access the organizer can cancel their community event but not edit it', async () => {
+  const uid = 'former-adult-organizer';
+  const verified = { adult_eligibility: 'verified', age_band: '18_plus',
+    assurance: { status: 'active', approval_basis: 'tested', client_integrity: 'apple_app_attest_request_bound' } };
+  await db.doc(`users/${uid}`).set({ public_profile_enabled: true, adult_features: true, age_policy: verified });
+  const details = {...input, locality: 'Zurich', countryCode: 'CH', visibility: 'public'};
+  const {eventId} = await call('createCommunityEvent', uid, details);
+  const ref = db.doc(`events/${eventId}`);
+
+  // As after a lower age range or the switch-off cleanup: no flag, no
+  // evidence, private profile, and the event unlisted.
+  await db.doc(`users/${uid}`).set({ public_profile_enabled: false });
+  const { unlistPublicCommunityEvents } =
+    require('../functions/lib/functions/src/communityEventUnlisting.js');
+  assert.equal(await unlistPublicCommunityEvents(uid), 1);
+  assert.equal((await ref.get()).data().visibility, 'unlisted');
+
+  await assert.rejects(
+    call('updateCommunityEvent', uid, {eventId, event: {...details, name: 'Renamed'}}),
+    { code: 'permission-denied' },
+  );
+  assert.equal((await ref.get()).data().name, input.name);
+  await assert.rejects(call('createCommunityEvent', uid, details), { code: 'permission-denied' });
+  // Someone else still cannot cancel it.
+  await db.doc('users/not-the-organizer').set({});
+  await assert.rejects(call('cancelCommunityEvent', 'not-the-organizer', {eventId}), { code: 'permission-denied' });
+  await assert.rejects(call('cancelCommunityEvent', undefined, {eventId}), { code: 'unauthenticated' });
+
+  await call('cancelCommunityEvent', uid, {eventId});
+  const cancelled = (await ref.get()).data();
+  assert.equal(cancelled.lifecycle_status, 'cancelled');
+  assert.equal(cancelled.lifecycle_update.changed_by, uid);
+  assert.equal(cancelled.visibility, 'unlisted');
+  assert.equal((await db.doc(`event_slugs/${cancelled.slug}`).get()).data().event_id, eventId);
+});

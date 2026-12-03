@@ -36,6 +36,10 @@ import {
 } from "./adultFeatureEligibility";
 import {parseAgeLocationSignals} from "./ageLocationSignals";
 import {APPLE_AGE_APP_ID} from "./appleAgeBinding";
+import {
+  publicCommunityEventsQuery,
+  unlistedCommunityEventFields,
+} from "./communityEventUnlisting";
 import {withdrawLocalLegend} from "./trainingSummaryFunctions";
 
 const ANDROID_APP_ID = "1:294969617102:android:7dc490ae0f078f00313e9f";
@@ -90,8 +94,10 @@ function sameDecision(
 
 /**
  * Records a self-declared age band (13–15, 16–17 or 18+). No birth date is
- * collected. Moving down takes effect at once and turns public profile
- * output off; moving up is possible one cooldown after the last declaration.
+ * collected. Moving down takes effect at once, turns public profile output
+ * off and unlists the person's public community events in the same
+ * transaction (links keep working, and they can still cancel them); moving
+ * up is possible one cooldown after the last declaration.
  * The app blocks sign-up for under 13. An existing account that declares
  * under 13 is suspended at once (private, no participation), can still
  * export or delete its data, and is deleted after 30 days; only support can
@@ -150,6 +156,11 @@ export const setAgeDeclaration = onCall(
       const becameMinor =
         band !== "18_plus" &&
         (change.direction === "down" || change.direction === "initial");
+      // Read before any write. A minor range has no 18+ access and no
+      // public profile, so the events leave discovery with them.
+      const publicCommunityEvents = becameMinor ?
+        await transaction.get(publicCommunityEventsQuery(uid)) :
+        undefined;
 
       const under13 = band === "under_13" && change.direction !== "same";
       const writes = ageEligibilityWrites(decision, user.adult_features);
@@ -189,6 +200,9 @@ export const setAgeDeclaration = onCall(
       };
       if (Object.keys(userUpdate).length > 0) {
         transaction.update(userRef, userUpdate);
+      }
+      for (const document of publicCommunityEvents?.docs ?? []) {
+        transaction.update(document.ref, unlistedCommunityEventFields(uid));
       }
       return {
         ok: true as const,
@@ -421,7 +435,9 @@ export async function dueUnder13Accounts(nowMs: number): Promise<string[]> {
  * ("we don't know how old you are"). Every `users/{uid}` with
  * `adult_features` but without verified 18+ evidence loses the flag, and its
  * profile goes private and leaves public search, as when someone declares a
- * lower range; the profile trigger then removes the public projection.
+ * lower range; the profile trigger then removes the public projection. Their
+ * public community events are unlisted in the same write, as when someone
+ * declares a lower range.
  * `user_age/{uid}` keeps the declaration and the decision, so the next
  * refresh after switching back on restores the flag. A user changed since it
  * was read is skipped; the next run catches it.
@@ -448,12 +464,18 @@ export async function revokeSelfDeclaredAdultFeatures(
       if (hasVerifiedAdultAgePolicy(user.age_policy)) return 0;
       if (!apply) return 1;
       try {
+        const events = await publicCommunityEventsQuery(document.id).get();
+        const batch = admin.firestore().batch();
         // Fails if the user changed after this read (for example new
-        // verified evidence arrived).
-        await document.ref.update({
+        // verified evidence arrived); then the events stay as they are too.
+        batch.update(document.ref, {
           adult_features: FieldValue.delete(),
           ...profileAccessFieldsForPrivacy("private", false),
         }, {lastUpdateTime: document.updateTime});
+        for (const event of events.docs) {
+          batch.update(event.ref, unlistedCommunityEventFields(document.id));
+        }
+        await batch.commit();
         return 1;
       } catch (error) {
         logger.info("Skipped a changed user while revoking 18+ access.", {

@@ -8384,6 +8384,12 @@
         <target>Je openbare profiel en andere 18+-functies worden meteen uitgeschakeld.</target>
       </segment>
     </unit>
+    <unit id="age_band.confirm.community_events">
+      <segment state="translated">
+        <source> Your community events will be hidden from lists, search and the map. People with a link can still open them, and you can still cancel them. </source>
+        <target> Je community-evenementen worden verborgen in lijsten, zoekresultaten en op de kaart. Wie een link heeft, kan ze nog openen, en jij kunt ze nog annuleren. </target>
+      </segment>
+    </unit>
     <unit id="age_band.confirm.cooldown">
       <segment state="translated">
         <source> You can lower your age range at any time. A higher range can be chosen 7 days after this change. </source>
@@ -22037,6 +22043,12 @@
       <segment state="initial">
         <source>Couldn&apos;t cancel this community event. Please try again.</source>
         <target>Kon dit community-evenement niet annuleren. Probeer het opnieuw.</target>
+      </segment>
+    </unit>
+    <unit id="community_event.cancel_still_possible">
+      <segment state="translated">
+        <source>You can still cancel this community event.</source>
+        <target>Je kunt dit community-evenement nog annuleren.</target>
       </segment>
     </unit>
     <unit id="events.listing_tier_event">

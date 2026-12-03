@@ -8,6 +8,7 @@ import {
   inject,
   signal,
 } from "@angular/core";
+import { NgTemplateOutlet } from "@angular/common";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { MatButtonModule } from "@angular/material/button";
@@ -44,6 +45,7 @@ interface CommunityEventRouteData {
     MatInputModule,
     MatProgressSpinnerModule,
     MatSelectModule,
+    NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
   ],
@@ -96,6 +98,22 @@ export class CommunityEventCreatePageComponent {
   readonly cancelling = signal(false);
   readonly loading = signal(false);
   readonly existingEvent = signal<PkEvent | null>(null);
+  /**
+   * The organizer can no longer edit (18+ access lost, or no public profile)
+   * but can still cancel their own planned event; the server allows that.
+   */
+  readonly canOnlyCancel = computed(() => {
+    const event = this.existingEvent();
+    const uid = this._authState()?.uid;
+    return (
+      this.editing &&
+      !!uid &&
+      !this.canPublish() &&
+      event?.owner?.type === "user" &&
+      event.owner.user_id === uid &&
+      event.lifecycleStatus !== "cancelled"
+    );
+  });
   readonly timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   readonly countries = EVENT_COUNTRY_CODES.map((code) => ({
     code,
