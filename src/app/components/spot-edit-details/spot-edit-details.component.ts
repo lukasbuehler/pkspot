@@ -9,6 +9,8 @@ import {
   input,
   signal,
 } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { map } from "rxjs";
 import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
 import { MatSnackBar } from "@angular/material/snack-bar";
@@ -47,6 +49,11 @@ export class SpotEditDetailsComponent {
   spotId = input<string | null>(null);
   private readonly _dateTime = inject(DateTimeFormatService);
   authenticationService = inject(AuthenticationService);
+  /** Follows the session, which a reload restores after the first render. */
+  private readonly _signedIn = toSignal(
+    this.authenticationService.authState$.pipe(map((user) => !!user?.uid)),
+    { initialValue: this.authenticationService.isSignedIn },
+  );
   private _spotEditsService = inject(SpotEditsService);
   private _organizationsService = inject(OrganizationsService);
   private _usersService = inject(UsersService);
@@ -141,7 +148,7 @@ export class SpotEditDetailsComponent {
       edit.type === "UPDATE" &&
       spotEditAwaitsCommunityVote(edit) &&
       !this.isOrganizationReviewEdit() &&
-      this.authenticationService.isSignedIn
+      this._signedIn()
     );
   }
 
@@ -253,6 +260,10 @@ export class SpotEditDetailsComponent {
   }
 
   private async _loadReviewerOrganizations(): Promise<void> {
+    if (!this.authenticationService.isSignedIn) {
+      // On a reload the session is restored after this runs.
+      await this.authenticationService.waitForAuthorizationState();
+    }
     if (!this.authenticationService.isSignedIn) {
       this.reviewerOrganizationIds.set(new Set());
       return;
