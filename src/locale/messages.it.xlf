@@ -2523,6 +2523,18 @@
         <target>Apri report target</target>
       </segment>
     </unit>
+    <unit id="moderation_activity.description">
+      <segment state="translated">
+        <source> Recent spot edit activity for moderation review. </source>
+        <target>Modifiche recenti agli Spot da verificare per la moderazione.</target>
+      </segment>
+    </unit>
+    <unit id="moderation_activity.title">
+      <segment state="translated">
+        <source>Moderation activity</source>
+        <target>Attività di moderazione</target>
+      </segment>
+    </unit>
     <unit id="moderation_label">
       <notes>
         <note category="description">A very short label for the admin moderation page button</note>

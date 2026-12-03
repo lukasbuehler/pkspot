@@ -2625,6 +2625,18 @@
         <target>Openen report target</target>
       </segment>
     </unit>
+    <unit id="moderation_activity.description">
+      <segment state="translated">
+        <source> Recent spot edit activity for moderation review. </source>
+        <target>Recente wijzigingen aan Spots voor controle door moderatie.</target>
+      </segment>
+    </unit>
+    <unit id="moderation_activity.title">
+      <segment state="translated">
+        <source>Moderation activity</source>
+        <target>Moderatieactiviteit</target>
+      </segment>
+    </unit>
     <unit id="moderation_label">
       <notes>
         <note category="description">A very short label for the admin moderation page button</note>

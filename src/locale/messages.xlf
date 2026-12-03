@@ -8605,6 +8605,16 @@
         <source>Open report target</source>
       </segment>
     </unit>
+    <unit id="moderation_activity.description">
+      <segment>
+        <source> Recent spot edit activity for moderation review. </source>
+      </segment>
+    </unit>
+    <unit id="moderation_activity.title">
+      <segment>
+        <source>Moderation activity</source>
+      </segment>
+    </unit>
     <unit id="moderation_label">
       <notes>
         <note category="description">A very short label for the admin moderation page button</note>
