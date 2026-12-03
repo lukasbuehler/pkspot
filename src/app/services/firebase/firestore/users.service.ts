@@ -234,12 +234,29 @@ export class UsersService extends ConsentAwareService {
     return this.getUserReferenceById(userId);
   }
 
+  /**
+   * Updates the user document. A field set to `undefined` is cleared:
+   * Firestore rejects `undefined`, so it becomes a field delete. Clearing
+   * `start_date` clears `start_date_raw_ms` with it.
+   */
   updateUser(userId: string, _data: Partial<UserSchema>) {
     return this.executeWithConsent(() => {
       if (_data.start_date && !_data.start_date_raw_ms) {
         _data.start_date_raw_ms = _data.start_date.seconds * 1000;
       }
-      return this._firestoreAdapter.updateDocument(`users/${userId}`, _data);
+      const update: Record<string, unknown> = { ..._data };
+      if ("start_date" in update && update["start_date"] === undefined) {
+        update["start_date_raw_ms"] = undefined;
+      }
+      for (const [key, value] of Object.entries(update)) {
+        if (value === undefined) {
+          update[key] = this._firestoreAdapter.deleteFieldValue();
+        }
+      }
+      return this._firestoreAdapter.updateDocument(
+        `users/${userId}`,
+        update as Partial<UserSchema>
+      );
     });
   }
 
