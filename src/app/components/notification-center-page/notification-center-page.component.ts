@@ -25,6 +25,7 @@ import { NotificationActionsService } from "../../services/notification-actions.
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { DateTimeFormatService } from "../../services/date-time-format.service";
 import { resolveNotificationPath } from "../../services/notification-navigation";
+import { MetaTagService } from "../../services/meta-tag.service";
 
 interface NotificationViewModel {
   id: string;
@@ -73,6 +74,7 @@ export class NotificationCenterPageComponent {
   private readonly snackbar = inject(MatSnackBar);
   private readonly locale = inject(LOCALE_ID);
   private readonly dateTime = inject(DateTimeFormatService);
+  private readonly metaTags = inject(MetaTagService);
   private readonly relativeTime = new Intl.RelativeTimeFormat(this.locale, {
     numeric: "auto",
   });
@@ -99,13 +101,22 @@ export class NotificationCenterPageComponent {
   });
 
   constructor() {
+    // The inbox is private: its own tab title, and never indexed.
+    this.metaTags.setStaticPageMetaTags(
+      $localize`:@@notification_center.heading: Notifications `.trim(),
+      $localize`:@@notification_center.meta_description:Your PK Spot notifications.`,
+    );
+    this.metaTags.setRobotsContent("noindex,nofollow");
     effect(() => {
       const userId = this.authUser()?.uid ?? null;
       if (userId && userId !== this.loadedUserId) {
         this.loadedUserId = userId;
         void this.center.refresh();
       } else if (this.auth.initialAuthStateResolved() && !userId) {
-        void this.router.navigateByUrl("/account");
+        // Come back to the inbox (and any notification action) after sign-in.
+        void this.router.navigate(["/account"], {
+          queryParams: { returnUrl: this.router.url },
+        });
       }
     });
     effect(() => {

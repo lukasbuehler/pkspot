@@ -6473,6 +6473,12 @@
         <target>Signalement de média examiné</target>
       </segment>
     </unit>
+    <unit id="notification_center.meta_description">
+      <segment state="translated">
+        <source>Your PK Spot notifications.</source>
+        <target>Tes notifications PK Spot.</target>
+      </segment>
+    </unit>
     <unit id="notification_center.mutual_follower.body">
       <segment state="initial">
         <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;follower_name&quot;]"/> follows you back, too.</source>
