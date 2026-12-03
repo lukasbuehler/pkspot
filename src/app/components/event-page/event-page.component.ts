@@ -353,6 +353,14 @@ export class EventInfoPageComponent implements OnInit, OnDestroy {
       this.event()?.attendance.admission === "registration" &&
       this.status() === "upcoming",
   );
+  /** Venue and town for the map card; leaves out whichever part is empty. */
+  readonly mapPreviewPlace = computed(() => {
+    const event = this.event();
+    return event
+      ? [event.venueString, event.localityLabel].filter(Boolean).join(", ")
+      : "";
+  });
+
   readonly statusLabel = computed(() => {
     const event = this.event();
     const status = this.status();
