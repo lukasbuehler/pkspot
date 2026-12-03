@@ -52,9 +52,13 @@ describe("ProfilePageComponent", () => {
     uid: "profile-user",
   });
   const getFollowRequestsForUser = vi.fn();
+  const unfollowUser = vi.fn();
+  const approveFollowRequest = vi.fn();
 
   beforeEach(() => {
     getFollowRequestsForUser.mockReset();
+    unfollowUser.mockReset().mockResolvedValue(undefined);
+    approveFollowRequest.mockReset().mockResolvedValue(undefined);
 
     TestBed.configureTestingModule({
       imports: [ProfilePageComponent],
@@ -62,14 +66,21 @@ describe("ProfilePageComponent", () => {
         {
           provide: AuthenticationService,
           useValue: {
-            user: { uid: "profile-user" },
+            user: {
+              uid: "profile-user",
+              data: { data: { display_name: "Profile User" } },
+            },
             authState$: authState,
             isAdmin: () => false,
           },
         },
         {
           provide: FollowingService,
-          useValue: { getFollowRequestsForUser },
+          useValue: {
+            getFollowRequestsForUser,
+            unfollowUser,
+            approveFollowRequest,
+          },
         },
         {
           provide: UsersService,
@@ -119,6 +130,44 @@ describe("ProfilePageComponent", () => {
     }).overrideComponent(ProfilePageComponent, {
       set: { template: "" },
     });
+  });
+
+  function otherProfile() {
+    const fixture = TestBed.createComponent(ProfilePageComponent);
+    const component = fixture.componentInstance;
+    component.userId = "other-user";
+    component.isMyProfile = false;
+    component.user = {
+      uid: "other-user",
+      data: { display_name: "Other User" },
+    } as ProfilePageComponent["user"];
+    vi.spyOn(component, "init").mockImplementation(() => undefined);
+    return { fixture, component };
+  }
+
+  it("unfollows when the button says Unfollow, even with their request pending", async () => {
+    const { fixture, component } = otherProfile();
+    component.isFollowing = true;
+    component.isIncomingFollowRequest = true;
+
+    component.followButtonClick();
+    await fixture.whenStable();
+
+    expect(unfollowUser).toHaveBeenCalledWith("profile-user", "other-user");
+    expect(approveFollowRequest).not.toHaveBeenCalled();
+  });
+
+  it("does not mark me as following them after I accept their request", async () => {
+    const { fixture, component } = otherProfile();
+    component.isFollowing = false;
+    component.isIncomingFollowRequest = true;
+
+    component.followButtonClick();
+    await fixture.whenStable();
+
+    expect(approveFollowRequest).toHaveBeenCalled();
+    expect(component.isIncomingFollowRequest).toBe(false);
+    expect(component.isFollowing).toBe(false);
   });
 
   it("restarts an interrupted follow-request load when the profile is reinitialized", async () => {

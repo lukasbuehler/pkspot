@@ -18,6 +18,7 @@ describe("FollowingService", () => {
   let adapter: {
     setDocument: ReturnType<typeof vi.fn>;
     deleteDocument: ReturnType<typeof vi.fn>;
+    getDocument: ReturnType<typeof vi.fn>;
     getCollection: ReturnType<typeof vi.fn>;
     documentSnapshots: ReturnType<typeof vi.fn>;
   };
@@ -26,6 +27,7 @@ describe("FollowingService", () => {
     adapter = {
       setDocument: vi.fn().mockResolvedValue(undefined),
       deleteDocument: vi.fn().mockResolvedValue(undefined),
+      getDocument: vi.fn().mockResolvedValue({ display_name: "Requester" }),
       getCollection: vi.fn(),
       documentSnapshots: vi.fn(),
     };
@@ -95,6 +97,37 @@ describe("FollowingService", () => {
     expect(adapter.deleteDocument).toHaveBeenCalledWith(
       "users/target/follow_requests/requester",
     );
+  });
+
+  it("approves with the name stored on the request when the requester renamed since", async () => {
+    adapter.getDocument.mockResolvedValueOnce({ display_name: "Old Name" });
+
+    await service.approveFollowRequest(
+      "target",
+      { display_name: "Target" },
+      { uid: "requester", display_name: "New Name" },
+    );
+
+    expect(adapter.getDocument).toHaveBeenCalledWith(
+      "users/target/follow_requests/requester",
+    );
+    expect(adapter.setDocument).toHaveBeenCalledWith(
+      "users/target/followers/requester",
+      expect.objectContaining({ display_name: "Old Name" }),
+    );
+  });
+
+  it("writes no follow edge when the request is no longer pending", async () => {
+    adapter.getDocument.mockResolvedValueOnce(null);
+
+    await expect(
+      service.approveFollowRequest(
+        "target",
+        { display_name: "Target" },
+        { uid: "requester", display_name: "Requester" },
+      ),
+    ).rejects.toBeDefined();
+    expect(adapter.setDocument).not.toHaveBeenCalled();
   });
 
   it("sorts follow requests newest first and maps document ids to request uids", async () => {

@@ -541,9 +541,8 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
     this.loadingFollowing = true;
 
     if (this.user && !this.isMyProfile) {
-      if (this.isIncomingFollowRequest) {
-        this._acceptIncomingFollowRequest();
-      } else if (this._authService.user.uid && this.isFollowing) {
+      // Same order as the button label: "Unfollow" wins over "Accept".
+      if (this._authService.user.uid && this.isFollowing) {
         // Already following this user, unfollow
         this._followingService
           .unfollowUser(this._authService.user.uid, this.userId)
@@ -565,6 +564,8 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
               }
             );
           });
+      } else if (this.isIncomingFollowRequest) {
+        this._acceptIncomingFollowRequest();
       } else {
         // Not following this user, try to follow
         if (
@@ -683,8 +684,8 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
         display_name: requester.data.display_name,
       })
       .then(() => {
+        // Approval adds their follow of me, not mine of them.
         this.isIncomingFollowRequest = false;
-        this.isFollowing = true;
         this._snackbar.open(
           $localize`:@@notification_center.success.accepted:Follow request accepted`,
           "OK",
