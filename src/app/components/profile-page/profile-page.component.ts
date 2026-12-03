@@ -1006,16 +1006,10 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
             this._usersService
               .unblockUser(myId, targetId)
               .then(() => {
-                this.blockedUsers = (this.blockedUsers || []).filter(
-                  (id) => id !== targetId
+                this._setBlockedUsers(
+                  (this.blockedUsers || []).filter((id) => id !== targetId)
                 );
                 this._snackbar.open("User unblocked", "OK", { duration: 3000 });
-                // Update local auth user data if needed or rely on reload?
-                // It's better to update local state immediately.
-                if (this._authService.user.data?.data) {
-                  this._authService.user.data.data.blocked_users =
-                    this.blockedUsers;
-                }
                 // Reload profile to ensure clean state and avoid bugs where stats might be mixed up
                 this.loadProfile(this.userId);
               })
@@ -1037,16 +1031,8 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
             this._usersService
               .blockUser(myId, targetId)
               .then(() => {
-                if (!this.blockedUsers) this.blockedUsers = [];
-                this.blockedUsers.push(targetId);
+                this._setBlockedUsers([...(this.blockedUsers || []), targetId]);
                 this._snackbar.open("User blocked", "OK", { duration: 3000 });
-                if (this._authService.user.data?.data) {
-                  // Initialize if undefined
-                  if (!this._authService.user.data.data.blocked_users) {
-                    this._authService.user.data.data.blocked_users = [];
-                  }
-                  this._authService.user.data.data.blocked_users.push(targetId);
-                }
               })
               .catch((err) => {
                 console.error(err);
@@ -1117,12 +1103,7 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
     this._usersService
       .blockUser(myId, targetId)
       .then(() => {
-        this.blockedUsers = Array.from(
-          new Set([...(this.blockedUsers || []), targetId])
-        );
-        if (this._authService.user.data?.data) {
-          this._authService.user.data.data.blocked_users = this.blockedUsers;
-        }
+        this._setBlockedUsers([...(this.blockedUsers || []), targetId]);
         this._snackbar.open("User blocked", "OK", { duration: 3000 });
       })
       .catch((error) => {
@@ -1131,6 +1112,19 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
           duration: 3000,
         });
       });
+  }
+
+  /**
+   * Replaces the blocked list here and on the signed-in user. A new array,
+   * not an in-place push: the list is shared with the auth user, and this
+   * OnPush page only shows the blocked state after a check is marked.
+   */
+  private _setBlockedUsers(ids: string[]): void {
+    this.blockedUsers = Array.from(new Set(ids));
+    if (this._authService.user.data?.data) {
+      this._authService.user.data.data.blocked_users = this.blockedUsers;
+    }
+    this._cdr.markForCheck();
   }
 
   get isBlocked(): boolean {

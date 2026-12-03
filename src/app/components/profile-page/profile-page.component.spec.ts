@@ -54,8 +54,12 @@ describe("ProfilePageComponent", () => {
   const getFollowRequestsForUser = vi.fn();
   const unfollowUser = vi.fn();
   const approveFollowRequest = vi.fn();
+  const blockUser = vi.fn();
+  const dialogOpen = vi.fn();
 
   beforeEach(() => {
+    blockUser.mockReset().mockResolvedValue(undefined);
+    dialogOpen.mockReset();
     getFollowRequestsForUser.mockReset();
     unfollowUser.mockReset().mockResolvedValue(undefined);
     approveFollowRequest.mockReset().mockResolvedValue(undefined);
@@ -84,7 +88,7 @@ describe("ProfilePageComponent", () => {
         },
         {
           provide: UsersService,
-          useValue: { getPrivateData: () => NEVER },
+          useValue: { getPrivateData: () => NEVER, blockUser },
         },
         {
           provide: PostsService,
@@ -168,6 +172,33 @@ describe("ProfilePageComponent", () => {
     expect(approveFollowRequest).toHaveBeenCalled();
     expect(component.isIncomingFollowRequest).toBe(false);
     expect(component.isFollowing).toBe(false);
+  });
+
+  it("shows the blocked state right after blocking, without a reload", async () => {
+    const { fixture, component } = otherProfile();
+    const auth = TestBed.inject(AuthenticationService);
+    const ownBlockedList = ["someone-else"];
+    auth.user.data!.data!.blocked_users = ownBlockedList;
+    component.blockedUsers = ownBlockedList;
+    const markForCheck = vi.spyOn(
+      (component as unknown as { _cdr: { markForCheck(): void } })._cdr,
+      "markForCheck",
+    );
+    dialogOpen.mockReturnValue({ afterClosed: () => of(true) });
+    // The page's own imports provide a real MatDialog; confirm the dialog here.
+    component.followListDialog = { open: dialogOpen } as unknown as MatDialog;
+
+    component.toggleBlockUser();
+    // Let the block write settle without a change detection pass, which
+    // would run ngOnInit and reload this page from the route.
+    await blockUser.mock.results[0].value;
+    await Promise.resolve();
+
+    expect(blockUser).toHaveBeenCalledWith("profile-user", "other-user");
+    expect(component.isBlocked).toBe(true);
+    expect(markForCheck).toHaveBeenCalled();
+    // The list shared with the signed-in user holds the ID once.
+    expect(auth.user.data!.data!.blocked_users).toEqual(["someone-else", "other-user"]);
   });
 
   it("restarts an interrupted follow-request load when the profile is reinitialized", async () => {
