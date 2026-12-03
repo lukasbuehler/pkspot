@@ -10,7 +10,16 @@ import {
 } from "@angular/core";
 import { toObservable, toSignal } from "@angular/core/rxjs-interop";
 import { App } from "@capacitor/app";
-import { catchError, map, of, switchMap } from "rxjs";
+import {
+  catchError,
+  filter,
+  firstValueFrom,
+  map,
+  of,
+  shareReplay,
+  switchMap,
+  timeout,
+} from "rxjs";
 import type {
   DeclaredAgeBand,
   UserAgeSchema,
@@ -30,6 +39,9 @@ import { FunctionsAdapterService } from "./firebase/functions-adapter.service";
 import { readDeviceAppleAgeRange } from "./device-age-range";
 import { PlatformService } from "./platform.service";
 import { isLocalScreenshotRun } from "../shared/local-screenshot-run";
+
+/** How long a refresh waits for the first `user_age` snapshot. */
+const RECORD_WAIT_MS = 10_000;
 
 interface RefreshResponse {
   self_declaration_enabled: boolean;
@@ -103,9 +115,8 @@ export class AgeEligibilityService {
     return state?.uid ? (state.data?.data ?? undefined) : undefined;
   });
 
-  /** `user_age/{uid}` for the signed-in user. */
-  private readonly ageRecord = toSignal(
-    toObservable(this.uid).pipe(
+  /** `user_age/{uid}` for the signed-in user; replays the latest read. */
+  private readonly ageRecord$ = toObservable(this.uid).pipe(
       switchMap((uid) =>
         uid && this.browser
           ? screenshotAgeRecord()
@@ -119,10 +130,12 @@ export class AgeEligibilityService {
                   catchError(() => of(null)),
                 )
           : of(null),
-      ),
     ),
-    { initialValue: null },
+    shareReplay({ bufferSize: 1, refCount: true }),
   );
+  private readonly ageRecord = toSignal(this.ageRecord$, {
+    initialValue: null,
+  });
   private readonly record = computed((): UserAgeSchema | undefined => {
     const record = this.ageRecord();
     return record && record.uid === this.uid()
@@ -249,24 +262,29 @@ export class AgeEligibilityService {
 
   /**
    * Asks the server whether self-declared access is on, and only then, for a
-   * declared 18+ range, sends fresh location evidence. Concurrent calls share one request. Failures
-   * leave the stored decision.
+   * declared 18+ range, sends fresh location evidence. Concurrent calls share
+   * one request. Failures leave the stored decision.
+   * @param savedBand A range just saved, newer than the stored snapshot.
    */
-  refresh(): Promise<void> {
+  refresh(savedBand?: DeclaredAgeBand): Promise<void> {
     const uid = this.auth.user.uid;
     if (!uid || !this.browser) return Promise.resolve();
-    if (this.refreshInFlight?.uid === uid) return this.refreshInFlight.promise;
+    const inFlight = this.refreshInFlight;
+    if (inFlight?.uid === uid) {
+      // The running refresh may have read the range before this save.
+      return savedBand
+        ? inFlight.promise.then(() => this.refresh(savedBand))
+        : inFlight.promise;
+    }
     const promise = (async () => {
       try {
         const probe = await this.callRefresh({});
         this.setEnabled(uid, probe.self_declaration_enabled);
-        // Region evidence only matters for a declared 18+ range.
-        if (
-          !probe.self_declaration_enabled ||
-          this.declaration()?.band !== "18_plus"
-        ) {
-          return;
-        }
+        if (!probe.self_declaration_enabled) return;
+        // Region evidence only matters for a declared 18+ range. The range
+        // is unknown until the first snapshot of the record arrives.
+        const band = savedBand ?? (await this.storedBand(uid));
+        if (band !== "18_plus" || this.auth.user.uid !== uid) return;
         const result = await this.callRefresh(
           await this.regionSignals.collect(),
         );
@@ -279,6 +297,20 @@ export class AgeEligibilityService {
     })();
     this.refreshInFlight = { uid, promise };
     return promise;
+  }
+
+  /**
+   * The declared range once `user_age/{uid}` has been read; undefined when
+   * it has no range or the read does not arrive in time.
+   */
+  private storedBand(uid: string): Promise<DeclaredAgeBand | undefined> {
+    return firstValueFrom(
+      this.ageRecord$.pipe(
+        filter((record) => record?.uid === uid),
+        map((record) => record?.data?.age_declaration?.band),
+        timeout({ first: RECORD_WAIT_MS, with: () => of(undefined) }),
+      ),
+    );
   }
 
   private setEnabled(uid: string, value: boolean): void {
@@ -306,7 +338,7 @@ export class AgeEligibilityService {
     if (result.ok) {
       this.setEnabled(uid, result.self_declaration_enabled);
       // A new or higher band may be accepted right away with fresh signals.
-      if (result.change !== "down") void this.refresh();
+      if (result.change !== "down") void this.refresh(result.declaration.band);
     }
     return result;
   }

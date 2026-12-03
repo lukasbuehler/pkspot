@@ -1,6 +1,6 @@
 import { PLATFORM_ID, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { BehaviorSubject } from "rxjs";
+import { BehaviorSubject, Subject } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UserAgeSchema, UserSchema } from "../../db/schemas/UserSchema";
 import { AgeEligibilityService } from "./age-eligibility.service";
@@ -126,11 +126,52 @@ describe("AgeEligibilityService", () => {
     });
     call.mockResolvedValue({ self_declaration_enabled: true });
     const service = TestBed.inject(AgeEligibilityService);
-    await service.refresh();
     TestBed.tick();
+    await service.refresh();
     expect(documentSnapshots).toHaveBeenCalledWith("user_age/u1");
     expect(service.declaration()?.band).toBe("18_plus");
     expect(service.gate()).toBe("region");
+  });
+
+  it("waits for the first age snapshot before skipping the evidence", async () => {
+    const snapshot = new Subject<UserAgeSchema | null>();
+    documentSnapshots.mockReturnValue(snapshot);
+    signIn({});
+    call.mockResolvedValue({ self_declaration_enabled: true });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+
+    const refreshed = service.refresh();
+    await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(collect).not.toHaveBeenCalled();
+    snapshot.next(declaredAdult);
+    await refreshed;
+    expect(collect).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenLastCalledWith("refreshAgeEligibility", { context: "native", ipToken: "t" });
+  });
+
+  it("collects evidence for a range saved during the sign-in refresh", async () => {
+    signIn({}, null);
+    call.mockImplementation(async (name: string) =>
+      name === "setAgeDeclaration"
+        ? {
+            ok: true,
+            change: "initial",
+            declaration: { band: "18_plus", declared_at_raw_ms: 2 },
+            self_declaration_enabled: true,
+          }
+        : { self_declaration_enabled: true },
+    );
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+
+    // The sign-in refresh reads no range; the saved one is not in the
+    // record snapshot yet.
+    const signInRefresh = service.refresh();
+    await service.declare("18_plus");
+    await signInRefresh;
+    await vi.waitFor(() => expect(collect).toHaveBeenCalledTimes(1));
+    expect(call).toHaveBeenLastCalledWith("refreshAgeEligibility", { context: "native", ipToken: "t" });
   });
 
   it("refreshes once per sign-in, not on every profile update", () => {
@@ -211,6 +252,7 @@ describe("AgeEligibilityService", () => {
     });
     call.mockResolvedValue({ self_declaration_enabled: true });
     const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
     await service.refresh();
     await expect(service.actionEvidence()).resolves.toEqual({});
     expect(ipToken).not.toHaveBeenCalled();
