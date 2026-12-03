@@ -39,6 +39,7 @@ describe("SettingsPageComponent", () => {
   let authState$: BehaviorSubject<StubUser | null>;
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let changePassword: ReturnType<typeof vi.fn>;
+  let deleteAccount: ReturnType<typeof vi.fn>;
   let snackbarOpen: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
@@ -48,6 +49,7 @@ describe("SettingsPageComponent", () => {
     authState$ = new BehaviorSubject<StubUser | null>(user);
     paramMap$ = new BehaviorSubject(convertToParamMap({}));
     changePassword = vi.fn();
+    deleteAccount = vi.fn();
     snackbarOpen = vi.fn();
 
     TestBed.configureTestingModule({
@@ -61,6 +63,7 @@ describe("SettingsPageComponent", () => {
             initialAuthStateResolved: signal(true),
             preparePopupSignIn: vi.fn(),
             changePassword,
+            deleteAccount,
           },
         },
         { provide: ConsentService, useValue: { hasConsent: signal(true) } },
@@ -192,5 +195,25 @@ describe("SettingsPageComponent", () => {
 
     expect(fixture.nativeElement.textContent.trim()).toBe("false");
     expect(snackbarOpen).toHaveBeenCalled();
+  });
+
+  it("keeps the delete confirmation open after a wrong password", async () => {
+    TestBed.overrideComponent(SettingsPageComponent, {
+      set: { template: "{{ showDeleteConfirmation }}", imports: [] },
+    });
+    deleteAccount.mockRejectedValue({ code: "auth/invalid-credential" });
+    const fixture = TestBed.createComponent(SettingsPageComponent);
+    const component = fixture.componentInstance;
+    await fixture.whenStable();
+
+    component.confirmDeleteAccount();
+    component.deleteAccountPassword = "wrong-password";
+    component.deleteAccount();
+    await settle(fixture);
+
+    expect(deleteAccount).toHaveBeenCalledWith("wrong-password");
+    expect(fixture.nativeElement.textContent.trim()).toBe("true");
+    expect(component.deleteAccountPassword).toBe("");
+    expect(snackbarOpen.mock.calls[0][0]).toBe("Incorrect password. Please try again.");
   });
 });

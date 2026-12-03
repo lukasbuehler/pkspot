@@ -710,7 +710,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
       .catch((err) => {
         console.error("Error deleting account:", err);
         let message = $localize`Error deleting account. Please try again.`;
-        if (err.code === "auth/wrong-password") {
+        if (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential") {
           message = $localize`Incorrect password. Please try again.`;
         } else if (err.code === "auth/requires-recent-login") {
           message = $localize`Security check failed. Please sign in again and try deleting your account.`;
@@ -718,8 +718,9 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
         this._snackbar.open(message, "OK", { duration: 5000 });
       })
       .finally(() => {
+        // Keep the confirmation open after a failure, so "try again" means
+        // typing the password again, not reopening the form.
         this.isDeletingAccount = false;
-        this.showDeleteConfirmation = false;
         this.deleteAccountPassword = "";
         this.changeDetector.markForCheck();
       });
