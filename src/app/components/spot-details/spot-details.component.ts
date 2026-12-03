@@ -989,7 +989,7 @@ export class SpotDetailsComponent
         spot_id: spot.id,
         enabled: shouldBookmark,
       });
-      this._confirmBookmark(shouldBookmark);
+      this._confirmBookmark(uid, spot.id, shouldBookmark);
     } catch (error) {
       this.bookmarked.set(!shouldBookmark);
       console.error("Failed to update saved spot", error);
@@ -1012,14 +1012,44 @@ export class SpotDetailsComponent
   }
 
   /** Confirms a save or removal and lets people undo an accidental tap. */
-  private _confirmBookmark(saved: boolean): void {
+  private _confirmBookmark(uid: string, spotId: string, saved: boolean): void {
     const message = saved
       ? $localize`:@@spot.bookmark.saved:Saved to your Spots`
       : $localize`:@@spot.bookmark.removed:Removed from your saved Spots`;
     this._snackbar
       .open(message, $localize`:@@spot.bookmark.undo:Undo`, { duration: 4000 })
       .onAction()
-      .subscribe(() => void this.bookmarkClick());
+      .subscribe(() => void this._undoBookmark(uid, spotId, saved));
+  }
+
+  /**
+   * Reverts the change the snackbar confirmed. The view may show another Spot
+   * by now, so undo that Spot's change instead of toggling the current one.
+   */
+  private async _undoBookmark(
+    uid: string,
+    spotId: string,
+    saved: boolean,
+  ): Promise<void> {
+    const current = this.spot();
+    if (current instanceof Spot && current.id === spotId) {
+      if (this.bookmarked() === saved) await this.bookmarkClick();
+      return;
+    }
+
+    try {
+      await this._usersService.updateSavedSpot(uid, spotId, !saved);
+      if (saved) {
+        this._bookmarkedSpotIds.delete(spotId);
+      } else {
+        this._bookmarkedSpotIds.add(spotId);
+      }
+    } catch (error) {
+      console.error("Failed to undo saved spot", error);
+      this._snackbar.open($localize`Failed to update saved spot`, undefined, {
+        duration: 2500,
+      });
+    }
   }
 
   async visitedClick(event?: Event) {
