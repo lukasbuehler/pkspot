@@ -119,7 +119,7 @@ export const contentResolver: ResolveFn<RouteContentData> = async (
   }
 };
 
-function determineContentType(route: ActivatedRouteSnapshot): ContentType {
+export function determineContentType(route: ActivatedRouteSnapshot): ContentType {
   // Get the full path by traversing route tree
   const pathSegments: string[] = [];
   let currentRoute: ActivatedRouteSnapshot | null = route;
@@ -131,33 +131,25 @@ function determineContentType(route: ActivatedRouteSnapshot): ContentType {
     currentRoute = currentRoute.parent;
   }
 
-  const fullPath = pathSegments.join("/");
+  // Match whole route segments, not substrings: a substring test sends any
+  // future path that merely contains "map", "event" or "u/" to that handler.
+  const segments = pathSegments.join("/").split("/").filter(Boolean);
+  const first = segments[0] ?? "";
 
-  // Determine content type based on path patterns
-  if (fullPath.includes("map") && getParamFromRouteTree(route, "challenge")) {
-    return "challenge";
-  } else if (fullPath.includes("map") && fullPath.includes("edits")) {
-    return "spotEditHistory";
-  } else if (fullPath.includes("map") && getParamFromRouteTree(route, "spot")) {
-    return "spot";
-  } else if (fullPath.includes("map")) {
+  // The map, a Spot on it, and an event's map (events/:slug/map).
+  if (segments.includes("map")) {
+    if (getParamFromRouteTree(route, "challenge")) return "challenge";
+    if (segments.includes("edits")) return "spotEditHistory";
+    if (getParamFromRouteTree(route, "spot")) return "spot";
     return "map";
-  } else if (fullPath.includes("events") || fullPath.includes("event")) {
-    return "event";
-  } else if (fullPath.includes("profile") || fullPath.includes("u/")) {
-    return "user";
-  } else if (fullPath.includes("post") || fullPath.includes("p/")) {
-    return "post";
-  } else if (fullPath === "" || fullPath === "home") {
-    return "home";
-  } else if (
-    [
-      "about",
-      "support",
-      "privacy-policy",
-      "terms-of-service",
-      "impressum",
-    ].some((p) => fullPath.includes(p))
+  }
+  if (first === "events" || first === "event") return "event";
+  if (first === "profile" || first === "u") return "user";
+  if (first === "post" || first === "p") return "post";
+  if (first === "" || first === "home") return "home";
+  if (
+    ["about", "support", "privacy-policy", "terms-of-service", "impressum"]
+      .includes(first)
   ) {
     return "static";
   }

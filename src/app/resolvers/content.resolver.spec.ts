@@ -14,7 +14,7 @@ import {
   convertToParamMap,
 } from "@angular/router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { contentResolver } from "./content.resolver";
+import { contentResolver, determineContentType } from "./content.resolver";
 import { MetaTagService } from "../services/meta-tag.service";
 import { SpotsService } from "../services/firebase/firestore/spots.service";
 import { SpotChallengesService } from "../services/firebase/firestore/spot-challenges.service";
@@ -216,6 +216,36 @@ describe("contentResolver", () => {
     // A plain string literal here renders English in every locale.
     expect(source).not.toMatch(/setStaticPageMetaTags\(\s*["'`]/);
     expect(source).not.toMatch(/setStaticPageMetaTags\([^;]*?,\s*["'][A-Z]/s);
+  });
+
+  it.each([
+    ["", {}, "home"],
+    ["map", {}, "map"],
+    ["map/spots/:spot", { spot: "imax" }, "spot"],
+    ["map/spots/:spot/edits", { spot: "imax" }, "spotEditHistory"],
+    ["map/spots/:spot/c/:challenge", { spot: "imax", challenge: "kong" }, "challenge"],
+    ["events", {}, "event"],
+    ["events/:slug", { slug: "swissjam25" }, "event"],
+    ["events/:slug/map", { slug: "swissjam25" }, "map"],
+    ["profile", {}, "user"],
+    ["u/:userID", { userID: "someone" }, "user"],
+    ["about", {}, "static"],
+    ["privacy-policy", {}, "static"],
+    ["organizations/:slugOrId", { slugOrId: "club" }, "map"],
+    ["moderation/activity", {}, "map"],
+    // Substrings of another route name no longer match it.
+    ["community-map-settings", {}, "map"],
+    ["upcoming-events-feed", {}, "map"],
+    ["menu/profile-help", {}, "map"],
+  ] as const)("reads the route \"%s\" (params %o) as %s content", (path, params, expected) => {
+    const route = {
+      routeConfig: { path },
+      paramMap: convertToParamMap(params),
+      parent: null,
+      children: [],
+    } as unknown as ActivatedRouteSnapshot;
+
+    expect(determineContentType(route)).toBe(expected);
   });
 
   describe("profile routes", () => {
