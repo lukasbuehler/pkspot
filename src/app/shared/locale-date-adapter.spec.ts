@@ -41,6 +41,13 @@ describe("LocaleDateAdapter", () => {
     expect(adapter.isValid(adapter.parse("12.13.2020", null) as Date)).toBe(false);
   });
 
+  it("reads two-digit years like the native parser", () => {
+    const adapter = adapterFor("de");
+    expect(ymd(adapter.parse("1.5.98", null))).toEqual([1998, 5, 1]);
+    expect(ymd(adapter.parse("1.5.19", null))).toEqual([2019, 5, 1]);
+    expect(ymd(adapterFor("en").parse("5/1/98", null))).toEqual([1998, 5, 1]);
+  });
+
   it("leaves other input to the native parser", () => {
     const adapter = adapterFor("de");
     expect(adapter.parse("", null)).toBeNull();

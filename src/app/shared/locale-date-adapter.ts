@@ -34,7 +34,9 @@ export class LocaleDateAdapter extends NativeDateAdapter {
     let year = value("year");
     const month = value("month");
     const day = value("day");
-    if (year < 100) year += 2000;
+    // Two-digit years pivot like Date.parse: 00–49 is 20xx, 50–99 is 19xx,
+    // so a start date typed as "1.5.98" stays in 1998.
+    if (parts[order.indexOf("year")].length <= 2) year += year < 50 ? 2000 : 1900;
     if (month < 1 || month > 12 || day < 1 || day > 31) return this.invalid();
 
     const date = new Date(year, month - 1, day);
