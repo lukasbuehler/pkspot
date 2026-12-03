@@ -45,7 +45,6 @@ import {
   eventCountryName,
   readEventCalendarFilters,
 } from "../../../shared/event-calendar-filters";
-import { isCommunityKey } from "../../../../db/schemas/EventCommunities";
 import { EVENT_COUNTRY_CODES } from "../../../../db/schemas/EventGeography";
 import {
   EVENT_REGION_KEYS,
@@ -55,6 +54,7 @@ import {
   buildEmbedPageQueryParams,
   defaultEmbedType as defaultEmbedTypeValue,
   embedCreditTextForLanguage,
+  eventCommunitiesAfterSelection,
   EmbedLanguage,
   EmbedType,
   normalizeEmbedLanguage,
@@ -323,8 +323,10 @@ export class EmbedPageComponent {
 
   onEventCommunitySelection(option: EntityReferenceOption | null): void {
     const key = option?.communityPreview?.communityKey ?? option?.id ?? "";
-    const communities = isCommunityKey(key) ? [key] : [];
-    this.eventFilters.update((filters) => ({ ...filters, communities }));
+    const current = this.eventFilters().communities;
+    const communities = eventCommunitiesAfterSelection(current, key);
+    if (communities === current) return;
+    this.eventFilters.update((filters) => ({ ...filters, communities: [...communities] }));
     this._analytics.trackEvent("embed_option_changed", {
       ...this.embedAnalyticsProperties(),
       option: "event_community",

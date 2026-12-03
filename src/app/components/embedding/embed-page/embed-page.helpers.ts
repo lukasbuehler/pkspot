@@ -1,4 +1,5 @@
 import { ParamMap } from "@angular/router";
+import { isCommunityKey } from "../../../../db/schemas/EventCommunities";
 import {
   type EventCalendarFilters,
   eventCalendarFilterParams,
@@ -163,4 +164,18 @@ export function buildEmbedPageQueryParams(input: {
     embedType: input.embedType,
     language: input.language === "auto" ? null : input.language,
   };
+}
+
+/**
+ * The event filter's communities after the picker emits `key`. The picker
+ * shows one community, so choosing one replaces the list. When it restores a
+ * key that is already active, for example the first of two from a shared
+ * embed URL, the list stays as it is, so the other community is kept.
+ */
+export function eventCommunitiesAfterSelection(
+  current: readonly string[],
+  key: string,
+): readonly string[] {
+  if (isCommunityKey(key) && current.includes(key)) return current;
+  return isCommunityKey(key) ? [key] : [];
 }

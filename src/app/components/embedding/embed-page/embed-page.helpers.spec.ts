@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildEmbedPageQueryParams,
   embedCreditTextForLanguage,
+  eventCommunitiesAfterSelection,
   normalizeEmbedLanguage,
   readEmbedPageEventId,
   readEmbedPageLanguage,
@@ -93,5 +94,12 @@ describe("embed page helpers", () => {
     expect(embedCreditTextForLanguage("de-CH").dataByLabel).toBe(
       "Eventdaten von",
     );
+  });
+
+  it("keeps every community of a restored embed URL when the picker restores the first", () => {
+    const restored = ["locality:ch:zh:zuerich", "locality:ch:be:bern"];
+    expect(eventCommunitiesAfterSelection(restored, "locality:ch:zh:zuerich")).toBe(restored);
+    expect(eventCommunitiesAfterSelection(restored, "country:ch")).toEqual(["country:ch"]);
+    expect(eventCommunitiesAfterSelection(restored, "")).toEqual([]);
   });
 });
