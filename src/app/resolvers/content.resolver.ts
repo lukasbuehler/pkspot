@@ -94,6 +94,9 @@ export const contentResolver: ResolveFn<RouteContentData> = async (
       return await resolveEventContent(route, result, metaTagService, {
         eventPageData: inject(EventPageDataService),
         locale,
+        response,
+        isBrowser,
+        router: inject(Router),
       });
 
     case "user":
@@ -276,8 +279,14 @@ async function resolveEventContent(
   route: ActivatedRouteSnapshot,
   result: RouteContentData,
   metaTagService: MetaTagService,
-  services: { eventPageData: EventPageDataService; locale: string }
-): Promise<RouteContentData> {
+  services: {
+    eventPageData: EventPageDataService;
+    locale: string;
+    response: ResponseInit | null;
+    isBrowser: boolean;
+    router: Router;
+  }
+): Promise<RouteContentData | RedirectCommand> {
   const eventId = route.paramMap.get("eventId") || route.paramMap.get("slug");
 
   // Resolve the real event so SSR and the initial client navigation both carry
@@ -285,6 +294,17 @@ async function resolveEventContent(
   if (eventId) {
     try {
       const event = await services.eventPageData.loadEventBySlugOrId(eventId);
+      // Event ID URLs stay reachable, but the server answers them with a
+      // permanent redirect to the slug, as it does for Spots, so crawlers
+      // index one URL per event.
+      if (!services.isBrowser && event?.slug && eventId !== event.slug) {
+        return permanentCanonicalRedirect(
+          services.router,
+          services.response,
+          services.eventPageData.eventCanonicalPath(event),
+          route.queryParams,
+        );
+      }
       const isIndexable =
         !!event &&
         event.published &&

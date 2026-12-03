@@ -22,6 +22,7 @@ import { SlugsService } from "../services/firebase/firestore/slugs.service";
 import { UsersService } from "../services/firebase/firestore/users.service";
 import { ConsentService } from "../services/consent.service";
 import { InitialSpotSnapshotService } from "../services/initial-spot-snapshot.service";
+import { EventPageDataService } from "../services/event-page/event-page-data.service";
 import { Spot } from "../../db/models/Spot";
 import { MediaType } from "../../db/models/Interfaces";
 import { SpotId } from "../../db/schemas/SpotSchema";
@@ -624,5 +625,55 @@ describe("contentResolver", () => {
         .querySelector('link[rel="canonical"]')
         ?.getAttribute("href")
     ).toBe("https://pkspot.app/en/map/spots/imax");
+  });
+
+  describe("event routes", () => {
+    const eventRoute = (slug: string, queryParams = {}) =>
+      ({
+        routeConfig: { path: "events/:slug" },
+        paramMap: convertToParamMap({ slug }),
+        queryParams,
+        parent: null,
+        children: [],
+      }) as unknown as ActivatedRouteSnapshot;
+    const provideEvent = (event: Record<string, unknown> | null) =>
+      TestBed.overrideProvider(EventPageDataService, {
+        useValue: {
+          loadEventBySlugOrId: vi.fn(async () => event),
+          eventCanonicalPath: (e: { slug?: string; id: string }) =>
+            `/events/${e.slug ?? e.id}`,
+        },
+      });
+
+    it("redirects an event ID URL to the slug with 301 and keeps query parameters", async () => {
+      const response: ResponseInit = {};
+      TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
+      provideEvent({ id: "evt-123", slug: "summer-jam" });
+
+      const result = await TestBed.runInInjectionContext(() =>
+        contentResolver(eventRoute("evt-123", { utm_source: "share" })),
+      );
+
+      expect(result).toBeInstanceOf(RedirectCommand);
+      expect(
+        TestBed.inject(Router).serializeUrl(
+          (result as RedirectCommand).redirectTo as UrlTree,
+        ),
+      ).toBe("/events/summer-jam?utm_source=share");
+      expect(response.status).toBe(301);
+    });
+
+    it("renders the slug URL and a slugless event without redirecting", async () => {
+      const response: ResponseInit = {};
+      TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
+      provideEvent({ id: "evt-456" });
+
+      const result = await TestBed.runInInjectionContext(() =>
+        contentResolver(eventRoute("evt-456")),
+      );
+
+      expect(result).not.toBeInstanceOf(RedirectCommand);
+      expect(response.status).toBeUndefined();
+    });
   });
 });
