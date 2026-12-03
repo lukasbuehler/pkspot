@@ -355,8 +355,10 @@ async function resolveUserContent(
         result.user = user;
         metaTagService.setUserMetaTags(user, `/u/${userId}`);
       } else {
-        // No public profile: unknown, or not shared publicly. Keep it out of
-        // the index, but answer 200 so a shared link still gets a preview.
+        // No public profile: unknown, or not shared publicly. A private
+        // profile is treated like a missing one, with a real 404 and no
+        // preview, so its existence is not revealed.
+        if (services.response) services.response.status = 404;
         setUserFallbackMetaTags(metaTagService, userId);
       }
     } catch (error) {

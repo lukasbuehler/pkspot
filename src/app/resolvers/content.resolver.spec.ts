@@ -227,7 +227,7 @@ describe("contentResolver", () => {
         children: [],
       }) as unknown as ActivatedRouteSnapshot;
 
-    it("keeps a profile without a public profile out of the index", async () => {
+    it("answers 404 and noindex for a missing or non-public profile", async () => {
       const response: ResponseInit = {};
       TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
       TestBed.overrideProvider(UsersService, {
@@ -236,8 +236,7 @@ describe("contentResolver", () => {
 
       await TestBed.runInInjectionContext(() => contentResolver(profileRoute("nobody")));
 
-      // 200 so shared links to private profiles still get a link preview.
-      expect(response.status).toBeUndefined();
+      expect(response.status).toBe(404);
       expect(getMetaContent(testDocument, 'meta[name="robots"]')).toBe("noindex,nofollow");
     });
 
