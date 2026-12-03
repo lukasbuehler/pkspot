@@ -207,14 +207,44 @@ describe("the server adult_features flag in profile projections", () => {
     ...(flag ? { adult_features: true } : {}),
   });
 
+  // A flag without verified evidence comes from a self-declared age, which
+  // only counts while the release switch is on.
+  const withSwitch = (enabled: boolean, run: () => void): void => {
+    const previous = process.env["AGE_SELF_DECLARATION_ENABLED"];
+    process.env["AGE_SELF_DECLARATION_ENABLED"] = String(enabled);
+    try {
+      run();
+    } finally {
+      if (previous === undefined) {
+        delete process.env["AGE_SELF_DECLARATION_ENABLED"];
+      } else {
+        process.env["AGE_SELF_DECLARATION_ENABLED"] = previous;
+      }
+    }
+  };
+
   it("publishes only while the server flag is set", () => {
-    expect(buildPublicUserProfile(flagged(true))).toMatchObject({
-      display_name: "Declared",
-      public_profile_enabled: true,
+    withSwitch(true, () => {
+      expect(buildPublicUserProfile(flagged(true))).toMatchObject({
+        display_name: "Declared",
+        public_profile_enabled: true,
+      });
+      expect(buildFullUserProfile(flagged(true)))
+        .not.toHaveProperty("adult_features");
+      expect(buildPublicUserProfile(flagged(false))).toBeNull();
     });
-    expect(buildFullUserProfile(flagged(true)))
-      .not.toHaveProperty("adult_features");
-    expect(buildPublicUserProfile(flagged(false))).toBeNull();
+  });
+
+  it("with the switch off, publishes a flagged profile only with verified evidence", () => {
+    withSwitch(false, () => {
+      expect(buildPublicUserProfile(flagged(true))).toBeNull();
+      expect(buildFullUserProfile(flagged(true)).public_profile_enabled)
+        .toBe(false);
+      expect(buildPublicUserProfile({
+        ...flagged(true),
+        age_policy: adultPolicy.age_policy,
+      })).toMatchObject({ public_profile_enabled: true });
+    });
   });
 
   it("keeps verified evidence without the flag private", () => {

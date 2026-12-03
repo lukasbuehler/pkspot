@@ -111,12 +111,22 @@ export async function loadAgeRegions(
  * The one 18+ check for Functions: public profile projection, community
  * events and community sessions. Callers keep their own moderation and
  * participation checks.
+ *
+ * While the release switch is off, a self-declared age does not count: the
+ * flag alone is not enough, and the account also needs store- or
+ * provider-verified 18+ evidence. A flag written while the switch was on
+ * stays on `users/{uid}` until `revokeSelfDeclaredAdultFeatures` clears it,
+ * so this check refuses those accounts at once. Firestore rules cannot read
+ * the switch and still trust the flag until that cleanup runs.
  * @param {unknown} user User document data.
  * @return {boolean} Whether 18+ features are available.
  */
 export function adultFeaturesAllowed(user: unknown): boolean {
-  return hasAdultFeatureEligibility(
-    isRecord(user) ? (user as AgeEligibilityUser) : undefined,
+  const ageUser = isRecord(user) ? (user as AgeEligibilityUser) : undefined;
+  if (!hasAdultFeatureEligibility(ageUser)) return false;
+  return (
+    ageSelfDeclarationEnabled.value() ||
+    hasVerifiedAdultAgePolicy(ageUser?.age_policy)
   );
 }
 
@@ -178,7 +188,9 @@ export function ageEligibilityWrites(
  * Enforces the 18+ rule at a protected action (publishing a community event
  * or session). Verified adults pass in every region. A self-declared adult
  * also needs a fresh signed IP region that is not restricted; a restricted
- * one suspends the stored decision before the action is refused.
+ * one suspends the stored decision before the action is refused. While the
+ * release switch is off, {@link adultFeaturesAllowed} already refuses a
+ * self-declared adult, so no IP token can open the action.
  * @param {string} uid Acting user.
  * @param {unknown} user User document data.
  * @param {unknown} ipToken Signed IP-region token from the client.
