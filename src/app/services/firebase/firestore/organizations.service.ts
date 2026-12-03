@@ -258,6 +258,9 @@ export class OrganizationsService {
   }
 
   async getManagerOrganizations(): Promise<OrganizationDocument[]> {
+    // On a reload the session arrives after the page asks; without waiting,
+    // an organization owner gets no organizations to create events for.
+    await this._authService.waitForAuthorizationState();
     const uid = this._authService.user.uid;
     if (!uid) return [];
     const organizations = await this.getOrganizations();

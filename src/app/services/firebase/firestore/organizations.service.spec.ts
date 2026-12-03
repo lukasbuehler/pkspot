@@ -79,6 +79,38 @@ describe("OrganizationsService", () => {
     ]);
   });
 
+  it("waits for the restored session before listing the organizations a user manages", async () => {
+    let resolveAuthorization!: () => void;
+    const auth = {
+      user: { uid: undefined as string | undefined, data: undefined as { isAdmin: boolean } | undefined },
+      waitForAuthorizationState: vi.fn(
+        () => new Promise<void>((resolve) => (resolveAuthorization = resolve)),
+      ),
+    };
+    const adapter = createMockFirestoreAdapter();
+    adapter.getCollection.mockResolvedValue([
+      { id: "club", name: "Club", slug: "club", active: true },
+    ]);
+    adapter.getDocument.mockResolvedValue({ role: "owner" });
+    TestBed.configureTestingModule({
+      providers: [
+        OrganizationsService,
+        { provide: FirestoreAdapterService, useValue: adapter },
+        { provide: AuthenticationService, useValue: auth },
+        { provide: FunctionsAdapterService, useValue: mockFunctionsAdapter },
+      ],
+    });
+    const service = TestBed.inject(OrganizationsService);
+
+    const pending = service.getManagerOrganizations();
+    // A reload restores the session only after the page asked.
+    auth.user = { uid: "owner-user", data: { isAdmin: false } };
+    resolveAuthorization();
+
+    await expect(pending).resolves.toEqual([expect.objectContaining({ id: "club" })]);
+    expect(adapter.getDocument).toHaveBeenCalledWith("organizations/club/members/owner-user");
+  });
+
   it("preserves logo background color in embedded organization references", () => {
     const service = configure();
 
