@@ -12,6 +12,8 @@ import { SessionRecordsService } from '../../services/firebase/firestore/session
 import type { SessionRecordDocument } from '../../../db/schemas/SessionRecordSchema';
 import type { LogEntryDocument } from '../../../db/schemas/LogEntrySchema';
 import { TrainingSummaryService } from '../../services/firebase/firestore/training-summary.service';
+import { AuthenticationService } from '../../services/firebase/authentication.service';
+import { BehaviorSubject } from 'rxjs';
 const time = Timestamp.fromMillis(1000);
 const record: SessionRecordDocument = {
   id: 'mine', owner_id: 'owner', source: 'check_in', time_zone: 'UTC',
@@ -19,7 +21,7 @@ const record: SessionRecordDocument = {
   time_created: time, time_created_raw_ms: 1000, time_updated: time, time_updated_raw_ms: 1000,
   spot_visits: [{ spot_id: 'spot', arrived_at: time, arrived_at_raw_ms: 1000 }], people_present: [],
 };
-function setup(query: Record<string, string>, records: SessionRecordDocument[], lookup: SessionRecordDocument | null = null, entry?: LogEntryDocument) {
+function setup(query: Record<string, string>, records: SessionRecordDocument[], lookup: SessionRecordDocument | null = null, entry?: LogEntryDocument, authState$ = new BehaviorSubject<{ uid: string } | null>({ uid: 'owner' })) {
   const getMine = vi.fn().mockResolvedValue(lookup), createManual = vi.fn(), create = vi.fn(), update = vi.fn();
   const setCheckInSessionDuration = vi.fn().mockResolvedValue({ endedAtRawMs: 0 });
   TestBed.configureTestingModule({ providers: [
@@ -32,8 +34,10 @@ function setup(query: Record<string, string>, records: SessionRecordDocument[], 
     { provide: LogEntriesService, useValue: { create, update, getMine: vi.fn().mockResolvedValue(entry) } },
     { provide: PlannedSessionsService, useValue: { get: vi.fn().mockResolvedValue({ session: { spotId: 'spot', startsAt: 900, endsAt: 2000 } }) } },
     { provide: TrainingSummaryService, useValue: { setCheckInSessionDuration } },
+    { provide: AuthenticationService, useValue: { user: { uid: authState$.value?.uid }, authState$ } },
   ] });
-  return { component: TestBed.runInInjectionContext(() => new LogEntryEditorComponent()), getMine, createManual, create, update, setCheckInSessionDuration };
+  const listMine = TestBed.inject(SessionRecordsService).listMine as ReturnType<typeof vi.fn>;
+  return { component: TestBed.runInInjectionContext(() => new LogEntryEditorComponent()), getMine, createManual, create, update, setCheckInSessionDuration, listMine };
 }
 describe('private activity handoff', () => {
   it('saves a note against the selected check-in without creating another session', async () => {
@@ -116,6 +120,31 @@ describe('private activity handoff', () => {
   });
 });
 
+describe('cold load and reload', () => {
+  it('waits for the restored session before loading the entry', async () => {
+    const entry = {id: 'kept', owner_id: 'owner', note: 'Keep me', session_record_ids: ['mine']} as LogEntryDocument;
+    const authState$ = new BehaviorSubject<{ uid: string } | null>(null);
+    const { component, listMine } = setup({}, [record], null, entry, authState$);
+    await Promise.resolve();
+    expect(listMine).not.toHaveBeenCalled();
+    expect(component.signedIn()).toBe(false);
+
+    authState$.next({ uid: 'owner' });
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+    expect(component.form.getRawValue()).toEqual({note: 'Keep me'});
+    authState$.next({ uid: 'owner' });
+    expect(listMine).toHaveBeenCalledOnce();
+  });
+  it('does not save over an entry that failed to load', async () => {
+    const missing = {id: 'gone', owner_id: 'owner', note: '', session_record_ids: []} as unknown as LogEntryDocument;
+    const { component, createManual, update } = setup({}, [record], null, missing);
+    (TestBed.inject(LogEntriesService).getMine as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+    await component.save();
+    expect(createManual).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+});
 describe('previousDateKey', () => {
   it('steps back one calendar day across month, year and DST boundaries', () => {
     expect(previousDateKey('2026-08-20')).toBe('2026-08-19');
