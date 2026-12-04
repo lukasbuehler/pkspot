@@ -1221,9 +1221,12 @@ Source modules: [`userSignupFunctions.ts`](functions/src/userSignupFunctions.ts)
 | `countPostLikesOnWrite` | write post like | Full likes query + one post write. |
 | `countFollowersOnWrite` | write follower edge | Full followers query + one user write. |
 | `countFollowingOnWrite` | write following edge | Full following query + one user write. |
+| `syncFollowEdgesOnUserWrite` | write `users/{uid}` | No-op unless `blocked_users` gained IDs or `display_name` changed. Each newly blocked ID: one batch of 6 D (both edge directions and both follow requests). Rename: full followers + following queries, then 1 W per edge to refresh the name on the other user's copy. |
+| `refreshFollowerNameOnCreate` | create follower edge | 1 R of the follower's user + 0..1 W, so an edge written with an outdated name gets the current one. |
 | `onContactMessageCreate` | create contact message | No Firestore reads/writes beyond trigger; sends sanitized Discord webhook. |
 
-Source modules: [`postFunctions.ts`](functions/src/postFunctions.ts) and
+Source modules: [`postFunctions.ts`](functions/src/postFunctions.ts),
+[`followEdgeFunctions.ts`](functions/src/followEdgeFunctions.ts) and
 [`contactMessageFunctions.ts`](functions/src/contactMessageFunctions.ts).
 
 ### Notifications
