@@ -15491,7 +15491,7 @@
     </unit>
     <unit id="age_gate.residence">
       <segment>
-        <source>The country of your app store requires a verified age for 18+ features, so a self-declared age is not enough there. A public profile is made private, and public community events are no longer listed. Verify your age with Apple or Google to use 18+ features.</source>
+        <source>Where you live, 18+ features need a verified age, so a self-declared age is not enough. Your app store country, or an age-law notice from your app store, tells us this. A public profile is made private, and public community events are no longer listed; you can still cancel them. Verify your age with Apple or Google to use 18+ features again.</source>
       </segment>
     </unit>
     <unit id="age_gate.unavailable">
@@ -15517,6 +15517,11 @@
     <unit id="age_pause.verify">
       <segment>
         <source>Verify your age</source>
+      </segment>
+    </unit>
+    <unit id="age_upcoming.text">
+      <segment>
+        <source>From <ph id="0" equiv="date" disp="date"/>, 18+ features where you live need a verified age. Verify now to keep your public profile and events.</source>
       </segment>
     </unit>
     <unit id="agreeAndContinueLabel">

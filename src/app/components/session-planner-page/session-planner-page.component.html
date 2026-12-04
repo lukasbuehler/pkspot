@@ -32,6 +32,7 @@
           @if (paused()) { <section role="status"><h2>{{ pausedTitle }}</h2><p>{{ pausedText }}</p>
           <a mat-button routerLink="/settings/account" i18n="@@age_pause.verify">Verify your age</a>
           <a mat-button routerLink="/contact" i18n="@@age_pause.support">Contact support</a></section> }
+          @else if (adult()) { <app-age-upcoming-notice /> }
         }
         <p i18n="@@planned.privacy">Private sessions require an invitation, even with a link. Invitations do not reveal attendance. Community session details can be shared with anyone.</p>
         <button mat-flat-button type="submit" [disabled]="saving()" i18n="@@planned.saveDetails">Save session</button>

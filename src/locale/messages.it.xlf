@@ -8440,8 +8440,8 @@
     </unit>
     <unit id="age_gate.residence">
       <segment state="translated">
-        <source>The country of your app store requires a verified age for 18+ features, so a self-declared age is not enough there. A public profile is made private, and public community events are no longer listed. Verify your age with Apple or Google to use 18+ features.</source>
-        <target>Il paese del tuo app store richiede un’età verificata per le funzioni 18+, quindi lì un’età dichiarata non basta. Un profilo pubblico diventa privato e gli eventi pubblici della community non sono più elencati. Verifica la tua età tramite Apple o Google per usare le funzioni 18+.</target>
+        <source>Where you live, 18+ features need a verified age, so a self-declared age is not enough. Your app store country, or an age-law notice from your app store, tells us this. A public profile is made private, and public community events are no longer listed; you can still cancel them. Verify your age with Apple or Google to use 18+ features again.</source>
+        <target>Dove vivi, le funzioni 18+ richiedono un’età verificata, quindi un’età dichiarata non basta. Ce lo indica il paese del tuo app store o un avviso del tuo app store su una legge sull’età. Un profilo pubblico diventa privato e gli eventi pubblici della community non sono più elencati; puoi comunque annullarli. Verifica la tua età tramite Apple o Google per usare di nuovo le funzioni 18+.</target>
       </segment>
     </unit>
     <unit id="age_gate.unavailable">
@@ -8472,6 +8472,12 @@
       <segment state="translated">
         <source>Verify your age</source>
         <target>Verifica la tua età</target>
+      </segment>
+    </unit>
+    <unit id="age_upcoming.text">
+      <segment state="translated">
+        <source>From <ph id="0" equiv="date" disp="date"/>, 18+ features where you live need a verified age. Verify now to keep your public profile and events.</source>
+        <target>Dal <ph id="0" equiv="date" disp="date"/>, le funzioni 18+ dove vivi richiederanno un’età verificata. Verificala ora per mantenere il tuo profilo pubblico e i tuoi eventi.</target>
       </segment>
     </unit>
     <unit id="agreeAndContinueLabel">

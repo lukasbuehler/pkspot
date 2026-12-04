@@ -34,6 +34,7 @@ import { AuthenticationService } from "../../services/firebase/authentication.se
 import { EventAuthoringService } from "../../services/event-authoring.service";
 import { EventPageDataService } from "../../services/event-page/event-page-data.service";
 import { MetaTagService } from "../../services/meta-tag.service";
+import { AgeUpcomingNoticeComponent } from "../age-upcoming-notice/age-upcoming-notice.component";
 
 interface CommunityEventRouteData {
   editCommunityEvent?: boolean;
@@ -42,6 +43,7 @@ interface CommunityEventRouteData {
 @Component({
   selector: "app-community-event-create-page",
   imports: [
+    AgeUpcomingNoticeComponent,
     MatButtonModule,
     MatCheckboxModule,
     MatFormFieldModule,

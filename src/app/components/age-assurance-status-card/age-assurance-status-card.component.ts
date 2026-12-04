@@ -16,10 +16,11 @@ import { AgeAssuranceService } from "../../services/age-assurance.service";
 import { PlatformService } from "../../services/platform.service";
 import { AgeAssuranceInfoDialogComponent } from "../age-assurance-info-dialog/age-assurance-info-dialog.component";
 import { AdultVerificationDialogComponent } from "../adult-verification-dialog/adult-verification-dialog.component";
+import { AgeUpcomingNoticeComponent } from "../age-upcoming-notice/age-upcoming-notice.component";
 
 @Component({
   selector: "app-age-assurance-status-card",
-  imports: [AgeBandSettingsComponent, MatButtonModule, MatIcon, MatProgressSpinner, RouterLink],
+  imports: [AgeBandSettingsComponent, AgeUpcomingNoticeComponent, MatButtonModule, MatIcon, MatProgressSpinner, RouterLink],
   templateUrl: "./age-assurance-status-card.component.html",
   styleUrl: "./age-assurance-status-card.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

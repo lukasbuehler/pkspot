@@ -8440,8 +8440,8 @@
     </unit>
     <unit id="age_gate.residence">
       <segment state="translated">
-        <source>The country of your app store requires a verified age for 18+ features, so a self-declared age is not enough there. A public profile is made private, and public community events are no longer listed. Verify your age with Apple or Google to use 18+ features.</source>
-        <target>Le pays de ta boutique d’apps exige un âge vérifié pour les fonctionnalités 18+ : un âge déclaré n’y suffit pas. Un profil public passe en privé, et les événements publics de la communauté ne sont plus répertoriés. Vérifie ton âge via Apple ou Google pour utiliser les fonctionnalités 18+.</target>
+        <source>Where you live, 18+ features need a verified age, so a self-declared age is not enough. Your app store country, or an age-law notice from your app store, tells us this. A public profile is made private, and public community events are no longer listed; you can still cancel them. Verify your age with Apple or Google to use 18+ features again.</source>
+        <target>Là où tu vis, les fonctionnalités 18+ demandent un âge vérifié : un âge déclaré ne suffit pas. Nous le savons grâce au pays de ta boutique d’apps ou à un avis de ta boutique d’apps sur une loi relative à l’âge. Un profil public passe en privé, et les événements publics de la communauté ne sont plus répertoriés ; tu peux toujours les annuler. Vérifie ton âge via Apple ou Google pour utiliser à nouveau les fonctionnalités 18+.</target>
       </segment>
     </unit>
     <unit id="age_gate.unavailable">
@@ -8472,6 +8472,12 @@
       <segment state="translated">
         <source>Verify your age</source>
         <target>Vérifier ton âge</target>
+      </segment>
+    </unit>
+    <unit id="age_upcoming.text">
+      <segment state="translated">
+        <source>From <ph id="0" equiv="date" disp="date"/>, 18+ features where you live need a verified age. Verify now to keep your public profile and events.</source>
+        <target>À partir du <ph id="0" equiv="date" disp="date"/>, les fonctionnalités 18+ demanderont un âge vérifié là où tu vis. Vérifie-le maintenant pour garder ton profil public et tes événements.</target>
       </segment>
     </unit>
     <unit id="agreeAndContinueLabel">

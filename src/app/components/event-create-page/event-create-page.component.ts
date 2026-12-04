@@ -28,6 +28,7 @@ import {
   adultActionsPausedTitle,
 } from "../age-band-dialog/age-band-copy";
 import type { EventId } from "../../../db/schemas/EventSchema";
+import { AgeUpcomingNoticeComponent } from "../age-upcoming-notice/age-upcoming-notice.component";
 
 /**
  * Standalone create page at `/events/new`. Hosts the shared
@@ -40,6 +41,7 @@ import type { EventId } from "../../../db/schemas/EventSchema";
   templateUrl: "./event-create-page.component.html",
   styleUrl: "./event-create-page.component.scss",
   imports: [
+    AgeUpcomingNoticeComponent,
     EventEditFormComponent,
     MatButtonModule,
     MatIconModule,

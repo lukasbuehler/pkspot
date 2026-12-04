@@ -76,6 +76,7 @@ describe("CommunityEventCreatePageComponent", () => {
           useValue: {
             gate: signal(adult ? (paused ? "paused" : "available") : "minor"),
             adultActionsPaused: signal(paused),
+            upcomingVerificationMs: signal(undefined),
           },
         },
         { provide: EventAuthoringService, useValue: { cancelCommunityEvent } },

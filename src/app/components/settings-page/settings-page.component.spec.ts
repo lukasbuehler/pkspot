@@ -72,6 +72,7 @@ describe("SettingsPageComponent", () => {
           provide: AgeEligibilityService,
           useValue: {
             declaration: signal(undefined),
+            upcomingVerificationMs: signal(undefined),
             selfDeclarationEnabled: signal(false),
             gate: signal("unavailable"),
             consentFeaturesAllowed: signal(true),

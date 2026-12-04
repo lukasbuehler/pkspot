@@ -160,6 +160,61 @@ describe("AgeEligibilityService", () => {
     expect(service.gate()).toBe("residence");
   });
 
+  it("explains a platform age-law lock like a store-country lock", async () => {
+    const record = decided("suspended", "residence_requires_verification");
+    record.age_eligibility!.reason = "platform_requirement";
+    signIn({}, record);
+    call.mockResolvedValue({ self_declaration_enabled: true });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    expect(service.gate()).toBe("residence");
+  });
+
+  it("keeps the advance notice date on this device only", async () => {
+    const from = Date.now() + 30 * 24 * 60 * 60 * 1000;
+    localStorage.removeItem("pkspot.ageUpcomingVerification.u1");
+    signIn({ adult_features: true }, declaredAdult);
+    call.mockResolvedValue({
+      self_declaration_enabled: true,
+      upcoming_verification: { from_raw_ms: from },
+    });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    expect(service.upcomingVerificationMs()).toBe(from);
+    expect(localStorage.getItem("pkspot.ageUpcomingVerification.u1")).toBe(
+      String(from),
+    );
+
+    // A refresh that did not check the store country keeps it.
+    call.mockResolvedValue({ self_declaration_enabled: true });
+    await service.refresh();
+    expect(service.upcomingVerificationMs()).toBe(from);
+
+    // A checked store with nothing coming clears it.
+    call.mockResolvedValue({
+      self_declaration_enabled: true,
+      upcoming_verification: null,
+    });
+    await service.refresh();
+    expect(service.upcomingVerificationMs()).toBeUndefined();
+    expect(localStorage.getItem("pkspot.ageUpcomingVerification.u1")).toBeNull();
+  });
+
+  it("shows no advance notice without 18+ features", async () => {
+    signIn({}, declaredAdult);
+    call.mockResolvedValue({
+      self_declaration_enabled: true,
+      upcoming_verification: { from_raw_ms: Date.now() + 1000 * 60 * 60 },
+    });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    expect(service.upcomingVerificationMs()).toBeUndefined();
+    localStorage.removeItem("pkspot.ageUpcomingVerification.u1");
+  });
+
   it("keeps 18+ features but pauses new 18+ actions while travelling", async () => {
     signIn({ adult_features: true }, decided("paused", "region_requires_verification"));
     const service = TestBed.inject(AgeEligibilityService);

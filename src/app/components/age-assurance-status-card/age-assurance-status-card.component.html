@@ -24,6 +24,9 @@
 
     <app-age-band-settings />
 
+    <!-- The verify button follows right below, so no link of its own. -->
+    <app-age-upcoming-notice [showVerifyLink]="false" />
+
     @if (!ageAssurance.hasVerifiedAdultEligibility()) {
       <div class="age-assurance-card__actions">
         <button matButton="filled" type="button" (click)="openVerification()">
