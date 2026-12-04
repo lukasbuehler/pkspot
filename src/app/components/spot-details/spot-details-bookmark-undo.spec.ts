@@ -13,6 +13,7 @@ function undoHost(currentSpotId: string, bookmarked: boolean) {
   return {
     spot: signal(spotWithId(currentSpotId)),
     bookmarked: signal(bookmarked),
+    isBookmarkUpdating: signal(false),
     bookmarkClick: vi.fn().mockResolvedValue(undefined),
     _bookmarkedSpotIds: new Set<string>(["spot-b"]),
     _usersService: { updateSavedSpot: vi.fn().mockResolvedValue(undefined) },
@@ -38,6 +39,29 @@ describe("SpotDetailsComponent bookmark undo", () => {
       false,
     );
     expect(host._bookmarkedSpotIds.has("spot-b")).toBe(false);
+  });
+
+  it("holds the bookmark guard while undoing another Spot, so a save waits", async () => {
+    const host = undoHost("spot-a", false);
+    let finish: () => void = () => undefined;
+    host._usersService.updateSavedSpot.mockImplementation(
+      () => new Promise<void>((resolve) => { finish = resolve; }),
+    );
+
+    const undo = undoBookmark.call(host, "user-1", "spot-b", true);
+    expect(host.isBookmarkUpdating()).toBe(true);
+    finish();
+    await undo;
+    expect(host.isBookmarkUpdating()).toBe(false);
+  });
+
+  it("skips an undo while another saved-list write is running", async () => {
+    const host = undoHost("spot-a", false);
+    host.isBookmarkUpdating.set(true);
+
+    await undoBookmark.call(host, "user-1", "spot-b", true);
+
+    expect(host._usersService.updateSavedSpot).not.toHaveBeenCalled();
   });
 
   it("toggles the shown Spot back when it is still the one that was saved", async () => {

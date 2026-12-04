@@ -1037,6 +1037,10 @@ export class SpotDetailsComponent
       return;
     }
 
+    // The saved list is read and rewritten as a whole. Hold the same guard as
+    // a save, so saving the Spot on screen can't overwrite this undo.
+    if (this.isBookmarkUpdating()) return;
+    this.isBookmarkUpdating.set(true);
     try {
       await this._usersService.updateSavedSpot(uid, spotId, !saved);
       if (saved) {
@@ -1049,6 +1053,8 @@ export class SpotDetailsComponent
       this._snackbar.open($localize`Failed to update saved spot`, undefined, {
         duration: 2500,
       });
+    } finally {
+      this.isBookmarkUpdating.set(false);
     }
   }
 
