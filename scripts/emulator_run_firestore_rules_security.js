@@ -1333,11 +1333,17 @@ async function testPublicUserProfileGuards(
   // src/db/utils/age-eligibility.spec.ts. The rules only read the flag.
   await adminDb.doc("users/adult").update({
     adult_features: admin.firestore.FieldValue.delete(),
+    public_profile_enabled: false,
+    public_search: false,
   });
   await assertDenied("verified evidence without the server flag cannot enable a public profile", () =>
     updateDoc(doc(adult.db, "users/adult"), { public_profile_enabled: true })
   );
-  await adminDb.doc("users/adult").update({ adult_features: true });
+  await adminDb.doc("users/adult").update({
+    adult_features: true,
+    public_profile_enabled: true,
+    public_search: true,
+  });
   await assertDenied("owner cannot inject an Apple attestation key", () =>
     setDoc(doc(adult.db, "users/adult/apple_age_keys/forged"), { public_key: "forged", counter: 0 })
   );
@@ -1414,6 +1420,64 @@ async function testAgeSelfDeclarationGuards(anon, owner, adminUser) {
   });
   await assertDenied("without the server flag a profile cannot become public", () =>
     updateDoc(doc(declared.db, "users/declared"), { public_profile_enabled: true })
+  );
+  // The flag was cleared while the profile stayed public (for example an
+  // age-law flag from Apple or Google): the owner can still edit it.
+  await adminDb.doc("users/declared").update({ public_profile_enabled: true });
+  await assertAllowed("an unchanged public profile without the flag still accepts bio edits", () =>
+    updateDoc(doc(declared.db, "users/declared"), { biography: "Still me" })
+  );
+
+  // Paused: a restricted IP or GPS region while the store country is
+  // allowed (travel). The flag stays, so existing content stays public;
+  // only new exposure is refused, and going private always works.
+  await adminDb.doc("users/declared").update({
+    adult_features: true,
+    public_profile_enabled: true,
+    public_search: false,
+  });
+  await adminDb.doc("user_age/declared").update({
+    age_eligibility: {
+      adult_features: "paused",
+      basis: "self_declared",
+      reason: "region_requires_verification",
+      self_declaration_established: true,
+      signals: { ip: "restricted", store: "clear", platform_requirement: false },
+      policy_version: 1,
+      evaluated_at_raw_ms: Date.now(),
+    },
+  });
+  await assertAllowed("a paused user edits their bio while the profile stays public", () =>
+    updateDoc(doc(declared.db, "users/declared"), { biography: "Travelling" })
+  );
+  await assertDenied("a paused user cannot newly turn on search discovery", () =>
+    updateDoc(doc(declared.db, "users/declared"), { public_search: true })
+  );
+  await assertAllowed("a paused user can set the profile private", () =>
+    updateDoc(doc(declared.db, "users/declared"), {
+      account_privacy: "private",
+      profile_visibility: "followers",
+      public_profile_enabled: false,
+      public_search: false,
+    })
+  );
+  await assertDenied("a paused user cannot set the profile public", () =>
+    updateDoc(doc(declared.db, "users/declared"), {
+      account_privacy: "public",
+      profile_visibility: "public",
+      public_profile_enabled: true,
+    })
+  );
+  await adminDb.doc("user_age/declared").update({
+    "age_eligibility.adult_features": "allowed",
+    "age_eligibility.reason": "self_declared_adult",
+  });
+  await assertAllowed("back in an allowed region the profile can become public again", () =>
+    updateDoc(doc(declared.db, "users/declared"), {
+      account_privacy: "public",
+      profile_visibility: "public",
+      public_profile_enabled: true,
+    })
   );
 
   await adminDb.doc("age_regions/GB").set({ code: "GB", status: "verification_required" });

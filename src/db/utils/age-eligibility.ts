@@ -14,14 +14,27 @@
  *     in every region.
  *  4. A platform says an age law applies to this user -> self-declaration is
  *     not accepted.
- *  5. Declared 18+ and every available location signal is outside the
- *     restrict list -> allowed.
+ *  5. Declared 18+ and the app store country is on the restrict list ->
+ *     residence lock (`suspended`).
+ *  6. Declared 18+ and only the IP or GPS region is on the restrict list ->
+ *     pause (`paused`).
+ *  7. Otherwise -> allowed.
  *
  * Self-declaration is allowed everywhere unless an active `age_regions` entry
  * says verification is required. A native refresh needs the IP and app store
- * regions; GPS is optional but must not point to a restricted region. Web has
- * no store signal, so it can keep, suspend or resume a decision the app
- * established, but never establish one.
+ * regions; GPS is optional. Web has no store signal of its own, so it can
+ * keep, pause or resume a decision the app established, but never establish
+ * one.
+ *
+ * Residents and travellers are told apart by the store country. The App
+ * Store or Google Play country stands for where someone lives, and a law
+ * change applies to residents, so a restricted store country locks 18+
+ * features at once with the same consequences as switching self-declaration
+ * off. An IP or GPS region alone is usually travel or a VPN: existing public
+ * content stays, and only new 18+ actions wait until the person verifies or
+ * is back in an allowed region. Where the two disagree, the store country
+ * decides. The last reported store country is stored (`user_age.store_country`)
+ * so web checks and restrict-list changes reach residents too.
  */
 import type {
   AgeRegionSchema,
@@ -34,6 +47,7 @@ import type {
   UserAgeDeclarationSchema,
   UserAgeEligibilitySchema,
   UserAgePolicySchema,
+  UserAgeSchema,
 } from "../schemas/UserSchema";
 import { hasApprovedOneIdAdultPolicy } from "./external-age-policy";
 import { IsoRegion, isoRegionLookupKeys } from "./iso-region-codes";
@@ -63,6 +77,8 @@ export interface AgeEligibilityUser {
   age_declaration?: UserAgeDeclarationSchema;
   age_eligibility?: UserAgeEligibilitySchema;
   adult_features?: boolean;
+  /** Last store country the app reported, from `user_age/{uid}`. */
+  store_country?: string;
 }
 
 /**
@@ -270,7 +286,7 @@ export function hasMinorAgeSignal(user: AgeEligibilityUser): boolean {
 
 /**
  * `native`: app open with IP, store and optional GPS; can establish.
- * `web`: browser session with IP only; can keep, suspend or resume.
+ * `web`: browser session with IP only; can keep, pause or resume.
  * `action`: fresh IP at a protected action; behaves like `web`.
  */
 export type AgeEligibilityContext = "native" | "web" | "action";
@@ -278,7 +294,10 @@ export type AgeEligibilityContext = "native" | "web" | "action";
 export interface AgeEligibilityInput {
   user: AgeEligibilityUser;
   context: AgeEligibilityContext;
-  /** Regions already normalized and, for IP, verified by the server. */
+  /**
+   * Regions already normalized and, for IP, verified by the server. `store`
+   * is a fresh native report; without one, the stored store country is used.
+   */
   location: { ip?: IsoRegion; store?: IsoRegion; gps?: IsoRegion };
   regions: readonly AgeRegionSchema[];
   nowMs: number;
@@ -290,6 +309,31 @@ export type AgeEligibilityDecision = Omit<
   "evaluated_at"
 >;
 
+/** The store country stored on the age record, as a region. */
+function storedStoreRegion(user: AgeEligibilityUser): IsoRegion | undefined {
+  const country = user.store_country;
+  return typeof country === "string" && /^[A-Z]{2}$/u.test(country)
+    ? { country }
+    : undefined;
+}
+
+/** A residence lock: the store country requires verified ages. */
+export function isResidenceLock(
+  eligibility: Pick<UserAgeEligibilitySchema, "adult_features"> | undefined,
+): boolean {
+  return eligibility?.adult_features === "suspended";
+}
+
+/**
+ * New 18+ actions are paused (only an IP or GPS region is restricted).
+ * Existing public content stays; reducing exposure stays allowed.
+ */
+export function isAdultActionPause(
+  eligibility: Pick<UserAgeEligibilitySchema, "adult_features"> | undefined,
+): boolean {
+  return eligibility?.adult_features === "paused";
+}
+
 export function evaluateAgeEligibility(
   input: AgeEligibilityInput,
 ): AgeEligibilityDecision {
@@ -297,13 +341,14 @@ export function evaluateAgeEligibility(
   const policy = user.age_policy;
   const previous = user.age_eligibility;
   const platformRequirement = platformAgeRequirementApplies(policy);
+  const store = location.store ?? storedStoreRegion(user);
 
   const signals: AgeEligibilityDecision["signals"] = {
     ip: locationSignalState(location.ip, regions, nowMs),
     platform_requirement: platformRequirement,
   };
-  if (context === "native") {
-    signals.store = locationSignalState(location.store, regions, nowMs);
+  if (context === "native" || store) {
+    signals.store = locationSignalState(store, regions, nowMs);
   }
   if (location.gps) {
     signals.gps = locationSignalState(location.gps, regions, nowMs);
@@ -352,7 +397,7 @@ export function evaluateAgeEligibility(
   // 4. A platform says an age law applies here.
   if (platformRequirement) return notAllowed("platform_requirement", false);
 
-  // 5. Self-declared adult, subject to the location rule.
+  // 5.–7. Self-declared adult, subject to the location rule.
   const allowed: AgeEligibilityDecision = {
     ...base,
     adult_features: "allowed",
@@ -360,26 +405,48 @@ export function evaluateAgeEligibility(
     reason: "self_declared_adult",
     self_declaration_established: true,
   };
-  // Only a clean native refresh lifts a suspension the web cannot see
-  // past (store, GPS or restrict list), so an IP-only check keeps the flag.
-  const appOnly =
-    previous?.adult_features === "suspended" &&
-    previous.requires_app_refresh === true;
-  const suspended = (requiresApp: boolean): AgeEligibilityDecision => ({
+  const locked: AgeEligibilityDecision = {
     ...base,
     adult_features: "suspended",
+    basis: "self_declared",
+    reason: "residence_requires_verification",
+    self_declaration_established: true,
+  };
+  // A pause GPS caused can only be lifted by a native refresh: the web sees
+  // the IP region only, so an IP-only check keeps the flag.
+  const pauseNeedsApp =
+    isAdultActionPause(previous) && previous?.requires_app_refresh === true;
+  const paused = (requiresApp: boolean): AgeEligibilityDecision => ({
+    ...base,
+    adult_features: "paused",
     basis: "self_declared",
     reason: "region_requires_verification",
     self_declaration_established: true,
     ...(requiresApp ? { requires_app_refresh: true } : {}),
   });
 
-  const states = [signals.ip, signals.store, signals.gps];
-  if (states.includes("restricted")) {
+  // 5. Residence: the store country decides, also against a clear IP.
+  if (signals.store === "restricted") {
     return established
-      ? suspended(context === "native" || appOnly)
+      ? locked
+      : notAllowed("residence_requires_verification", false);
+  }
+  // A lock is only lifted by seeing the store country clear (it left the
+  // list, or the person's store changed) or by verified evidence above.
+  const lockKept =
+    established && isResidenceLock(previous) && signals.store !== "clear";
+
+  // 6. Travel: only the IP or GPS region is restricted.
+  if (!lockKept &&
+    (signals.ip === "restricted" || signals.gps === "restricted")) {
+    return established
+      ? paused(
+          signals.gps === "restricted" ||
+            (context !== "native" && pauseNeedsApp),
+        )
       : notAllowed("region_requires_verification", false);
   }
+  if (lockKept) return locked;
 
   // Missing signals give no new information: they keep an earlier state but
   // can never establish or resume one.
@@ -387,8 +454,8 @@ export function evaluateAgeEligibility(
     missingReason: AgeEligibilityDecision["reason"],
   ): AgeEligibilityDecision => {
     if (established && previous?.adult_features === "allowed") return allowed;
-    if (established && previous?.adult_features === "suspended") {
-      return suspended(appOnly);
+    if (established && isAdultActionPause(previous)) {
+      return paused(pauseNeedsApp);
     }
     return notAllowed(missingReason, true);
   };
@@ -400,10 +467,10 @@ export function evaluateAgeEligibility(
     return allowed;
   }
 
-  // Web and protected actions: IP only.
+  // Web and protected actions: IP, plus the stored store country if any.
   if (signals.ip === "missing") return keepPrevious("app_required");
   if (!established) return notAllowed("app_required", false);
-  if (appOnly) return suspended(true);
+  if (pauseNeedsApp) return paused(true);
   return allowed;
 }
 
@@ -411,7 +478,8 @@ export function evaluateAgeEligibility(
  * The public `users/{uid}.adult_features` flag for a decision. The server
  * computes the whole outcome from the private range, so the flag never says
  * how someone qualified. A self-declared basis counts only while the
- * release switch is on.
+ * release switch is on. A pause keeps the flag: existing public content
+ * stays, and new 18+ actions check the private decision instead.
  */
 export function adultFeaturesFlag(
   decision: Pick<
@@ -420,7 +488,12 @@ export function adultFeaturesFlag(
   >,
   selfDeclarationEnabled: boolean,
 ): boolean {
-  if (decision.adult_features !== "allowed") return false;
+  if (
+    decision.adult_features !== "allowed" &&
+    decision.adult_features !== "paused"
+  ) {
+    return false;
+  }
   if (decision.basis === "verified") return true;
   return (
     decision.basis === "self_declared" &&
@@ -434,6 +507,8 @@ export function adultFeaturesFlag(
  * event authoring, community sessions, client UI). It reads only
  * `users/{uid}`; a platform minor signal written after the decision still
  * vetoes it. Callers keep their own moderation and participation checks.
+ * New 18+ actions also check {@link isAdultActionPause} on the private
+ * decision.
  */
 export function hasAdultFeatureEligibility(
   user: Pick<AgeEligibilityUser, "age_policy" | "adult_features"> | undefined,
@@ -446,34 +521,64 @@ export function hasAdultFeatureEligibility(
 }
 
 /**
- * Re-checks a stored self-declared decision after the restrict list changed,
- * using the region observed at the last evaluation. Returns the suspended
- * decision, or undefined when nothing changes. Lifting a restrict-list
- * suspension needs a clean native refresh, so this never resumes.
+ * Re-checks a stored self-declared decision after the restrict list
+ * changed, without new evidence. A restricted stored store country locks
+ * (residents); a restricted last IP region only pauses (it may be travel).
+ * Returns the new decision, or undefined when nothing changes. This never
+ * resumes: the next refresh does.
  */
-export function restrictListSuspension(
-  eligibility: UserAgeEligibilitySchema | undefined,
+export function restrictListDecision(
+  age: Pick<UserAgeSchema, "age_eligibility" | "store_country"> | undefined,
   regions: readonly AgeRegionSchema[],
   nowMs: number,
 ): AgeEligibilityDecision | undefined {
+  const eligibility = age?.age_eligibility;
   if (
-    eligibility?.adult_features !== "allowed" ||
+    !eligibility ||
     eligibility.basis !== "self_declared" ||
-    !eligibility.region ||
-    locationSignalState(eligibility.region, regions, nowMs) !== "restricted"
+    !eligibility.self_declaration_established ||
+    (eligibility.adult_features !== "allowed" &&
+      !isAdultActionPause(eligibility))
   ) {
     return undefined;
   }
-  const { evaluated_at: _evaluatedAt, ...stored } = eligibility;
-  return {
+  const store = storedStoreRegion({ store_country: age?.store_country });
+  const storeState = store
+    ? locationSignalState(store, regions, nowMs)
+    : undefined;
+  const ipState = eligibility.region
+    ? locationSignalState(eligibility.region, regions, nowMs)
+    : "missing";
+  // A lock or a new pause starts without the GPS-only refresh flag.
+  const {
+    evaluated_at: _evaluatedAt,
+    requires_app_refresh: _requiresApp,
+    ...stored
+  } = eligibility;
+  const common = {
     ...stored,
-    adult_features: "suspended",
-    reason: "region_requires_verification",
-    requires_app_refresh: true,
-    signals: { ...stored.signals, ip: "restricted" },
+    basis: "self_declared" as const,
+    self_declaration_established: true,
     policy_version: AGE_ELIGIBILITY_POLICY_VERSION,
     evaluated_at_raw_ms: nowMs,
   };
+  if (storeState === "restricted") {
+    return {
+      ...common,
+      adult_features: "suspended",
+      reason: "residence_requires_verification",
+      signals: { ...stored.signals, store: "restricted" },
+    };
+  }
+  if (eligibility.adult_features === "allowed" && ipState === "restricted") {
+    return {
+      ...common,
+      adult_features: "paused",
+      reason: "region_requires_verification",
+      signals: { ...stored.signals, ip: "restricted" },
+    };
+  }
+  return undefined;
 }
 
 // ---------------------------------------------------------------------------

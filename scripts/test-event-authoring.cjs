@@ -147,3 +147,49 @@ test('after losing 18+ access the organizer can cancel their community event but
   assert.equal(cancelled.visibility, 'unlisted');
   assert.equal((await db.doc(`event_slugs/${cancelled.slug}`).get()).data().event_id, eventId);
 });
+test('a paused traveller keeps a listed event and can cancel it, but cannot publish or edit', async () => {
+  // Paused: a restricted IP or GPS region while the store country is
+  // allowed (travel). The listed event stays; new 18+ actions wait.
+  const uid = 'travelling-organizer';
+  const { signGeoRegionToken } = require('../functions/lib/src/db/utils/geo-region-token.js');
+  process.env.PKSPOT_GEO_TOKEN_SECRET = 'emulator-geo-token-secret-with-entropy';
+  process.env.AGE_SELF_DECLARATION_ENABLED = 'true';
+  const ipToken = (country) => signGeoRegionToken({ country }, process.env.PKSPOT_GEO_TOKEN_SECRET, Date.now());
+  const paused = { code: 'permission-denied', details: { reason: 'region_requires_verification' } };
+  try {
+    await db.doc('age_regions/GB').set({ code: 'GB', status: 'verification_required', reason: 'test', sources: [], reviewed_by: 'test', reviewed_at_raw_ms: 0, policy_version: 1 });
+    await db.doc(`users/${uid}`).set({ public_profile_enabled: true, adult_features: true, age_policy: {} });
+    await db.doc(`user_age/${uid}`).set({
+      age_declaration: { band: '18_plus', source: 'pkspot_self_declaration', declared_at_raw_ms: 0, version: 1 },
+      store_country: 'CH',
+      age_eligibility: { adult_features: 'allowed', basis: 'self_declared', reason: 'self_declared_adult', self_declaration_established: true,
+        region: { country: 'CH' }, signals: { ip: 'clear', store: 'clear', platform_requirement: false }, policy_version: 1, evaluated_at_raw_ms: 0 },
+    });
+    const details = {...input, locality: 'Zurich', countryCode: 'CH', visibility: 'public'};
+    const {eventId} = await call('createCommunityEvent', uid, {...details, ipToken: await ipToken('CH')});
+    const ref = db.doc(`events/${eventId}`);
+
+    // Landing in a restricted region pauses: nothing new is published.
+    await assert.rejects(call('createCommunityEvent', uid, {...details, ipToken: await ipToken('GB')}), paused);
+    assert.equal((await db.doc(`user_age/${uid}`).get()).data().age_eligibility.adult_features, 'paused');
+    await assert.rejects(call('updateCommunityEvent', uid, {eventId, event: {...details, name: 'Renamed'}, ipToken: await ipToken('GB')}), paused);
+    // What is already published stays.
+    const event = (await ref.get()).data();
+    assert.equal(event.visibility, 'public');
+    assert.equal(event.name, input.name);
+    const user = (await db.doc(`users/${uid}`).get()).data();
+    assert.equal(user.adult_features, true);
+    assert.equal(user.public_profile_enabled, true);
+
+    // Reducing exposure needs no check.
+    await call('cancelCommunityEvent', uid, {eventId});
+    assert.equal((await ref.get()).data().lifecycle_status, 'cancelled');
+
+    // Back in an allowed region, the pause lifts.
+    await call('createCommunityEvent', uid, {...details, ipToken: await ipToken('CH')});
+    assert.equal((await db.doc(`user_age/${uid}`).get()).data().age_eligibility.adult_features, 'allowed');
+  } finally {
+    delete process.env.AGE_SELF_DECLARATION_ENABLED;
+    await db.doc('age_regions/GB').delete();
+  }
+});

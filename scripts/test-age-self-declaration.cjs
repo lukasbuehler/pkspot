@@ -1,6 +1,7 @@
 // Emulator test for age self-declaration: the setAgeDeclaration and
 // refreshAgeEligibility callables, the protected-action region check and the
-// restrict-list suspension, against a real Firestore emulator. The declared
+// restrict-list pass (residents locked, travellers paused), against a real
+// Firestore emulator. The declared
 // range and decision live in owner-only `user_age/{uid}`; `users/{uid}` only
 // carries the server-computed `adult_features` flag.
 const {test, before, after} = require("node:test");
@@ -22,7 +23,7 @@ const lib = "../functions/lib";
 const {
   setAgeDeclaration,
   refreshAgeEligibility,
-  suspendSelfDeclaredUsersInRegion,
+  applyAgeRegionRestriction,
   dueUnder13Accounts,
   reconcileAgeEligibility,
   revokeSelfDeclaredAdultFeatures,
@@ -87,215 +88,6 @@ const restrict = (code) => db.doc(`age_regions/${code}`).set({
   policy_version: 1,
 });
 
-before(async () => {
-  await db.recursiveDelete(db.collection("events"));
-  await db.recursiveDelete(db.collection("event_slugs"));
-  await db.recursiveDelete(db.collection("users"));
-  await db.recursiveDelete(db.collection("user_age"));
-  await db.recursiveDelete(db.collection("age_regions"));
-  await db.recursiveDelete(db.collection("spot_legend_tallies"));
-  await restrict("GB");
-});
-
-after(async () => {
-  await db.terminate();
-  await admin.app().delete();
-});
-
-test("a declaration needs a profile, a valid band and confirmation", async () => {
-  await rejects(declare("nobody", "18_plus"), "failed-precondition");
-  await db.doc("users/validation").set({display_name: "V"});
-  await rejects(declare("validation", "12_and_under"), "invalid-argument");
-  await rejects(declare("validation", "18_plus", false), "invalid-argument");
-});
-
-test("the app establishes a self-declared adult; age data stays off the user document", async () => {
-  await db.doc("users/adult").set({display_name: "Adult"});
-  const declared = await declare("adult", "18_plus");
-  assert.equal(declared.ok, true);
-  assert.equal(declared.change, "initial");
-  assert.equal(declared.self_declaration_enabled, true);
-  assert.equal((await decision("adult")).adult_features, "not_allowed");
-
-  assert.deepEqual(await nativeRefresh("adult"), {self_declaration_enabled: true});
-  const stored = await age("adult");
-  assert.equal(stored.age_declaration.band, "18_plus");
-  assert.equal(stored.age_eligibility.adult_features, "allowed");
-  assert.equal(stored.age_eligibility.basis, "self_declared");
-  assert.deepEqual(stored.age_eligibility.region, CH);
-  assert.ok(stored.age_eligibility.evaluated_at instanceof admin.firestore.Timestamp);
-  assert.equal(JSON.stringify(stored).includes("CHE"), false);
-
-  const profile = await user("adult");
-  assert.equal(profile.adult_features, true);
-  assert.equal(profile.age_declaration, undefined);
-  assert.equal(profile.age_eligibility, undefined);
-});
-
-test("an evidence-free probe changes nothing and keeps the region", async () => {
-  const before = await age("adult");
-  assert.deepEqual(await refresh("adult", WEB, {}), {self_declaration_enabled: true});
-  assert.deepEqual(await age("adult"), before);
-});
-
-test("with the switch off nothing is evaluated or written", async () => {
-  process.env.AGE_SELF_DECLARATION_ENABLED = "false";
-  try {
-    const before = await age("adult");
-    const result = await refresh("adult", ANDROID, {ipToken: await token(GB)});
-    assert.deepEqual(result, {self_declaration_enabled: false});
-    assert.deepEqual(await age("adult"), before);
-  } finally {
-    process.env.AGE_SELF_DECLARATION_ENABLED = "true";
-  }
-});
-
-test("the web cannot establish, and its payload cannot claim native signals", async () => {
-  await db.doc("users/web-only").set({display_name: "Web"});
-  await declare("web-only", "18_plus");
-  await refresh("web-only", WEB, {
-    ipToken: await token(CH),
-    storeCountry: "CHE",
-    platform: {mandatorySharing: true},
-  });
-  const stored = await decision("web-only");
-  assert.equal(stored.reason, "app_required");
-  assert.equal(stored.signals.store, undefined);
-  const profile = await user("web-only");
-  assert.equal(profile.age_policy, undefined);
-  assert.equal(profile.adult_features, undefined);
-});
-
-test("a web session suspends abroad and resumes at home", async () => {
-  await refresh("adult", WEB, {ipToken: await token(GB)});
-  assert.equal((await decision("adult")).adult_features, "suspended");
-  assert.equal((await user("adult")).adult_features, undefined);
-  await refresh("adult", WEB, {ipToken: await token(CH)});
-  assert.equal((await decision("adult")).adult_features, "allowed");
-  assert.equal((await user("adult")).adult_features, true);
-});
-
-test("a forged IP token keeps the stored decision", async () => {
-  const forged = await signGeoRegionToken(CH, "wrong-secret", Date.now());
-  await refresh("adult", ANDROID, {ipToken: forged, storeCountry: "CHE"});
-  const stored = await decision("adult");
-  assert.equal(stored.adult_features, "allowed");
-  assert.equal(stored.signals.ip, "missing");
-  assert.deepEqual(stored.region, CH);
-});
-
-test("a platform age-law flag is stored, kept when the check did not run, and cleared", async () => {
-  await nativeRefresh("adult", CH, {platform: {mandatorySharing: true}});
-  assert.equal((await decision("adult")).reason, "platform_requirement");
-  assert.equal((await user("adult")).age_policy.platform_age_requirement, "mandatory_sharing");
-
-  await nativeRefresh("adult", CH, {platform: {}});
-  assert.equal((await user("adult")).age_policy.platform_age_requirement, "mandatory_sharing");
-
-  await nativeRefresh("adult");
-  assert.equal((await decision("adult")).adult_features, "allowed");
-  assert.equal((await user("adult")).age_policy.platform_age_requirement, undefined);
-});
-
-test("protected actions need a fresh clear IP for self-declared adults", async () => {
-  const adult = await user("adult");
-  await rejects(
-    requireAdultFeatureAction("adult", adult, undefined),
-    "failed-precondition",
-    "age_region_check_required",
-  );
-  await requireAdultFeatureAction("adult", adult, await token(CH));
-  await rejects(
-    requireAdultFeatureAction("adult", adult, await token(GB)),
-    "permission-denied",
-    "region_requires_verification",
-  );
-  assert.equal((await decision("adult")).adult_features, "suspended");
-  await rejects(
-    requireAdultFeatureAction("adult", await user("adult"), await token(CH)),
-    "permission-denied",
-    "age_eligibility",
-  );
-  await refresh("adult", WEB, {ipToken: await token(CH)});
-  assert.equal((await decision("adult")).adult_features, "allowed");
-});
-
-test("a restrict-list entry suspends stored decisions until a clean app refresh", async () => {
-  await db.doc("users/traveller").set({display_name: "Traveller"});
-  await declare("traveller", "18_plus");
-  await nativeRefresh("traveller");
-  await db.doc("user_age/traveller").update({"age_eligibility.region": {country: "DE"}});
-  await restrict("DE");
-  const nowMs = Date.now();
-  const regions = await loadAgeRegions(nowMs, true);
-  const entry = regions.find((region) => region.code === "DE");
-  assert.equal(await suspendSelfDeclaredUsersInRegion(entry, regions, nowMs), 1);
-  const suspended = await decision("traveller");
-  assert.equal(suspended.adult_features, "suspended");
-  assert.equal(suspended.requires_app_refresh, true);
-  assert.equal((await user("traveller")).adult_features, undefined);
-
-  // Neither a restricted nor a following clear web check lifts it.
-  await refresh("traveller", WEB, {ipToken: await token(GB)});
-  await refresh("traveller", WEB, {ipToken: await token(CH)});
-  assert.equal((await decision("traveller")).adult_features, "suspended");
-  await nativeRefresh("traveller");
-  assert.equal((await decision("traveller")).adult_features, "allowed");
-  assert.equal((await user("traveller")).adult_features, true);
-  await db.doc("age_regions/DE").delete();
-
-  // The clean decision replaces the suspended one whole: no stale flag
-  // survives, so a later IP-only suspension resumes on the web again.
-  assert.equal((await decision("traveller")).requires_app_refresh, undefined);
-  await refresh("traveller", WEB, {ipToken: await token(GB)});
-  assert.equal((await decision("traveller")).adult_features, "suspended");
-  await refresh("traveller", WEB, {ipToken: await token(CH)});
-  assert.equal((await decision("traveller")).adult_features, "allowed");
-});
-
-test("a new decision drops the subdivision of the previous region", async () => {
-  await db.doc("users/zurich").set({display_name: "Zurich"});
-  await declare("zurich", "18_plus");
-  await nativeRefresh("zurich", {country: "CH", subdivision: "CH-ZH"});
-  assert.deepEqual((await decision("zurich")).region, {country: "CH", subdivision: "CH-ZH"});
-  await nativeRefresh("zurich", CH);
-  assert.deepEqual((await decision("zurich")).region, CH);
-});
-
-test("moving down is immediate and closes the public profile; moving up waits", async () => {
-  await db.doc("users/adult").update({
-    account_privacy: "public",
-    profile_visibility: "public",
-    public_profile_enabled: true,
-    public_search: true,
-  });
-  const down = await declare("adult", "16_to_17");
-  assert.equal(down.change, "down");
-  const stored = await age("adult");
-  assert.equal(stored.age_eligibility.reason, "minor");
-  assert.equal(stored.age_eligibility.self_declaration_established, false);
-  const profile = await user("adult");
-  assert.equal(profile.adult_features, undefined);
-  assert.equal(profile.public_profile_enabled, false);
-  assert.equal(profile.public_search, false);
-  assert.equal(profile.account_privacy, "private");
-
-  const early = await declare("adult", "18_plus");
-  assert.equal(early.ok, false);
-  assert.equal(early.reason, "cooldown");
-  assert.equal(
-    early.retry_at_ms,
-    stored.age_declaration.declared_at_raw_ms + 7 * 24 * 60 * 60 * 1000,
-  );
-  assert.equal((await age("adult")).age_declaration.band, "16_to_17");
-  const same = await declare("adult", "16_to_17");
-  assert.equal(same.change, "same");
-  assert.equal(
-    (await age("adult")).age_declaration.declared_at_raw_ms,
-    stored.age_declaration.declared_at_raw_ms,
-  );
-});
-
 // A published community event as `createCommunityEvent` stores it.
 const seedEvent = async (id, uid, extra = {}) => {
   const start = admin.firestore.Timestamp.fromDate(new Date("2027-01-10T12:00:00Z"));
@@ -345,6 +137,322 @@ const assertListed = async (id) => {
   assert.equal(data.visibility, "public");
   assert.ok(buildEventDiscoveryProjection(data));
 };
+
+const withSwitchOff = async (run) => {
+  process.env.AGE_SELF_DECLARATION_ENABLED = "false";
+  try {
+    await run();
+  } finally {
+    process.env.AGE_SELF_DECLARATION_ENABLED = "true";
+  }
+};
+const PUBLIC_PROFILE = {
+  account_privacy: "public",
+  profile_visibility: "public",
+  public_profile_enabled: true,
+  public_search: true,
+};
+
+before(async () => {
+  await db.recursiveDelete(db.collection("events"));
+  await db.recursiveDelete(db.collection("event_slugs"));
+  await db.recursiveDelete(db.collection("users"));
+  await db.recursiveDelete(db.collection("user_age"));
+  await db.recursiveDelete(db.collection("age_regions"));
+  await db.recursiveDelete(db.collection("spot_legend_tallies"));
+  await restrict("GB");
+});
+
+after(async () => {
+  await db.terminate();
+  await admin.app().delete();
+});
+
+test("a declaration needs a profile, a valid band and confirmation", async () => {
+  await rejects(declare("nobody", "18_plus"), "failed-precondition");
+  await db.doc("users/validation").set({display_name: "V"});
+  await rejects(declare("validation", "12_and_under"), "invalid-argument");
+  await rejects(declare("validation", "18_plus", false), "invalid-argument");
+});
+
+test("the app establishes a self-declared adult; age data stays off the user document", async () => {
+  await db.doc("users/adult").set({display_name: "Adult"});
+  const declared = await declare("adult", "18_plus");
+  assert.equal(declared.ok, true);
+  assert.equal(declared.change, "initial");
+  assert.equal(declared.self_declaration_enabled, true);
+  assert.equal((await decision("adult")).adult_features, "not_allowed");
+
+  assert.deepEqual(await nativeRefresh("adult"), {self_declaration_enabled: true});
+  const stored = await age("adult");
+  assert.equal(stored.age_declaration.band, "18_plus");
+  assert.equal(stored.age_eligibility.adult_features, "allowed");
+  assert.equal(stored.age_eligibility.basis, "self_declared");
+  assert.deepEqual(stored.age_eligibility.region, CH);
+  assert.ok(stored.age_eligibility.evaluated_at instanceof admin.firestore.Timestamp);
+  // Only the normalized store country is kept, for the residence rule.
+  assert.equal(JSON.stringify(stored).includes("CHE"), false);
+  assert.equal(stored.store_country, "CH");
+  assert.equal(typeof stored.store_country_observed_at_raw_ms, "number");
+
+  const profile = await user("adult");
+  assert.equal(profile.adult_features, true);
+  assert.equal(profile.age_declaration, undefined);
+  assert.equal(profile.age_eligibility, undefined);
+});
+
+test("an evidence-free probe changes nothing and keeps the region", async () => {
+  const before = await age("adult");
+  assert.deepEqual(await refresh("adult", WEB, {}), {self_declaration_enabled: true});
+  assert.deepEqual(await age("adult"), before);
+});
+
+test("with the switch off nothing is evaluated or written", async () => {
+  process.env.AGE_SELF_DECLARATION_ENABLED = "false";
+  try {
+    const before = await age("adult");
+    const result = await refresh("adult", ANDROID, {ipToken: await token(GB)});
+    assert.deepEqual(result, {self_declaration_enabled: false});
+    assert.deepEqual(await age("adult"), before);
+  } finally {
+    process.env.AGE_SELF_DECLARATION_ENABLED = "true";
+  }
+});
+
+test("the web cannot establish, and its payload cannot claim native signals", async () => {
+  await db.doc("users/web-only").set({display_name: "Web"});
+  await declare("web-only", "18_plus");
+  await refresh("web-only", WEB, {
+    ipToken: await token(CH),
+    storeCountry: "CHE",
+    platform: {mandatorySharing: true},
+  });
+  const stored = await decision("web-only");
+  assert.equal(stored.reason, "app_required");
+  assert.equal(stored.signals.store, undefined);
+  assert.equal((await age("web-only")).store_country, undefined);
+  const profile = await user("web-only");
+  assert.equal(profile.age_policy, undefined);
+  assert.equal(profile.adult_features, undefined);
+});
+
+test("a web session pauses abroad and resumes at home; the flag stays", async () => {
+  await refresh("adult", WEB, {ipToken: await token(GB)});
+  assert.equal((await decision("adult")).adult_features, "paused");
+  assert.equal((await user("adult")).adult_features, true);
+  await refresh("adult", WEB, {ipToken: await token(CH)});
+  assert.equal((await decision("adult")).adult_features, "allowed");
+  assert.equal((await user("adult")).adult_features, true);
+});
+
+test("a forged IP token keeps the stored decision", async () => {
+  const forged = await signGeoRegionToken(CH, "wrong-secret", Date.now());
+  await refresh("adult", ANDROID, {ipToken: forged, storeCountry: "CHE"});
+  const stored = await decision("adult");
+  assert.equal(stored.adult_features, "allowed");
+  assert.equal(stored.signals.ip, "missing");
+  assert.deepEqual(stored.region, CH);
+});
+
+test("a platform age-law flag is stored, kept when the check did not run, and cleared", async () => {
+  await nativeRefresh("adult", CH, {platform: {mandatorySharing: true}});
+  assert.equal((await decision("adult")).reason, "platform_requirement");
+  assert.equal((await user("adult")).age_policy.platform_age_requirement, "mandatory_sharing");
+
+  await nativeRefresh("adult", CH, {platform: {}});
+  assert.equal((await user("adult")).age_policy.platform_age_requirement, "mandatory_sharing");
+
+  await nativeRefresh("adult");
+  assert.equal((await decision("adult")).adult_features, "allowed");
+  assert.equal((await user("adult")).age_policy.platform_age_requirement, undefined);
+});
+
+test("protected actions need a fresh clear IP for self-declared adults", async () => {
+  const adult = await user("adult");
+  await rejects(
+    requireAdultFeatureAction("adult", adult, undefined),
+    "failed-precondition",
+    "age_region_check_required",
+  );
+  await requireAdultFeatureAction("adult", adult, await token(CH));
+  await rejects(
+    requireAdultFeatureAction("adult", adult, await token(GB)),
+    "permission-denied",
+    "region_requires_verification",
+  );
+  assert.equal((await decision("adult")).adult_features, "paused");
+  assert.equal((await user("adult")).adult_features, true);
+  // Back in an allowed region, the action lifts the IP-only pause itself.
+  await requireAdultFeatureAction("adult", await user("adult"), await token(CH));
+  assert.equal((await decision("adult")).adult_features, "allowed");
+});
+
+test("a restrict-list entry locks residents and only pauses people last seen there", async () => {
+  // Resident: store country DE, last IP CH. Traveller: store CH, last IP DE.
+  // Web-only: no store country, last IP DE.
+  for (const uid of ["resident", "traveller", "web-traveller"]) {
+    await db.doc(`users/${uid}`).set({display_name: uid, ...PUBLIC_PROFILE});
+    await declare(uid, "18_plus");
+    await nativeRefresh(uid);
+    await seedEvent(`${uid}-jam`, uid);
+  }
+  await db.doc("user_age/resident").update({store_country: "DE"});
+  await db.doc("user_age/traveller").update({"age_eligibility.region": {country: "DE"}});
+  await db.doc("user_age/web-traveller").update({
+    "age_eligibility.region": {country: "DE"},
+    "store_country": admin.firestore.FieldValue.delete(),
+  });
+  await restrict("DE");
+  const nowMs = Date.now();
+  const regions = await loadAgeRegions(nowMs, true);
+  const entry = regions.find((region) => region.code === "DE");
+  assert.deepEqual(
+    await applyAgeRegionRestriction(entry, regions, nowMs),
+    {locked: 1, paused: 2},
+  );
+
+  // Resident: locked, like switching self-declaration off.
+  const locked = await decision("resident");
+  assert.equal(locked.adult_features, "suspended");
+  assert.equal(locked.reason, "residence_requires_verification");
+  const resident = await user("resident");
+  assert.equal(resident.adult_features, undefined);
+  assert.equal(resident.public_profile_enabled, false);
+  assert.equal(resident.public_search, false);
+  assert.equal(resident.account_privacy, "private");
+  assert.equal(buildPublicUserProfile(resident), null);
+  await assertUnlisted("resident-jam", "resident");
+  assert.equal((await age("resident")).age_declaration.band, "18_plus");
+
+  // Travellers (with or without a store country): everything stays.
+  for (const uid of ["traveller", "web-traveller"]) {
+    assert.equal((await decision(uid)).adult_features, "paused");
+    const traveller = await user(uid);
+    assert.equal(traveller.adult_features, true);
+    assert.equal(traveller.public_profile_enabled, true);
+    assert.equal(traveller.public_search, true);
+    assert.ok(buildPublicUserProfile(traveller));
+    await assertListed(`${uid}-jam`);
+    await rejects(
+      requireAdultFeatureAction(uid, traveller, await token(GB)),
+      "permission-denied",
+      "region_requires_verification",
+    );
+  }
+
+  // A second pass changes nothing.
+  assert.deepEqual(
+    await applyAgeRegionRestriction(entry, regions, nowMs),
+    {locked: 0, paused: 0},
+  );
+
+  // A web check never lifts the resident's lock, and an action reports why.
+  await refresh("resident", WEB, {ipToken: await token(CH)});
+  assert.equal((await decision("resident")).adult_features, "suspended");
+  // A traveller back home resumes on the web.
+  await refresh("traveller", WEB, {ipToken: await token(CH)});
+  assert.equal((await decision("traveller")).adult_features, "allowed");
+
+  // The store country leaving the list restores access; the profile stays
+  // private until the person turns it public again.
+  await db.doc("age_regions/DE").delete();
+  await loadAgeRegions(Date.now(), true);
+  await refresh("resident", WEB, {ipToken: await token(CH)});
+  assert.equal((await decision("resident")).adult_features, "allowed");
+  const restored = await user("resident");
+  assert.equal(restored.adult_features, true);
+  assert.equal(restored.public_profile_enabled, false);
+});
+
+test("a native refresh locks a resident and pauses a traveller", async () => {
+  // Store country allowed + IP restricted = pause.
+  await db.doc("users/visitor").set({display_name: "Visitor", ...PUBLIC_PROFILE});
+  await declare("visitor", "18_plus");
+  await nativeRefresh("visitor");
+  await seedEvent("visitor-jam", "visitor");
+  await refresh("visitor", ANDROID, {
+    ipToken: await token(GB),
+    storeCountry: "CHE",
+    platform: {mandatorySharing: false},
+  });
+  assert.equal((await decision("visitor")).adult_features, "paused");
+  assert.equal((await user("visitor")).public_profile_enabled, true);
+  await assertListed("visitor-jam");
+
+  // Store country restricted = lock, even with an allowed IP.
+  await db.doc("users/uk-resident").set({display_name: "UK", ...PUBLIC_PROFILE});
+  await declare("uk-resident", "18_plus");
+  await nativeRefresh("uk-resident");
+  await seedEvent("uk-jam", "uk-resident");
+  await refresh("uk-resident", ANDROID, {
+    ipToken: await token(CH),
+    storeCountry: "GBR",
+    platform: {mandatorySharing: false},
+  });
+  const locked = await decision("uk-resident");
+  assert.equal(locked.adult_features, "suspended");
+  assert.equal(locked.reason, "residence_requires_verification");
+  assert.equal((await age("uk-resident")).store_country, "GB");
+  const profile = await user("uk-resident");
+  assert.equal(profile.adult_features, undefined);
+  assert.equal(profile.public_profile_enabled, false);
+  await assertUnlisted("uk-jam", "uk-resident");
+  await rejects(
+    requireAdultFeatureAction("uk-resident", profile, await token(CH)),
+    "permission-denied",
+    "age_eligibility",
+  );
+
+  // Verifying restores access in every region.
+  await db.doc("users/uk-resident").update({age_policy: VERIFIED});
+  await reconcileAgeEligibility("uk-resident");
+  assert.equal((await decision("uk-resident")).basis, "verified");
+  assert.equal((await user("uk-resident")).adult_features, true);
+  await requireAdultFeatureAction("uk-resident", await user("uk-resident"), undefined);
+});
+
+test("a new decision drops the subdivision of the previous region", async () => {
+  await db.doc("users/zurich").set({display_name: "Zurich"});
+  await declare("zurich", "18_plus");
+  await nativeRefresh("zurich", {country: "CH", subdivision: "CH-ZH"});
+  assert.deepEqual((await decision("zurich")).region, {country: "CH", subdivision: "CH-ZH"});
+  await nativeRefresh("zurich", CH);
+  assert.deepEqual((await decision("zurich")).region, CH);
+});
+
+test("moving down is immediate and closes the public profile; moving up waits", async () => {
+  await db.doc("users/adult").update({
+    account_privacy: "public",
+    profile_visibility: "public",
+    public_profile_enabled: true,
+    public_search: true,
+  });
+  const down = await declare("adult", "16_to_17");
+  assert.equal(down.change, "down");
+  const stored = await age("adult");
+  assert.equal(stored.age_eligibility.reason, "minor");
+  assert.equal(stored.age_eligibility.self_declaration_established, false);
+  const profile = await user("adult");
+  assert.equal(profile.adult_features, undefined);
+  assert.equal(profile.public_profile_enabled, false);
+  assert.equal(profile.public_search, false);
+  assert.equal(profile.account_privacy, "private");
+
+  const early = await declare("adult", "18_plus");
+  assert.equal(early.ok, false);
+  assert.equal(early.reason, "cooldown");
+  assert.equal(
+    early.retry_at_ms,
+    stored.age_declaration.declared_at_raw_ms + 7 * 24 * 60 * 60 * 1000,
+  );
+  assert.equal((await age("adult")).age_declaration.band, "16_to_17");
+  const same = await declare("adult", "16_to_17");
+  assert.equal(same.change, "same");
+  assert.equal(
+    (await age("adult")).age_declaration.declared_at_raw_ms,
+    stored.age_declaration.declared_at_raw_ms,
+  );
+});
 
 test("moving down unlists the person's public community events at once", async () => {
   await db.doc("users/organizer-down").set({display_name: "Organizer"});
@@ -407,21 +515,6 @@ test("new evidence after the declaration opens 18+ through a reconcile", async (
   await reconcileAgeEligibility("later");
   assert.equal((await user("later")).adult_features, true);
 });
-
-const withSwitchOff = async (run) => {
-  process.env.AGE_SELF_DECLARATION_ENABLED = "false";
-  try {
-    await run();
-  } finally {
-    process.env.AGE_SELF_DECLARATION_ENABLED = "true";
-  }
-};
-const PUBLIC_PROFILE = {
-  account_privacy: "public",
-  profile_visibility: "public",
-  public_profile_enabled: true,
-  public_search: true,
-};
 
 test("with the switch off a self-declared adult is refused by every server check at once", async () => {
   await db.doc("users/switched").set({display_name: "Switched"});
