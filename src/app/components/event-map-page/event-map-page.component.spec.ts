@@ -1,5 +1,5 @@
 import { LocationStrategy } from "@angular/common";
-import { LOCALE_ID, PLATFORM_ID, signal } from "@angular/core";
+import { LOCALE_ID, PLATFORM_ID, RESPONSE_INIT, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { MatSnackBar } from "@angular/material/snack-bar";
 import { MatDialog } from "@angular/material/dialog";
@@ -240,6 +240,7 @@ describe("EventMapPageComponent", () => {
 
   it("hands a missing event to the event page, which answers 404", async () => {
     const router = { navigate: vi.fn(() => Promise.resolve(true)) };
+    const response: ResponseInit = {};
     const eventPageData = {
       loadEventBySlugOrId: vi.fn(() => Promise.resolve(null)),
       eventCanonicalPath: vi.fn(() => "/events/swissjam26"),
@@ -290,6 +291,7 @@ describe("EventMapPageComponent", () => {
         { provide: ResponsiveService, useValue: { isDesktop: signal(true) } },
         { provide: LOCALE_ID, useValue: "en" },
         { provide: PLATFORM_ID, useValue: "server" },
+        { provide: RESPONSE_INIT, useValue: response },
       ],
     });
 
@@ -305,6 +307,8 @@ describe("EventMapPageComponent", () => {
       ["/events", "missing-event"],
       { queryParamsHandling: "preserve", replaceUrl: true },
     );
+    // A real redirect; a 404 redirect has no body and is not followed.
+    expect(response.status).toBe(302);
   });
 
   it("keeps custom pins and challenges in priority markers while event spots use preview markers", () => {

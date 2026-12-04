@@ -1188,7 +1188,14 @@ export class EventInfoPageComponent implements OnInit, OnDestroy {
   }
 
   private _setEventLoadFailure(status: 404 | 503): void {
-    if (this.serverResponse) this.serverResponse.status = status;
+    // A server render that reached this page through a redirect (the event
+    // map hands missing events over) keeps the redirect status. Angular
+    // answers a redirect with the current status and no body, so a 404 here
+    // would leave the browser on an empty page instead of following it.
+    const current = this.serverResponse?.status;
+    if (this.serverResponse && !(current && current >= 300 && current < 400)) {
+      this.serverResponse.status = status;
+    }
     this.isEditingEvent.set(false);
     this.canEditEvent.set(false);
     this.canManageEvent.set(false);
