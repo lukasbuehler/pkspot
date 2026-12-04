@@ -106,6 +106,10 @@ export const refreshFollowerNameOnCreate = onDocumentCreated(
     if (typeof currentName !== "string" || !currentName.trim() || currentName === edgeName) {
       return;
     }
-    await event.data?.ref.update({ display_name: currentName });
+    await event.data?.ref.update({ display_name: currentName }).catch((error: { code?: unknown }) => {
+      // An unfollow or a block can delete the edge before this runs. An update
+      // never recreates it; only that NOT_FOUND is expected.
+      if (error?.code !== 5) throw error;
+    });
   },
 );
