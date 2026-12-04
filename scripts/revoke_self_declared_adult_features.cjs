@@ -1,15 +1,14 @@
-// One-off cleanup for the moment `AGE_SELF_DECLARATION_ENABLED` is turned
-// off again after it was on. While the switch is off, a self-declared age
-// does not count: Functions already refuse those accounts, and this clears
-// the `users/{uid}.adult_features` flag the Firestore rules still trust,
-// makes their profiles private and leaves the declaration and decision in
-// `user_age/{uid}` alone. Accounts with verified 18+ evidence keep access.
-// `dailyAgeMaintenance` does the same every night while the switch is off;
-// this script does it at once and without the per-run page limit.
+// Manual run of the self-declared 18+ revocation. Switching
+// `age_settings/self_declaration` off already runs it
+// (`onAgeSelfDeclarationSwitchWritten`), and `dailyAgeMaintenance` repeats it
+// every night while the switch is off; use this only to check (dry run) or
+// to finish a run the trigger could not. It clears the
+// `users/{uid}.adult_features` flag of accounts without verified 18+
+// evidence, makes their profiles private, unlists their community events and
+// leaves the declaration and decision in `user_age/{uid}` alone.
 //
-// Run it only after the switch is off and the Functions were redeployed:
-// with the switch on, the next refresh would restore the flags, but the
-// profiles would stay private.
+// With the switch on it stops before changing anything: the next refresh
+// would restore the flags, but the profiles would stay private.
 //
 // Dry run:  GCLOUD_PROJECT=<project> node scripts/revoke_self_declared_adult_features.cjs
 // Apply:    GCLOUD_PROJECT=<project> node scripts/revoke_self_declared_adult_features.cjs --apply
@@ -34,9 +33,10 @@ const {revokeSelfDeclaredAdultFeatures} = require(
 
 const apply = process.argv.includes("--apply");
 revokeSelfDeclaredAdultFeatures({apply, maxPages: Number.MAX_SAFE_INTEGER})
-  .then((count) => {
+  .then(({revoked, skipped}) => {
     console.log(`${apply ? "Cleared" : "Would clear"} 18+ access for ` +
-      `${count} self-declared users.`);
+      `${revoked} self-declared users` +
+      (skipped ? `; ${skipped} changed during the run, run it again.` : "."));
     process.exit(0);
   })
   .catch((error) => {

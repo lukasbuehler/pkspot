@@ -153,7 +153,7 @@ test('a paused traveller keeps a listed event and can cancel it, but cannot publ
   const uid = 'travelling-organizer';
   const { signGeoRegionToken } = require('../functions/lib/src/db/utils/geo-region-token.js');
   process.env.PKSPOT_GEO_TOKEN_SECRET = 'emulator-geo-token-secret-with-entropy';
-  process.env.AGE_SELF_DECLARATION_ENABLED = 'true';
+  await db.doc('age_settings/self_declaration').set({ enabled: true });
   const ipToken = (country) => signGeoRegionToken({ country }, process.env.PKSPOT_GEO_TOKEN_SECRET, Date.now());
   const paused = { code: 'permission-denied', details: { reason: 'region_requires_verification' } };
   try {
@@ -188,7 +188,7 @@ test('a paused traveller keeps a listed event and can cancel it, but cannot publ
     await call('createCommunityEvent', uid, {...details, ipToken: await ipToken('CH')});
     assert.equal((await db.doc(`user_age/${uid}`).get()).data().age_eligibility.adult_features, 'allowed');
   } finally {
-    delete process.env.AGE_SELF_DECLARATION_ENABLED;
+    await db.doc('age_settings/self_declaration').delete();
     await db.doc('age_regions/GB').delete();
   }
 });

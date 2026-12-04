@@ -701,8 +701,11 @@ expires. A native refresh returns the start date of an entry for the store
 country within 90 days, without storing it. An account that declares under 13 is suspended through
 `moderation_state` and deleted by `dailyAgeMaintenance` after 30 days.
 Declaring under 16 withdraws Local Legend and deletes its data. The
-`AGE_SELF_DECLARATION_ENABLED` parameter keeps self-declared access off until
-release; while it is off no location evidence is evaluated.
+admin-only switch document `age_settings/self_declaration` (`enabled: true`;
+missing means off) keeps self-declared access off until release; while it is
+off no location evidence is evaluated. Functions and the Firestore rules read
+the same document, so switching off refuses new 18+ exposure at once, and
+`onAgeSelfDeclarationSwitchWritten` then clears self-declared flags.
 
 ## 9. Media Storage pipeline
 
@@ -1240,7 +1243,8 @@ Source modules: [`spotReportFunctions.ts`](functions/src/spotReportFunctions.ts)
 | `setAgeDeclaration` | App Check authenticated callable | Transaction: reads `users/{uid}`, `user_age/{uid}` and the restrict list (cached); writes `user_age/{uid}` and, when the flag changes or for a minor band, `users/{uid}` (`2 R + 1–2 W`). |
 | `refreshAgeEligibility` | App Check authenticated callable | Returns at once while switched off or without evidence. Otherwise verifies the IP token, reads both user documents (`2 R`), and writes only when the decision or platform flag changed (`0–2 W`). |
 | `onAgeRegionWritten` | write `age_regions/{code}` | For an effective `verification_required` entry, pages through matching self-declared `user_age` records (`N R`) and suspends them, skipping any changed since the read (`≤ 2N W`). |
-| `dailyAgeMaintenance` | daily schedule | Deletes accounts whose under-13 grace period ended (`user_age` query, then Auth deletion and the usual cleanup), then the restrict-list pass for every effective entry, catching entries whose start date has passed. |
+| `onAgeSelfDeclarationSwitchWritten` | write `age_settings/self_declaration` | Only when the switch goes from on to off: pages through `users` with `adult_features` (`N R`, plus `1 R` for the switch per page), and for each without verified evidence clears the flag, makes the profile private and unlists its public community events (`1 W` plus one per event). Retries until no changed account is skipped. |
+| `dailyAgeMaintenance` | daily schedule | Deletes accounts whose under-13 grace period ended (`user_age` query, then Auth deletion and the usual cleanup), repeats the self-declared revocation while the switch is off, then the restrict-list pass for every effective entry, catching entries whose start date has passed. |
 | `fixSpotLocations` | create legacy fix doc | Full Spot repair migration for coordinate shape; writes affected Spots. |
 | `fixLocaleMaps` | create legacy fix doc | Full Spot locale-map migration; writes affected Spots. |
 | `backfillSignupNumbers` | create legacy fix doc | Reads users/counter and assigns missing sequence numbers. |

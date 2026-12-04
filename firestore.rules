@@ -884,19 +884,30 @@ service cloud.firestore {
         );
     }
 
+    // The release switch for self-declared 18+ access. Functions read the
+    // same document; a missing one means off.
+    function selfDeclarationSwitchOn() {
+      let path = /databases/$(database)/documents/age_settings/self_declaration;
+      return exists(path) && get(path).data.get('enabled', false) == true;
+    }
+
     // A new 18+ action on the owner's own profile. `adult_features` is
     // server-owned; Functions compute it from the owner-only user_age range
-    // (the lower age wins), platform evidence and the release switch. A
-    // paused decision (restricted IP or GPS region, store country allowed)
-    // keeps the flag for existing content but refuses new exposure. Only a
-    // self-declared basis is ever paused; verified adults never are.
+    // (the lower age wins), platform evidence and the release switch, and
+    // always write it together with the user_age decision. A paused decision
+    // (restricted IP or GPS region, store country allowed) keeps the flag for
+    // existing content but refuses new exposure. Only a self-declared basis
+    // is ever paused; verified adults never are. A self-declared basis also
+    // needs the switch on, so switching off refuses new exposure at once,
+    // before the revocation clears the flag.
     function newAdultExposureAllowed() {
+      let agePath = /databases/$(database)/documents/user_age/$(request.auth.uid);
+      let decision = exists(agePath)
+        ? get(agePath).data.get('age_eligibility', {})
+        : {};
       return request.resource.data.get('adult_features', false) == true
-        && (
-          !exists(/databases/$(database)/documents/user_age/$(request.auth.uid))
-          || get(/databases/$(database)/documents/user_age/$(request.auth.uid)).data
-            .get('age_eligibility', {}).get('adult_features', '') != 'paused'
-        );
+        && decision.get('adult_features', '') != 'paused'
+        && (decision.get('basis', '') == 'verified' || selfDeclarationSwitchOn());
     }
 
     function validFollowRequest(userId, requesterId) {
@@ -2116,6 +2127,14 @@ service cloud.firestore {
 
     // Age restrict list: public so the app can explain a gate; staff-edited.
     match /age_regions/{code} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // The release switch for self-declared 18+ access
+    // (`self_declaration`: `{enabled: true}`). Staff flip it; switching off
+    // starts the revocation in Functions.
+    match /age_settings/{setting} {
       allow read: if true;
       allow write: if isAdmin();
     }

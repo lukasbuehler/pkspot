@@ -8,6 +8,8 @@ process.env.PLANNED_SESSIONS_ENABLED = 'true';
 admin.initializeApp({ projectId: 'demo-pkspot' });
 const { plannedSessions, plannedSessionReminderAllowed, refreshPlannedSessionPlans, schedulePlannedSessionReminder, deletePlannedSessionData } = require('../functions/lib/functions/src/plannedSessionFunctions.js');
 const db = admin.firestore();
+const { revokeSelfDeclaredAdultFeatures } = require('../functions/lib/functions/src/ageEligibilityFunctions.js');
+const setSwitch = enabled => db.doc('age_settings/self_declaration').set({ enabled });
 const call = (uid, data) => plannedSessions.run({ data, auth: uid ? { uid, token: {} } : undefined });
 const adult = { adult_eligibility: 'verified', age_band: '18_plus', assurance: { status: 'active', approval_basis: 'tested', client_integrity: 'apple_app_attest_request_bound' } };
 let id, communityId;
@@ -107,6 +109,8 @@ test('direct unauthenticated Firestore reads are denied even for community sessi
 });
 test('with self-declaration switched off, a self-declared host loses community sessions at once', async () => {
   // A flag without verified evidence: an age declared while the switch was on.
+  // Switching off runs the revocation (onAgeSelfDeclarationSwitchWritten),
+  // which only Firestore emulation cannot trigger, so the test runs it.
   await db.doc('users/declared').set({ display_name: 'declared', age_policy: {}, adult_features: true });
   await db.doc('user_age/declared').set({
     age_declaration: { band: '18_plus', source: 'pkspot_self_declaration', declared_at_raw_ms: 0, version: 1 },
@@ -115,13 +119,13 @@ test('with self-declaration switched off, a self-declared host loses community s
   });
   const { signGeoRegionToken } = require('../functions/lib/src/db/utils/geo-region-token.js');
   process.env.PKSPOT_GEO_TOKEN_SECRET = 'emulator-geo-token-secret-with-entropy';
-  process.env.AGE_SELF_DECLARATION_ENABLED = 'true';
+  await setSwitch(true);
   let declaredId;
   try {
     const ipToken = await signGeoRegionToken({ country: 'CH' }, process.env.PKSPOT_GEO_TOKEN_SECRET, Date.now());
     declaredId = (await call('declared', { action: 'create', session: { ...details, audience: 'community' }, ipToken })).id;
     assert.deepEqual((await call('adult', { action: 'list', scope: 'community' })).map(view => view.session.id), [declaredId]);
-  } finally { delete process.env.AGE_SELF_DECLARATION_ENABLED; }
+  } finally { await setSwitch(false); await revokeSelfDeclaredAdultFeatures(); }
   assert.deepEqual(await call('adult', { action: 'list', scope: 'community' }), []);
   assert.equal((await call(undefined, { action: 'get', id: declaredId })).session.ownerUid, '');
   await assert.rejects(call('declared', { action: 'list', scope: 'community' }), { code: 'permission-denied' });
@@ -133,7 +137,7 @@ test('a paused traveller keeps visible attendance but cannot newly show it or pu
   // Existing attendance stays visible; new 18+ actions wait.
   const { signGeoRegionToken } = require('../functions/lib/src/db/utils/geo-region-token.js');
   process.env.PKSPOT_GEO_TOKEN_SECRET = 'emulator-geo-token-secret-with-entropy';
-  process.env.AGE_SELF_DECLARATION_ENABLED = 'true';
+  await setSwitch(true);
   const tokenFor = country => signGeoRegionToken({ country }, process.env.PKSPOT_GEO_TOKEN_SECRET, Date.now());
   const eligibility = adult_features => ({
     adult_features, basis: 'self_declared', reason: adult_features === 'paused' ? 'region_requires_verification' : 'self_declared_adult',
@@ -169,7 +173,7 @@ test('a paused traveller keeps visible attendance but cannot newly show it or pu
     assert.equal((await db.doc('users/traveller').get()).data().adult_features, true);
     await call('adult', { action: 'cancel', id: sessionId });
   } finally {
-    delete process.env.AGE_SELF_DECLARATION_ENABLED;
+    await setSwitch(false);
     await db.doc('age_regions/GB').delete();
     await deletePlannedSessionData('traveller');
   }
