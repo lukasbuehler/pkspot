@@ -413,6 +413,15 @@ async function seedSecurityFixture() {
       },
     },
   });
+  // Functions write the flag together with this decision.
+  batch.set(adminDb.doc("user_age/adult"), {
+    age_eligibility: {
+      adult_features: "allowed",
+      basis: "verified",
+      reason: "verified_adult",
+      self_declaration_established: false,
+    },
+  });
   batch.set(adminDb.doc("users/restricted"), {
     display_name: "Restricted",
     is_admin: false,
@@ -1378,7 +1387,14 @@ async function testAgeSelfDeclarationGuards(anon, owner, adminUser) {
       declared_at_raw_ms: Date.now(),
       version: 1,
     },
+    age_eligibility: {
+      adult_features: "allowed",
+      basis: "self_declared",
+      reason: "self_declared_adult",
+      self_declaration_established: true,
+    },
   });
+  await adminDb.doc("age_settings/self_declaration").set({ enabled: true });
 
   await assertAllowed("owner reads their own age record", () =>
     getDoc(doc(declared.db, "user_age/declared"))
@@ -1479,6 +1495,32 @@ async function testAgeSelfDeclarationGuards(anon, owner, adminUser) {
       public_profile_enabled: true,
     })
   );
+
+  // Switching self-declaration off refuses new exposure at once, while the
+  // flag is still set (before the revocation in Functions clears it).
+  await adminDb.doc("age_settings/self_declaration").set({ enabled: false });
+  await assertDenied("with the switch off a self-declared adult cannot newly turn on search", () =>
+    updateDoc(doc(declared.db, "users/declared"), { public_search: true })
+  );
+  await assertAllowed("with the switch off a self-declared adult can still edit their bio", () =>
+    updateDoc(doc(declared.db, "users/declared"), { biography: "Switch off" })
+  );
+  const adult = await createClient("adult");
+  await adminDb.doc("users/adult").update({ public_search: false });
+  await assertAllowed("with the switch off a verified adult still turns on search", () =>
+    updateDoc(doc(adult.db, "users/adult"), { public_search: true })
+  );
+  await adminDb.doc("age_settings/self_declaration").delete();
+  await assertDenied("without a switch document a self-declared adult cannot newly turn on search", () =>
+    updateDoc(doc(declared.db, "users/declared"), { public_search: true })
+  );
+  await assertDenied("users cannot flip the self-declaration switch", () =>
+    setDoc(doc(declared.db, "age_settings/self_declaration"), { enabled: true })
+  );
+  await assertAllowed("anyone reads the self-declaration switch", () =>
+    getDoc(doc(anon.db, "age_settings/self_declaration"))
+  );
+  await adminDb.doc("age_settings/self_declaration").set({ enabled: true });
 
   await adminDb.doc("age_regions/GB").set({ code: "GB", status: "verification_required" });
   await assertAllowed("anyone reads the age restrict list", () =>

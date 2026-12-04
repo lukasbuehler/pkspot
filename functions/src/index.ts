@@ -273,6 +273,7 @@ export {
 } from "./ageAssuranceFunctions";
 export {
   onAgeRegionWritten,
+  onAgeSelfDeclarationSwitchWritten,
   dailyAgeMaintenance,
   refreshAgeEligibility,
   setAgeDeclaration,

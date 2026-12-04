@@ -1,7 +1,7 @@
 import {isDeepStrictEqual} from "node:util";
 import * as admin from "firebase-admin";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
-import {defineBoolean, defineSecret} from "firebase-functions/params";
+import {defineSecret} from "firebase-functions/params";
 import {HttpsError} from "firebase-functions/v2/https";
 import type {AgeRegionSchema} from "../../src/db/schemas/AgeRegionSchema";
 import type {
@@ -29,14 +29,41 @@ import {
 } from "./communityEventUnlisting";
 
 /**
- * Release switch for self-declared 18+ access. While it is off, declared
- * ranges are still recorded, no location evidence is evaluated, and only
- * verified evidence unlocks 18+ features, exactly as before this feature.
+ * Release switch for self-declared 18+ access: `{enabled: true}` on this
+ * admin-only document. A missing document or any other value means off.
+ * Functions and the Firestore rules read the same document, so switching off
+ * stops new 18+ exposure everywhere at once, and
+ * `onAgeSelfDeclarationSwitchWritten` then revokes self-declared access.
+ * While it is off, declared ranges are still recorded, no location evidence
+ * is evaluated, and only verified evidence unlocks 18+ features, exactly as
+ * before this feature.
  */
-export const ageSelfDeclarationEnabled = defineBoolean(
-  "AGE_SELF_DECLARATION_ENABLED",
-  {default: false},
-);
+export const AGE_SELF_DECLARATION_SWITCH_PATH = "age_settings/self_declaration";
+
+/**
+ * Whether a switch document says self-declared 18+ access is on.
+ * @param {unknown} data `age_settings/self_declaration` data.
+ * @return {boolean} Whether the switch is on.
+ */
+export const selfDeclarationSwitchOn = (data: unknown): boolean =>
+  typeof data === "object" && data !== null &&
+  (data as Record<string, unknown>)["enabled"] === true;
+
+/**
+ * Reads the release switch. It is never cached: a stale "on" could grant a
+ * flag after the switch-off revocation already ran. Code that writes the
+ * 18+ flag reads it in its transaction, so switching off waits for that
+ * write and the revocation then sees the flag.
+ * @param {admin.firestore.Transaction} transaction Optional transaction.
+ * @return {Promise<boolean>} Whether the switch is on.
+ */
+export async function ageSelfDeclarationEnabled(
+  transaction?: admin.firestore.Transaction,
+): Promise<boolean> {
+  const ref = admin.firestore().doc(AGE_SELF_DECLARATION_SWITCH_PATH);
+  const snapshot = transaction ? await transaction.get(ref) : await ref.get();
+  return selfDeclarationSwitchOn(snapshot.data());
+}
 
 /** HMAC secret shared with the front Workers that sign IP regions. */
 export const geoTokenSecret = defineSecret("PKSPOT_GEO_TOKEN_SECRET");
@@ -123,20 +150,24 @@ export async function loadAgeRegions(
  * events and community sessions. Callers keep their own moderation and
  * participation checks.
  *
- * While the release switch is off, a self-declared age does not count: the
- * flag alone is not enough, and the account also needs store- or
- * provider-verified 18+ evidence. A flag written while the switch was on
- * stays on `users/{uid}` until `revokeSelfDeclaredAdultFeatures` clears it,
- * so this check refuses those accounts at once. Firestore rules cannot read
- * the switch and still trust the flag until that cleanup runs.
+ * While the release switch is off, a self-declared age does not count. A
+ * caller that passes `selfDeclarationEnabled: false` also needs store- or
+ * provider-verified 18+ evidence. The flag itself is cleared as soon as the
+ * switch goes off (`onAgeSelfDeclarationSwitchWritten`, in the same write
+ * that makes the profile private), so synchronous callers that cannot read
+ * the switch, such as the profile projection, may rely on the flag.
  * @param {unknown} user User document data.
+ * @param {boolean} selfDeclarationEnabled The release switch, when known.
  * @return {boolean} Whether 18+ features are available.
  */
-export function adultFeaturesAllowed(user: unknown): boolean {
+export function adultFeaturesAllowed(
+  user: unknown,
+  selfDeclarationEnabled?: boolean,
+): boolean {
   const ageUser = isRecord(user) ? (user as AgeEligibilityUser) : undefined;
   if (!hasAdultFeatureEligibility(ageUser)) return false;
   return (
-    ageSelfDeclarationEnabled.value() ||
+    selfDeclarationEnabled !== false ||
     hasVerifiedAdultAgePolicy(ageUser?.age_policy)
   );
 }
@@ -170,12 +201,15 @@ export const replaceAgeFields = (
  * profile projection triggers quiet.
  * @param {AgeEligibilityDecision} decision Decision to store.
  * @param {unknown} currentFlag `users/{uid}.adult_features` now.
+ * @param {boolean} selfDeclarationEnabled The release switch, read in the
+ *   same transaction.
  * @return {object} `age` fields for `user_age/{uid}`, and `user` fields for
  *   `users/{uid}` when the flag changes.
  */
 export function ageEligibilityWrites(
   decision: AgeEligibilityDecision,
   currentFlag: unknown,
+  selfDeclarationEnabled: boolean,
 ): {age: Record<string, unknown>; user?: Record<string, unknown>} {
   const age = {
     age_eligibility: {
@@ -185,7 +219,7 @@ export function ageEligibilityWrites(
       ),
     },
   };
-  const flag = adultFeaturesFlag(decision, ageSelfDeclarationEnabled.value());
+  const flag = adultFeaturesFlag(decision, selfDeclarationEnabled);
   if (flag === (currentFlag === true)) return {age};
   return {
     age,
@@ -227,12 +261,15 @@ export function sameDecision(
  * @param {AgeEligibilityDecision} decision New decision.
  * @param {UserAgeEligibilitySchema|undefined} previous Stored decision.
  * @param {UserSchema} user `users/{uid}` now.
+ * @param {boolean} selfDeclarationEnabled The release switch, read in the
+ *   same transaction.
  * @return {boolean} Whether to close the profile and unlist events.
  */
 export function adultAccessLossStarts(
   decision: AgeEligibilityDecision,
   previous: UserAgeEligibilitySchema | undefined,
   user: UserSchema,
+  selfDeclarationEnabled: boolean,
 ): boolean {
   if (isResidenceLock(decision) &&
     (!isResidenceLock(previous) || user.public_profile_enabled === true ||
@@ -240,7 +277,7 @@ export function adultAccessLossStarts(
     return true;
   }
   return user.adult_features === true &&
-    !adultFeaturesFlag(decision, ageSelfDeclarationEnabled.value());
+    !adultFeaturesFlag(decision, selfDeclarationEnabled);
 }
 
 /**
@@ -270,7 +307,9 @@ export async function stageAgeDecision(
   },
 ): Promise<{locked: boolean}> {
   const {uid, user, age, decision} = options;
-  const locked = adultAccessLossStarts(decision, age.age_eligibility, user);
+  const enabled = await ageSelfDeclarationEnabled(transaction);
+  const locked =
+    adultAccessLossStarts(decision, age.age_eligibility, user, enabled);
   const events = locked ?
     await transaction.get(publicCommunityEventsQuery(uid)) :
     undefined;
@@ -279,7 +318,7 @@ export async function stageAgeDecision(
   // is compared on its own: switching self-declaration off clears it and
   // keeps the decision, so after switching back on an unchanged decision
   // must still restore it.
-  const writes = ageEligibilityWrites(decision, user.adult_features);
+  const writes = ageEligibilityWrites(decision, user.adult_features, enabled);
   const ageUpdate = {
     ...(sameDecision(age.age_eligibility, decision) ? {} : writes.age),
     ...options.ageUpdate,
@@ -330,9 +369,9 @@ export const adultActionPausedError = (): HttpsError => new HttpsError(
  * also needs a fresh signed IP region. The stored decision is re-evaluated
  * with it: a restricted IP or GPS region pauses new actions (existing
  * content stays), a residence lock decided at a native app open stays, and
- * a clear region lifts an IP-only pause. While the release switch is off,
- * {@link adultFeaturesAllowed} already refuses a self-declared adult, so no
- * IP token can open the action.
+ * a clear region lifts an IP-only pause. While the release switch is off
+ * (read fresh here), {@link adultFeaturesAllowed} refuses a self-declared
+ * adult, so no IP token can open the action.
  *
  * Reducing exposure (going private, cancelling an event, hiding attendance)
  * never calls this.
@@ -346,7 +385,7 @@ export async function requireAdultFeatureAction(
   user: unknown,
   ipToken: unknown,
 ): Promise<void> {
-  if (!adultFeaturesAllowed(user)) {
+  if (!adultFeaturesAllowed(user, await ageSelfDeclarationEnabled())) {
     throw new HttpsError(
       "permission-denied",
       "18+ features are not available for this account.",

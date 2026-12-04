@@ -15,7 +15,6 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("Firestore emulator re
 
 const SECRET = "emulator-geo-token-secret-with-entropy";
 Object.assign(process.env, {
-  AGE_SELF_DECLARATION_ENABLED: "true",
   PKSPOT_GEO_TOKEN_SECRET: SECRET,
 });
 admin.initializeApp({projectId: "demo-pkspot"});
@@ -30,6 +29,7 @@ const {
   dueUnder13Accounts,
   reconcileAgeEligibility,
   revokeSelfDeclaredAdultFeatures,
+  onAgeSelfDeclarationSwitchWritten,
 } = require(`${lib}/functions/src/ageEligibilityFunctions.js`);
 const {buildPublicUserProfile} =
   require(`${lib}/functions/src/userProfileProjection.js`);
@@ -148,14 +148,27 @@ const assertListed = async (id) => {
   assert.ok(buildEventDiscoveryProjection(data));
 };
 
+// Only Firestore is emulated, so writing the switch does not run its
+// trigger: the flag stays set until a test runs the revocation itself.
+const SWITCH = "age_settings/self_declaration";
+const setSwitch = (enabled) => db.doc(SWITCH).set({enabled});
 const withSwitchOff = async (run) => {
-  process.env.AGE_SELF_DECLARATION_ENABLED = "false";
+  await setSwitch(false);
   try {
     await run();
   } finally {
-    process.env.AGE_SELF_DECLARATION_ENABLED = "true";
+    await setSwitch(true);
   }
 };
+/** Runs the switch trigger for a change from `before` to `after`. */
+const switchChanged = (before, after) =>
+  onAgeSelfDeclarationSwitchWritten.run({
+    params: {},
+    data: {
+      before: {data: () => before},
+      after: {data: () => after},
+    },
+  });
 const PUBLIC_PROFILE = {
   account_privacy: "public",
   profile_visibility: "public",
@@ -170,6 +183,7 @@ before(async () => {
   await db.recursiveDelete(db.collection("user_age"));
   await db.recursiveDelete(db.collection("age_regions"));
   await db.recursiveDelete(db.collection("spot_legend_tallies"));
+  await setSwitch(true);
   await restrict("GB");
 });
 
@@ -222,14 +236,19 @@ test("an evidence-free probe changes nothing and keeps the region", async () => 
 });
 
 test("with the switch off nothing is evaluated or written", async () => {
-  process.env.AGE_SELF_DECLARATION_ENABLED = "false";
-  try {
+  await withSwitchOff(async () => {
     const before = await age("adult");
     const result = await refresh("adult", ANDROID, {ipToken: await token(GB)});
     assert.deepEqual(result, {self_declaration_enabled: false});
     assert.deepEqual(await age("adult"), before);
+  });
+  // A missing switch document means off too.
+  await db.doc(SWITCH).delete();
+  try {
+    assert.deepEqual(await refresh("adult", WEB, {}),
+      {self_declaration_enabled: false});
   } finally {
-    process.env.AGE_SELF_DECLARATION_ENABLED = "true";
+    await setSwitch(true);
   }
 });
 
@@ -667,8 +686,7 @@ test("region evidence is ignored unless the declared range is 18+", async () => 
 });
 
 test("verified evidence needs a declared range, and the lower range wins", async () => {
-  process.env.AGE_SELF_DECLARATION_ENABLED = "false";
-  try {
+  await withSwitchOff(async () => {
     await db.doc("users/verified").set({display_name: "V", age_policy: VERIFIED});
     await reconcileAgeEligibility("verified");
     assert.equal((await user("verified")).adult_features, undefined);
@@ -680,9 +698,7 @@ test("verified evidence needs a declared range, and the lower range wins", async
     await declare("verified", "16_to_17");
     assert.equal((await user("verified")).adult_features, undefined);
     assert.equal((await decision("verified")).reason, "minor");
-  } finally {
-    process.env.AGE_SELF_DECLARATION_ENABLED = "true";
-  }
+  });
 });
 
 test("new evidence after the declaration opens 18+ through a reconcile", async () => {
@@ -694,7 +710,7 @@ test("new evidence after the declaration opens 18+ through a reconcile", async (
   assert.equal((await user("later")).adult_features, true);
 });
 
-test("with the switch off a self-declared adult is refused by every server check at once", async () => {
+test("with the switch off a self-declared adult's new 18+ actions are refused at once", async () => {
   await db.doc("users/switched").set({display_name: "Switched"});
   await declare("switched", "18_plus");
   await nativeRefresh("switched");
@@ -705,6 +721,9 @@ test("with the switch off a self-declared adult is refused by every server check
     ...PUBLIC_PROFILE,
   });
   await declare("switched-verified", "18_plus");
+  await db.doc("users/switched-again").set({display_name: "Again"});
+  await declare("switched-again", "18_plus");
+  await nativeRefresh("switched-again");
 
   const declared = await user("switched");
   const verified = await user("switched-verified");
@@ -715,19 +734,24 @@ test("with the switch off a self-declared adult is refused by every server check
   assert.ok(buildPublicUserProfile(declared));
 
   await withSwitchOff(async () => {
-    // The flag is still on the document; the checks refuse it anyway.
+    // The flag is still on the document (before the revocation runs); new
+    // 18+ actions read the switch and refuse it anyway, as do the rules.
     assert.equal((await user("switched")).adult_features, true);
-    assert.equal(adultFeaturesAllowed(declared), false);
-    assert.equal(sessionAdult(declared), false);
-    assert.equal(buildPublicUserProfile(declared), null);
+    assert.equal(adultFeaturesAllowed(declared, false), false);
     await rejects(
       requireAdultFeatureAction("switched", declared, await token(CH)),
       "permission-denied",
       "age_eligibility",
     );
+    // A decision stored now reads the switch in its transaction: saving the
+    // declaration again keeps the decision but cannot keep the flag.
+    assert.equal((await user("switched-again")).adult_features, true);
+    await declare("switched-again", "18_plus");
+    assert.equal((await user("switched-again")).adult_features, undefined);
+    assert.equal((await decision("switched-again")).basis, "self_declared");
 
     // A store-verified adult keeps every 18+ feature, without an IP check.
-    assert.equal(adultFeaturesAllowed(verified), true);
+    assert.equal(adultFeaturesAllowed(verified, false), true);
     assert.equal(sessionAdult(verified), true);
     assert.ok(buildPublicUserProfile(verified));
     await requireAdultFeatureAction("switched-verified", verified, undefined);
@@ -739,11 +763,15 @@ test("with the switch off the cleanup clears the flag, closes the profile and ke
   await seedEvent("verified-jam", "switched-verified");
   await withSwitchOff(async () => {
     const kept = await age("switched");
-    assert.ok(await revokeSelfDeclaredAdultFeatures({apply: false}) >= 1);
+    assert.ok(
+      (await revokeSelfDeclaredAdultFeatures({apply: false})).revoked >= 1);
     assert.equal((await user("switched")).adult_features, true);
     await assertListed("switched-jam");
 
-    assert.ok(await revokeSelfDeclaredAdultFeatures() >= 1);
+    const result = await revokeSelfDeclaredAdultFeatures();
+    assert.ok(result.revoked >= 1);
+    assert.equal(result.skipped, 0);
+    assert.equal(result.complete, true);
     const profile = await user("switched");
     assert.equal(profile.adult_features, undefined);
     assert.equal(profile.account_privacy, "private");
@@ -761,8 +789,43 @@ test("with the switch off the cleanup clears the flag, closes the profile and ke
     await assertListed("verified-jam");
     assert.deepEqual((await event("verified-jam")).organizer_user.display_name,
       "switched-verified");
-    assert.equal(await revokeSelfDeclaredAdultFeatures({apply: false}), 0);
+    assert.equal(
+      (await revokeSelfDeclaredAdultFeatures({apply: false})).revoked, 0);
   });
+});
+
+test("switching off revokes self-declared access at once; other switch writes change nothing", async () => {
+  await db.doc("users/trigger").set({display_name: "Trigger"});
+  await declare("trigger", "18_plus");
+  await nativeRefresh("trigger");
+  await db.doc("users/trigger").update(PUBLIC_PROFILE);
+  assert.equal((await user("trigger")).adult_features, true);
+
+  // Switching on, or writing it while it stays off, does not revoke.
+  await switchChanged(undefined, {enabled: true});
+  await switchChanged({enabled: false}, {enabled: false});
+  await switchChanged(undefined, undefined);
+  assert.equal((await user("trigger")).adult_features, true);
+
+  await setSwitch(false);
+  try {
+    await switchChanged({enabled: true}, {enabled: false});
+    const profile = await user("trigger");
+    assert.equal(profile.adult_features, undefined);
+    assert.equal(profile.public_profile_enabled, false);
+    assert.equal(profile.public_search, false);
+    assert.equal(buildPublicUserProfile(profile), null);
+    assert.equal((await user("switched-verified")).adult_features, true);
+  } finally {
+    await setSwitch(true);
+  }
+
+  // A late event for an earlier switch-off (deleting the document counts as
+  // off) stops when the switch is on again by then, so it closes nothing.
+  await nativeRefresh("trigger");
+  assert.equal((await user("trigger")).adult_features, true);
+  await switchChanged({enabled: true}, undefined);
+  assert.equal((await user("trigger")).adult_features, true);
 });
 
 test("switching back on restores the flag on the next refresh, from the kept decision", async () => {
