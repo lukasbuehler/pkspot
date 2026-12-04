@@ -853,12 +853,9 @@ service cloud.firestore {
           || (
             request.resource.data.get('account_privacy', 'public') == 'public'
             && request.resource.data.get('profile_visibility', 'public') == 'public'
-            // Server-owned; Functions compute it from the owner-only
-            // user_age range (the lower age wins), platform evidence and the
-            // release switch.
-            && request.resource.data.get('adult_features', false) == true
           )
         )
+        && (!profileExposureIncreases() || newAdultExposureAllowed())
         && (
           request.resource.data.get('public_search', false) != true
           || request.resource.data.get('public_profile_enabled', false) == true
@@ -870,6 +867,36 @@ service cloud.firestore {
     function notBlockedBetween(userId, otherUserId) {
       return !(otherUserId in get(/databases/$(database)/documents/users/$(userId)).data.get('blocked_users', []))
         && !(userId in get(/databases/$(database)/documents/users/$(otherUserId)).data.get('blocked_users', []));
+    }
+
+    // Turning the public profile or search discovery on. Keeping them on is
+    // not checked: someone whose new 18+ actions are paused (travel) keeps
+    // their public profile and must still be able to edit their bio, and
+    // anyone can always go private.
+    function profileExposureIncreases() {
+      return (
+          request.resource.data.get('public_profile_enabled', false) == true
+          && (resource == null || resource.data.get('public_profile_enabled', false) != true)
+        )
+        || (
+          request.resource.data.get('public_search', false) == true
+          && (resource == null || resource.data.get('public_search', false) != true)
+        );
+    }
+
+    // A new 18+ action on the owner's own profile. `adult_features` is
+    // server-owned; Functions compute it from the owner-only user_age range
+    // (the lower age wins), platform evidence and the release switch. A
+    // paused decision (restricted IP or GPS region, store country allowed)
+    // keeps the flag for existing content but refuses new exposure. Only a
+    // self-declared basis is ever paused; verified adults never are.
+    function newAdultExposureAllowed() {
+      return request.resource.data.get('adult_features', false) == true
+        && (
+          !exists(/databases/$(database)/documents/user_age/$(request.auth.uid))
+          || get(/databases/$(database)/documents/user_age/$(request.auth.uid)).data
+            .get('age_eligibility', {}).get('adult_features', '') != 'paused'
+        );
     }
 
     function validFollowRequest(userId, requesterId) {

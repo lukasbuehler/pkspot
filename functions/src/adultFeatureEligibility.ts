@@ -1,9 +1,14 @@
+import {isDeepStrictEqual} from "node:util";
 import * as admin from "firebase-admin";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
 import {defineBoolean, defineSecret} from "firebase-functions/params";
 import {HttpsError} from "firebase-functions/v2/https";
 import type {AgeRegionSchema} from "../../src/db/schemas/AgeRegionSchema";
-import type {UserAgeSchema} from "../../src/db/schemas/UserSchema";
+import type {
+  UserAgeEligibilitySchema,
+  UserAgeSchema,
+  UserSchema,
+} from "../../src/db/schemas/UserSchema";
 import {
   AGE_ELIGIBILITY_POLICY_VERSION,
   AgeEligibilityDecision,
@@ -12,10 +17,16 @@ import {
   hasAdultFeatureEligibility,
   hasVerifiedAdultAgePolicy,
   adultFeaturesFlag,
-  locationSignalState,
+  isAdultActionPause,
+  isResidenceLock,
 } from "../../src/db/utils/age-eligibility";
 import {verifyGeoRegionToken} from "../../src/db/utils/geo-region-token";
 import {normalizeIsoRegion} from "../../src/db/utils/iso-region-codes";
+import {profileAccessFieldsForPrivacy} from "../../src/db/utils/profile-access";
+import {
+  publicCommunityEventsQuery,
+  unlistedCommunityEventFields,
+} from "./communityEventUnlisting";
 
 /**
  * Release switch for self-declared 18+ access. While it is off, declared
@@ -185,12 +196,137 @@ export function ageEligibilityWrites(
 }
 
 /**
- * Enforces the 18+ rule at a protected action (publishing a community event
+ * Compares decisions without their timestamps.
+ * @param {UserAgeEligibilitySchema|undefined} stored Stored decision.
+ * @param {AgeEligibilityDecision} next New decision.
+ * @return {boolean} Whether they say the same thing.
+ */
+export function sameDecision(
+  stored: UserAgeEligibilitySchema | undefined,
+  next: AgeEligibilityDecision,
+): boolean {
+  if (!stored) return false;
+  const withoutTime = (value: object): Record<string, unknown> => {
+    const copy: Record<string, unknown> = {...value};
+    delete copy["evaluated_at"];
+    delete copy["evaluated_at_raw_ms"];
+    return copy;
+  };
+  return isDeepStrictEqual(withoutTime(stored), withoutTime(next));
+}
+
+/**
+ * Whether storing `decision` must apply the residence-lock consequences:
+ * the decision is a lock and either it is new or the profile is still
+ * public (for example a lock stored before these consequences existed).
+ * A pause never does: travellers keep what they already published.
+ * @param {AgeEligibilityDecision} decision New decision.
+ * @param {UserAgeEligibilitySchema|undefined} previous Stored decision.
+ * @param {UserSchema} user `users/{uid}` now.
+ * @return {boolean} Whether to close the profile and unlist events.
+ */
+export function residenceLockStarts(
+  decision: AgeEligibilityDecision,
+  previous: UserAgeEligibilitySchema | undefined,
+  user: UserSchema,
+): boolean {
+  return isResidenceLock(decision) &&
+    (!isResidenceLock(previous) || user.public_profile_enabled === true ||
+      user.public_search === true);
+}
+
+/**
+ * Stages a decision in a transaction: the private decision, the public flag
+ * and, when a residence lock starts, the same consequences as switching
+ * self-declaration off or lowering the declared age: the profile goes
+ * private and leaves search, and public community events are unlisted
+ * (links keep working and the organizer can still cancel). Profiles stay
+ * private when access returns; people re-enable them themselves.
+ *
+ * It reads the person's public community events when a lock starts, so call
+ * it after the transaction's other reads and before any write.
+ * @param {admin.firestore.Transaction} transaction Transaction.
+ * @param {object} options Decision and the documents it was computed from.
+ * @return {Promise<object>} Whether the lock consequences were applied.
+ */
+export async function stageAgeDecision(
+  transaction: admin.firestore.Transaction,
+  options: {
+    uid: string;
+    user: UserSchema;
+    age: UserAgeSchema;
+    decision: AgeEligibilityDecision;
+    userUpdate?: Record<string, unknown>;
+    ageUpdate?: Record<string, unknown>;
+  },
+): Promise<{locked: boolean}> {
+  const {uid, user, age, decision} = options;
+  const locked = residenceLockStarts(decision, age.age_eligibility, user);
+  const events = locked ?
+    await transaction.get(publicCommunityEventsQuery(uid)) :
+    undefined;
+
+  // Decisions do not expire, so an unchanged one is not rewritten. The flag
+  // is compared on its own: switching self-declaration off clears it and
+  // keeps the decision, so after switching back on an unchanged decision
+  // must still restore it.
+  const writes = ageEligibilityWrites(decision, user.adult_features);
+  const ageUpdate = {
+    ...(sameDecision(age.age_eligibility, decision) ? {} : writes.age),
+    ...options.ageUpdate,
+  };
+  if (Object.keys(ageUpdate).length > 0) {
+    transaction.set(userAgeRef(uid), ageUpdate, replaceAgeFields(ageUpdate));
+  }
+  const userUpdate = {
+    ...options.userUpdate,
+    ...writes.user,
+    ...(locked ? profileAccessFieldsForPrivacy("private", false) : {}),
+  };
+  if (Object.keys(userUpdate).length > 0) {
+    transaction.update(admin.firestore().doc(`users/${uid}`), userUpdate);
+  }
+  for (const document of events?.docs ?? []) {
+    transaction.update(document.ref, unlistedCommunityEventFields(uid));
+  }
+  return {locked};
+}
+
+/**
+ * Whether new 18+ actions are paused for this account. Verified adults are
+ * never paused: verification works in every region.
+ * @param {unknown} user `users/{uid}` data.
+ * @param {UserAgeSchema|undefined} age `user_age/{uid}` data.
+ * @return {boolean} Whether to refuse new 18+ actions.
+ */
+export function adultActionsPaused(
+  user: unknown,
+  age: UserAgeSchema | undefined,
+): boolean {
+  const ageUser = isRecord(user) ? (user as AgeEligibilityUser) : undefined;
+  return !hasVerifiedAdultAgePolicy(ageUser?.age_policy) &&
+    isAdultActionPause(age?.age_eligibility);
+}
+
+/** The error for a new 18+ action while it is paused. */
+export const adultActionPausedError = (): HttpsError => new HttpsError(
+  "permission-denied",
+  "This feature is not available in your current region.",
+  {reason: "region_requires_verification"},
+);
+
+/**
+ * Enforces the 18+ rule at a new 18+ action (publishing a community event
  * or session). Verified adults pass in every region. A self-declared adult
- * also needs a fresh signed IP region that is not restricted; a restricted
- * one suspends the stored decision before the action is refused. While the
- * release switch is off, {@link adultFeaturesAllowed} already refuses a
- * self-declared adult, so no IP token can open the action.
+ * also needs a fresh signed IP region. The stored decision is re-evaluated
+ * with it: a restricted IP or GPS region pauses new actions (existing
+ * content stays), a restricted store country locks 18+ features, and a
+ * clear region lifts an IP-only pause. While the release switch is off,
+ * {@link adultFeaturesAllowed} already refuses a self-declared adult, so no
+ * IP token can open the action.
+ *
+ * Reducing exposure (going private, cancelling an event, hiding attendance)
+ * never calls this.
  * @param {string} uid Acting user.
  * @param {unknown} user User document data.
  * @param {unknown} ipToken Signed IP-region token from the client.
@@ -222,27 +358,36 @@ export async function requireAdultFeatureAction(
   }
   // Current list, not the per-instance cache: actions are rare.
   const regions = await loadAgeRegions(nowMs, true);
-  if (locationSignalState(ip, regions, nowMs) === "clear") return;
-
-  const age = (await userAgeRef(uid).get()).data() as UserAgeSchema | undefined;
-  const decision = evaluateAgeEligibility({
-    user: {...ageUser, ...age},
-    context: "action",
-    location: {ip},
-    regions,
-    nowMs,
+  const userRef = admin.firestore().doc(`users/${uid}`);
+  const db = admin.firestore();
+  const outcome = await db.runTransaction(async (transaction) => {
+    const [userSnapshot, ageSnapshot] =
+      await transaction.getAll(userRef, userAgeRef(uid));
+    const current = (userSnapshot.data() ?? {}) as UserSchema;
+    const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
+    const decision = evaluateAgeEligibility({
+      user: {...current, ...age},
+      context: "action",
+      location: {ip},
+      regions,
+      nowMs,
+    });
+    await stageAgeDecision(transaction, {uid, user: current, age, decision});
+    return decision;
   });
-  const writes = ageEligibilityWrites(decision, ageUser.adult_features);
-  const batch = admin.firestore().batch();
-  batch.set(userAgeRef(uid), writes.age, replaceAgeFields(writes.age));
-  if (writes.user) {
-    batch.update(admin.firestore().doc(`users/${uid}`), writes.user);
+  if (outcome.adult_features === "allowed") return;
+  if (isResidenceLock(outcome)) {
+    throw new HttpsError(
+      "permission-denied",
+      "18+ features need a verified age in your app store country.",
+      {reason: "residence_requires_verification"},
+    );
   }
-  await batch.commit();
+  if (isAdultActionPause(outcome)) throw adultActionPausedError();
   throw new HttpsError(
     "permission-denied",
-    "This feature is not available in your current region.",
-    {reason: "region_requires_verification"},
+    "18+ features are not available for this account.",
+    {reason: "age_eligibility"},
   );
 }
 
