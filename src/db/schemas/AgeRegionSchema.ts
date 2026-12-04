@@ -17,7 +17,12 @@ export interface AgeRegionSchema {
   status: AgeRegionStatus;
   /** Entry is ignored before this instant (law not yet in force). */
   effective_from_raw_ms?: number;
-  /** Entry is ignored from this instant (law repealed or enjoined). */
+  /**
+   * Entry is ignored from this instant (law repealed or enjoined). End an
+   * entry with this date instead of deleting the document: the daily run
+   * lifts pauses for entries that ended, but a deleted entry is only
+   * noticed at each person's next clear check.
+   */
   effective_until_raw_ms?: number;
   /** Short maintainer-facing reason, for example the law's name. */
   reason: string;
