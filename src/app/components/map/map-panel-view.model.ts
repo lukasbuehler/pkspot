@@ -27,8 +27,15 @@ export interface PanelBackTarget {
   typeLabel: string;
 }
 
+/** A new Spot in the guided stepper, and the Spot once it is saved. */
+export interface SpotStepperPanel {
+  draft: LocalSpot;
+  saved: Spot | null;
+}
+
 export type MapPanelView =
   | { kind: "poi"; poi: PoiData }
+  | { kind: "spot-stepper"; draft: LocalSpot; saved: Spot | null }
   | {
       kind: "spot-details";
       spot: Spot | LocalSpot | null;
@@ -57,6 +64,8 @@ export type MapPanelView =
   | { kind: "objects" };
 
 export interface MapPanelViewState {
+  /** A new Spot being added with the stepper; wins over everything else. */
+  spotStepper?: SpotStepperPanel | null;
   poi: PoiData | null;
   spot: Spot | LocalSpot | null;
   pendingSpot: PendingSpotPanel | null;
@@ -70,6 +79,14 @@ export interface MapPanelViewState {
 }
 
 export function getMapPanelView(state: MapPanelViewState): MapPanelView {
+  if (state.spotStepper) {
+    return {
+      kind: "spot-stepper",
+      draft: state.spotStepper.draft,
+      saved: state.spotStepper.saved,
+    };
+  }
+
   if (state.poi) {
     return { kind: "poi", poi: state.poi };
   }
