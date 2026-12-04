@@ -125,7 +125,7 @@ async function run(){
   renderer.renderShareCard=original;
   assert.equal((await bucket.getFiles({prefix:'share_cards/'}))[0].length,0,'Aborted uploads are removed');
   const adult={display_name:'Public athlete',public_profile_enabled:true,public_search:true,adult_features:true,
-    age_policy:{adult_eligibility:'verified',age_band: '18_plus',assurance:{status:'active',client_integrity:'apple_app_attest_request_bound'}}};
+    age_policy:{adult_eligibility:'verified',age_band: '18_plus',assurance:{status:'active',approval_basis:'tested',client_integrity:'apple_app_attest_request_bound'}}};
   // The public HTTP image gate rechecks every entity even before invalidation runs.
   for (const [kind,collection,publicData,restrictions] of [
     ['event','events',{name:'Public event',published:true},[{visibility:'private'},{discoverability:{audience:'followers'}},{viewer_policy:{min_age:18}},{published:false}]],
