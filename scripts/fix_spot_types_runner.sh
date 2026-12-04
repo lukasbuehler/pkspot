@@ -1,11 +1,7 @@
 #!/bin/bash
 
-export GOOGLE_APPLICATION_CREDENTIALS="$(dirname "$0")/serviceAccountKey.json"
-
-if [ ! -f "$GOOGLE_APPLICATION_CREDENTIALS" ]; then
-  echo "❌ serviceAccountKey.json not found in scripts directory"
-  exit 1
-fi
+# Signs in with gcloud Application Default Credentials; see lib/admin-credentials.sh.
+source "$(dirname "$0")/lib/admin-credentials.sh"
 
 cd "$(dirname "$0")/.."
 npx ts-node scripts/fix_spot_types.ts "$@"

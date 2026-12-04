@@ -7668,6 +7668,21 @@
         <source>Save profile</source>
       </segment>
     </unit>
+    <unit id="settings.spotEditor.description">
+      <segment>
+        <source> New Spots open a guided set of questions. Turn this on to add them with the classic editor that shows every field at once. </source>
+      </segment>
+    </unit>
+    <unit id="settings.spotEditor.title">
+      <segment>
+        <source>Adding Spots</source>
+      </segment>
+    </unit>
+    <unit id="settings.spotEditor.toggle">
+      <segment>
+        <source> Use the classic editor for new Spots </source>
+      </segment>
+    </unit>
     <unit id="1697308124827757255">
       <segment>
         <source> This account limits expanded profile details to its approved audience. </source>
@@ -10143,11 +10158,6 @@
     <unit id="settings.notifications.reminder_day">
       <segment>
         <source>1 day</source>
-      </segment>
-    </unit>
-    <unit id="settings.notifications.reminder_thirty_minutes">
-      <segment>
-        <source>30 min</source>
       </segment>
     </unit>
     <unit id="settings.notifications.reminder_times_aria">
@@ -13124,6 +13134,366 @@
         <source>Rank unavailable</source>
       </segment>
     </unit>
+    <unit id="spotStepper.access.hint">
+      <segment>
+        <source>Tell others what to expect when they arrive.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.access.question">
+      <segment>
+        <source> Can anyone go there? </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.back">
+      <segment>
+        <source>Previous question</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.close">
+      <segment>
+        <source>Close new Spot</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.amenities">
+      <segment>
+        <source>Amenities</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.hint">
+      <segment>
+        <source> Tap what the Spot has. Leave anything you are not sure about. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.hintBoth">
+      <segment>
+        <source>OpenStreetMap shows a toilet and drinking water within 50 m. Tap them if the Spot has them.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.hintToilet">
+      <segment>
+        <source>OpenStreetMap shows a toilet within 50 m. Tap it if the Spot has one.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.hintWater">
+      <segment>
+        <source>OpenStreetMap shows drinking water within 50 m. Tap it if the Spot has it.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.more">
+      <segment>
+        <source>More amenities</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.placeholder">
+      <segment>
+        <source>What makes it good for training? Walls, rails, bars, surfaces, the best time to go…</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.details.question">
+      <segment>
+        <source> What do you know about it? </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.eyebrow">
+      <segment>
+        <source>New Spot</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.finish">
+      <segment>
+        <source>Finish</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.label">
+      <segment>
+        <source>New Spot</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.add">
+      <segment>
+        <source> Add Spot </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.body">
+      <segment>
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ data.name }}"/> already has a name and a place on the map. You can add it now with what you have told us, and fill in the rest later. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.discard">
+      <segment>
+        <source> Discard </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.keep">
+      <segment>
+        <source> Keep going </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.leave.title">
+      <segment>
+        <source>Add this Spot now?</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.location.hint">
+      <segment>
+        <source> Drag the pin on the map to the meeting point or the centre of the Spot. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.location.moved">
+      <segment>
+        <source>Pin placed</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.location.question">
+      <segment>
+        <source> Where exactly is it? </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.media.hint">
+      <segment>
+        <source> Photos help people recognise the Spot and decide to go. You can also add them later. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.media.question">
+      <segment>
+        <source> Do you have photos of it? </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.media.received">
+      <segment>
+        <source>Photos received</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.media.upload">
+      <segment>
+        <source>Upload</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.name.addTranslation">
+      <segment>
+        <source>Add another language (optional)</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.name.fieldLabel">
+      <segment>
+        <source>Spot name (<ph id="0" equiv="INTERPOLATION" disp="{{ nameLanguage() }}"/>)</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.name.hint">
+      <segment>
+        <source> Use the name people in your community use. You can change it later. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.name.question">
+      <segment>
+        <source> What would you call this Spot? </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.name.removeTranslation">
+      <segment>
+        <source>Remove the <ph id="0" equiv="INTERPOLATION" disp="{{ translation.language }}"/> name</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.next">
+      <segment>
+        <source> Next </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.optional">
+      <segment>
+        <source>Optional</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.optionalCount">
+      <segment>
+        <source>Optional extras</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.outline.draw">
+      <segment>
+        <source> Draw outline </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.outline.editHint">
+      <segment>
+        <source> Drag its corners on the map around the whole Spot. Drag the middle points to add corners. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.outline.editTitle">
+      <segment>
+        <source>Fit the outline</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.outline.hint">
+      <segment>
+        <source> Draw its outline so people can see where it starts and ends. This is optional. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.outline.remove">
+      <segment>
+        <source> Remove </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.outline.title">
+      <segment>
+        <source>Is it a large Spot?</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.rating.failed">
+      <segment>
+        <source> Your rating could not be saved. Try again. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.rating.hint">
+      <segment>
+        <source> Your stars help others decide where to train. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.rating.question">
+      <segment>
+        <source> How would you rate it? </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.rating.save">
+      <segment>
+        <source>Save rating</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.save">
+      <segment>
+        <source>Add Spot</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.savedEyebrow">
+      <segment>
+        <source>Spot added</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.saveFailed">
+      <segment>
+        <source> Your Spot could not be saved. Your answers are still here, so try again. </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.savingEyebrow">
+      <segment>
+        <source>Adding your Spot…</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.skip">
+      <segment>
+        <source>Skip</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.stepCount">
+      <segment>
+        <source> Question <ph id="0" equiv="INTERPOLATION" disp="{{ stepNumber() }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ steps.length }}"/> </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.area">
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {1 Spot in <ph id="0" equiv="INTERPOLATION"/>} other {<ph id="1" equiv="INTERPOLATION_1"/> Spots in <ph id="2" equiv="INTERPOLATION"/>}}</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.areaHint">
+      <segment>
+        <source>Each one is a place someone can train.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.badgeEarned">
+      <segment>
+        <source>New badge: <ph id="0" equiv="INTERPOLATION" disp="{{ badge.name }}"/></source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.badgeNext">
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {One more Spot to the <ph id="0" equiv="INTERPOLATION"/> badge} other {<ph id="1" equiv="INTERPOLATION_1"/> more Spots to the <ph id="2" equiv="INTERPOLATION"/> badge}}</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.badgeTop">
+      <segment>
+        <source>You have every Spot Creator badge</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.communityHint">
+      <segment>
+        <source>With your Spot, <ph id="0" equiv="INTERPOLATION" disp="{{ area.place }}"/> has <ph id="1" equiv="INTERPOLATION_1" disp="{{ area.totalSpots }}"/> Spots and its own community page.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.communityOpen">
+      <segment>
+        <source> Open the community page </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.communityStarted">
+      <segment>
+        <source>You started the <ph id="0" equiv="INTERPOLATION" disp="{{ area.place }}"/> community</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.counting">
+      <segment>
+        <source>Counting your Spot…</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.done">
+      <segment>
+        <source>Done</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.rank">
+      <segment>
+        <source>No. <ph id="0" equiv="INTERPOLATION" disp="{{ creator.rank }}"/> among Spot creators</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.rankHeld">
+      <segment>
+        <source>You kept your place</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.rankNew">
+      <segment>
+        <source>New on the leaderboard</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.rankUp">
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {Up one place} other {Up <ph id="0" equiv="INTERPOLATION"/> places}}</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.reach">
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is on the map now. Everyone who trains nearby can find it.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.reachLocality">
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is on the map now. Everyone who trains around <ph id="1" equiv="INTERPOLATION_1" disp="{{ locality }}"/> can find it.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.saving">
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ name() }}"/> is being added to the map.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.spotsAdded">
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {Your first Spot on the map} other {<ph id="0" equiv="INTERPOLATION"/> Spots added by you}}</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.thanks.title">
+      <segment>
+        <source> Thank you! </source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.type.hint">
+      <segment>
+        <source>Pick the one that fits best.</source>
+      </segment>
+    </unit>
+    <unit id="spotStepper.type.question">
+      <segment>
+        <source> What kind of Spot is it? </source>
+      </segment>
+    </unit>
     <unit id="spotPersonalStats.since">
       <segment>
         <source>Training here since <ph id="0" equiv="INTERPOLATION" disp="{{ stats.since }}"/></source>
@@ -13615,14 +13985,29 @@
         <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;spot_count&quot;]"/> fresh recommendations from communities you follow.</source>
       </segment>
     </unit>
+    <unit id="notification_center.community_spot_digest.body_one">
+      <segment>
+        <source>A fresh recommendation from a community you follow.</source>
+      </segment>
+    </unit>
     <unit id="notification_center.community_spot_digest.title">
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;spot_count&quot;]"/> new Spots worth a look</source>
       </segment>
     </unit>
+    <unit id="notification_center.community_spot_digest.title_one">
+      <segment>
+        <source>1 new Spot worth a look</source>
+      </segment>
+    </unit>
     <unit id="notification_center.community_spot_digest.top_body">
       <segment>
         <source>Starting with <ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> and more fresh recommendations.</source>
+      </segment>
+    </unit>
+    <unit id="notification_center.community_spot_digest.top_body_one">
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> is a fresh recommendation from a community you follow.</source>
       </segment>
     </unit>
     <unit id="notification_center.dismiss">
@@ -14010,9 +14395,9 @@
         <source>Remind me</source>
       </segment>
     </unit>
-    <unit id="notification_prompt.event.body">
+    <unit id="notification_prompt.event.reminder_times_body">
       <segment>
-        <source> PK Spot can remind you two hours before events you are going to or interested in. </source>
+        <source> PK Spot can remind you 1 day and 2 hours before events you are going to or interested in. </source>
       </segment>
     </unit>
     <unit id="notification_prompt.event.inline">
@@ -15692,9 +16077,9 @@
         <source>Anyone with the link, discovery for verified adults</source>
       </segment>
     </unit>
-    <unit id="planned.reminder">
+    <unit id="planned.reminder_two_hours">
       <segment>
-        <source>Remind me 30 minutes before</source>
+        <source>Remind me 2 hours before</source>
       </segment>
     </unit>
     <unit id="planned.remove">
@@ -16808,6 +17193,11 @@
         <source>Skate Park</source>
       </segment>
     </unit>
+    <unit id="spot-type.sports-complex">
+      <segment>
+        <source>Sports Complex</source>
+      </segment>
+    </unit>
     <unit id="spot-type.calisthenics">
       <segment>
         <source>Calisthenics Park</source>
@@ -16916,6 +17306,11 @@
     <unit id="spot-type-description.skate-park">
       <segment>
         <source>This spot is a skate-focused shared facility where local etiquette and posted rules should be followed and right of way respected.</source>
+      </segment>
+    </unit>
+    <unit id="spot-type-description.sports-complex">
+      <segment>
+        <source>This spot is a sports facility such as a running track, courts or a grandstand that was built for other sports. Club training, events and bookings there come first, and opening hours and facility rules apply.</source>
       </segment>
     </unit>
     <unit id="spot-type-description.calisthenics">

@@ -153,6 +153,39 @@ describe("NotificationCenterPageComponent", () => {
     );
   });
 
+  it("titles 1-day and 2-hour reminders and keeps the 30-minute wording of older ones", () => {
+    const now = Date.now();
+    const reminder = (id: string, offset: string) => ({
+      id,
+      type: "event_reminder",
+      source_path: `events/${id}/rsvps/user-1`,
+      dedupe_key: id,
+      path: `/events/${id}`,
+      payload: {
+        event_name: id,
+        event_id: id,
+        rsvp: "going",
+        reminder_offset_minutes: offset,
+      },
+      active: true,
+      created_at_raw_ms: now,
+      available_at_raw_ms: now,
+      expires_at_raw_ms: now + 86_400_000,
+      updated_at_raw_ms: now,
+    });
+    items.set([
+      reminder("Day Jam", "1440"),
+      reminder("Two Hour Jam", "120"),
+      reminder("Old Thirty Jam", "30"),
+    ]);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain("Day Jam is tomorrow");
+    expect(text).toContain("Two Hour Jam starts in 2 hours");
+    expect(text).toContain("Old Thirty Jam starts in 30 minutes");
+  });
+
   it("renders report and community review outcomes", () => {
     const now = Date.now();
     items.set([
@@ -233,6 +266,33 @@ describe("NotificationCenterPageComponent", () => {
       "City Jam is a new public event in a community you follow.",
     );
     expect(fixture.nativeElement.textContent).toContain("3 new Spots worth a look");
+  });
+
+  it("uses singular wording for a digest with one Spot", () => {
+    const now = Date.now();
+    items.set([
+      {
+        id: "community-spots-one",
+        type: "community_spot_digest",
+        source_path: "users/user-1/community_spot_digest_items",
+        dedupe_key: "community-spots-one",
+        path: "/train",
+        payload: { spot_count: "1", top_spot_name: "Monkey bars" },
+        active: true,
+        created_at_raw_ms: now,
+        available_at_raw_ms: now,
+        expires_at_raw_ms: now + 86_400_000,
+        updated_at_raw_ms: now,
+      },
+    ]);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain("1 new Spot worth a look");
+    expect(text).toContain(
+      "Monkey bars is a fresh recommendation from a community you follow.",
+    );
+    expect(text).not.toContain("new Spots");
   });
 
   it("opens an existing Spot digest at its first Spot instead of /train", () => {

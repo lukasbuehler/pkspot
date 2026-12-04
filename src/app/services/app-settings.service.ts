@@ -16,6 +16,7 @@ type StoredAppSettings = {
   enableMapGlassBlur?: unknown;
   timeFormat?: unknown;
   mapsApp?: unknown;
+  useClassicSpotEditor?: unknown;
 };
 
 @Injectable({
@@ -30,6 +31,11 @@ export class AppSettingsService {
   enableMapGlassBlur = signal<boolean>(false);
   timeFormat = signal<TimeFormatPreference>("automatic");
   mapsApp = signal<MapsAppPreference>("automatic");
+  /**
+   * New Spots open the classic all-in-one editor instead of the guided
+   * stepper. Kept until the stepper is at parity on every platform.
+   */
+  useClassicSpotEditor = signal<boolean>(false);
 
   constructor(@Inject(PLATFORM_ID) private platformId: Object) {
     this._loadSettings();
@@ -74,6 +80,9 @@ export class AppSettingsService {
         if (MAPS_APP_PREFERENCES.includes(parsed.mapsApp as MapsAppPreference)) {
           this.mapsApp.set(parsed.mapsApp as MapsAppPreference);
         }
+        if (typeof parsed.useClassicSpotEditor === "boolean") {
+          this.useClassicSpotEditor.set(parsed.useClassicSpotEditor);
+        }
       }
     } catch (e) {
       console.warn("Failed to load app settings", e);
@@ -92,6 +101,7 @@ export class AppSettingsService {
         enableMapGlassBlur: this.enableMapGlassBlur(),
         timeFormat: this.timeFormat(),
         mapsApp: this.mapsApp(),
+        useClassicSpotEditor: this.useClassicSpotEditor(),
       };
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(settings));
     } catch (e) {

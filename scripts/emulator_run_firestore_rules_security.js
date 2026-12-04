@@ -2229,6 +2229,32 @@ async function testEventLiveUpdateGuards(anon, owner, other, adminUser) {
       updated_at: Timestamp.now(),
     })
   );
+  await assertAllowed("user picks the 1 day and 2 hour reminders", () =>
+    updateDoc(doc(owner.db, subscriptionPath), {
+      reminder_offsets_minutes: [1440, 120],
+      updated_at: Timestamp.now(),
+    })
+  );
+  // Older store builds still offer 30 minutes; Functions read it as 2 hours,
+  // so the rules must keep accepting it.
+  await assertAllowed("older builds can still save the 30-minute reminder", () =>
+    updateDoc(doc(owner.db, subscriptionPath), {
+      reminder_offsets_minutes: [1440, 120, 30],
+      updated_at: Timestamp.now(),
+    })
+  );
+  await assertDenied("reminder offsets outside the known set are rejected", () =>
+    updateDoc(doc(owner.db, subscriptionPath), {
+      reminder_offsets_minutes: [60],
+      updated_at: Timestamp.now(),
+    })
+  );
+  await assertDenied("reminder offsets list is capped", () =>
+    updateDoc(doc(owner.db, subscriptionPath), {
+      reminder_offsets_minutes: [1440, 120, 30, 120],
+      updated_at: Timestamp.now(),
+    })
+  );
   await assertDenied("event reminder preference must be boolean", () =>
     updateDoc(doc(owner.db, subscriptionPath), {
       event_reminders: "yes",
