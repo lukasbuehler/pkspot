@@ -98,7 +98,8 @@ export class LogEntryEditorComponent {
   readonly signedIn = signal(!!this.auth.user.uid);
   /** Set when an existing entry could not be loaded; saving would overwrite it. */
   protected readonly loadFailed = signal(false);
-  private loadStarted = false;
+  /** The account the form was loaded for. */
+  private loadedForUid: string | null = null;
   readonly spotNames = signal<ReadonlyMap<string, string>>(new Map());
   /** Recent sessions, used to find check-ins on the chosen day. */
   readonly sessions = signal<SessionRecordDocument[]>([]);
@@ -159,9 +160,14 @@ export class LogEntryEditorComponent {
     // before that leaves the form empty, and saving it would wipe the entry.
     this.auth.authState$.pipe(takeUntilDestroyed()).subscribe((user) => {
       this.signedIn.set(!!user?.uid);
-      if (user?.uid && !this.loadStarted) {
-        this.loadStarted = true;
+      if (!user?.uid) return;
+      if (this.loadedForUid === null) {
+        this.loadedForUid = user.uid;
         void this.load();
+      } else if (this.loadedForUid !== user.uid) {
+        // Another account signed in while the editor was open. The form holds
+        // the previous account's private entry; leave instead of showing it.
+        void this.router.navigateByUrl("/train/log", { replaceUrl: true });
       }
     });
   }

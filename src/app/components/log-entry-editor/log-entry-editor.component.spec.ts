@@ -135,6 +135,19 @@ describe('cold load and reload', () => {
     authState$.next({ uid: 'owner' });
     expect(listMine).toHaveBeenCalledOnce();
   });
+  it('leaves the editor when another account signs in', async () => {
+    const entry = {id: 'kept', owner_id: 'owner', note: 'Private note', session_record_ids: ['mine']} as LogEntryDocument;
+    const authState$ = new BehaviorSubject<{ uid: string } | null>({ uid: 'owner' });
+    const { component, listMine } = setup({}, [record], null, entry, authState$);
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+    const navigateByUrl = TestBed.inject(Router).navigateByUrl as ReturnType<typeof vi.fn>;
+
+    authState$.next(null);
+    authState$.next({ uid: 'someone-else' });
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/train/log', { replaceUrl: true });
+    expect(listMine).toHaveBeenCalledOnce();
+  });
   it('does not save over an entry that failed to load', async () => {
     const missing = {id: 'gone', owner_id: 'owner', note: '', session_record_ids: []} as unknown as LogEntryDocument;
     const { component, createManual, update } = setup({}, [record], null, missing);
