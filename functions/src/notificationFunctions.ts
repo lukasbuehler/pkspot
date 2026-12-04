@@ -2114,30 +2114,103 @@ const PUSH_TEXT: Record<PushLanguage, PushText> = {
     digestTitle: (count) => count === "1" ? "1 neuer sehenswerter Spot" : `${count} neue sehenswerte Spots`, digestBody: "Neue Empfehlungen aus deinen Communities.",
     digestBodyWithSpot: (spot, count) => count === "1" ? `Entdecke ${spot}, neu empfohlen in deinen Communities.` : `Entdecke ${spot} und weitere neue Empfehlungen.`,
   },
-  es: undefined as unknown as PushText,
-  fr: undefined as unknown as PushText,
-  it: undefined as unknown as PushText,
-  nl: undefined as unknown as PushText,
+  es: {
+    followRequestTitle: (name) => `${name} quiere seguirte`, followRequestBody: "Acepta la solicitud o echa un vistazo a su perfil.",
+    followAcceptedTitle: (name) => `${name} aceptó tu solicitud de seguimiento`, followAcceptedBody: "Ahora puedes ver su perfil solo para seguidores.",
+    followerTitle: (name) => `${name} te sigue`, followerBody: "Echa un vistazo a su perfil o síguele también.",
+    mutualTitle: (name) => `Tú y ${name} os seguís mutuamente`, mutualBody: "Ahora os seguís mutuamente.",
+    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, ["es mañana", "empieza en 2 horas", "empieza en 30 minutos"])}`,
+    reminderInterested: (venue) => `¿Sigues interesado? Indica si vas a asistir.${venueSuffix(venue, " En ")}`,
+    reminderGoing: (venue) => venue ? `Nos vemos en ${venue}.` : "Nos vemos allí.",
+    waitlistTitle: (event) => `¡Ya tienes plaza en ${event}!`, waitlistBody: "Se ha liberado una plaza y tu inscripción está confirmada.",
+    eventManagementTitle: "Actualización de la gestión del evento", viewEventUpdate: "Abre el evento para ver los últimos detalles.",
+    eventChange: (event, change, venue) => change === "cancelled" ? { title: `${event} se ha cancelado`, body: "Abre el evento para ver los últimos detalles." }
+      : change === "restored" ? { title: `${event} vuelve a celebrarse`, body: "El evento vuelve a estar activo." }
+      : change === "time" ? { title: `Nuevo horario para ${event}`, body: "Consulta la fecha y la hora actualizadas." }
+      : { title: `Nueva ubicación para ${event}`, body: venue ? `El evento ahora es en ${venue}.` : "Consulta la ubicación actualizada." },
+    spotApprovedTitle: "¡Tu edición del Spot fue aprobada!", spotApprovedBody: (spot, org) => org ? `Gracias por mejorar ${spot}. ${org} ha aprobado el cambio.` : `Gracias por mejorar ${spot}.`,
+    spotVoteBody: (spot, yes, no) => `Gracias por mejorar ${spot}. La comunidad lo aprobó con ${yes} votos a favor y ${no} en contra.`,
+    spotRejectedTitle: "Tu edición del Spot necesita otra revisión", spotRejectedBody: (spot) => `El cambio propuesto para ${spot} no fue aprobado. Revisa los comentarios antes de volver a intentarlo.`,
+    reportActionTitle: (target) => `Gracias por reportar ${target}`, reportReviewedTitle: "Hemos revisado tu denuncia", reportActionBody: "La hemos revisado y hemos tomado medidas.", reportClosedBody: "Tras nuestra revisión, no fue necesario tomar medidas.",
+    communityInfoApprovedTitle: (community) => `La información de ${community} ya está publicada`, communityInfoApprovedBody: "Gracias por ayudar a mantener actualizada la página de la comunidad.",
+    communityInfoRejectedTitle: "Tu actualización de la comunidad no se publicó", communityInfoRejectedBody: (community) => `Revisa los comentarios sobre ${community} antes de volver a intentarlo.`,
+    communityEventTitle: (event, community) => `${event} llega a ${community}`, communityEventBody: "Se ha publicado un nuevo evento público en una comunidad que sigues.",
+    digestTitle: (count) => count === "1" ? "1 Spot nuevo que vale la pena visitar" : `${count} Spots nuevos que vale la pena visitar`, digestBody: "Nuevas recomendaciones de las comunidades que sigues.",
+    digestBodyWithSpot: (spot, count) => count === "1" ? `${spot} es una nueva recomendación de una comunidad que sigues.` : `Empezando por ${spot} y más recomendaciones nuevas.`,
+  },
+  fr: {
+    followRequestTitle: (name) => `${name} veut s’abonner à toi`, followRequestBody: "Accepte la demande ou jette un œil à son profil.",
+    followAcceptedTitle: (name) => `${name} a accepté ta demande d’abonnement`, followAcceptedBody: "Tu peux maintenant voir son profil réservé aux abonnés.",
+    followerTitle: (name) => `${name} s’est abonné·e à toi`, followerBody: "Jette un œil à son profil ou abonne-toi en retour.",
+    mutualTitle: (name) => `${name} et toi êtes abonnés l’un à l’autre`, mutualBody: "Vous êtes maintenant abonnés l’un à l’autre.",
+    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, ["a lieu demain", "commence dans 2 heures", "commence dans 30 minutes"])}`,
+    reminderInterested: (venue) => `Toujours intéressé·e ? Indique aux autres si tu y vas.${venueSuffix(venue, " Lieu : ")}`,
+    reminderGoing: (venue) => venue ? `Rendez-vous à ${venue}.` : "À tout à l’heure.",
+    waitlistTitle: (event) => `Tu es inscrit·e à ${event} !`, waitlistBody: "Une place s’est libérée et ton inscription est confirmée.",
+    eventManagementTitle: "Mise à jour de la gestion de l’événement", viewEventUpdate: "Ouvre l’événement pour voir les derniers détails.",
+    eventChange: (event, change, venue) => change === "cancelled" ? { title: `${event} a été annulé`, body: "Ouvre l’événement pour voir les derniers détails." }
+      : change === "restored" ? { title: `${event} est de retour`, body: "L’événement est de nouveau actif." }
+      : change === "time" ? { title: `Nouvel horaire pour ${event}`, body: "Consulte la date et l’heure mises à jour." }
+      : { title: `Nouveau lieu pour ${event}`, body: venue ? `L’événement a maintenant lieu à ${venue}.` : "Consulte le lieu mis à jour." },
+    spotApprovedTitle: "Ta modification du Spot a été approuvée !", spotApprovedBody: (spot, org) => org ? `Merci d’avoir amélioré ${spot}. La modification a été approuvée par ${org}.` : `Merci d’avoir amélioré ${spot}.`,
+    spotVoteBody: (spot, yes, no) => `Merci d’avoir amélioré ${spot}. La communauté l’a approuvé avec ${yes} oui et ${no} non.`,
+    spotRejectedTitle: "Ta modification du Spot doit être revue", spotRejectedBody: (spot) => `La modification proposée pour ${spot} n’a pas été approuvée. Consulte les retours avant de réessayer.`,
+    reportActionTitle: (target) => `Merci d’avoir signalé ${target}`, reportReviewedTitle: "Nous avons examiné ton signalement", reportActionBody: "Nous l’avons examiné et avons pris des mesures.", reportClosedBody: "Après examen, aucune mesure n’a été nécessaire.",
+    communityInfoApprovedTitle: (community) => `Les infos de ${community} sont maintenant en ligne`, communityInfoApprovedBody: "Merci de contribuer à garder la page de la communauté à jour.",
+    communityInfoRejectedTitle: "Ta mise à jour de la communauté n’a pas été publiée", communityInfoRejectedBody: (community) => `Consulte les retours concernant ${community} avant de réessayer.`,
+    communityEventTitle: (event, community) => `${event} arrive à ${community}`, communityEventBody: "Un nouvel événement public a été publié dans une communauté que tu suis.",
+    digestTitle: (count) => count === "1" ? "1 nouveau Spot à découvrir" : `${count} nouveaux Spots à découvrir`, digestBody: "De nouvelles recommandations des communautés que tu suis.",
+    digestBodyWithSpot: (spot, count) => count === "1" ? `${spot} est une nouvelle recommandation d’une communauté que tu suis.` : `À commencer par ${spot}, et d’autres nouvelles recommandations.`,
+  },
+  it: {
+    followRequestTitle: (name) => `${name} vuole seguirti`, followRequestBody: "Accetta la richiesta o dai un’occhiata al suo profilo.",
+    followAcceptedTitle: (name) => `${name} ha accettato la tua richiesta di follow`, followAcceptedBody: "Ora puoi vedere il suo profilo riservato ai follower.",
+    followerTitle: (name) => `${name} ti segue`, followerBody: "Dai un’occhiata al suo profilo o seguilo a tua volta.",
+    mutualTitle: (name) => `Tu e ${name} vi seguite a vicenda`, mutualBody: "Ora vi seguite a vicenda.",
+    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, ["è domani", "inizia tra 2 ore", "inizia tra 30 minuti"])}`,
+    reminderInterested: (venue) => `Ancora interessato? Fai sapere se parteciperai.${venueSuffix(venue, " Luogo: ")}`,
+    reminderGoing: (venue) => venue ? `Ci vediamo a ${venue}.` : "Ci vediamo lì.",
+    waitlistTitle: (event) => `Sei dei nostri per ${event}!`, waitlistBody: "Si è liberato un posto e la tua iscrizione è confermata.",
+    eventManagementTitle: "Aggiornamento sulla gestione dell’evento", viewEventUpdate: "Apri l’evento per gli ultimi dettagli.",
+    eventChange: (event, change, venue) => change === "cancelled" ? { title: `${event} è stato annullato`, body: "Apri l’evento per gli ultimi dettagli." }
+      : change === "restored" ? { title: `${event} torna in programma`, body: "L’evento è di nuovo attivo." }
+      : change === "time" ? { title: `Nuovo orario per ${event}`, body: "Controlla la data e l’ora aggiornate." }
+      : { title: `Nuova posizione per ${event}`, body: venue ? `L’evento ora si svolge a ${venue}.` : "Controlla la posizione aggiornata." },
+    spotApprovedTitle: "La tua modifica allo Spot è stata approvata!", spotApprovedBody: (spot, org) => org ? `Grazie per aver migliorato ${spot}. La modifica è stata approvata da ${org}.` : `Grazie per aver migliorato ${spot}.`,
+    spotVoteBody: (spot, yes, no) => `Grazie per aver migliorato ${spot}. La community ha approvato la modifica con ${yes} sì e ${no} no.`,
+    spotRejectedTitle: "La tua modifica allo Spot va rivista", spotRejectedBody: (spot) => `La modifica proposta per ${spot} non è stata approvata. Leggi il feedback prima di riprovare.`,
+    reportActionTitle: (target) => `Grazie per aver segnalato ${target}`, reportReviewedTitle: "Abbiamo esaminato la tua segnalazione", reportActionBody: "L’abbiamo esaminata e preso provvedimenti.", reportClosedBody: "Dopo la nostra verifica non è stato necessario alcun provvedimento.",
+    communityInfoApprovedTitle: (community) => `Le informazioni su ${community} sono ora online`, communityInfoApprovedBody: "Grazie per aiutare a mantenere aggiornata la pagina della community.",
+    communityInfoRejectedTitle: "Il tuo aggiornamento della community non è stato pubblicato", communityInfoRejectedBody: (community) => `Leggi il feedback su ${community} prima di riprovare.`,
+    communityEventTitle: (event, community) => `${event} arriva a ${community}`, communityEventBody: "È stato pubblicato un nuovo evento pubblico in una community che segui.",
+    digestTitle: (count) => count === "1" ? "1 nuovo Spot da scoprire" : `${count} nuovi Spot da scoprire`, digestBody: "Nuovi consigli dalle community che segui.",
+    digestBodyWithSpot: (spot, count) => count === "1" ? `${spot} è un nuovo consiglio da una community che segui.` : `A partire da ${spot} e altri nuovi consigli.`,
+  },
+  nl: {
+    followRequestTitle: (name) => `${name} wil je volgen`, followRequestBody: "Accepteer het verzoek of bekijk het profiel.",
+    followAcceptedTitle: (name) => `${name} heeft je volgverzoek geaccepteerd`, followAcceptedBody: "Je kunt nu het profiel voor volgers bekijken.",
+    followerTitle: (name) => `${name} volgt je`, followerBody: "Bekijk het profiel of volg terug.",
+    mutualTitle: (name) => `Jij en ${name} volgen elkaar`, mutualBody: "Jullie volgen elkaar nu.",
+    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, ["is morgen", "begint over 2 uur", "begint over 30 minuten"])}`,
+    reminderInterested: (venue) => `Nog steeds interesse? Laat weten of je gaat.${venueSuffix(venue, " Locatie: ")}`,
+    reminderGoing: (venue) => venue ? `Tot zo bij ${venue}.` : "Tot zo.",
+    waitlistTitle: (event) => `Je bent erbij voor ${event}!`, waitlistBody: "Er is een plek vrijgekomen en je inschrijving is bevestigd.",
+    eventManagementTitle: "Update over evenementbeheer", viewEventUpdate: "Open het evenement voor de nieuwste details.",
+    eventChange: (event, change, venue) => change === "cancelled" ? { title: `${event} is geannuleerd`, body: "Open het evenement voor de nieuwste details." }
+      : change === "restored" ? { title: `${event} gaat weer door`, body: "Het evenement is weer actief." }
+      : change === "time" ? { title: `Nieuwe tijd voor ${event}`, body: "Bekijk de bijgewerkte datum en tijd." }
+      : { title: `Nieuwe locatie voor ${event}`, body: venue ? `Het evenement is nu bij ${venue}.` : "Bekijk de bijgewerkte locatie." },
+    spotApprovedTitle: "Je Spot-bewerking is goedgekeurd!", spotApprovedBody: (spot, org) => org ? `Bedankt voor het verbeteren van ${spot}. De wijziging is goedgekeurd door ${org}.` : `Bedankt voor het verbeteren van ${spot}.`,
+    spotVoteBody: (spot, yes, no) => `Bedankt voor het verbeteren van ${spot}. De community heeft het goedgekeurd met ${yes} stemmen voor en ${no} tegen.`,
+    spotRejectedTitle: "Je Spot-bewerking moet nog eens bekeken worden", spotRejectedBody: (spot) => `De voorgestelde wijziging aan ${spot} is niet goedgekeurd. Bekijk de feedback voordat je het opnieuw probeert.`,
+    reportActionTitle: (target) => `Bedankt voor je melding over ${target}`, reportReviewedTitle: "We hebben je melding beoordeeld", reportActionBody: "We hebben hem beoordeeld en actie ondernomen.", reportClosedBody: "Na onze beoordeling was geen actie nodig.",
+    communityInfoApprovedTitle: (community) => `Info over ${community} staat nu online`, communityInfoApprovedBody: "Bedankt dat je helpt de communitypagina actueel te houden.",
+    communityInfoRejectedTitle: "Je community-update is niet gepubliceerd", communityInfoRejectedBody: (community) => `Bekijk de feedback over ${community} voordat je het opnieuw probeert.`,
+    communityEventTitle: (event, community) => `${event} komt naar ${community}`, communityEventBody: "Er is een nieuw openbaar evenement gepubliceerd in een community die je volgt.",
+    digestTitle: (count) => count === "1" ? "1 nieuwe Spot die de moeite waard is" : `${count} nieuwe Spots die de moeite waard zijn`, digestBody: "Nieuwe aanraders uit communities die je volgt.",
+    digestBodyWithSpot: (spot, count) => count === "1" ? `${spot} is een nieuwe aanrader uit een community die je volgt.` : `Te beginnen met ${spot} en meer nieuwe aanraders.`,
+  },
 };
-
-PUSH_TEXT.es = makeRomancePushText("es");
-PUSH_TEXT.fr = makeRomancePushText("fr");
-PUSH_TEXT.it = makeRomancePushText("it");
-PUSH_TEXT.nl = makeRomancePushText("nl");
-
-function makeRomancePushText(language: Exclude<PushLanguage, "en" | "de">): PushText {
-  const words = {
-    es: { tomorrow: "es mañana", two: "empieza en 2 horas", thirty: "empieza en 30 minutos", reviewed: "Hemos revisado tu reporte" },
-    fr: { tomorrow: "a lieu demain", two: "commence dans 2 heures", thirty: "commence dans 30 minutes", reviewed: "Nous avons examiné votre signalement" },
-    it: { tomorrow: "è domani", two: "inizia tra 2 ore", thirty: "inizia tra 30 minuti", reviewed: "Abbiamo esaminato la tua segnalazione" },
-    nl: { tomorrow: "is morgen", two: "begint over 2 uur", thirty: "begint over 30 minuten", reviewed: "We hebben je melding beoordeeld" },
-  }[language];
-  return {
-    ...PUSH_TEXT.en,
-    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, [words.tomorrow, words.two, words.thirty])}`,
-    reportReviewedTitle: words.reviewed,
-  };
-}
 
 function englishEventNotification(event: string, change: string, venue?: string): { title: string; body: string } {
   if (change === "cancelled") return { title: `${event} was cancelled`, body: "Open the event for the latest details." };

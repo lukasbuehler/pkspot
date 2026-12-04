@@ -32,6 +32,36 @@ describe("notification functions", () => {
     expect(notificationCopy(digest("3"), locale).title).toMatch(/^3 \S+ .*Spots/);
   });
 
+  it.each(["es", "fr", "it", "nl"])("writes %s push notifications in that language, not English", (locale) => {
+    const intents: Array<[string, Record<string, string>]> = [
+      ["follow_request", { requester_name: "Alex" }],
+      ["follow_accepted", { followed_user_name: "Alex" }],
+      ["new_follower", { follower_name: "Alex" }],
+      ["new_follower", { follower_name: "Alex", relationship: "mutual" }],
+      ["event_reminder", { event_name: "Jam", rsvp: "interested", venue_name: "Park" }],
+      ["event_reminder", { event_name: "Jam", rsvp: "going" }],
+      ["event_registration_update", { event_name: "Jam" }],
+      ["event_update", { event_name: "Jam", change: "cancelled" }],
+      ["event_update", { event_name: "Jam", change: "location", venue_name: "Park" }],
+      ["spot_edit_update", { outcome: "approved", spot_name: "Alpha" }],
+      ["spot_edit_update", { outcome: "rejected", spot_name: "Alpha" }],
+      ["spot_report_update", { outcome: "action_taken", target_name: "Alpha" }],
+      ["spot_report_update", { outcome: "closed", target_name: "Alpha" }],
+      ["community_info_update", { outcome: "approved", community_name: "Zurich" }],
+      ["community_info_update", { outcome: "rejected", community_name: "Zurich" }],
+      ["community_event", { event_name: "Jam", community_name: "Zurich" }],
+      ["community_spot_digest", { spot_count: "3", top_spot_name: "Alpha" }],
+      ["community_spot_digest", { spot_count: "3" }],
+    ];
+    for (const [type, payload] of intents) {
+      const intent = { type, payload } as unknown as Parameters<typeof notificationCopy>[0];
+      const english = notificationCopy(intent, "en");
+      const localized = notificationCopy(intent, locale);
+      expect(localized.title, `${type} title`).not.toBe(english.title);
+      expect(localized.body, `${type} body`).not.toBe(english.body);
+    }
+  });
+
   it("bounds legacy digest Spot IDs to one FCM payload item", () => {
     const fullList = Array.from({ length: 500 }, (_, index) => `spot-${index}`);
 
