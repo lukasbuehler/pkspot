@@ -62,6 +62,8 @@ export class MyShopOrdersPageComponent implements OnInit {
       undefined,
       "/shop/my-orders",
     );
+    // A signed-in customer's order history stays out of search results.
+    this._metaTagService.setRobotsContent("noindex,nofollow");
   }
 
   async load(): Promise<void> {

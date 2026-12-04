@@ -57,4 +57,3 @@ describe("pageMetaResolver", () => {
     expect(resolved).toBe(declared);
   });
 });
-

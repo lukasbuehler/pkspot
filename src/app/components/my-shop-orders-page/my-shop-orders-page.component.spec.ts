@@ -18,7 +18,7 @@ describe("MyShopOrdersPageComponent", () => {
     initialAuthStateResolved: vi.fn(() => true),
     waitForAuthorizationState: vi.fn(async () => undefined),
   };
-  const metaTagService = { setStaticPageMetaTags: vi.fn() };
+  const metaTagService = { setStaticPageMetaTags: vi.fn(), setRobotsContent: vi.fn() };
   const supportShopService = { listMyOrders: vi.fn() };
 
   beforeEach(async () => {
@@ -87,5 +87,6 @@ describe("MyShopOrdersPageComponent", () => {
       undefined,
       "/shop/my-orders",
     );
+    expect(metaTagService.setRobotsContent).toHaveBeenCalledWith("noindex,nofollow");
   });
 });
