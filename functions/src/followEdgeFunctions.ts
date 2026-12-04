@@ -57,11 +57,25 @@ export const syncFollowEdgesOnUserWrite = onDocumentWritten(
     const userId = event.params.userId;
     const before = event.data?.before.data();
     const after = event.data?.after.data();
-    const blocked = newlyBlockedUserIds(before, after).filter((id) => id !== userId);
-    const newName = renamedDisplayName(before, after);
-    if (blocked.length === 0 && newName === null) return;
+    const newlyBlocked = newlyBlockedUserIds(before, after).filter((id) => id !== userId);
+    if (newlyBlocked.length === 0 && renamedDisplayName(before, after) === null) return;
 
+    // Act on the user as it is now, not on this event: a late or redelivered
+    // event must not cut a follow made after an unblock, or put back an older
+    // name after a quicker later rename.
     const db = admin.firestore();
+    const current = (await db.doc(`users/${userId}`).get()).data();
+    const stillBlocked = new Set(
+      Array.isArray(current?.["blocked_users"]) ? current["blocked_users"] : [],
+    );
+    const blocked = newlyBlocked.filter((id) => stillBlocked.has(id));
+    const currentName = current?.["display_name"];
+    const newName =
+      renamedDisplayName(before, after) !== null &&
+      typeof currentName === "string" && currentName.trim()
+        ? currentName
+        : null;
+
     if (blocked.length > 0) {
       const batch = db.batch();
       for (const otherUserId of blocked) {
