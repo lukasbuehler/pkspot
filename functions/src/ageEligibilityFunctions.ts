@@ -348,9 +348,11 @@ export const refreshAgeEligibility = onCall(
  * profile private, public community events unlisted) at their next native
  * app open, which sees the store country.
  *
- * Open decision: a subdivision entry (`US-CA`) only pauses by IP, and only
- * platform age-law signals lock US residents. Whether a US state entry
- * should lock every account whose store country is US is still undecided.
+ * A subdivision entry (`US-CA`) only pauses by IP. The store country says
+ * "US", not the state, so it can't tell residents apart; Apple's and
+ * Google's age-law signals know the state and lock US residents in the app.
+ * Locking every US store account for one state's law was considered and
+ * rejected (decided 4 December 2026).
  *
  * This never resumes. A decision that changed since it was read is
  * re-evaluated inside the transaction; changed accounts leave the queries,
