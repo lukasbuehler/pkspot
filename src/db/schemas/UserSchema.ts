@@ -112,16 +112,11 @@ export interface UserAgeSchema {
   age_eligibility?: UserAgeEligibilitySchema;
   /** Set when the account declared under 13: it is deleted at this time. */
   deletion_due_raw_ms?: number;
-  /**
-   * App store country (ISO 3166-1 alpha-2) the native app last reported, kept
-   * only for a declared 18+ range. It stands for where the person lives, so
-   * a restrict-list entry for it locks 18+ features at once, while an IP or
-   * GPS region alone only pauses new 18+ actions (travel, VPN). Additive;
-   * older records and web-only accounts have none.
-   */
-  store_country?: string;
-  /** When `store_country` was last reported. */
-  store_country_observed_at_raw_ms?: number;
+  // There is deliberately no store country here. Google Play Billing asks
+  // apps not to cache or store it (Apple's storefront is treated the same):
+  // it is used only during the native evaluation that receives it, and only
+  // the decision (`age_eligibility`, whose `signals.store` keeps the state,
+  // never the country) is stored.
 }
 
 /** State of one location signal at the last evaluation. */
@@ -132,10 +127,17 @@ export type AgeEligibilityReason =
   | "verified_adult"
   | "self_declared_adult"
   | "minor"
+  /**
+   * Apple or Google reports an age law for this account. With an
+   * established self-declaration this is a residence lock (`suspended`).
+   */
   | "platform_requirement"
   /** IP or GPS region restricted: new 18+ actions are paused. */
   | "region_requires_verification"
-  /** App store country restricted: 18+ features are locked. */
+  /**
+   * Residence lock: the app store country requires verified ages, or a lock
+   * an earlier native refresh decided is kept.
+   */
   | "residence_requires_verification"
   | "location_signal_missing"
   | "app_required"
@@ -152,10 +154,12 @@ export interface UserAgeEligibilitySchema {
    * whose store country is not (usually travel). Existing public content
    * stays and `users/{uid}.adult_features` stays set; only new 18+ actions
    * are refused until the person verifies or is back in an allowed region.
-   * `suspended`: residence lock. The store country is restricted, so the
-   * self-declaration does not count where the person lives: the flag is
-   * cleared, the profile goes private and public community events are
-   * unlisted, as when the release switch is turned off.
+   * `suspended`: residence lock. The store country is restricted or Apple
+   * or Google reports an age law for the account, so the self-declaration
+   * does not count where the person lives: the flag is cleared, the profile
+   * goes private and public community events are unlisted, as when the
+   * release switch is turned off. Only a native refresh that sees the store
+   * country clear (and no platform signal), or verified evidence, lifts it.
    */
   adult_features: "allowed" | "paused" | "suspended" | "not_allowed";
   basis: "verified" | "self_declared" | "none";
@@ -171,6 +175,10 @@ export interface UserAgeEligibilitySchema {
   region?: { country: string; subdivision?: string };
   signals: {
     ip: AgeLocationSignalState;
+    /**
+     * State of the store country the last native refresh saw; web and
+     * action checks carry it forward. The country itself is never stored.
+     */
     store?: AgeLocationSignalState;
     gps?: AgeLocationSignalState;
     platform_requirement: boolean;

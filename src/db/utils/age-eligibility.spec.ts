@@ -21,6 +21,9 @@ import {
   platformAgeSaysMinor,
   platformAgeRequirementApplies,
   restrictListDecision,
+  restrictionLiftedDecision,
+  upcomingVerificationRequirement,
+  AGE_REGION_NOTICE_WINDOW_MS,
   isAdultActionPause,
   isResidenceLock,
 } from "./age-eligibility";
@@ -275,6 +278,43 @@ describe("evaluateAgeEligibility precedence", () => {
     },
   );
 
+  it.each([
+    [{ platform_age_requirement: "mandatory_sharing" }],
+    [{ required_regulatory_features: ["declaredAgeRangeRequired"] }],
+    [{ participation_state: "needs_age_signal" }],
+  ] as [UserAgePolicySchema][])(
+    "4. a platform requirement is a residence lock once established (%o)",
+    (policy) => {
+      for (const context of ["native", "web", "action"] as const) {
+        const decision = evaluate(
+          {
+            age_declaration: declared(),
+            age_policy: policy,
+            age_eligibility: established(),
+          },
+          { context, location: context === "native" ? { ip: CH, store: CH } : { ip: CH } },
+        );
+        expect(decision).toMatchObject({
+          adult_features: "suspended",
+          basis: "self_declared",
+          reason: "platform_requirement",
+          self_declaration_established: true,
+        });
+        expect(isResidenceLock(decision)).toBe(true);
+        expect(adultFeaturesFlag(decision, true)).toBe(false);
+      }
+    },
+  );
+
+  it("3. verified evidence wins over a platform requirement", () => {
+    const decision = evaluate({
+      age_declaration: declared(),
+      age_policy: { ...verifiedPolicy, platform_age_requirement: "mandatory_sharing" },
+      age_eligibility: established(),
+    });
+    expect(decision.basis).toBe("verified");
+  });
+
   it("4. a declared adult in a clear region is allowed and established", () => {
     expect(evaluate({ age_declaration: declared() })).toEqual({
       adult_features: "allowed",
@@ -468,21 +508,35 @@ describe("evaluateAgeEligibility location rule (native)", () => {
     expect(decision.requires_app_refresh).toBeUndefined();
   });
 
-  it("uses the stored store country when the app does not report one", () => {
-    const decision = evaluate(
-      { ...user, store_country: "GB", age_eligibility: established() },
-      { location: { ip: CH } },
-    );
-    expect(decision.adult_features).toBe("suspended");
-    expect(decision.signals.store).toBe("restricted");
+  it("lifts a platform lock once the platform and the store are clear", () => {
+    const lock = established({
+      adult_features: "suspended",
+      reason: "platform_requirement",
+      signals: { ip: "clear", store: "clear", platform_requirement: true },
+    });
+    expect(evaluate({ ...user, age_eligibility: lock }).adult_features)
+      .toBe("allowed");
+    // Without a store country the lock stays, even without the platform flag.
+    expect(
+      evaluate({ ...user, age_eligibility: lock }, { location: { ip: CH } })
+        .adult_features,
+    ).toBe("suspended");
   });
 
-  it("lets a fresh store country replace the stored one", () => {
-    const decision = evaluate(
-      { ...user, store_country: "GB", age_eligibility: established() },
-      { location: { ip: CH, store: CH } },
+  it("locks a resident whose verified evidence lapsed", () => {
+    // The last native refresh saw a restricted store country while the
+    // person was verified; only that state was kept, never the country.
+    const verified = evaluate(
+      { ...user, age_policy: verifiedPolicy, age_eligibility: established() },
+      { location: { ip: CH, store: GB } },
     );
-    expect(decision.adult_features).toBe("allowed");
+    expect(verified).toMatchObject({ basis: "verified", signals: { store: "restricted" } });
+    const lapsed = evaluate(
+      { ...user, age_eligibility: { ...verified, self_declaration_established: true } },
+      { context: "action", location: {} },
+    );
+    expect(lapsed.adult_features).toBe("suspended");
+    expect(adultFeaturesFlag(lapsed, true)).toBe(false);
   });
 
   it("drops establishment once a minor signal appears", () => {
@@ -513,8 +567,12 @@ describe("evaluateAgeEligibility on web and at actions", () => {
     });
   });
 
-  it("does not record a store signal without a stored store country", () => {
-    expect(web(established(), CH).signals.store).toBeUndefined();
+  it("carries the store state of the last native refresh, never a country", () => {
+    expect(web(established(), CH).signals.store).toBe("clear");
+    expect(
+      web(established({ signals: { ip: "clear", platform_requirement: false } }), CH)
+        .signals.store,
+    ).toBeUndefined();
   });
 
   it("keeps an established decision with a clear IP", () => {
@@ -527,14 +585,6 @@ describe("evaluateAgeEligibility on web and at actions", () => {
     expect(decision.requires_app_refresh).toBeUndefined();
   });
 
-  it("locks on the web when the stored store country is restricted", () => {
-    const decision = evaluate(
-      { ...user, store_country: "GB", age_eligibility: established() },
-      { context: "web", location: { ip: CH } },
-    );
-    expect(decision.adult_features).toBe("suspended");
-    expect(decision.reason).toBe("residence_requires_verification");
-  });
 
   it("lifts an IP pause but not one only the app can lift", () => {
     const byIp = established({ adult_features: "paused" });
@@ -572,19 +622,24 @@ describe("evaluateAgeEligibility on web and at actions", () => {
     expect(web(lock, GB).adult_features).toBe("suspended");
   });
 
-  it("lifts a lock once the stored store country left the list", () => {
-    const decision = evaluate(
-      {
-        ...user,
-        store_country: "CH",
-        age_eligibility: established({
-          adult_features: "suspended",
-          reason: "residence_requires_verification",
-        }),
-      },
-      { context: "web", location: { ip: CH } },
+  it("keeps a lock decided at a native refresh through web checks", () => {
+    const lock = evaluate(
+      { ...user, age_eligibility: established() },
+      { location: { ip: CH, store: GB } },
     );
-    expect(decision.adult_features).toBe("allowed");
+    expect(lock.adult_features).toBe("suspended");
+    // Even after the entry left the list: only a native refresh lifts it.
+    for (const regions of [REGIONS, []]) {
+      const decision = evaluate(
+        { ...user, age_eligibility: lock },
+        { context: "web", location: { ip: CH }, regions },
+      );
+      expect(decision.adult_features).toBe("suspended");
+    }
+    expect(
+      evaluate({ ...user, age_eligibility: lock }, { regions: [] })
+        .adult_features,
+    ).toBe("allowed");
   });
 
   it("keeps the earlier state and region without an IP", () => {
@@ -710,45 +765,27 @@ describe("ageDeclarationChange", () => {
 });
 
 describe("restrictListDecision", () => {
-  it("locks a resident whose stored store country became restricted", () => {
-    for (const state of ["allowed", "paused"] as const) {
-      const decision = restrictListDecision(
-        {
-          store_country: "GB",
-          age_eligibility: established({
-            adult_features: state,
-            region: CH,
-            requires_app_refresh: true,
-          }),
-        },
-        REGIONS,
-        NOW,
-      );
-      expect(decision).toMatchObject({
-        adult_features: "suspended",
-        basis: "self_declared",
-        reason: "residence_requires_verification",
-        self_declaration_established: true,
-        evaluated_at_raw_ms: NOW,
-      });
-      expect(decision?.signals.store).toBe("restricted");
-      expect(decision?.requires_app_refresh).toBeUndefined();
-    }
+  it("pauses someone last seen in a newly restricted region", () => {
+    const decision = restrictListDecision(
+      { age_eligibility: established({ region: GB }) },
+      REGIONS,
+      NOW,
+    );
+    expect(decision).toMatchObject({
+      adult_features: "paused",
+      reason: "region_requires_verification",
+      evaluated_at_raw_ms: NOW,
+    });
+    expect(decision?.signals.ip).toBe("restricted");
   });
 
-  it("only pauses someone last seen there with an allowed or unknown store country", () => {
-    for (const store_country of ["CH", undefined]) {
-      const decision = restrictListDecision(
-        { store_country, age_eligibility: established({ region: GB }) },
-        REGIONS,
-        NOW,
-      );
-      expect(decision).toMatchObject({
-        adult_features: "paused",
-        reason: "region_requires_verification",
-      });
-      expect(decision?.signals.ip).toBe("restricted");
-    }
+  it("never locks: residents are found at their next native app open", () => {
+    const decision = restrictListDecision(
+      { age_eligibility: established({ region: GB, signals: { ip: "clear", store: "restricted", platform_requirement: false } }) },
+      REGIONS,
+      NOW,
+    );
+    expect(decision?.adult_features).toBe("paused");
   });
 
   it("leaves clear regions, verified adults and other states alone", () => {
@@ -757,17 +794,14 @@ describe("restrictListDecision", () => {
     ).toBeUndefined();
     expect(
       restrictListDecision(
-        { store_country: "GB", age_eligibility: established({ basis: "verified", region: GB }) },
+        { age_eligibility: established({ basis: "verified", region: GB }) },
         REGIONS,
         NOW,
       ),
     ).toBeUndefined();
     expect(
       restrictListDecision(
-        {
-          store_country: "GB",
-          age_eligibility: established({ adult_features: "suspended", region: GB }),
-        },
+        { age_eligibility: established({ adult_features: "suspended", region: GB }) },
         REGIONS,
         NOW,
       ),
@@ -781,5 +815,99 @@ describe("restrictListDecision", () => {
     ).toBeUndefined();
     expect(restrictListDecision({ age_eligibility: established() }, REGIONS, NOW))
       .toBeUndefined();
+  });
+
+  it("applies an entry from its start date", () => {
+    const brazil = { age_eligibility: established({ region: { country: "BR" } }) };
+    expect(restrictListDecision(brazil, REGIONS, NOW)).toBeUndefined();
+    expect(
+      restrictListDecision(brazil, REGIONS, Date.UTC(2027, 0, 1))?.adult_features,
+    ).toBe("paused");
+  });
+});
+
+describe("restrictionLiftedDecision", () => {
+  const ended = [entry("GB", "verification_required", { effective_until_raw_ms: NOW })];
+
+  it("lifts an IP pause once the region no longer requires verification", () => {
+    const decision = restrictionLiftedDecision(
+      { age_eligibility: established({ adult_features: "paused", region: GB }) },
+      ended,
+      NOW,
+    );
+    expect(decision).toMatchObject({
+      adult_features: "allowed",
+      reason: "self_declared_adult",
+      signals: { ip: "clear" },
+    });
+    expect(
+      restrictionLiftedDecision(
+        { age_eligibility: established({ adult_features: "paused", region: GB }) },
+        ended,
+        NOW - 1,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("leaves GPS pauses, locks and still restricted regions alone", () => {
+    expect(
+      restrictionLiftedDecision(
+        { age_eligibility: established({ adult_features: "paused", region: GB, requires_app_refresh: true }) },
+        ended,
+        NOW,
+      ),
+    ).toBeUndefined();
+    expect(
+      restrictionLiftedDecision(
+        { age_eligibility: established({ adult_features: "suspended", region: GB }) },
+        ended,
+        NOW,
+      ),
+    ).toBeUndefined();
+    expect(
+      restrictionLiftedDecision(
+        { age_eligibility: established({ adult_features: "paused", region: GB }) },
+        REGIONS,
+        NOW,
+      ),
+    ).toBeUndefined();
+  });
+});
+
+describe("upcomingVerificationRequirement", () => {
+  const BR = { country: "BR" };
+  const brazilFrom = Date.UTC(2027, 0, 1);
+
+  it("returns the start date of an entry within the notice window", () => {
+    expect(upcomingVerificationRequirement(REGIONS, BR, NOW)).toBe(brazilFrom);
+    expect(
+      upcomingVerificationRequirement(REGIONS, BR, brazilFrom - AGE_REGION_NOTICE_WINDOW_MS - 1),
+    ).toBeUndefined();
+  });
+
+  it("returns nothing for clear, already restricted or overridden regions", () => {
+    expect(upcomingVerificationRequirement(REGIONS, CH, NOW)).toBeUndefined();
+    expect(upcomingVerificationRequirement(REGIONS, GB, NOW)).toBeUndefined();
+    expect(upcomingVerificationRequirement(REGIONS, BR, brazilFrom)).toBeUndefined();
+    // A reviewed allow entry for the subdivision keeps it open.
+    const regions = [
+      entry("US", "verification_required", { effective_from_raw_ms: NOW + DAY }),
+      entry("US-OR", "self_declaration_allowed"),
+    ];
+    expect(
+      upcomingVerificationRequirement(regions, { country: "US", subdivision: "US-OR" }, NOW),
+    ).toBeUndefined();
+    expect(upcomingVerificationRequirement(regions, { country: "US" }, NOW))
+      .toBe(NOW + DAY);
+  });
+
+  it("finds a restriction that starts when an allow entry ends", () => {
+    const regions = [
+      entry("US"),
+      entry("US-OR", "self_declaration_allowed", { effective_until_raw_ms: NOW + 10 * DAY }),
+    ];
+    expect(
+      upcomingVerificationRequirement(regions, { country: "US", subdivision: "US-OR" }, NOW),
+    ).toBe(NOW + 10 * DAY);
   });
 });

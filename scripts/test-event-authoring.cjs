@@ -161,7 +161,6 @@ test('a paused traveller keeps a listed event and can cancel it, but cannot publ
     await db.doc(`users/${uid}`).set({ public_profile_enabled: true, adult_features: true, age_policy: {} });
     await db.doc(`user_age/${uid}`).set({
       age_declaration: { band: '18_plus', source: 'pkspot_self_declaration', declared_at_raw_ms: 0, version: 1 },
-      store_country: 'CH',
       age_eligibility: { adult_features: 'allowed', basis: 'self_declared', reason: 'self_declared_adult', self_declaration_established: true,
         region: { country: 'CH' }, signals: { ip: 'clear', store: 'clear', platform_requirement: false }, policy_version: 1, evaluated_at_raw_ms: 0 },
     });

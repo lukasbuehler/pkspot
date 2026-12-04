@@ -216,38 +216,47 @@ export function sameDecision(
 }
 
 /**
- * Whether storing `decision` must apply the residence-lock consequences:
- * the decision is a lock and either it is new or the profile is still
- * public (for example a lock stored before these consequences existed).
+ * Whether storing `decision` must apply the consequences of losing 18+
+ * access (profile private and out of search, public community events
+ * unlisted): either a residence lock starts, or is stored while the profile
+ * is still public (for example a lock stored before these consequences
+ * existed), or the public flag is cleared now, for example because verified
+ * evidence lapsed or a platform minor signal arrived. The same consequences
+ * as switching self-declaration off or declaring a lower range.
  * A pause never does: travellers keep what they already published.
  * @param {AgeEligibilityDecision} decision New decision.
  * @param {UserAgeEligibilitySchema|undefined} previous Stored decision.
  * @param {UserSchema} user `users/{uid}` now.
  * @return {boolean} Whether to close the profile and unlist events.
  */
-export function residenceLockStarts(
+export function adultAccessLossStarts(
   decision: AgeEligibilityDecision,
   previous: UserAgeEligibilitySchema | undefined,
   user: UserSchema,
 ): boolean {
-  return isResidenceLock(decision) &&
+  if (isResidenceLock(decision) &&
     (!isResidenceLock(previous) || user.public_profile_enabled === true ||
-      user.public_search === true);
+      user.public_search === true)) {
+    return true;
+  }
+  return user.adult_features === true &&
+    !adultFeaturesFlag(decision, ageSelfDeclarationEnabled.value());
 }
 
 /**
  * Stages a decision in a transaction: the private decision, the public flag
- * and, when a residence lock starts, the same consequences as switching
+ * and, when 18+ access is lost or a residence lock starts, the same
+ * consequences as switching
  * self-declaration off or lowering the declared age: the profile goes
  * private and leaves search, and public community events are unlisted
  * (links keep working and the organizer can still cancel). Profiles stay
  * private when access returns; people re-enable them themselves.
  *
- * It reads the person's public community events when a lock starts, so call
+ * It reads the person's public community events when access is lost, so call
  * it after the transaction's other reads and before any write.
  * @param {admin.firestore.Transaction} transaction Transaction.
  * @param {object} options Decision and the documents it was computed from.
- * @return {Promise<object>} Whether the lock consequences were applied.
+ * @return {Promise<object>} Whether the loss consequences were applied.
  */
 export async function stageAgeDecision(
   transaction: admin.firestore.Transaction,
@@ -261,7 +270,7 @@ export async function stageAgeDecision(
   },
 ): Promise<{locked: boolean}> {
   const {uid, user, age, decision} = options;
-  const locked = residenceLockStarts(decision, age.age_eligibility, user);
+  const locked = adultAccessLossStarts(decision, age.age_eligibility, user);
   const events = locked ?
     await transaction.get(publicCommunityEventsQuery(uid)) :
     undefined;
@@ -320,8 +329,8 @@ export const adultActionPausedError = (): HttpsError => new HttpsError(
  * or session). Verified adults pass in every region. A self-declared adult
  * also needs a fresh signed IP region. The stored decision is re-evaluated
  * with it: a restricted IP or GPS region pauses new actions (existing
- * content stays), a restricted store country locks 18+ features, and a
- * clear region lifts an IP-only pause. While the release switch is off,
+ * content stays), a residence lock decided at a native app open stays, and
+ * a clear region lifts an IP-only pause. While the release switch is off,
  * {@link adultFeaturesAllowed} already refuses a self-declared adult, so no
  * IP token can open the action.
  *
@@ -379,7 +388,7 @@ export async function requireAdultFeatureAction(
   if (isResidenceLock(outcome)) {
     throw new HttpsError(
       "permission-denied",
-      "18+ features need a verified age in your app store country.",
+      "18+ features need a verified age where you live.",
       {reason: "residence_requires_verification"},
     );
   }

@@ -56,10 +56,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * `{ipToken?, storeCountry?, gps?: {lat, lng}, platform?}`. Anything
  * malformed becomes a missing signal; it never throws, because a missing
  * signal is handled by the eligibility rules. The store country is
- * normalized to its ISO alpha-2 code; for a declared 18+ range it is kept in
- * the owner-only `user_age/{uid}.store_country`, because it decides whether
- * a restricted region is where someone lives (lock) or where they travel
- * (pause).
+ * normalized for the decision only (a restricted one means the person lives
+ * there: residence lock, not a travel pause) and must not be persisted
+ * (Apple and Google restrict storing it).
  * @param {unknown} value Client payload.
  * @param {string} geoTokenSecret Secret shared with the Worker.
  * @param {number} nowMs Current time.
