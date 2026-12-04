@@ -48,6 +48,7 @@ export class MyReportsPageComponent {
       this.signedIn.set(!!uid);
       if (uid === this.loadedForUid) return;
       this.loadedForUid = uid;
+      this.reports.set([]);
       if (uid) {
         void this.load();
       } else {
@@ -62,16 +63,21 @@ export class MyReportsPageComponent {
       this.loading.set(false);
       return;
     }
+    const uid = this.loadedForUid;
+    // A result for an account that is no longer signed in must not show.
+    const current = () => uid === this.loadedForUid;
     this.loading.set(true);
     this.failed.set(false);
     try {
-      this.reports.set(await this._reports.listMine());
+      const reports = await this._reports.listMine();
+      if (current()) this.reports.set(reports);
     } catch (error) {
+      if (!current()) return;
       this.featureTelemetry.failure("my-reports-page", "load", error);
       console.error("Could not load reporter reports", error);
       this.failed.set(true);
     } finally {
-      this.loading.set(false);
+      if (current()) this.loading.set(false);
     }
   }
 

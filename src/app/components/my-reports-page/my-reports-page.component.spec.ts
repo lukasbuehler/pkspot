@@ -55,6 +55,21 @@ describe("MyReportsPageComponent", () => {
     expect(component.historyReports()).toEqual([expect.objectContaining(reports[1])]);
   });
 
+  it("ignores a late result for the account that signed out", async () => {
+    let finishFirst: (value: OwnReportSummary[]) => void = () => undefined;
+    reporterReports.listMine
+      .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+      .mockResolvedValueOnce([]);
+    authState$.next({uid: "first"});
+    authState$.next({uid: "second"});
+    await fixture.whenStable();
+    finishFirst(reports);
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.reports()).toEqual([]);
+    expect(fixture.componentInstance.loading()).toBe(false);
+  });
+
   it("loads once the session is restored after a reload", async () => {
     TestBed.resetTestingModule();
     vi.clearAllMocks();
