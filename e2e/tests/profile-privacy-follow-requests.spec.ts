@@ -212,7 +212,9 @@ test.describe("profile privacy follow request workflows", () => {
     );
 
     await followButton.click();
-    await expect(followButton).toContainText(/Unfollow|Entfolgen/u);
+    // Accepting lets them follow me; it does not make me follow them, so the
+    // button offers to follow back.
+    await expect(followButton).toHaveText(/^\s*(Follow|Folgen)\s*$/u);
 
     await page.goBack();
     // With nothing left to review, the follow requests card goes away and the
