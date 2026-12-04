@@ -84,6 +84,12 @@ test('edits invalidate old reminders and refresh private plans with latest revis
   assert.equal(plan.data().revision, 2);
   await schedulePlannedSessionReminder.run({ params: { id: communityId, uid: 'friend' }, data: { after: plan } });
   assert.equal(await plannedSessionReminderAllowed('friend', communityId, '2'), true);
+  // Session reminders go out 2 hours before the start (clamped to now when that has passed).
+  const intent = (await db.doc(`notification_intents/session-${communityId}-friend-2`).get()).data();
+  assert.equal(intent.payload.reminder_offset_minutes, '120');
+  const expectedSendAfter = updated.startsAt - 120 * 60000;
+  const sendAfter = intent.send_after.toMillis();
+  assert.ok(sendAfter === expectedSendAfter || (expectedSendAfter < sendAfter && sendAfter <= Date.now()));
 });
 test('non-owner cannot update/cancel/invite and audience is immutable', async () => {
   await assert.rejects(call('friend', { action: 'cancel', id: communityId }), { code: 'permission-denied' });

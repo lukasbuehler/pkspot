@@ -11,8 +11,8 @@
  *   node scripts/audit-public-image-metadata.mts --local <dir> # test on files
  *   node scripts/audit-public-image-metadata.mts --apply --only <path> # one object
  *
- * Production runs use GOOGLE_APPLICATION_CREDENTIALS or
- * scripts/serviceAccountKey.json, like scripts/audit-media-references.cjs.
+ * Production runs use gcloud Application Default Credentials
+ * (`gcloud auth application-default login`), see scripts/lib/firebase-admin-app.cjs.
  * Resized derivatives (`name_400x400.jpg`) are written by sharp without
  * metadata and are skipped unless `--include-derivatives` is passed.
  */
@@ -156,10 +156,8 @@ async function* localObjects(root: string): AsyncIterable<ScannedObject> {
 
 async function* storageObjects(only?: string): AsyncIterable<ScannedObject> {
   const admin = require("firebase-admin");
-  const keyPath = process.env["GOOGLE_APPLICATION_CREDENTIALS"] || "scripts/serviceAccountKey.json";
-  const key = JSON.parse(await readFile(resolve(keyPath), "utf8"));
-  admin.initializeApp({ credential: admin.credential.cert(key), projectId: key.project_id });
-  const bucket = admin.storage().bucket(`${key.project_id}.appspot.com`);
+  const { projectId } = require("./lib/firebase-admin-app.cjs").initAdminApp(admin);
+  const bucket = admin.storage().bucket(`${projectId}.appspot.com`);
   for (const prefix of PUBLIC_IMAGE_PREFIXES) {
     if (only && !only.startsWith(prefix)) continue;
     const [files] = await bucket.getFiles({ prefix: only ?? prefix });

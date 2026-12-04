@@ -15,6 +15,11 @@ import type {
 import type { EventRegistrationSchema } from "../../src/db/schemas/EventRegistrationSchema";
 import type { EventSchema } from "../../src/db/schemas/EventSchema";
 import type { EventRSVPSchema } from "../../src/db/schemas/EventRSVPSchema";
+import {
+  EVENT_REMINDER_OFFSET_OPTIONS,
+  LEGACY_EVENT_REMINDER_OFFSETS,
+  normalizeEventReminderOffsets,
+} from "../../src/db/schemas/NotificationSchema";
 import type {
   EventReminderOffsetMinutes,
   EventNotificationMigrationStateResponse,
@@ -111,8 +116,13 @@ class NotificationDeliveryError extends Error {
 }
 
 const INTENTS = "notification_intents";
-const DEFAULT_EVENT_REMINDER_OFFSETS: EventReminderOffsetMinutes[] = [120];
-const ALLOWED_EVENT_REMINDER_OFFSETS = new Set<number>([1440, 120, 30]);
+// Reminders go out 1 day and 2 hours before the start. Older builds also
+// offered 30 minutes; those intents may still be pending from before the
+// change, so every reminder upsert and cancel also covers them.
+const EVENT_REMINDER_INTENT_OFFSETS: readonly number[] = [
+  ...EVENT_REMINDER_OFFSET_OPTIONS,
+  ...LEGACY_EVENT_REMINDER_OFFSETS,
+];
 const ACTION_UNDO_MS = 10 * 60 * 1000;
 const MAX_DUE_INTENTS = 100;
 const MAX_SEND_ATTEMPTS = 3;
@@ -1401,10 +1411,18 @@ async function upsertEventReminders(
 
   const offsets = reminderOffsets(subscriptionData?.["reminder_offsets_minutes"]);
   const scheduled = await Promise.all(
-    [...ALLOWED_EVENT_REMINDER_OFFSETS].map(async (offset) => {
+    EVENT_REMINDER_INTENT_OFFSETS.map(async (offset) => {
       const intentId = eventReminderIntentId(eventId, userId, offset);
       if (!offsets.includes(offset as EventReminderOffsetMinutes)) {
-        await cancelIntent(intentId, "reminder_offset_disabled");
+        // The legacy offset is never in the normalized list, so a pending
+        // 30-minute intent is cancelled here; a stored 30 now means 2 hours,
+        // which this same pass schedules.
+        await cancelIntent(
+          intentId,
+          (LEGACY_EVENT_REMINDER_OFFSETS as readonly number[]).includes(offset)
+            ? "reminder_offset_retired"
+            : "reminder_offset_disabled",
+        );
         return 0;
       }
       const sendAfter = Timestamp.fromMillis(
@@ -1928,6 +1946,7 @@ export function notificationCopy(
       : { title: text.followerTitle(p["follower_name"]), body: text.followerBody };
   }
   if (intent.type === "event_reminder") {
+    // Intents written before offsets were stored were 2-hour reminders.
     const offset = Number(p["reminder_offset_minutes"] ?? 120);
     return {
       title: text.reminderTitle(p["event_name"], offset),
@@ -2540,16 +2559,17 @@ function eventReminderIntentId(
   offsetMinutes: number,
 ): string {
   const base = `event_reminder_${eventId}_${userId}`;
+  // 120 was the first offset, so its intents keep the bare ID.
   return offsetMinutes === 120 ? base : `${base}_${offsetMinutes}`;
 }
 
+/**
+ * Reads offsets from preferences or a subscription. Older builds still store
+ * 30; it becomes 120, so a legacy choice never schedules a 30-minute
+ * reminder. A missing value means the defaults (1 day and 2 hours).
+ */
 function reminderOffsets(value: unknown): EventReminderOffsetMinutes[] {
-  if (!Array.isArray(value)) return DEFAULT_EVENT_REMINDER_OFFSETS;
-  const valid = value.filter(
-    (item): item is EventReminderOffsetMinutes =>
-      typeof item === "number" && ALLOWED_EVENT_REMINDER_OFFSETS.has(item),
-  );
-  return [...new Set(valid)];
+  return normalizeEventReminderOffsets(value);
 }
 
 function stringArray(value: unknown): string[] {
@@ -2632,7 +2652,7 @@ async function cancelEventReminderIntents(
   reason: string,
 ): Promise<void> {
   await Promise.all(
-    [...ALLOWED_EVENT_REMINDER_OFFSETS].map((offset) =>
+    EVENT_REMINDER_INTENT_OFFSETS.map((offset) =>
       cancelIntent(eventReminderIntentId(eventId, userId, offset), reason),
     ),
   );

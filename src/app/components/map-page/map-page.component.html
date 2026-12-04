@@ -15,6 +15,21 @@
   ></app-map-check-in-banner>
   @let panel = mapPanelView();
   @switch (panel.kind) {
+    @case ("spot-stepper") {
+      <app-spot-stepper
+        @fadeInOut
+        [spot]="panel.draft"
+        [savedSpot]="panel.saved"
+        [isSaving]="spotMap?.isSavingSpot() ?? false"
+        [saveFailures]="spotStepperSaveFailures()"
+        (save)="onSpotStepperSave($event)"
+        (discard)="onSpotStepperDiscard()"
+        (phaseChange)="onSpotStepperPhaseChange($event)"
+        (addOutline)="onSpotStepperAddOutline()"
+        (mapPeekHeight)="onSpotStepperPeekHeight($event)"
+        (done)="onSpotStepperDone()"
+      ></app-spot-stepper>
+    }
     @case ("poi") {
       <app-poi-detail
         [poi]="panel.poi"
@@ -508,7 +523,7 @@
           <app-bottom-sheet
             class="map-bottom-sheet d-flex"
             @fadeInOut
-            [closedHeight]="mapSheetClosedHeight()"
+            [closedHeight]="bottomSheetClosedHeight()"
             (isAtTopChange)="bottomSheetOpen.set($event)"
             (openProgressChange)="bottomSheetProgress.set($event)"
           >

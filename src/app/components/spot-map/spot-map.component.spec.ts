@@ -2,6 +2,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { signal } from "@angular/core";
+import { LocalSpot, Spot } from "../../../db/models/Spot";
+import { SpotId } from "../../../db/schemas/SpotSchema";
 import { SpotMapComponent } from "./spot-map.component";
 
 interface SpotMapLifecycleHarness {
@@ -51,6 +54,49 @@ describe("SpotMapComponent lifecycle", () => {
     component.onCommunityMarkerClick("zurich");
 
     expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("drops a discarded new draft instead of restoring an earlier saved Spot", () => {
+    const component = createLifecycleHarness();
+    const earlier = new Spot(
+      "earlier-spot" as SpotId,
+      { name: { en: { text: "Earlier", provider: "user" } }, location_raw: { lat: 47, lng: 8 }, address: null },
+      "en",
+    );
+    const draft = new LocalSpot(
+      { name: { en: { text: "Draft", provider: "user" } }, location_raw: { lat: 46, lng: 7 }, address: null },
+      "en",
+    );
+    Object.assign(component, {
+      isEditing: signal(true),
+      selectedSpot: signal<Spot | LocalSpot | null>(draft),
+      // Left over from saving the earlier Spot.
+      uneditedSpot: earlier.clone(),
+    });
+
+    component.discardEdit();
+
+    expect(component.selectedSpot()).toBeNull();
+    expect(component.uneditedSpot).toBeUndefined();
+  });
+
+  it("restores the saved version when an edit of that Spot is discarded", () => {
+    const component = createLifecycleHarness();
+    const spot = new Spot(
+      "spot-1" as SpotId,
+      { name: { en: { text: "Before", provider: "user" } }, location_raw: { lat: 47, lng: 8 }, address: null },
+      "en",
+    );
+    const backup = spot.clone();
+    Object.assign(component, {
+      isEditing: signal(true),
+      selectedSpot: signal<Spot | LocalSpot | null>(spot),
+      uneditedSpot: backup,
+    });
+
+    component.discardEdit();
+
+    expect(component.selectedSpot()).toBe(backup);
   });
 
   it("records create guard blocks only for unsaved Local Spots", () => {

@@ -76,6 +76,33 @@ describe("NotificationCenterService", () => {
     expect(service.unreadCount()).toBe(1);
   });
 
+  it("orders by delivery time, so a reminder scheduled early shows first", async () => {
+    const now = Date.now();
+    firestore.items = [
+      notification("event-announcement", now - 5 * 86_400_000, now + 60_000),
+      {
+        ...notification("event-reminder", now - 1_000, now + 60_000),
+        // Scheduled when the event was saved, before the announcement.
+        created_at_raw_ms: now - 10 * 86_400_000,
+      },
+    ];
+
+    const service = TestBed.inject(NotificationCenterService);
+    await service.refresh();
+
+    expect(service.items().map(({ id }) => id)).toEqual([
+      "event-reminder",
+      "event-announcement",
+    ]);
+    expect(firestore.collectionSnapshots).toHaveBeenCalledWith(
+      "users/user-1/notifications",
+      undefined,
+      expect.arrayContaining([
+        { type: "orderBy", fieldPath: "available_at_raw_ms", direction: "desc" },
+      ]),
+    );
+  });
+
   it("skips notification types this client does not know", async () => {
     const now = Date.now();
     firestore.items = [
