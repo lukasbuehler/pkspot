@@ -38,7 +38,7 @@ test("builds an actionable event reminder", () => {
     type: "event-reminder",
     name: "Skills Comp",
     venue: "Skills Park",
-    offset: "30",
+    offset: "1440",
   });
 
   assert.equal(template.type, "event_reminder");
@@ -46,7 +46,7 @@ test("builds an actionable event reminder", () => {
   assert.deepEqual(template.payload, {
     event_id: "reel-test-event",
     event_name: "Skills Comp",
-    reminder_offset_minutes: "30",
+    reminder_offset_minutes: "1440",
     rsvp: "interested",
     venue_name: "Skills Park",
   });
@@ -76,7 +76,22 @@ test("builds direct multi-day reminder copy without changing production offsets"
     title: "Skills Comp starts in 5 days",
     body: "See you there.",
   });
-  assert.equal(template.payload.reminder_offset_minutes, "120");
+  assert.equal(template.payload.reminder_offset_minutes, "60");
+});
+
+test("defaults to the 1-hour reminder and still previews legacy offsets", () => {
+  assert.equal(
+    buildTemplate({ type: "event-reminder" }).payload.reminder_offset_minutes,
+    "60",
+  );
+  assert.equal(
+    buildTemplate({ type: "event-reminder", offset: "30" }).payload.reminder_offset_minutes,
+    "30",
+  );
+  assert.throws(
+    () => buildTemplate({ type: "event-reminder", offset: "15" }),
+    /--offset must be 1440 or 60/,
+  );
 });
 
 test("requires real context for community event delivery", () => {

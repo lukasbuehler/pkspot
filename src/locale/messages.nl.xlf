@@ -4999,10 +4999,10 @@
         <target>Iedereen met de link, ontdekking voor geverifieerde volwassenen</target>
       </segment>
     </unit>
-    <unit id="planned.reminder">
-      <segment state="translated">
-        <source>Remind me 30 minutes before</source>
-        <target>Herinner me 30 minuten vooraf</target>
+    <unit id="planned.reminder_one_hour">
+      <segment state="initial">
+        <source>Remind me 1 hour before</source>
+        <target>Herinner me 1 uur vooraf</target>
       </segment>
     </unit>
     <unit id="planned.remove">
@@ -6374,7 +6374,13 @@
     <unit id="notification_center.event_reminder.interested_body">
       <segment state="initial">
         <source>Still interested? Let people know if you&apos;re going.</source>
-        <target>Begint over twee uur. Laat weten of je gaat.</target>
+        <target>Nog steeds geïnteresseerd? Laat weten of je gaat.</target>
+      </segment>
+    </unit>
+    <unit id="notification_center.event_reminder.one_hour_title">
+      <segment state="initial">
+        <source><ph id="0" equiv="INTERPOLATION" disp="eventName"/> starts in 1 hour</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="eventName"/> begint over 1 uur</target>
       </segment>
     </unit>
     <unit id="notification_center.event_reminder.thirty_title">
@@ -6791,10 +6797,10 @@
         <target>Herinner mij</target>
       </segment>
     </unit>
-    <unit id="notification_prompt.event.body">
+    <unit id="notification_prompt.event.reminder_times_body">
       <segment state="initial">
-        <source> PK Spot can remind you two hours before events you are going to or interested in. </source>
-        <target> PK Spot kan je twee uur vooraf herinneren aan evenementen waar je naartoe gaat of interesse in hebt. </target>
+        <source> PK Spot can remind you 1 day and 1 hour before events you are going to or interested in. </source>
+        <target> PK Spot kan je 1 dag en 1 uur vooraf herinneren aan evenementen waar je naartoe gaat of interesse in hebt. </target>
       </segment>
     </unit>
     <unit id="notification_prompt.event.inline">
@@ -7958,10 +7964,10 @@
         <target>1 dag</target>
       </segment>
     </unit>
-    <unit id="settings.notifications.reminder_thirty_minutes">
+    <unit id="settings.notifications.reminder_one_hour">
       <segment state="initial">
-        <source>30 min</source>
-        <target>30 min</target>
+        <source>1 hour</source>
+        <target>1 uur</target>
       </segment>
     </unit>
     <unit id="settings.notifications.reminder_times_aria">
@@ -7974,12 +7980,6 @@
       <segment state="initial">
         <source>Reminder times</source>
         <target>Herinneringstijden</target>
-      </segment>
-    </unit>
-    <unit id="settings.notifications.reminder_two_hours">
-      <segment state="initial">
-        <source>2 hours</source>
-        <target>2 uur</target>
       </segment>
     </unit>
     <unit id="settings.notifications.reports_description">

@@ -12,7 +12,11 @@ import type {
   PublishEventLiveUpdateRequest,
   PublishEventLiveUpdateResponse,
 } from "../../../../db/schemas/EventLiveUpdateSchema";
-import type { EventReminderOffsetMinutes } from "../../../../db/schemas/NotificationSchema";
+import {
+  DEFAULT_EVENT_REMINDER_OFFSETS,
+  normalizeEventReminderOffsets,
+  type EventReminderOffsetMinutes,
+} from "../../../../db/schemas/NotificationSchema";
 import type { OrganizationMemberSchema } from "../../../../db/schemas/OrganizationSchema";
 import { AuthenticationService } from "../authentication.service";
 import { FirestoreAdapterService } from "../firestore-adapter.service";
@@ -114,7 +118,7 @@ export class EventLiveUpdatesService {
   async ensureDefaultNotificationLevel(
     eventId: string,
     level: EventNotificationLevel,
-    reminderOffsets: readonly number[] = [120],
+    reminderOffsets: readonly number[] = DEFAULT_EVENT_REMINDER_OFFSETS,
   ): Promise<boolean> {
     if (level === "none") return false;
 
@@ -172,8 +176,10 @@ export class EventLiveUpdatesService {
     userId: string,
     level: EventNotificationLevel,
     existing: EventLiveUpdateSubscriberSchema | null,
+    // A subscription saved by an older build may hold 120 or 30; rewriting it
+    // stores the 1-hour equivalent.
     reminderOffsets: EventReminderOffsetMinutes[] =
-      existing?.reminder_offsets_minutes ?? [120],
+      normalizeEventReminderOffsets(existing?.reminder_offsets_minutes),
   ): Promise<void> {
     const now = Timestamp.now();
     await this.firestore.setDocument<EventLiveUpdateSubscriberSchema>(
@@ -193,10 +199,7 @@ export class EventLiveUpdatesService {
   private _validReminderOffsets(
     offsets: readonly number[],
   ): EventReminderOffsetMinutes[] {
-    return [...new Set(offsets)].filter(
-      (offset): offset is EventReminderOffsetMinutes =>
-        offset === 1440 || offset === 120 || offset === 30,
-    );
+    return normalizeEventReminderOffsets(offsets);
   }
 
   private _notificationLevel(

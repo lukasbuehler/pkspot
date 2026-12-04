@@ -285,6 +285,7 @@ export class NotificationCenterPageComponent {
         return {
           title: this._eventReminderTitle(
             payload["event_name"],
+            // Items written before reminder offsets were stored defaulted to 2 hours.
             Number(payload["reminder_offset_minutes"] ?? 120),
           ),
           body:
@@ -416,6 +417,11 @@ export class NotificationCenterPageComponent {
     if (offset === 1440) {
       return $localize`:@@notification_center.event_reminder.day_title:${eventName}:INTERPOLATION: is tomorrow`;
     }
+    if (offset === 60) {
+      return $localize`:@@notification_center.event_reminder.one_hour_title:${eventName}:INTERPOLATION: starts in 1 hour`;
+    }
+    // New reminders are only 1 day or 1 hour before. Older feed items were
+    // sent 30 minutes or 2 hours before and keep their original wording.
     if (offset === 30) {
       return $localize`:@@notification_center.event_reminder.thirty_title:${eventName}:INTERPOLATION: starts in 30 minutes`;
     }

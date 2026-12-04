@@ -27,9 +27,46 @@ export interface NotificationPreferencesSchema {
   event_reminder_offsets_minutes?: number[];
 }
 
-export const EVENT_REMINDER_OFFSET_OPTIONS = [1440, 120, 30] as const;
+/** Reminder times people can choose: 1 day and 1 hour before the start. */
+export const EVENT_REMINDER_OFFSET_OPTIONS = [1440, 60] as const;
 export type EventReminderOffsetMinutes =
   (typeof EVENT_REMINDER_OFFSET_OPTIONS)[number];
+
+/**
+ * Reminder times that older app builds still offer and write (2 hours and
+ * 30 minutes). Firestore rules keep accepting them so those builds can still
+ * save, and every reader maps them to 1 hour with
+ * `normalizeEventReminderOffsets`, so they never schedule a reminder. Sent
+ * feed items may still carry them in `reminder_offset_minutes`, so the copy
+ * for them stays too.
+ */
+export const LEGACY_EVENT_REMINDER_OFFSETS = [120, 30] as const;
+export type LegacyEventReminderOffsetMinutes =
+  (typeof LEGACY_EVENT_REMINDER_OFFSETS)[number];
+
+/** Both reminders are on until a person switches one off. */
+export const DEFAULT_EVENT_REMINDER_OFFSETS: readonly EventReminderOffsetMinutes[] =
+  [1440, 60];
+
+/**
+ * Reads stored reminder offsets from preferences or subscriptions. A missing
+ * value means the person never chose, so they get the defaults; an empty list
+ * means they switched every reminder off. Legacy 2-hour and 30-minute values
+ * become 1 hour, unknown values are dropped, and the result is sorted from
+ * earliest to latest reminder.
+ */
+export function normalizeEventReminderOffsets(
+  value: unknown,
+  fallback: readonly EventReminderOffsetMinutes[] = DEFAULT_EVENT_REMINDER_OFFSETS,
+): EventReminderOffsetMinutes[] {
+  if (!Array.isArray(value)) return [...fallback];
+  const normalized = new Set<EventReminderOffsetMinutes>();
+  for (const item of value) {
+    if (item === 1440 || item === 60) normalized.add(item);
+    else if (item === 120 || item === 30) normalized.add(60);
+  }
+  return [...normalized].sort((left, right) => right - left);
+}
 
 export const NOTIFICATION_PROMPT_CONTEXTS = [
   "follow_activity",

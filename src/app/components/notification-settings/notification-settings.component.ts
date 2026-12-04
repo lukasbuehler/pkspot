@@ -134,11 +134,7 @@ export class NotificationSettingsComponent implements OnInit {
     },
     {
       minutes: EVENT_REMINDER_OFFSET_OPTIONS[1],
-      label: $localize`:@@settings.notifications.reminder_two_hours:2 hours`,
-    },
-    {
-      minutes: EVENT_REMINDER_OFFSET_OPTIONS[2],
-      label: $localize`:@@settings.notifications.reminder_thirty_minutes:30 min`,
+      label: $localize`:@@settings.notifications.reminder_one_hour:1 hour`,
     },
   ];
 

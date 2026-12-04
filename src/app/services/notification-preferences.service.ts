@@ -2,12 +2,14 @@ import { DestroyRef, Injectable, computed, inject, signal } from "@angular/core"
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { catchError, of, switchMap } from "rxjs";
 import {
+  DEFAULT_EVENT_REMINDER_OFFSETS,
   NOTIFICATION_PREFERENCE_KEYS,
   NotificationPreferenceKey,
   NotificationPreferencesSchema,
   NotificationPromptContext,
   NotificationPromptStateSchema,
   NotificationPromptStatus,
+  normalizeEventReminderOffsets,
 } from "../../db/schemas/NotificationSchema";
 import { AuthenticationService } from "./firebase/authentication.service";
 import { UsersService } from "./firebase/firestore/users.service";
@@ -21,7 +23,7 @@ const DEFAULT_PREFERENCES: Required<NotificationPreferencesSchema> = {
   community_info_updates: false,
   community_events: false,
   community_spot_digest: false,
-  event_reminder_offsets_minutes: [120],
+  event_reminder_offsets_minutes: [...DEFAULT_EVENT_REMINDER_OFFSETS],
 };
 const PROMPT_VERSION = 1;
 
@@ -37,7 +39,18 @@ export class NotificationPreferencesService {
   private readonly promptState = signal<NotificationPromptStateSchema>({});
 
   readonly preferences = computed<Required<NotificationPreferencesSchema>>(
-    () => ({ ...DEFAULT_PREFERENCES, ...this.storedPreferences() }),
+    () => {
+      const stored = this.storedPreferences();
+      return {
+        ...DEFAULT_PREFERENCES,
+        ...stored,
+        // Older builds stored 2-hour and 30-minute reminders; they now mean
+        // 1 hour, which also keeps them out of the next write.
+        event_reminder_offsets_minutes: normalizeEventReminderOffsets(
+          stored.event_reminder_offsets_minutes,
+        ),
+      };
+    },
   );
   readonly loading = this.loadingState.asReadonly();
   readonly prompts = this.promptState.asReadonly();
@@ -107,9 +120,7 @@ export class NotificationPreferencesService {
     if (!userId) {
       throw new Error("A signed-in user is required to change notifications.");
     }
-    const normalized = [...new Set(offsets)]
-      .filter((offset) => offset === 1440 || offset === 120 || offset === 30)
-      .sort((left, right) => right - left);
+    const normalized = normalizeEventReminderOffsets(offsets);
     const previous = this.storedPreferences();
     const next = {
       ...this.preferences(),

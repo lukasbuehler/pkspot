@@ -41,7 +41,8 @@ Types:
 Options:
   --name NAME              Person, event, Spot, or community name
   --venue VENUE            Venue shown by event-reminder
-  --offset 1440|120|30     Event reminder offset (default: 120)
+  --offset 1440|60         Event reminder offset (default: 60; legacy 120 or 30
+                           preview feed items sent before the 1-hour switch)
   --rsvp going|interested  Event reminder relationship (default: interested)
   --days DAYS              Direct-test title override: "starts in DAYS days"
   --event-id ID            Real event_discovery ID required by community-event
@@ -154,9 +155,9 @@ function buildTemplate(options) {
       };
     }
     case "event-reminder": {
-      const offset = Number(options.offset || 120);
-      if (![1440, 120, 30].includes(offset)) {
-        throw new Error("--offset must be 1440, 120, or 30.");
+      const offset = Number(options.offset || 60);
+      if (![1440, 60, 120, 30].includes(offset)) {
+        throw new Error("--offset must be 1440 or 60 (legacy: 120 or 30).");
       }
       const rsvp = options.rsvp || "interested";
       if (rsvp !== "going" && rsvp !== "interested") {

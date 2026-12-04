@@ -1,5 +1,8 @@
 import type { Timestamp } from "firebase/firestore";
-import type { EventReminderOffsetMinutes } from "./NotificationSchema";
+import type {
+  EventReminderOffsetMinutes,
+  LegacyEventReminderOffsetMinutes,
+} from "./NotificationSchema";
 
 export const EVENT_LIVE_UPDATE_TYPES = [
   "event_cancelled",
@@ -62,7 +65,11 @@ export interface EventLiveUpdateSubscriberSchema {
   user_id: string;
   active: boolean;
   event_reminders?: boolean;
-  reminder_offsets_minutes?: EventReminderOffsetMinutes[];
+  /** Older builds may have stored 120 or 30; read through `normalizeEventReminderOffsets`. */
+  reminder_offsets_minutes?: (
+    | EventReminderOffsetMinutes
+    | LegacyEventReminderOffsetMinutes
+  )[];
   /** Server-created migration subscriptions follow future global defaults. */
   migration_version?: number;
   subscribed_at: Timestamp;

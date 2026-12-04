@@ -640,10 +640,12 @@ service cloud.firestore {
         && request.resource.data.active is bool
         && (!('event_reminders' in request.resource.data)
           || request.resource.data.event_reminders is bool)
+        // Current builds write 1440 and 60. Older store builds still write 120
+        // and 30; Functions read those as 60, so keep accepting them.
         && (!('reminder_offsets_minutes' in request.resource.data) || (
           request.resource.data.reminder_offsets_minutes is list
-          && request.resource.data.reminder_offsets_minutes.size() <= 3
-          && request.resource.data.reminder_offsets_minutes.hasOnly([1440, 120, 30])
+          && request.resource.data.reminder_offsets_minutes.size() <= 4
+          && request.resource.data.reminder_offsets_minutes.hasOnly([1440, 120, 60, 30])
         ))
         && !('migration_version' in request.resource.data)
         && request.resource.data.subscribed_at is timestamp

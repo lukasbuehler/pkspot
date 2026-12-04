@@ -4837,10 +4837,10 @@
         <target>Toute personne ayant le lien, découverte réservée aux adultes vérifiés</target>
       </segment>
     </unit>
-    <unit id="planned.reminder">
-      <segment state="translated">
-        <source>Remind me 30 minutes before</source>
-        <target>Me rappeler 30 minutes avant</target>
+    <unit id="planned.reminder_one_hour">
+      <segment state="initial">
+        <source>Remind me 1 hour before</source>
+        <target>Me rappeler 1 heure avant</target>
       </segment>
     </unit>
     <unit id="planned.remove">
@@ -6215,6 +6215,12 @@
         <target>Toujours intéressé·e ? Indique aux autres si tu y vas.</target>
       </segment>
     </unit>
+    <unit id="notification_center.event_reminder.one_hour_title">
+      <segment state="initial">
+        <source><ph id="0" equiv="INTERPOLATION" disp="eventName"/> starts in 1 hour</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="eventName"/> commence dans 1 heure</target>
+      </segment>
+    </unit>
     <unit id="notification_center.event_reminder.thirty_title">
       <segment state="initial">
         <source><ph id="0" equiv="INTERPOLATION" disp="eventName"/> starts in 30 minutes</source>
@@ -6629,10 +6635,10 @@
         <target>Me le rappeler</target>
       </segment>
     </unit>
-    <unit id="notification_prompt.event.body">
+    <unit id="notification_prompt.event.reminder_times_body">
       <segment state="initial">
-        <source> PK Spot can remind you two hours before events you are going to or interested in. </source>
-        <target> PK Spot peut t’envoyer un rappel deux heures avant les événements auxquels tu participes ou qui t’intéressent. </target>
+        <source> PK Spot can remind you 1 day and 1 hour before events you are going to or interested in. </source>
+        <target> PK Spot peut t’envoyer un rappel 1 jour et 1 heure avant les événements auxquels tu participes ou qui t’intéressent. </target>
       </segment>
     </unit>
     <unit id="notification_prompt.event.inline">
@@ -7796,10 +7802,10 @@
         <target>1 jour</target>
       </segment>
     </unit>
-    <unit id="settings.notifications.reminder_thirty_minutes">
+    <unit id="settings.notifications.reminder_one_hour">
       <segment state="initial">
-        <source>30 min</source>
-        <target>30 min</target>
+        <source>1 hour</source>
+        <target>1 heure</target>
       </segment>
     </unit>
     <unit id="settings.notifications.reminder_times_aria">
@@ -7812,12 +7818,6 @@
       <segment state="initial">
         <source>Reminder times</source>
         <target>Horaires des rappels</target>
-      </segment>
-    </unit>
-    <unit id="settings.notifications.reminder_two_hours">
-      <segment state="initial">
-        <source>2 hours</source>
-        <target>2 heures</target>
       </segment>
     </unit>
     <unit id="settings.notifications.reports_description">
