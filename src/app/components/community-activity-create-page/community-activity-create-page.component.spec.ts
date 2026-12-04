@@ -35,10 +35,12 @@ describe("CommunityEventCreatePageComponent", () => {
 
   const create = async ({
     adult,
+    paused = false,
     uid = "organizer",
     loaded = event(),
   }: {
     adult: boolean;
+    paused?: boolean;
     uid?: string;
     loaded?: ReturnType<typeof event>;
   }) => {
@@ -71,7 +73,10 @@ describe("CommunityEventCreatePageComponent", () => {
         },
         {
           provide: AgeEligibilityService,
-          useValue: { gate: signal(adult ? "available" : "minor") },
+          useValue: {
+            gate: signal(adult ? (paused ? "paused" : "available") : "minor"),
+            adultActionsPaused: signal(paused),
+          },
         },
         { provide: EventAuthoringService, useValue: { cancelCommunityEvent } },
         {
@@ -107,6 +112,24 @@ describe("CommunityEventCreatePageComponent", () => {
     expect(text).toContain("18+ features required");
     expect(text).toContain("You can still cancel this community event.");
     expect(fixture.nativeElement.querySelector("form")).toBeNull();
+
+    cancelButton()?.click();
+    await fixture.whenStable();
+    expect(cancelCommunityEvent).toHaveBeenCalledWith("event-1");
+  });
+
+  it("keeps a paused organizer's event but offers only cancelling, verifying or support", async () => {
+    await create({ adult: true, paused: true });
+    const element = fixture.nativeElement as HTMLElement;
+    const text = element.textContent ?? "";
+    expect(text).toContain("New 18+ actions are paused");
+    expect(text).toContain("contact support");
+    expect(element.querySelector("form")).toBeNull();
+    const links = Array.from(element.querySelectorAll("a")).map((link) =>
+      link.textContent?.trim(),
+    );
+    expect(links).toContain("Verify your age");
+    expect(links).toContain("Contact support");
 
     cancelButton()?.click();
     await fixture.whenStable();

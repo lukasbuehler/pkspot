@@ -20,6 +20,14 @@
         </ng-container>
       </a>
     </section>
+  } @else if (adultActionsPaused()) {
+    <section class="restricted text-center py-5" role="status">
+      <mat-icon class="restricted-icon">location_off</mat-icon>
+      <h1 class="mat-headline-small mt-3">{{ pausedTitle }}</h1>
+      <p class="mat-body-large mt-2">{{ pausedText }}</p>
+      <a matButton="text" routerLink="/settings/account" i18n="@@age_pause.verify">Verify your age</a>
+      <a matButton="text" routerLink="/contact" i18n="@@age_pause.support">Contact support</a>
+    </section>
   } @else {
     <app-event-edit-form
       [event]="null"

@@ -305,7 +305,12 @@
                 </mat-select>
               </mat-form-field>
 
-              @if (!canSelectPublicProfile) {
+              @if (adultActionsPaused) {
+                <p class="profile-access-help mat-body-small" role="status">
+                  {{ adultActionsPausedText }}
+                </p>
+                <a matButton="text" routerLink="/contact" i18n="@@age_pause.support">Contact support</a>
+              } @else if (!canSelectPublicProfile) {
                 <p class="profile-access-help mat-body-small" i18n="@@settings.profileAccess.verificationRequired">
                   Verify that you are 18 or older to enable a public profile and search discovery. Your profile stays private until then.
                 </p>
@@ -344,7 +349,7 @@
                 <mat-slide-toggle
                   color="primary"
                   [checked]="publicSearch"
-                  [disabled]="!canSelectPublicProfile || profilePrivacy !== 'public'"
+                  [disabled]="!canEnablePublicSearch"
                   (change)="setPublicSearch($event.checked)"
                   aria-label="Allow profile search indexing"
                   i18n-aria-label

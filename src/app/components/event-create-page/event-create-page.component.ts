@@ -22,6 +22,11 @@ import {
 import { OrganizationsService } from "../../services/firebase/firestore/organizations.service";
 import { EventAuthoringService } from "../../services/event-authoring.service";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
+import {
+  adultActionsPausedText,
+  adultActionsPausedTitle,
+} from "../age-band-dialog/age-band-copy";
 import type { EventId } from "../../../db/schemas/EventSchema";
 
 /**
@@ -50,6 +55,7 @@ export class EventCreatePageComponent implements OnInit {
   private _organizationsService = inject(OrganizationsService);
   private _authoring = inject(EventAuthoringService);
   private _ageAssurance = inject(AgeAssuranceService);
+  private _ageEligibility = inject(AgeEligibilityService);
   private _router = inject(Router);
   private _snackbar = inject(MatSnackBar);
   private _metaTagService = inject(MetaTagService);
@@ -62,6 +68,12 @@ export class EventCreatePageComponent implements OnInit {
       this.isAdmin() ||
       (this._ageAssurance.hasAdultFeatureEligibility() && this.managedOrganizationIds().size > 0),
   );
+  /** A travel pause: organization leaders publish again once verified or back. */
+  readonly adultActionsPaused = computed(
+    () => !this.isAdmin() && this._ageEligibility.adultActionsPaused(),
+  );
+  readonly pausedTitle = adultActionsPausedTitle();
+  readonly pausedText = adultActionsPausedText();
 
   readonly saving = signal<boolean>(false);
 

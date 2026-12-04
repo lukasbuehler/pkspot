@@ -37,11 +37,29 @@ export function adultFeatureGateText(gate: AdultFeatureGate): string {
       return $localize`:@@age_gate.minor:18+ features such as a public profile and community events are not available for your age range.`;
     case "app_required":
       return $localize`:@@age_gate.app_required:Open the PK Spot app once to confirm your region, or verify your age with Apple or Google.`;
+    case "paused":
+      return adultActionsPausedText();
     case "region":
       return $localize`:@@age_gate.region:18+ features are not available in your current region without age verification.`;
+    case "residence":
+      return $localize`:@@age_gate.residence:The country of your app store requires a verified age for 18+ features, so a self-declared age is not enough there. A public profile is made private, and public community events are no longer listed. Verify your age with Apple or Google to use 18+ features.`;
     case "platform":
       return $localize`:@@age_gate.platform:Your app store reports an age law that applies to you. Share your age with Apple or Google to use 18+ features.`;
     case "unavailable":
       return $localize`:@@age_gate.unavailable:18+ features need an age verified by Apple or Google.`;
   }
+}
+
+/** Heading of the notice shown where a paused 18+ action starts. */
+export function adultActionsPausedTitle(): string {
+  return $localize`:@@age_pause.title:New 18+ actions are paused`;
+}
+
+/**
+ * Why new 18+ actions are paused (a restricted IP or GPS region, usually
+ * travel) and what still works. Shown with a way to verify and to contact
+ * support.
+ */
+export function adultActionsPausedText(): string {
+  return $localize`:@@age_pause.text:You are in a region that requires a verified age for new 18+ actions, such as making your profile public, publishing community events or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.`;
 }

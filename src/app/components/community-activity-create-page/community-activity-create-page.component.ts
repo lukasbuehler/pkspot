@@ -24,7 +24,11 @@ import { EVENT_COUNTRY_CODES } from "../../../db/schemas/EventGeography";
 import type { Event as PkEvent } from "../../../db/models/Event";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
 import { AgeEligibilityService } from "../../services/age-eligibility.service";
-import { adultFeatureGateText } from "../age-band-dialog/age-band-copy";
+import {
+  adultActionsPausedText,
+  adultActionsPausedTitle,
+  adultFeatureGateText,
+} from "../age-band-dialog/age-band-copy";
 import { AnalyticsService } from "../../services/analytics.service";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { EventAuthoringService } from "../../services/event-authoring.service";
@@ -88,10 +92,21 @@ export class CommunityEventCreatePageComponent {
   readonly hasPublicProfile = computed(
     () => this._auth.user.data?.data?.public_profile_enabled === true,
   );
+  /**
+   * New 18+ actions are paused (restricted IP or GPS region, usually
+   * travel). Published events stay listed; publishing and editing wait, and
+   * cancelling still works.
+   */
+  readonly adultActionsPaused = computed(() =>
+    this._ageEligibility.adultActionsPaused(),
+  );
+  readonly pausedTitle = adultActionsPausedTitle();
+  readonly pausedText = adultActionsPausedText();
   readonly canPublish = computed(
     () =>
       this.signedIn() &&
       this.hasAdultFeatureEligibility() &&
+      !this.adultActionsPaused() &&
       this.hasPublicProfile(),
   );
   readonly saving = signal(false);
@@ -99,8 +114,9 @@ export class CommunityEventCreatePageComponent {
   readonly loading = signal(false);
   readonly existingEvent = signal<PkEvent | null>(null);
   /**
-   * The organizer can no longer edit (18+ access lost, or no public profile)
-   * but can still cancel their own planned event; the server allows that.
+   * The organizer can no longer edit (18+ access lost or paused, or no
+   * public profile) but can still cancel their own planned event; the
+   * server allows that.
    */
   readonly canOnlyCancel = computed(() => {
     const event = this.existingEvent();
