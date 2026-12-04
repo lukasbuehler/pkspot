@@ -290,7 +290,7 @@ runWithEmulator("EventLiveUpdatesService emulator integration", () => {
       time_updated: admin.firestore.Timestamp.now(),
     });
     await waitForDocument(
-      `notification_intents/event_reminder_live-event_${attendeeId}_60`,
+      `notification_intents/event_reminder_live-event_${attendeeId}`,
       (data) => data["status"] === "pending",
     );
 
@@ -317,7 +317,7 @@ runWithEmulator("EventLiveUpdatesService emulator integration", () => {
       (data) => data["status"] === "pending",
     );
     const reminder = await waitForDocument(
-      `notification_intents/event_reminder_live-event_${attendeeId}_60`,
+      `notification_intents/event_reminder_live-event_${attendeeId}`,
       (data) => data["status"] === "cancelled",
     );
     expect(reminder["failure_reason"]).toBe("event_cancelled");
@@ -352,7 +352,7 @@ runWithEmulator("EventLiveUpdatesService emulator integration", () => {
       time_updated: admin.firestore.Timestamp.now(),
     });
     await waitForDocument(
-      `notification_intents/event_reminder_${eventId}_${attendeeId}_60`,
+      `notification_intents/event_reminder_${eventId}_${attendeeId}`,
       (data) => data["status"] === "pending",
     );
 
@@ -382,8 +382,8 @@ runWithEmulator("EventLiveUpdatesService emulator integration", () => {
         data["payload"]?.["next_start_ms"] === String(nextStart.toMillis()),
     );
     const reminder = await waitForDocument(
-      `notification_intents/event_reminder_${eventId}_${attendeeId}_60`,
-      (data) => data["send_after"]?.toMillis() === nextStart.toMillis() - 60 * 60 * 1000,
+      `notification_intents/event_reminder_${eventId}_${attendeeId}`,
+      (data) => data["send_after"]?.toMillis() === nextStart.toMillis() - 2 * 60 * 60 * 1000,
     );
     expect(reminder["status"]).toBe("pending");
 
@@ -425,7 +425,7 @@ runWithEmulator("EventLiveUpdatesService emulator integration", () => {
       time_created: admin.firestore.Timestamp.now(),
       time_updated: admin.firestore.Timestamp.now(),
     });
-    await waitForDocument(`notification_intents/event_reminder_${eventId}_${attendeeId}_60`);
+    await waitForDocument(`notification_intents/event_reminder_${eventId}_${attendeeId}`);
     const nextStart = new Date(Date.now() + 8 * 60 * 60 * 1000);
     const result = await service.applyOperationalChange({
       eventId,
@@ -484,14 +484,14 @@ runWithEmulator("EventLiveUpdatesService emulator integration", () => {
       const saved = (await db().doc(path).get()).data()!;
       expect(saved["user_id"]).toBe(userId);
       expect(saved["subscribed_at"].isEqual(subscribedAt)).toBe(true);
-      // Legacy 2-hour and 30-minute choices from older builds become 1 hour.
-      expect(saved["reminder_offsets_minutes"]).toEqual([1440, 60]);
+      // The 30-minute choice from older builds becomes 2 hours.
+      expect(saved["reminder_offsets_minutes"]).toEqual([1440, 120]);
       await expect(firstValueFrom(service.observeNotificationLevel("live-event", userId)))
         .resolves.toBe(level);
     }
-    await service.setReminderOffsets("live-event", [60]);
+    await service.setReminderOffsets("live-event", [30]);
     expect((await db().doc(path).get()).data()?.["reminder_offsets_minutes"])
-      .toEqual([60]);
+      .toEqual([120]);
   }, timeoutMs);
 
   it("denies unfiltered, other-user, and signed-out subscription queries", async () => {

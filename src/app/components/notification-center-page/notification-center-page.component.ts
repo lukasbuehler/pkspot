@@ -417,11 +417,8 @@ export class NotificationCenterPageComponent {
     if (offset === 1440) {
       return $localize`:@@notification_center.event_reminder.day_title:${eventName}:INTERPOLATION: is tomorrow`;
     }
-    if (offset === 60) {
-      return $localize`:@@notification_center.event_reminder.one_hour_title:${eventName}:INTERPOLATION: starts in 1 hour`;
-    }
-    // New reminders are only 1 day or 1 hour before. Older feed items were
-    // sent 30 minutes or 2 hours before and keep their original wording.
+    // New reminders are only 1 day or 2 hours before. Older feed items sent
+    // 30 minutes before keep their original wording.
     if (offset === 30) {
       return $localize`:@@notification_center.event_reminder.thirty_title:${eventName}:INTERPOLATION: starts in 30 minutes`;
     }

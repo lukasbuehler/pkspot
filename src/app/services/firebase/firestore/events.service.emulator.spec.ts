@@ -540,11 +540,11 @@ runWithEmulator("EventsService emulator integration", () => {
     expect(updatedData.time_updated_raw_ms).not.toBe(1);
   });
 
-  it("creates and cancels a 1-hour reminder intent from my RSVP", async () => {
+  it("creates and cancels a two-hour reminder intent from my RSVP", async () => {
     const uid = authService.user.uid;
     expect(uid).toBeTruthy();
     const eventId = `notification-rsvp-${uid}`;
-    const intentId = `event_reminder_${eventId}_${uid}_60`;
+    const intentId = `event_reminder_${eventId}_${uid}`;
     const start = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await adminDb().doc(`users/${uid}/private_data/main`).set({
       notification_preferences: { event_reminders: true },
@@ -572,13 +572,13 @@ runWithEmulator("EventsService emulator integration", () => {
       }),
     );
     expect(pending["send_after"].toMillis()).toBe(
-      start.getTime() - 60 * 60 * 1000,
+      start.getTime() - 2 * 60 * 60 * 1000,
     );
     const visibleReminder = await waitForInAppNotification(uid!, intentId, true);
     expect(visibleReminder).toEqual(
       expect.objectContaining({
         type: "event_reminder",
-        available_at_raw_ms: start.getTime() - 60 * 60 * 1000,
+        available_at_raw_ms: start.getTime() - 2 * 60 * 60 * 1000,
         expires_at_raw_ms: start.getTime() + 24 * 60 * 60 * 1000,
       }),
     );

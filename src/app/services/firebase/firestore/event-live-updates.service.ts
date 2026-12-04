@@ -176,8 +176,8 @@ export class EventLiveUpdatesService {
     userId: string,
     level: EventNotificationLevel,
     existing: EventLiveUpdateSubscriberSchema | null,
-    // A subscription saved by an older build may hold 120 or 30; rewriting it
-    // stores the 1-hour equivalent.
+    // A subscription saved by an older build may hold 30; rewriting it
+    // stores 120 instead.
     reminderOffsets: EventReminderOffsetMinutes[] =
       normalizeEventReminderOffsets(existing?.reminder_offsets_minutes),
   ): Promise<void> {

@@ -26,7 +26,7 @@ const defaultPreferences: Required<NotificationPreferencesSchema> = {
   community_info_updates: false,
   community_events: false,
   community_spot_digest: false,
-  event_reminder_offsets_minutes: [1440, 60],
+  event_reminder_offsets_minutes: [1440, 120],
 };
 
 const followedCommunities = [

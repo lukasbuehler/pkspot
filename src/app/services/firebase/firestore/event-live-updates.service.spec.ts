@@ -141,19 +141,19 @@ describe("EventLiveUpdatesService", () => {
       expect.objectContaining({
         active: false,
         event_reminders: true,
-        reminder_offsets_minutes: [1440, 60],
+        reminder_offsets_minutes: [1440, 120],
       }),
       { merge: false },
     );
   });
 
-  it("rewrites legacy 2-hour and 30-minute reminders as 1 hour", async () => {
+  it("rewrites the legacy 30-minute reminder as 2 hours", async () => {
     const setDocument = vi.fn(async () => undefined);
     const getDocument = vi.fn(async () => ({
       user_id: "attendee-1",
       active: true,
       event_reminders: true,
-      reminder_offsets_minutes: [120, 30],
+      reminder_offsets_minutes: [30],
       subscribed_at: Timestamp.now(),
       updated_at: Timestamp.now(),
     }));
@@ -165,14 +165,14 @@ describe("EventLiveUpdatesService", () => {
     await service.setNotificationLevel("event-1", "reminders");
     expect(setDocument).toHaveBeenLastCalledWith(
       "events/event-1/live_update_subscribers/attendee-1",
-      expect.objectContaining({ reminder_offsets_minutes: [60] }),
+      expect.objectContaining({ reminder_offsets_minutes: [120] }),
       { merge: false },
     );
 
     await service.setReminderOffsets("event-1", [30, 1440]);
     expect(setDocument).toHaveBeenLastCalledWith(
       "events/event-1/live_update_subscribers/attendee-1",
-      expect.objectContaining({ reminder_offsets_minutes: [1440, 60] }),
+      expect.objectContaining({ reminder_offsets_minutes: [1440, 120] }),
       { merge: false },
     );
   });

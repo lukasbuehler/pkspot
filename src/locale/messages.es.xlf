@@ -4837,10 +4837,10 @@
         <target>Cualquiera con el enlace, descubrimiento para adultos verificados</target>
       </segment>
     </unit>
-    <unit id="planned.reminder_one_hour">
+    <unit id="planned.reminder_two_hours">
       <segment state="initial">
-        <source>Remind me 1 hour before</source>
-        <target>Recordármelo 1 hora antes</target>
+        <source>Remind me 2 hours before</source>
+        <target>Recordármelo 2 horas antes</target>
       </segment>
     </unit>
     <unit id="planned.remove">
@@ -6215,12 +6215,6 @@
         <target>¿Sigue interesándote? Indica si vas a asistir.</target>
       </segment>
     </unit>
-    <unit id="notification_center.event_reminder.one_hour_title">
-      <segment state="initial">
-        <source><ph id="0" equiv="INTERPOLATION" disp="eventName"/> starts in 1 hour</source>
-        <target><ph id="0" equiv="INTERPOLATION" disp="eventName"/> empieza en 1 hora</target>
-      </segment>
-    </unit>
     <unit id="notification_center.event_reminder.thirty_title">
       <segment state="initial">
         <source><ph id="0" equiv="INTERPOLATION" disp="eventName"/> starts in 30 minutes</source>
@@ -6637,8 +6631,8 @@
     </unit>
     <unit id="notification_prompt.event.reminder_times_body">
       <segment state="initial">
-        <source> PK Spot can remind you 1 day and 1 hour before events you are going to or interested in. </source>
-        <target> PK Spot puede recordarte 1 día y 1 hora antes los eventos a los que asistirás o que te interesan. </target>
+        <source> PK Spot can remind you 1 day and 2 hours before events you are going to or interested in. </source>
+        <target> PK Spot puede recordarte 1 día y 2 horas antes los eventos a los que asistirás o que te interesan. </target>
       </segment>
     </unit>
     <unit id="notification_prompt.event.inline">
@@ -7802,12 +7796,6 @@
         <target>1 día</target>
       </segment>
     </unit>
-    <unit id="settings.notifications.reminder_one_hour">
-      <segment state="initial">
-        <source>1 hour</source>
-        <target>1 hora</target>
-      </segment>
-    </unit>
     <unit id="settings.notifications.reminder_times_aria">
       <segment state="initial">
         <source>Default event reminder times</source>
@@ -7818,6 +7806,12 @@
       <segment state="initial">
         <source>Reminder times</source>
         <target>Horas de recordatorio</target>
+      </segment>
+    </unit>
+    <unit id="settings.notifications.reminder_two_hours">
+      <segment state="initial">
+        <source>2 hours</source>
+        <target>2 horas</target>
       </segment>
     </unit>
     <unit id="settings.notifications.reports_description">

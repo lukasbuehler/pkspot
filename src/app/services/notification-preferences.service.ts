@@ -44,8 +44,8 @@ export class NotificationPreferencesService {
       return {
         ...DEFAULT_PREFERENCES,
         ...stored,
-        // Older builds stored 2-hour and 30-minute reminders; they now mean
-        // 1 hour, which also keeps them out of the next write.
+        // Older builds may have stored the 30-minute reminder; it now means
+        // 2 hours, which also keeps it out of the next write.
         event_reminder_offsets_minutes: normalizeEventReminderOffsets(
           stored.event_reminder_offsets_minutes,
         ),

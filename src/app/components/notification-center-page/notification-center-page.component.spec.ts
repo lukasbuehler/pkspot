@@ -153,7 +153,7 @@ describe("NotificationCenterPageComponent", () => {
     );
   });
 
-  it("titles new 1-hour reminders and keeps the wording of older ones", () => {
+  it("titles 1-day and 2-hour reminders and keeps the 30-minute wording of older ones", () => {
     const now = Date.now();
     const reminder = (id: string, offset: string) => ({
       id,
@@ -174,17 +174,15 @@ describe("NotificationCenterPageComponent", () => {
       updated_at_raw_ms: now,
     });
     items.set([
-      reminder("Hour Jam", "60"),
       reminder("Day Jam", "1440"),
-      reminder("Old Two Hour Jam", "120"),
+      reminder("Two Hour Jam", "120"),
       reminder("Old Thirty Jam", "30"),
     ]);
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain("Hour Jam starts in 1 hour");
     expect(text).toContain("Day Jam is tomorrow");
-    expect(text).toContain("Old Two Hour Jam starts in 2 hours");
+    expect(text).toContain("Two Hour Jam starts in 2 hours");
     expect(text).toContain("Old Thirty Jam starts in 30 minutes");
   });
 

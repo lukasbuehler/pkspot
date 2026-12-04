@@ -179,8 +179,8 @@ export const plannedSessions = onCall(options, async (request) => {
   });
 });
 
-/** Session reminders go out 1 hour before the start, like event reminders. */
-const SESSION_REMINDER_OFFSET_MINUTES = 60;
+/** Session reminders go out 2 hours before the start, like event reminders. */
+const SESSION_REMINDER_OFFSET_MINUTES = 120;
 
 /** Reminders are scheduled from private plans, never RSVPs or public counters. */
 export const schedulePlannedSessionReminder = onDocumentWritten({ document: "users/{uid}/session_plans/{id}", region: "europe-west1", retry: true }, async event => {

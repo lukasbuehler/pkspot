@@ -41,7 +41,7 @@ describe("NotificationPreferencesService", () => {
       follow_requests: false,
       event_reminders: false,
       event_updates: false,
-      event_reminder_offsets_minutes: [1440, 60],
+      event_reminder_offsets_minutes: [1440, 120],
       spot_edit_updates: false,
       report_updates: false,
       community_info_updates: false,
@@ -66,20 +66,26 @@ describe("NotificationPreferencesService", () => {
     expect(service.preferences().event_reminders).toBe(false);
   });
 
-  it("reads 2-hour and 30-minute reminders from older builds as 1 hour", () => {
+  it("reads the 30-minute reminder from older builds as 2 hours", () => {
     const service = TestBed.inject(NotificationPreferencesService);
     auth.user = { uid: "user-1" };
     authState.next(auth.user);
     privateData.next({
-      notification_preferences: { event_reminder_offsets_minutes: [120, 30] },
+      notification_preferences: { event_reminder_offsets_minutes: [30] },
     });
-    expect(service.preferences().event_reminder_offsets_minutes).toEqual([60]);
+    expect(service.preferences().event_reminder_offsets_minutes).toEqual([120]);
+
+    // The old default stays as it was.
+    privateData.next({
+      notification_preferences: { event_reminder_offsets_minutes: [120] },
+    });
+    expect(service.preferences().event_reminder_offsets_minutes).toEqual([120]);
 
     privateData.next({
-      notification_preferences: { event_reminder_offsets_minutes: [1440, 120] },
+      notification_preferences: { event_reminder_offsets_minutes: [1440, 120, 30] },
     });
     expect(service.preferences().event_reminder_offsets_minutes).toEqual([
-      1440, 60,
+      1440, 120,
     ]);
 
     // An empty list is a choice to switch every reminder off.
@@ -94,11 +100,11 @@ describe("NotificationPreferencesService", () => {
     authState.next(auth.user);
     const service = TestBed.inject(NotificationPreferencesService);
 
-    await service.setDefaultEventReminderOffsets([60, 30, 1440, 15]);
+    await service.setDefaultEventReminderOffsets([120, 30, 1440, 15]);
 
     expect(users.updatePrivateData).toHaveBeenCalledWith("user-1", {
       notification_preferences: expect.objectContaining({
-        event_reminder_offsets_minutes: [1440, 60],
+        event_reminder_offsets_minutes: [1440, 120],
       }),
     });
   });
@@ -115,7 +121,7 @@ describe("NotificationPreferencesService", () => {
         follow_requests: false,
         event_reminders: false,
         event_updates: false,
-        event_reminder_offsets_minutes: [1440, 60],
+        event_reminder_offsets_minutes: [1440, 120],
         spot_edit_updates: true,
         report_updates: false,
         community_info_updates: false,

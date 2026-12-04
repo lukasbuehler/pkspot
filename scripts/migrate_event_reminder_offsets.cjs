@@ -1,19 +1,19 @@
-// One-off migration for the switch from 2-hour and 30-minute event reminders
-// to 1 day and 1 hour (December 2026).
+// One-off migration for the end of the 30-minute event reminder. Reminders
+// now go out 1 day and 2 hours before the start (December 2026).
 //
 // Run it right after the Functions deploy that ships the new offsets. The new
-// Functions already cancel legacy intents whenever they reschedule a person's
-// reminders, but reminders that were queued before the deploy stay pending
-// until something touches that RSVP or subscription. This script finds every
-// pending `event_reminder` intent that is still due in the future with offset
-// 120 or 30 and:
+// Functions already cancel 30-minute intents whenever they reschedule a
+// person's reminders, but reminders that were queued before the deploy stay
+// pending until something touches that RSVP or subscription. This script finds
+// every pending `event_reminder` intent that is still due in the future with
+// offset 30 and:
 //
 // - for an event: schedules the person's current reminders the way
-//   `upsertEventReminders` does (subscription offsets, legacy values read as
-//   1 hour, no subscription means 1 day and 1 hour), then cancels the legacy
-//   intent with `reminder_offset_retired`;
-// - for a planned session (payload `session_id`): moves the reminder to 1 hour
-//   before the start, when that is still ahead.
+//   `upsertEventReminders` does (subscription offsets, a stored 30 read as
+//   2 hours, no subscription means 1 day and 2 hours), then cancels the
+//   30-minute intent with `reminder_offset_retired`;
+// - for a planned session (payload `session_id`): moves the reminder to
+//   2 hours before the start, when that is still ahead.
 //
 // It is idempotent: a second run finds no pending legacy intents, and an
 // already scheduled replacement for the same start is left alone.
@@ -29,9 +29,9 @@
 const path = require("node:path");
 
 const INTENTS = "notification_intents";
-const LEGACY_OFFSETS = new Set([120, 30]);
-const DEFAULT_OFFSETS = [1440, 60];
-const SESSION_OFFSET_MINUTES = 60;
+const LEGACY_OFFSETS = new Set([30]);
+const DEFAULT_OFFSETS = [1440, 120];
+const SESSION_OFFSET_MINUTES = 120;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RETIRED_REASON = "reminder_offset_retired";
 const PAGE_SIZE = 300;
@@ -41,8 +41,8 @@ function normalizeOffsets(value) {
   if (!Array.isArray(value)) return [...DEFAULT_OFFSETS];
   const normalized = new Set();
   for (const item of value) {
-    if (item === 1440 || item === 60) normalized.add(item);
-    else if (item === 120 || item === 30) normalized.add(60);
+    if (item === 1440 || item === 120) normalized.add(item);
+    else if (item === 30 || item === 60) normalized.add(120);
   }
   return [...normalized].sort((left, right) => right - left);
 }
@@ -110,7 +110,7 @@ function plannedSessionSendAfterMs(intent, nowMs) {
   const startMs = intent.expires_at?.toMillis?.();
   if (!Number.isFinite(startMs)) return null;
   const sendAfterMs = startMs - SESSION_OFFSET_MINUTES * 60 * 1000;
-  // Too late for 1 hour: the queued 30-minute reminder still says the truth.
+  // Too late for 2 hours: the queued 30-minute reminder still says the truth.
   return sendAfterMs > nowMs ? sendAfterMs : null;
 }
 
@@ -155,7 +155,7 @@ async function migrate({ db, Timestamp, apply, nowMs = Date.now(), log = console
       const sendAfterMs = plannedSessionSendAfterMs(data, nowMs);
       if (sendAfterMs === null) {
         summary.sessionsLeft += 1;
-        log(`session ${doc.id}: 1 hour before has passed, left as is`);
+        log(`session ${doc.id}: 2 hours before has passed, left as is`);
         continue;
       }
       summary.sessionsMoved += 1;

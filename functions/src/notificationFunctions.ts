@@ -116,9 +116,9 @@ class NotificationDeliveryError extends Error {
 }
 
 const INTENTS = "notification_intents";
-// Reminders go out 1 day and 1 hour before the start. Older builds offered
-// 2 hours and 30 minutes; intents for those offsets may still be pending from
-// before the change, so every reminder upsert and cancel also covers them.
+// Reminders go out 1 day and 2 hours before the start. Older builds also
+// offered 30 minutes; those intents may still be pending from before the
+// change, so every reminder upsert and cancel also covers them.
 const EVENT_REMINDER_INTENT_OFFSETS: readonly number[] = [
   ...EVENT_REMINDER_OFFSET_OPTIONS,
   ...LEGACY_EVENT_REMINDER_OFFSETS,
@@ -1406,8 +1406,9 @@ async function upsertEventReminders(
     EVENT_REMINDER_INTENT_OFFSETS.map(async (offset) => {
       const intentId = eventReminderIntentId(eventId, userId, offset);
       if (!offsets.includes(offset as EventReminderOffsetMinutes)) {
-        // Legacy offsets are never in the normalized list, so a pending
-        // 2-hour or 30-minute intent is cancelled here and replaced by 1 hour.
+        // The legacy offset is never in the normalized list, so a pending
+        // 30-minute intent is cancelled here; a stored 30 now means 2 hours,
+        // which this same pass schedules.
         await cancelIntent(
           intentId,
           (LEGACY_EVENT_REMINDER_OFFSETS as readonly number[]).includes(offset)
@@ -2066,19 +2067,8 @@ interface PushText {
   digestBodyWithSpot: (spot: string, count: string) => string;
 }
 
-interface ReminderOffsetLabels {
-  day: string;
-  hour: string;
-  /** 2 hours and 30 minutes: only intents that were queued before the switch to 1 hour. */
-  twoHours: string;
-  thirtyMinutes: string;
-}
-const offsetLabel = (offset: number, labels: ReminderOffsetLabels): string => {
-  if (offset === 1440) return labels.day;
-  if (offset === 60) return labels.hour;
-  if (offset === 30) return labels.thirtyMinutes;
-  return labels.twoHours;
-};
+const offsetLabel = (offset: number, labels: [string, string, string]): string =>
+  offset === 1440 ? labels[0] : offset === 30 ? labels[2] : labels[1];
 const venueSuffix = (venue: string | undefined, prefix: string): string =>
   venue ? `${prefix}${venue}.` : "";
 
@@ -2092,7 +2082,7 @@ const PUSH_TEXT: Record<PushLanguage, PushText> = {
     followerBody: "Take a look at their profile or follow them back.",
     mutualTitle: (name) => `You and ${name} follow each other`,
     mutualBody: "You're now mutual followers.",
-    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, { day: "is tomorrow", hour: "starts in 1 hour", twoHours: "starts in 2 hours", thirtyMinutes: "starts in 30 minutes" })}`,
+    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, ["is tomorrow", "starts in 2 hours", "starts in 30 minutes"])}`,
     reminderInterested: (venue) => `Still interested? Let people know if you're going.${venueSuffix(venue, " At ")}`,
     reminderGoing: (venue) => venue ? `See you at ${venue}.` : "See you there.",
     waitlistTitle: (event) => `You're in for ${event}!`,
@@ -2125,7 +2115,7 @@ const PUSH_TEXT: Record<PushLanguage, PushText> = {
     followAcceptedTitle: (name) => `${name} hat deine Folgeanfrage angenommen`, followAcceptedBody: "Du kannst jetzt das Profil für Follower sehen.",
     followerTitle: (name) => `${name} folgt dir`, followerBody: "Sieh dir das Profil an oder folge zurück.",
     mutualTitle: (name) => `Du und ${name} folgt euch gegenseitig`, mutualBody: "Ihr folgt euch jetzt gegenseitig.",
-    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, { day: "ist morgen", hour: "beginnt in 1 Stunde", twoHours: "beginnt in 2 Stunden", thirtyMinutes: "beginnt in 30 Minuten" })}`,
+    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, ["ist morgen", "beginnt in 2 Stunden", "beginnt in 30 Minuten"])}`,
     reminderInterested: (venue) => `Noch interessiert? Sag bitte, ob du kommst.${venueSuffix(venue, " Ort: ")}`,
     reminderGoing: (venue) => venue ? `Bis gleich bei ${venue}.` : "Bis gleich.",
     waitlistTitle: (event) => `Du bist bei ${event} dabei!`, waitlistBody: "Ein Platz ist frei geworden und deine Anmeldung ist bestätigt.",
@@ -2153,14 +2143,14 @@ PUSH_TEXT.nl = makeRomancePushText("nl");
 
 function makeRomancePushText(language: Exclude<PushLanguage, "en" | "de">): PushText {
   const words = {
-    es: { tomorrow: "es mañana", hour: "empieza en 1 hora", two: "empieza en 2 horas", thirty: "empieza en 30 minutos", reviewed: "Hemos revisado tu reporte" },
-    fr: { tomorrow: "a lieu demain", hour: "commence dans 1 heure", two: "commence dans 2 heures", thirty: "commence dans 30 minutes", reviewed: "Nous avons examiné votre signalement" },
-    it: { tomorrow: "è domani", hour: "inizia tra 1 ora", two: "inizia tra 2 ore", thirty: "inizia tra 30 minuti", reviewed: "Abbiamo esaminato la tua segnalazione" },
-    nl: { tomorrow: "is morgen", hour: "begint over 1 uur", two: "begint over 2 uur", thirty: "begint over 30 minuten", reviewed: "We hebben je melding beoordeeld" },
+    es: { tomorrow: "es mañana", two: "empieza en 2 horas", thirty: "empieza en 30 minutos", reviewed: "Hemos revisado tu reporte" },
+    fr: { tomorrow: "a lieu demain", two: "commence dans 2 heures", thirty: "commence dans 30 minutes", reviewed: "Nous avons examiné votre signalement" },
+    it: { tomorrow: "è domani", two: "inizia tra 2 ore", thirty: "inizia tra 30 minuti", reviewed: "Abbiamo esaminato la tua segnalazione" },
+    nl: { tomorrow: "is morgen", two: "begint over 2 uur", thirty: "begint over 30 minuten", reviewed: "We hebben je melding beoordeeld" },
   }[language];
   return {
     ...PUSH_TEXT.en,
-    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, { day: words.tomorrow, hour: words.hour, twoHours: words.two, thirtyMinutes: words.thirty })}`,
+    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, [words.tomorrow, words.two, words.thirty])}`,
     reportReviewedTitle: words.reviewed,
   };
 }
@@ -2481,14 +2471,14 @@ function eventReminderIntentId(
   offsetMinutes: number,
 ): string {
   const base = `event_reminder_${eventId}_${userId}`;
-  // 120 was the first and only offset, so its intents kept the bare ID.
+  // 120 was the first offset, so its intents keep the bare ID.
   return offsetMinutes === 120 ? base : `${base}_${offsetMinutes}`;
 }
 
 /**
  * Reads offsets from preferences or a subscription. Older builds still store
- * 120 or 30; those become 60, so a legacy choice never schedules a 2-hour or
- * 30-minute reminder. A missing value means the defaults (1 day and 1 hour).
+ * 30; it becomes 120, so a legacy choice never schedules a 30-minute
+ * reminder. A missing value means the defaults (1 day and 2 hours).
  */
 function reminderOffsets(value: unknown): EventReminderOffsetMinutes[] {
   return normalizeEventReminderOffsets(value);

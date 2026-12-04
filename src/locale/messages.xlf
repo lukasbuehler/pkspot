@@ -10105,11 +10105,6 @@
         <source>1 day</source>
       </segment>
     </unit>
-    <unit id="settings.notifications.reminder_one_hour">
-      <segment>
-        <source>1 hour</source>
-      </segment>
-    </unit>
     <unit id="settings.notifications.reminder_times_aria">
       <segment>
         <source>Default event reminder times</source>
@@ -10118,6 +10113,11 @@
     <unit id="settings.notifications.reminder_times_label">
       <segment>
         <source>Reminder times</source>
+      </segment>
+    </unit>
+    <unit id="settings.notifications.reminder_two_hours">
+      <segment>
+        <source>2 hours</source>
       </segment>
     </unit>
     <unit id="settings.notifications.reports_description">
@@ -13995,11 +13995,6 @@
         <source>Still interested? Let people know if you&apos;re going.</source>
       </segment>
     </unit>
-    <unit id="notification_center.event_reminder.one_hour_title">
-      <segment>
-        <source><ph id="0" equiv="INTERPOLATION" disp="eventName"/> starts in 1 hour</source>
-      </segment>
-    </unit>
     <unit id="notification_center.event_reminder.thirty_title">
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="eventName"/> starts in 30 minutes</source>
@@ -14347,7 +14342,7 @@
     </unit>
     <unit id="notification_prompt.event.reminder_times_body">
       <segment>
-        <source> PK Spot can remind you 1 day and 1 hour before events you are going to or interested in. </source>
+        <source> PK Spot can remind you 1 day and 2 hours before events you are going to or interested in. </source>
       </segment>
     </unit>
     <unit id="notification_prompt.event.inline">
@@ -16027,9 +16022,9 @@
         <source>Anyone with the link, discovery for verified adults</source>
       </segment>
     </unit>
-    <unit id="planned.reminder_one_hour">
+    <unit id="planned.reminder_two_hours">
       <segment>
-        <source>Remind me 1 hour before</source>
+        <source>Remind me 2 hours before</source>
       </segment>
     </unit>
     <unit id="planned.remove">

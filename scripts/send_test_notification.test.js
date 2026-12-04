@@ -76,21 +76,21 @@ test("builds direct multi-day reminder copy without changing production offsets"
     title: "Skills Comp starts in 5 days",
     body: "See you there.",
   });
-  assert.equal(template.payload.reminder_offset_minutes, "60");
+  assert.equal(template.payload.reminder_offset_minutes, "120");
 });
 
-test("defaults to the 1-hour reminder and still previews legacy offsets", () => {
+test("defaults to the 2-hour reminder and still previews the legacy offset", () => {
   assert.equal(
     buildTemplate({ type: "event-reminder" }).payload.reminder_offset_minutes,
-    "60",
+    "120",
   );
   assert.equal(
     buildTemplate({ type: "event-reminder", offset: "30" }).payload.reminder_offset_minutes,
     "30",
   );
   assert.throws(
-    () => buildTemplate({ type: "event-reminder", offset: "15" }),
-    /--offset must be 1440 or 60/,
+    () => buildTemplate({ type: "event-reminder", offset: "60" }),
+    /--offset must be 1440 or 120/,
   );
 });
 

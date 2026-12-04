@@ -160,9 +160,9 @@ runWithEmulator("notification function integrations", () => {
   it("retains interested RSVP context in event reminders and cancels them when declined", async () => {
     const eventId = "interested-reminder-event";
     const userId = "interested-reminder-user";
-    // Without a subscription both default reminders apply: 1 day and 1 hour.
+    // Without a subscription both default reminders apply: 1 day and 2 hours.
     const dayIntentId = `event_reminder_${eventId}_${userId}_1440`;
-    const intentId = `event_reminder_${eventId}_${userId}_60`;
+    const intentId = `event_reminder_${eventId}_${userId}`;
     const start = admin.firestore.Timestamp.fromMillis(
       Date.now() + 2 * 24 * 60 * 60 * 1000,
     );
@@ -194,12 +194,12 @@ runWithEmulator("notification function integrations", () => {
       expect.objectContaining({
         event_id: eventId,
         event_name: "City Jam",
-        reminder_offset_minutes: "60",
+        reminder_offset_minutes: "120",
         rsvp: "interested",
       }),
     );
     expect(reminder["send_after"].toMillis()).toBe(
-      start.toMillis() - 60 * 60 * 1000,
+      start.toMillis() - 2 * 60 * 60 * 1000,
     );
     const dayReminder = await waitForDocument(
       `notification_intents/${dayIntentId}`,
@@ -207,7 +207,7 @@ runWithEmulator("notification function integrations", () => {
     );
     expect(dayReminder["payload"]["reminder_offset_minutes"]).toBe("1440");
     expect(
-      (await db.doc(`notification_intents/event_reminder_${eventId}_${userId}`).get())
+      (await db.doc(`notification_intents/event_reminder_${eventId}_${userId}_30`).get())
         .exists,
     ).toBe(false);
 
@@ -227,7 +227,7 @@ runWithEmulator("notification function integrations", () => {
     expect(cancelledDay["failure_reason"]).toBe("rsvp_removed");
   }, timeoutMs);
 
-  it("schedules a 1-hour reminder when an older RSVP gains a legacy 30-minute subscription", async () => {
+  it("schedules a 2-hour reminder when an older RSVP gains a legacy 30-minute subscription", async () => {
     const eventId = "migrated-reminder-event";
     const userId = "migrated-reminder-user";
     const rsvp = db.doc(`events/${eventId}/rsvps/${userId}`);
@@ -264,16 +264,16 @@ runWithEmulator("notification function integrations", () => {
         updated_at: admin.firestore.Timestamp.now(),
       });
 
-    // Older builds still store 30 (or 120); Functions read it as 1 hour.
+    // Older builds still store 30; Functions read it as 2 hours.
     const reminder = await waitForDocument(
-      `notification_intents/event_reminder_${eventId}_${userId}_60`,
+      `notification_intents/event_reminder_${eventId}_${userId}`,
       (data) => data["status"] === "pending",
     );
     expect(reminder["payload"]).toEqual(
       expect.objectContaining({
         event_id: eventId,
         event_name: "Migration Jam",
-        reminder_offset_minutes: "60",
+        reminder_offset_minutes: "120",
         rsvp: "going",
       }),
     );
@@ -283,11 +283,12 @@ runWithEmulator("notification function integrations", () => {
     ).not.toBe("pending");
   }, timeoutMs);
 
-  it("cancels a pending 2-hour reminder and schedules 1 hour for a legacy 120 subscription", async () => {
-    const eventId = "legacy-two-hour-event";
-    const userId = "legacy-two-hour-user";
-    const legacyIntentId = `event_reminder_${eventId}_${userId}`;
-    const hourIntentId = `event_reminder_${eventId}_${userId}_60`;
+  it("cancels a pending 30-minute reminder and schedules 1 day and 2 hours instead", async () => {
+    const eventId = "legacy-thirty-event";
+    const userId = "legacy-thirty-user";
+    const legacyIntentId = `event_reminder_${eventId}_${userId}_30`;
+    const twoHourIntentId = `event_reminder_${eventId}_${userId}`;
+    const dayIntentId = `event_reminder_${eventId}_${userId}_1440`;
     const start = admin.firestore.Timestamp.fromMillis(
       Date.now() + 2 * 24 * 60 * 60 * 1000,
     );
@@ -301,7 +302,7 @@ runWithEmulator("notification function integrations", () => {
         start.toMillis() + 2 * 60 * 60 * 1000,
       ),
     });
-    // The subscription comes first so the RSVP trigger already reads [120].
+    // The subscription comes first so the RSVP trigger already reads it.
     const subscription = db.doc(
       `events/${eventId}/live_update_subscribers/${userId}`,
     );
@@ -309,7 +310,7 @@ runWithEmulator("notification function integrations", () => {
       user_id: userId,
       active: true,
       event_reminders: true,
-      reminder_offsets_minutes: [120],
+      reminder_offsets_minutes: [1440, 30],
       subscribed_at: admin.firestore.Timestamp.now(),
       updated_at: admin.firestore.Timestamp.now(),
     });
@@ -322,17 +323,17 @@ runWithEmulator("notification function integrations", () => {
       time_updated: admin.firestore.Timestamp.now(),
     });
     await waitForDocument(
-      `notification_intents/${hourIntentId}`,
+      `notification_intents/${twoHourIntentId}`,
       (data) => data["status"] === "pending",
     );
 
-    // A 2-hour intent queued by the Functions before the switch to 1 hour.
+    // A 30-minute intent queued by the Functions before the change.
     await db.doc(`notification_intents/${legacyIntentId}`).set({
       recipient_uid: userId,
       type: "event_reminder",
       source_path: `events/${eventId}/rsvps/${userId}`,
       send_after: admin.firestore.Timestamp.fromMillis(
-        start.toMillis() - 2 * 60 * 60 * 1000,
+        start.toMillis() - 30 * 60 * 1000,
       ),
       expires_at: admin.firestore.Timestamp.fromMillis(
         start.toMillis() + 24 * 60 * 60 * 1000,
@@ -345,7 +346,7 @@ runWithEmulator("notification function integrations", () => {
         event_id: eventId,
         event_name: "Legacy Jam",
         starts_at: start.toDate().toISOString(),
-        reminder_offset_minutes: "120",
+        reminder_offset_minutes: "30",
         rsvp: "going",
       },
       attempts: 0,
@@ -359,15 +360,13 @@ runWithEmulator("notification function integrations", () => {
       (data) => data["status"] === "cancelled",
     );
     expect(retired["failure_reason"]).toBe("reminder_offset_retired");
-    const hourReminder = (await db.doc(`notification_intents/${hourIntentId}`).get())
+    const twoHourReminder = (await db.doc(`notification_intents/${twoHourIntentId}`).get())
       .data();
-    expect(hourReminder?.["status"]).toBe("pending");
-    expect(hourReminder?.["payload"]?.["reminder_offset_minutes"]).toBe("60");
-    // The person only chose the (former) 2-hour reminder, so no 1-day one.
-    const dayReminder = await db
-      .doc(`notification_intents/event_reminder_${eventId}_${userId}_1440`)
-      .get();
-    expect(dayReminder.data()?.["status"]).not.toBe("pending");
+    expect(twoHourReminder?.["status"]).toBe("pending");
+    expect(twoHourReminder?.["payload"]?.["reminder_offset_minutes"]).toBe("120");
+    const dayReminder = (await db.doc(`notification_intents/${dayIntentId}`).get())
+      .data();
+    expect(dayReminder?.["status"]).toBe("pending");
   }, timeoutMs);
 
   it("schedules followed-community public events at the 30-day boundary", async () => {

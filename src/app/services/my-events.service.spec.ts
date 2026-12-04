@@ -87,7 +87,7 @@ describe("MyEventsService", () => {
             preferences: vi.fn(() => ({
               event_updates: true,
               event_reminders: true,
-              event_reminder_offsets_minutes: [1440, 60],
+              event_reminder_offsets_minutes: [1440, 120],
             })),
           },
         },
@@ -126,7 +126,7 @@ describe("MyEventsService", () => {
       expect(liveUpdates.ensureDefaultNotificationLevel).toHaveBeenCalledWith(
         "event-2",
         "all",
-        [1440, 60],
+        [1440, 120],
       ),
     );
   });

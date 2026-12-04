@@ -65,7 +65,7 @@ export interface EventLiveUpdateSubscriberSchema {
   user_id: string;
   active: boolean;
   event_reminders?: boolean;
-  /** Older builds may have stored 120 or 30; read through `normalizeEventReminderOffsets`. */
+  /** Older builds may have stored 30; read through `normalizeEventReminderOffsets`. */
   reminder_offsets_minutes?: (
     | EventReminderOffsetMinutes
     | LegacyEventReminderOffsetMinutes
