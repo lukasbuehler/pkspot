@@ -201,9 +201,10 @@ async function storeIfCacheable(
 ): Promise<void> {
   if (!isCacheable(response, renderBuildId)) {
     await response.body?.cancel();
-    // The page is gone now, for example a profile that turned private.
-    // Drop the old copy, or a stale hit would serve it for another week.
-    if (response.status === 404 || response.status === 410) {
+    // The page is gone or permanently moved now, for example a profile that
+    // turned private or an event ID URL that now redirects to its slug. Drop
+    // the old copy, or a stale hit would serve it for another week.
+    if ([301, 308, 404, 410].includes(response.status)) {
       await store.delete?.(key);
     }
     return;

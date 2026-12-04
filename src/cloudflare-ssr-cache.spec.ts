@@ -100,6 +100,19 @@ describe("Cloudflare SSR HTML cache", () => {
     expect(next.headers.get(SSR_CACHE_STATUS_HEADER)).toBe("miss");
   });
 
+  it("drops a stale page once its background render permanently redirects", async () => {
+    const { request, render, store, advance, settle } = setup();
+    await request("/en/events/evt-123");
+    await settle();
+    advance(SSR_CACHE_POLICIES.visitor.freshSeconds + 1);
+    render.mockResolvedValueOnce(
+      new Response(null, { status: 301, headers: { Location: "/en/events/summer-jam" } }),
+    );
+    await request("/en/events/evt-123");
+    await settle();
+    expect(store.entries.size).toBe(0);
+  });
+
   it("keeps a stale page when its background render fails for another reason", async () => {
     const { request, render, store, advance, settle } = setup();
     await request("/en/u/someone");
