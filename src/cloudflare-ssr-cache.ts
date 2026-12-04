@@ -4,6 +4,7 @@ import { detectSsrLayoutHints } from "./ssr-layout-hints";
 export interface SsrCacheStore {
   match(request: Request): Promise<Response | undefined>;
   put(request: Request, response: Response): Promise<void>;
+  delete?(request: Request): Promise<boolean>;
 }
 
 export interface WorkerExecutionContext {
@@ -61,7 +62,7 @@ export const RENDER_QUERY_PARAMS: ReadonlySet<string> = new Set([
   "category", "tier", "series", "intent", "spotId",
   "embedType", "eventId", "communityId", "communitySlug", "spotIds", "refs",
   "lang", "language", "showHeader", "showMap", "showSubscribe",
-  "showGeolocation", "showSatelliteToggle",
+  "showGeolocation", "showSatelliteToggle", "mapFilter", "markerId", "programItemId",
   // Contact, safety, sign-in and account pages
   "topic", "source", "subjectType", "summary", "access", "notification",
   "notificationAction", "returnTo", "returnUrl", "startWith", "mode",
@@ -200,6 +201,12 @@ async function storeIfCacheable(
 ): Promise<void> {
   if (!isCacheable(response, renderBuildId)) {
     await response.body?.cancel();
+    // The page is gone or permanently moved now, for example a profile that
+    // turned private or an event ID URL that now redirects to its slug. Drop
+    // the old copy, or a stale hit would serve it for another week.
+    if ([301, 308, 404, 410].includes(response.status)) {
+      await store.delete?.(key);
+    }
     return;
   }
   const html = knownHtml ?? await response.text();

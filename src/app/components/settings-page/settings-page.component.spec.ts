@@ -1,7 +1,8 @@
-import { signal } from "@angular/core";
+import { ChangeDetectorRef, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute, convertToParamMap, Router } from "@angular/router";
 import { MatDialog } from "@angular/material/dialog";
+import { MatSnackBar } from "@angular/material/snack-bar";
 import { BehaviorSubject, of } from "rxjs";
 import { vi } from "vitest";
 
@@ -27,15 +28,29 @@ type StubUser = {
   data?: { data: Record<string, unknown> };
 };
 
+/** Lets the promise chains in the component finish, then renders. */
+async function settle(fixture: { whenStable(): Promise<unknown> }) {
+  await new Promise((resolve) => setTimeout(resolve));
+  await fixture.whenStable();
+}
+
 describe("SettingsPageComponent", () => {
   let user: StubUser;
   let authState$: BehaviorSubject<StubUser | null>;
+  let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let changePassword: ReturnType<typeof vi.fn>;
+  let deleteAccount: ReturnType<typeof vi.fn>;
+  let snackbarOpen: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     // The real service mutates and re-emits one user object, as it does when
     // Firestore returns the profile after the auth session is restored.
     user = { uid: "user-1", email: "rider@example.com" };
     authState$ = new BehaviorSubject<StubUser | null>(user);
+    paramMap$ = new BehaviorSubject(convertToParamMap({}));
+    changePassword = vi.fn();
+    deleteAccount = vi.fn();
+    snackbarOpen = vi.fn();
 
     TestBed.configureTestingModule({
       imports: [SettingsPageComponent],
@@ -47,6 +62,8 @@ describe("SettingsPageComponent", () => {
             authState$,
             initialAuthStateResolved: signal(true),
             preparePopupSignIn: vi.fn(),
+            changePassword,
+            deleteAccount,
           },
         },
         { provide: ConsentService, useValue: { hasConsent: signal(true) } },
@@ -57,10 +74,11 @@ describe("SettingsPageComponent", () => {
               paramMap: convertToParamMap({}),
               queryParamMap: convertToParamMap({}),
             },
+            paramMap: paramMap$,
           },
         },
         { provide: Router, useValue: { navigate: vi.fn() } },
-        { provide: MetaTagService, useValue: { setStaticPageMetaTags: vi.fn() } },
+        { provide: MetaTagService, useValue: { setStaticPageMetaTags: vi.fn(), setRobotsContent: vi.fn() } },
         {
           provide: AgeAssuranceService,
           useValue: { hasVerifiedAdultEligibility: () => true },
@@ -82,6 +100,7 @@ describe("SettingsPageComponent", () => {
         { provide: AnalyticsService, useValue: {} },
         { provide: UsersService, useValue: {} },
         { provide: LocationAccessService, useValue: {} },
+        { provide: MatSnackBar, useValue: { open: snackbarOpen } },
       ],
     });
     // Render only the profile access state so the tests isolate change detection.
@@ -132,5 +151,69 @@ describe("SettingsPageComponent", () => {
 
     expect(discardChanges).toHaveBeenCalledOnce();
     expect(component.menuPoints[0].hasChanges).toBe(false);
+  });
+
+  it("follows browser Back between settings sections", async () => {
+    TestBed.overrideComponent(SettingsPageComponent, {
+      set: { template: "{{ selectedPoint }}", imports: [] },
+    });
+    paramMap$.next(convertToParamMap({ tab: "about" }));
+    const fixture = TestBed.createComponent(SettingsPageComponent);
+    await settle(fixture);
+    expect(fixture.nativeElement.textContent.trim()).toBe("about");
+
+    // Back to /settings/general reuses the component and changes only the param.
+    paramMap$.next(convertToParamMap({ tab: "general" }));
+    await settle(fixture);
+
+    expect(fixture.nativeElement.textContent.trim()).toBe("general");
+  });
+
+  it("enables the password form again after a failed change", async () => {
+    TestBed.overrideComponent(SettingsPageComponent, {
+      set: { template: "{{ isChangingPassword }}", imports: [] },
+    });
+    let rejectChange!: (error: unknown) => void;
+    changePassword.mockReturnValue(
+      new Promise((_resolve, reject) => (rejectChange = reject)),
+    );
+    const fixture = TestBed.createComponent(SettingsPageComponent);
+    const component = fixture.componentInstance;
+    await fixture.whenStable();
+
+    component.currentPassword = "wrong-password";
+    component.newPassword = "new-password";
+    component.confirmNewPassword = "new-password";
+    component.changePassword();
+    // A click would mark the view; a direct call has to do it itself.
+    fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent.trim()).toBe("true");
+
+    rejectChange({ code: "auth/wrong-password" });
+    await settle(fixture);
+
+    expect(fixture.nativeElement.textContent.trim()).toBe("false");
+    expect(snackbarOpen).toHaveBeenCalled();
+  });
+
+  it("keeps the delete confirmation open after a wrong password", async () => {
+    TestBed.overrideComponent(SettingsPageComponent, {
+      set: { template: "{{ showDeleteConfirmation }}", imports: [] },
+    });
+    deleteAccount.mockRejectedValue({ code: "auth/invalid-credential" });
+    const fixture = TestBed.createComponent(SettingsPageComponent);
+    const component = fixture.componentInstance;
+    await fixture.whenStable();
+
+    component.confirmDeleteAccount();
+    component.deleteAccountPassword = "wrong-password";
+    component.deleteAccount();
+    await settle(fixture);
+
+    expect(deleteAccount).toHaveBeenCalledWith("wrong-password");
+    expect(fixture.nativeElement.textContent.trim()).toBe("true");
+    expect(component.deleteAccountPassword).toBe("");
+    expect(snackbarOpen.mock.calls[0][0]).toBe("Incorrect password. Please try again.");
   });
 });

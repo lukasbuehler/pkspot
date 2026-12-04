@@ -3,6 +3,7 @@ import { inject as injectFeatureTelemetry } from "@angular/core";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { MatButtonModule } from "@angular/material/button";
 import { MatCardModule } from "@angular/material/card";
 import { MatIconModule } from "@angular/material/icon";
@@ -37,26 +38,46 @@ export class MyReportsPageComponent {
   readonly historyReports = computed(() => this.labeledReports().filter((report) => report.status !== "open"));
   readonly loading = signal(true);
   readonly failed = signal(false);
+  readonly signedIn = signal(!!this.auth.user.uid);
+  private loadedForUid: string | null = null;
 
   constructor() {
-    void this.load();
+    // A reload restores the session after construction; load once it does.
+    this.auth.authState$.pipe(takeUntilDestroyed()).subscribe((user) => {
+      const uid = user?.uid ?? null;
+      this.signedIn.set(!!uid);
+      if (uid === this.loadedForUid) return;
+      this.loadedForUid = uid;
+      this.reports.set([]);
+      if (uid) {
+        void this.load();
+      } else {
+        this.reports.set([]);
+        this.loading.set(false);
+      }
+    });
   }
 
   async load(): Promise<void> {
-    if (!this.auth.isSignedIn) {
+    if (!this.signedIn()) {
       this.loading.set(false);
       return;
     }
+    const uid = this.loadedForUid;
+    // A result for an account that is no longer signed in must not show.
+    const current = () => uid === this.loadedForUid;
     this.loading.set(true);
     this.failed.set(false);
     try {
-      this.reports.set(await this._reports.listMine());
+      const reports = await this._reports.listMine();
+      if (current()) this.reports.set(reports);
     } catch (error) {
+      if (!current()) return;
       this.featureTelemetry.failure("my-reports-page", "load", error);
       console.error("Could not load reporter reports", error);
       this.failed.set(true);
     } finally {
-      this.loading.set(false);
+      if (current()) this.loading.set(false);
     }
   }
 

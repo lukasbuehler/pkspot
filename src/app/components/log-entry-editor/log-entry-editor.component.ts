@@ -1,6 +1,7 @@
 import { Location } from "@angular/common";
 import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, signal } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
+import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { MatButtonModule } from "@angular/material/button";
@@ -79,6 +80,7 @@ export class LogEntryEditorComponent {
   private readonly summaries = inject(TrainingSummaryService);
   private readonly plannedSessions = inject(PlannedSessionsService);
   private readonly locale = inject(LOCALE_ID) as LocaleCode;
+  private readonly auth = inject(AuthenticationService);
   private readonly timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
   readonly durationOptions = DURATION_PRESETS.map((minutes) => ({
@@ -93,6 +95,11 @@ export class LogEntryEditorComponent {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly error = signal("");
+  readonly signedIn = signal(!!this.auth.user.uid);
+  /** Set when an existing entry could not be loaded; saving would overwrite it. */
+  protected readonly loadFailed = signal(false);
+  /** The account the form was loaded for. */
+  private loadedForUid: string | null = null;
   readonly spotNames = signal<ReadonlyMap<string, string>>(new Map());
   /** Recent sessions, used to find check-ins on the chosen day. */
   readonly sessions = signal<SessionRecordDocument[]>([]);
@@ -149,7 +156,20 @@ export class LogEntryEditorComponent {
   ])));
 
   constructor() {
-    void this.load();
+    // A cold load or reload restores the session after construction. Loading
+    // before that leaves the form empty, and saving it would wipe the entry.
+    this.auth.authState$.pipe(takeUntilDestroyed()).subscribe((user) => {
+      this.signedIn.set(!!user?.uid);
+      if (!user?.uid) return;
+      if (this.loadedForUid === null) {
+        this.loadedForUid = user.uid;
+        void this.load();
+      } else if (this.loadedForUid !== user.uid) {
+        // Another account signed in while the editor was open. The form holds
+        // the previous account's private entry; leave instead of showing it.
+        void this.router.navigateByUrl("/train/log", { replaceUrl: true });
+      }
+    });
   }
 
   setDuration(choice: DurationChoice): void {
@@ -206,7 +226,7 @@ export class LogEntryEditorComponent {
   }
 
   async save(): Promise<void> {
-    if (this.form.invalid || this.saving()) return;
+    if (this.form.invalid || this.saving() || this.loadFailed()) return;
     this.saving.set(true);
     this.error.set("");
     try {
@@ -389,6 +409,8 @@ export class LogEntryEditorComponent {
       }
     } catch (error) {
       this.featureTelemetry.failure("log-entry-editor", "load", error);
+      // A new entry stays savable; it only misses the check-ins to link.
+      if (this.entryId) this.loadFailed.set(true);
       this.error.set(error instanceof Error ? error.message : String(error));
     } finally {
       this.loading.set(false);

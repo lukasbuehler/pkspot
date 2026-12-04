@@ -284,6 +284,12 @@
         <target>Kaart openen</target>
       </segment>
     </unit>
+    <unit id="organization.meta.description">
+      <segment state="translated">
+        <source>Spots and events by <ph id="0" equiv="name" disp="organization.name"/> on PK Spot.</source>
+        <target>Spots en events van <ph id="0" equiv="name" disp="organization.name"/> op PK Spot.</target>
+      </segment>
+    </unit>
     <unit id="open_google_maps_button_label">
       <segment state="initial">
         <source>Open in Google Maps</source>
@@ -1328,6 +1334,144 @@
         <target>Taal kiezen</target>
       </segment>
     </unit>
+    <unit id="seo.about.description">
+      <segment state="translated">
+        <source>Learn more about PK Spot and our mission to connect the parkour and freerunning community.</source>
+        <target>Lees meer over PK Spot en onze missie om de parkour- en freerunning-community te verbinden.</target>
+      </segment>
+    </unit>
+    <unit id="seo.about.title">
+      <segment state="translated">
+        <source>About</source>
+        <target>Over ons</target>
+      </segment>
+    </unit>
+    <unit id="seo.event.title">
+      <segment state="translated">
+        <source>Event</source>
+        <target>Evenement</target>
+      </segment>
+    </unit>
+    <unit id="seo.events.description">
+      <segment state="translated">
+        <source>Discover upcoming parkour and freerunning events near you.</source>
+        <target>Ontdek aankomende parkour- en freerunning-evenementen bij jou in de buurt.</target>
+      </segment>
+    </unit>
+    <unit id="seo.events.title">
+      <segment state="translated">
+        <source>Events</source>
+        <target>Evenementen</target>
+      </segment>
+    </unit>
+    <unit id="seo.impressum.description">
+      <segment state="translated">
+        <source>Legal information and contact details for PK Spot.</source>
+        <target>Juridische informatie en contactgegevens van PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="seo.impressum.title">
+      <segment state="translated">
+        <source>Impressum</source>
+        <target>Colofon</target>
+      </segment>
+    </unit>
+    <unit id="seo.list.community_spots">
+      <segment state="translated">
+        <source><ph id="0" equiv="name" disp="pageData.displayName"/> Parkour Spots</source>
+        <target>Parkour Spots in <ph id="0" equiv="name" disp="pageData.displayName"/></target>
+      </segment>
+    </unit>
+    <unit id="seo.list.dry_spots">
+      <segment state="translated">
+        <source>Dry Parkour Spots</source>
+        <target>Droge parkour Spots</target>
+      </segment>
+    </unit>
+    <unit id="seo.list.dry_spots_short">
+      <segment state="translated">
+        <source>Dry Spots</source>
+        <target>Droge Spots</target>
+      </segment>
+    </unit>
+    <unit id="seo.list.spots">
+      <segment state="translated">
+        <source>Parkour Spots</source>
+        <target>Parkour Spots</target>
+      </segment>
+    </unit>
+    <unit id="seo.list.top_rated_spots">
+      <segment state="translated">
+        <source>Top Rated Spots</source>
+        <target>Best beoordeelde Spots</target>
+      </segment>
+    </unit>
+    <unit id="seo.post.description">
+      <segment state="translated">
+        <source>Check out this post on PK Spot.</source>
+        <target>Bekijk dit bericht op PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="seo.post.title">
+      <segment state="translated">
+        <source>Post</source>
+        <target>Bericht</target>
+      </segment>
+    </unit>
+    <unit id="seo.privacy.description">
+      <segment state="translated">
+        <source>Read our privacy policy to understand how we protect and handle your data.</source>
+        <target>Lees ons privacybeleid om te zien hoe we je gegevens beschermen en verwerken.</target>
+      </segment>
+    </unit>
+    <unit id="seo.privacy.title">
+      <segment state="translated">
+        <source>Privacy Policy</source>
+        <target>Privacybeleid</target>
+      </segment>
+    </unit>
+    <unit id="seo.profile.fallback_description">
+      <segment state="translated">
+        <source>Check out this user&apos;s profile and achievements on PK Spot.</source>
+        <target>Bekijk het profiel en de prestaties op PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="seo.profile.fallback_title">
+      <segment state="translated">
+        <source><ph id="0" equiv="userId" disp="userId"/> Profile</source>
+        <target>Profiel van <ph id="0" equiv="userId" disp="userId"/></target>
+      </segment>
+    </unit>
+    <unit id="seo.profile.title">
+      <segment state="translated">
+        <source>User Profile</source>
+        <target>Profiel</target>
+      </segment>
+    </unit>
+    <unit id="seo.support.description">
+      <segment state="translated">
+        <source>Find answers to common questions or reach out to us directly. Get help with your account, using the map, or technical issues.</source>
+        <target>Vind antwoorden op veelgestelde vragen of neem direct contact op. Hulp bij je account, de kaart of technische problemen.</target>
+      </segment>
+    </unit>
+    <unit id="seo.support.title">
+      <segment state="translated">
+        <source>Support &amp; Resources</source>
+        <target>Ondersteuning en hulp</target>
+      </segment>
+    </unit>
+    <unit id="seo.terms.description">
+      <segment state="translated">
+        <source>Read our terms of service to understand the rules and guidelines for using PK Spot.</source>
+        <target>Lees onze servicevoorwaarden om de regels en richtlijnen voor PK Spot te kennen.</target>
+      </segment>
+    </unit>
+    <unit id="seo.terms.title">
+      <segment state="translated">
+        <source>Terms of Service</source>
+        <target>Servicevoorwaarden</target>
+      </segment>
+    </unit>
     <unit id="session_planner.form.add_co_host">
       <segment state="initial">
         <source> Add co-host </source>
@@ -1572,6 +1716,30 @@
       <segment state="initial">
         <source>All settings</source>
         <target>Alle instellingen</target>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.description">
+      <segment state="translated">
+        <source>Unblock someone to see their profile, posts and contributions again.</source>
+        <target>Deblokkeer iemand om zijn of haar profiel, berichten en bijdragen weer te zien.</target>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.empty">
+      <segment state="translated">
+        <source>You have not blocked anyone.</source>
+        <target>Je hebt niemand geblokkeerd.</target>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.title">
+      <segment state="translated">
+        <source>Blocked users</source>
+        <target>Geblokkeerde gebruikers</target>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.unknown">
+      <segment state="translated">
+        <source>Unknown user</source>
+        <target>Onbekende gebruiker</target>
       </segment>
     </unit>
     <unit id="settings.developer.capture.clear">
@@ -2487,6 +2655,18 @@
         <target>Openen report target</target>
       </segment>
     </unit>
+    <unit id="moderation_activity.description">
+      <segment state="translated">
+        <source> Recent spot edit activity for moderation review. </source>
+        <target>Recente wijzigingen aan Spots voor controle door moderatie.</target>
+      </segment>
+    </unit>
+    <unit id="moderation_activity.title">
+      <segment state="translated">
+        <source>Moderation activity</source>
+        <target>Moderatieactiviteit</target>
+      </segment>
+    </unit>
     <unit id="moderation_label">
       <notes>
         <note category="description">A very short label for the admin moderation page button</note>
@@ -3100,10 +3280,16 @@
         <target>Reden voor intrekking</target>
       </segment>
     </unit>
-    <unit id="7733953409417762446">
-      <segment state="initial">
-        <source>An unknown error has occured on sign in. Please try again.</source>
-        <target>Er is een onbekende fout opgetreden bij het inloggen. Probeer het alstublieft opnieuw.</target>
+    <unit id="sign_in.error.network">
+      <segment state="translated">
+        <source>Could not reach PK Spot. Check your connection and try again.</source>
+        <target>PK Spot is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.</target>
+      </segment>
+    </unit>
+    <unit id="sign_in.error.unknown">
+      <segment state="translated">
+        <source>An unknown error occurred on sign in. Please try again.</source>
+        <target>Er is een onbekende fout opgetreden bij het inloggen. Probeer het opnieuw.</target>
       </segment>
     </unit>
     <unit id="7734361235492917247">
@@ -6527,6 +6713,12 @@
         <target>Mediamelding beoordeeld</target>
       </segment>
     </unit>
+    <unit id="notification_center.meta_description">
+      <segment state="translated">
+        <source>Your PK Spot notifications.</source>
+        <target>Je PK Spot-meldingen.</target>
+      </segment>
+    </unit>
     <unit id="notification_center.mutual_follower.body">
       <segment state="initial">
         <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;follower_name&quot;]"/> follows you back, too.</source>
@@ -7572,10 +7764,58 @@
         <target>Kaartindeling voorbereiden...</target>
       </segment>
     </unit>
+    <unit id="profile.report.this_user">
+      <segment state="translated">
+        <source>this user</source>
+        <target>deze persoon</target>
+      </segment>
+    </unit>
     <unit id="profile.secondary_region">
       <segment state="translated">
         <source>Additional profile details</source>
         <target>Meer profielgegevens</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.block_failed">
+      <segment state="translated">
+        <source>Error blocking user</source>
+        <target>Blokkeren is mislukt</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.blocked">
+      <segment state="translated">
+        <source>User blocked</source>
+        <target>Gebruiker geblokkeerd</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.report_submitted">
+      <segment state="translated">
+        <source>Profile report submitted</source>
+        <target>Profielmelding verstuurd</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.sign_in_to_follow">
+      <segment state="translated">
+        <source>You need to log in to follow!</source>
+        <target>Log in om iemand te volgen.</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.sign_in_to_report">
+      <segment state="translated">
+        <source>You need to log in to report a profile.</source>
+        <target>Log in om een profiel te melden.</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.unblock_failed">
+      <segment state="translated">
+        <source>Error unblocking user</source>
+        <target>Deblokkeren is mislukt</target>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.unblocked">
+      <segment state="translated">
+        <source>User unblocked</source>
+        <target>Gebruiker gedeblokkeerd</target>
       </segment>
     </unit>
     <unit id="profile.stats.ariaLabel">
@@ -13156,6 +13396,12 @@
         <target>Sluiten</target>
       </segment>
     </unit>
+    <unit id="common.ok">
+      <segment state="translated">
+        <source>OK</source>
+        <target>OK</target>
+      </segment>
+    </unit>
     <unit id="common.or">
       <segment state="translated">
         <source>or</source>
@@ -13669,6 +13915,24 @@
       <segment state="initial">
         <source>Add Review</source>
         <target>Recensie toevoegen</target>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.confirm">
+      <segment state="translated">
+        <source>Are you sure you want to unblock this user?</source>
+        <target>Weet je zeker dat je deze gebruiker wilt deblokkeren?</target>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.effects">
+      <segment state="translated">
+        <source> You will be able to see their profile, posts, and contributions again. </source>
+        <target>Je ziet dan weer diens profiel, berichten en bijdragen.</target>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.title">
+      <segment state="translated">
+        <source>Unblock User?</source>
+        <target>Gebruiker deblokkeren?</target>
       </segment>
     </unit>
     <unit id="update_review_label">
@@ -14816,6 +15080,126 @@
       <segment state="initial">
         <source> This location on Google Maps® </source>
         <target> Deze locatie op Google Maps® </target>
+      </segment>
+    </unit>
+    <unit id="page_meta.account_action.title">
+      <segment state="translated">
+        <source>Account</source>
+        <target>Account</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.duplicates.title">
+      <segment state="translated">
+        <source>Possible duplicate Spots</source>
+        <target>Mogelijk dubbele Spots</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.embed.description">
+      <segment state="translated">
+        <source>Add a PK Spot map or event to your own website.</source>
+        <target>Voeg een PK Spot kaart of evenement toe aan je eigen website.</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.embed.title">
+      <segment state="translated">
+        <source>Embed PK Spot</source>
+        <target>PK Spot inbedden</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.embedded_results.title">
+      <segment state="translated">
+        <source>Selection</source>
+        <target>Selectie</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.event_claims.title">
+      <segment state="translated">
+        <source>Event ownership claims</source>
+        <target>Eigendomsclaims voor evenementen</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.finances.title">
+      <segment state="translated">
+        <source>Finances</source>
+        <target>Financiën</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.leaderboard.title">
+      <segment state="translated">
+        <source>Leaderboard</source>
+        <target>Ranglijst</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation.title">
+      <segment state="translated">
+        <source>Moderation</source>
+        <target>Moderatie</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation_media.title">
+      <segment state="translated">
+        <source>Media upload stream</source>
+        <target>Stream met media-uploads</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation_reports.title">
+      <segment state="translated">
+        <source>Moderation reports</source>
+        <target>Moderatiemeldingen</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.my_reports.title">
+      <segment state="translated">
+        <source>My reports</source>
+        <target>Mijn meldingen</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.organization_admin.title">
+      <segment state="translated">
+        <source>Organization admin</source>
+        <target>Organisatie-admin</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.organization_reviews.title">
+      <segment state="translated">
+        <source>Organization reviews</source>
+        <target>Beoordelingen van de organisatie</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.report_update.title">
+      <segment state="translated">
+        <source>Report update</source>
+        <target>Update over je melding</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.safety_incident.title">
+      <segment state="translated">
+        <source>Safety incident</source>
+        <target>Veiligheidsincident</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.shop_orders.title">
+      <segment state="translated">
+        <source>Shop orders</source>
+        <target>Winkelbestellingen</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.train.description">
+      <segment state="translated">
+        <source>Plan your next parkour session, log your training and see where you train most.</source>
+        <target>Plan je volgende parkoursessie, houd je training bij en zie waar je het meest traint.</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.train.title">
+      <segment state="translated">
+        <source>Train</source>
+        <target>Trainen</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.training_session.title">
+      <segment state="translated">
+        <source>Training session</source>
+        <target>Trainingssessie</target>
       </segment>
     </unit>
     <unit id="pk.home.description">
@@ -18815,6 +19199,42 @@
       <segment state="translated">
         <source>Not earned yet</source>
         <target>Nog niet behaald</target>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.confirm">
+      <segment state="translated">
+        <source>Are you sure you want to block this user?</source>
+        <target>Weet je zeker dat je deze gebruiker wilt blokkeren?</target>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_images">
+      <segment state="translated">
+        <source>You will not see images they added to spots.</source>
+        <target>Zie je geen afbeeldingen meer die deze persoon aan Spots heeft toegevoegd.</target>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_name">
+      <segment state="translated">
+        <source>You will not see their name on contributions or leaderboards.</source>
+        <target>Zie je diens naam niet meer bij bijdragen of in ranglijsten.</target>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_profile">
+      <segment state="translated">
+        <source>You will not see their profile.</source>
+        <target>Zie je diens profiel niet meer.</target>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effects">
+      <segment state="translated">
+        <source>Blocking this user has the following effects:</source>
+        <target>Als je deze gebruiker blokkeert:</target>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.title">
+      <segment state="translated">
+        <source>Block User?</source>
+        <target>Gebruiker blokkeren?</target>
       </segment>
     </unit>
     <unit id="bookmark_spot_tooltip">

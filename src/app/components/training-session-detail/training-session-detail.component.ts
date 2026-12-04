@@ -132,7 +132,8 @@ export class TrainingSessionDetailComponent {
   }
 
   durationLabel(minutes: number): string {
-    return formatDuration(minutes);
+    // The duration is optional; without one there is nothing to show.
+    return minutes > 0 ? formatDuration(minutes) : "–";
   }
 
   sessionDuration(session: SessionRecordDocument): string {

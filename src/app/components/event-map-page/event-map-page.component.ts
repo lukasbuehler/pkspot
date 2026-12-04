@@ -17,6 +17,7 @@ import {
   ChangeDetectionStrategy,
   linkedSignal,
   resource,
+  RESPONSE_INIT,
 } from "@angular/core";
 import { SpotMapComponent } from "../spot-map/spot-map.component";
 import {
@@ -220,6 +221,7 @@ export class EventMapPageComponent implements OnInit, OnDestroy {
   private _authService = inject(AuthenticationService);
   private _route = inject(ActivatedRoute);
   private _router = inject(Router);
+  private readonly _serverResponse = inject(RESPONSE_INIT, { optional: true });
   private _snackbar = inject(MatSnackBar);
   private readonly _dialog = inject(MatDialog);
   private _analytics = inject(AnalyticsService);
@@ -863,22 +865,7 @@ export class EventMapPageComponent implements OnInit, OnDestroy {
       loaded = await this._eventPageData.loadEventBySlugOrId(slug);
     } catch {
       if (requestVersion !== this._eventLoadRequestVersion) return;
-      // The event page owns the load-failure and retry UI.
-      this._router
-        .navigate(
-          this._isEmbedded()
-            ? ["/embedded/events", slug]
-            : ["/events", slug],
-          { queryParamsHandling: "preserve", replaceUrl: true },
-        )
-        .catch((navigationError) => {
-          // e.g. a failed lazy chunk import; don't leave the rejection unhandled.
-          this.featureTelemetry.failure(
-            "event-map-page",
-            "loadFailureRedirect",
-            navigationError,
-          );
-        });
+      this._showEventPageInstead(slug);
       return;
     }
 
@@ -887,12 +874,34 @@ export class EventMapPageComponent implements OnInit, OnDestroy {
     }
 
     if (!loaded) {
-      this._router.navigate(["/events"]);
+      // The event page answers a missing event with its 404 page and status,
+      // in the same (embedded or not) frame.
+      this._showEventPageInstead(slug);
       return;
     }
 
     this.event.set(loaded);
     void this._refreshEventAuthorization(loaded);
+  }
+
+  /** The event page owns the not-found, load-failure and retry UI. */
+  private _showEventPageInstead(slug: string): void {
+    // On the server this navigation becomes the HTTP answer. A redirect status
+    // sends the browser to the event page, which then answers 404 or 503.
+    if (this._serverResponse) this._serverResponse.status = 302;
+    this._router
+      .navigate(
+        this._isEmbedded() ? ["/embedded/events", slug] : ["/events", slug],
+        { queryParamsHandling: "preserve", replaceUrl: true },
+      )
+      .catch((navigationError) => {
+        // e.g. a failed lazy chunk import; don't leave the rejection unhandled.
+        this.featureTelemetry.failure(
+          "event-map-page",
+          "loadFailureRedirect",
+          navigationError,
+        );
+      });
   }
 
   updateCompactView() {

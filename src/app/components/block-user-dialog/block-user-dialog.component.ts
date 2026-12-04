@@ -18,21 +18,19 @@ import {
     MatDialogClose,
   ],
   template: `
-    <h2 mat-dialog-title>Block User?</h2>
+    <h2 mat-dialog-title i18n="@@block_user_dialog.title">Block User?</h2>
     <mat-dialog-content>
-      <p>Blocking this user has the following effects:</p>
+      <p i18n="@@block_user_dialog.effects">Blocking this user has the following effects:</p>
       <ul>
-        <li>You will not see their profile.</li>
-        <li>You will not see images they added to spots.</li>
-        <li>You will not see their name on contributions or leaderboards.</li>
+        <li i18n="@@block_user_dialog.effect_profile">You will not see their profile.</li>
+        <li i18n="@@block_user_dialog.effect_images">You will not see images they added to spots.</li>
+        <li i18n="@@block_user_dialog.effect_name">You will not see their name on contributions or leaderboards.</li>
       </ul>
-      <p>Are you sure you want to block this user?</p>
+      <p i18n="@@block_user_dialog.confirm">Are you sure you want to block this user?</p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button mat-dialog-close>Cancel</button>
-      <button mat-flat-button color="warn" [mat-dialog-close]="true">
-        Block
-      </button>
+      <button mat-button mat-dialog-close i18n="@@common.cancel">Cancel</button>
+      <button mat-flat-button color="warn" [mat-dialog-close]="true" i18n="@@profile.actions.block">Block</button>
     </mat-dialog-actions>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,4 +1,5 @@
 import {
+  DestroyRef,
   Injectable,
   effect,
   inject,
@@ -37,6 +38,7 @@ export class CheckInService {
   private readonly MIN_QUERY_INTERVAL_MS = 5000; // 5 seconds between queries
   private _lastQueryTime = 0;
   private _isQuerying = false;
+  private _trailingCheck: ReturnType<typeof setTimeout> | null = null;
 
   // State
   public currentProximitySpot = signal<SpotPreviewData | null>(null);
@@ -66,6 +68,9 @@ export class CheckInService {
     });
 
     void this._locationAccess.startWatchingIfEnabled();
+    inject(DestroyRef).onDestroy(() => {
+      if (this._trailingCheck) clearTimeout(this._trailingCheck);
+    });
   }
 
   private _getGeolocationService(): GeolocationService {
@@ -143,15 +148,14 @@ export class CheckInService {
     }
     const now = Date.now();
 
-    // Throttle queries to save costs (Typesense is cheap but not free)
-    if (this._isQuerying) {
-      return; // Already querying, skip
-    }
-
+    // Throttle queries to save costs (Typesense is cheap but not free). A
+    // throttled change still gets one trailing check: the last position before
+    // someone stops at a Spot, or a Spot selected right after a query, would
+    // otherwise never be checked because no further change arrives.
     const timeSinceLastQuery = now - this._lastQueryTime;
-    if (timeSinceLastQuery < this.MIN_QUERY_INTERVAL_MS) {
-      // Not enough time since last query, but we can still check
-      // against existing data if we have any
+    if (this._isQuerying || timeSinceLastQuery < this.MIN_QUERY_INTERVAL_MS) {
+      const remaining = this.MIN_QUERY_INTERVAL_MS - timeSinceLastQuery;
+      this._scheduleTrailingCheck(remaining > 0 ? remaining : this.MIN_QUERY_INTERVAL_MS);
       return;
     }
 
@@ -177,6 +181,17 @@ export class CheckInService {
         this._isQuerying = false;
         console.error("Check-in proximity search failed.");
       });
+  }
+
+  private _scheduleTrailingCheck(delayMs: number): void {
+    if (this._trailingCheck) return; // It reads the latest location when it runs.
+    this._trailingCheck = setTimeout(() => {
+      this._trailingCheck = null;
+      const current = this._getGeolocationService().currentLocation();
+      if (this._locationAccess.enabled() && current?.location) {
+        void this._checkProximity(current.location, current.accuracy);
+      }
+    }, delayMs);
   }
 
   private _findClosestSpot(

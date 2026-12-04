@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { RESPONSE_INIT } from "@angular/core";
 import { SpotLoadError } from "../../db/models/SpotLoadError";
 import { DOCUMENT } from "@angular/common";
@@ -12,7 +14,7 @@ import {
   convertToParamMap,
 } from "@angular/router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { contentResolver } from "./content.resolver";
+import { contentResolver, determineContentType } from "./content.resolver";
 import { MetaTagService } from "../services/meta-tag.service";
 import { SpotsService } from "../services/firebase/firestore/spots.service";
 import { SpotChallengesService } from "../services/firebase/firestore/spot-challenges.service";
@@ -20,8 +22,11 @@ import { SlugsService } from "../services/firebase/firestore/slugs.service";
 import { UsersService } from "../services/firebase/firestore/users.service";
 import { ConsentService } from "../services/consent.service";
 import { InitialSpotSnapshotService } from "../services/initial-spot-snapshot.service";
+import { EventPageDataService } from "../services/event-page/event-page-data.service";
 import { Spot } from "../../db/models/Spot";
 import { MediaType } from "../../db/models/Interfaces";
+import { User } from "../../db/models/User";
+import type { UserSchema } from "../../db/schemas/UserSchema";
 import { SpotId } from "../../db/schemas/SpotSchema";
 
 const DEFAULT_SOCIAL_IMAGE =
@@ -204,6 +209,125 @@ describe("contentResolver", () => {
       errorLog.mockRestore();
       warnLog.mockRestore();
     }
+  });
+
+  it("localizes every fallback title and description it sets", () => {
+    const source = readFileSync(
+      join(process.cwd(), "src/app/resolvers/content.resolver.ts"),
+      "utf8",
+    );
+    // A plain string literal here renders English in every locale.
+    expect(source).not.toMatch(/setStaticPageMetaTags\(\s*["'`]/);
+    expect(source).not.toMatch(/setStaticPageMetaTags\([^;]*?,\s*["'][A-Z]/s);
+  });
+
+  it.each([
+    ["", {}, "home"],
+    ["map", {}, "map"],
+    ["map/spots/:spot", { spot: "imax" }, "spot"],
+    ["map/spots/:spot/edits", { spot: "imax" }, "spotEditHistory"],
+    ["map/spots/:spot/c/:challenge", { spot: "imax", challenge: "kong" }, "challenge"],
+    ["events", {}, "event"],
+    ["events/:slug", { slug: "swissjam25" }, "event"],
+    ["events/:slug/map", { slug: "swissjam25" }, "map"],
+    ["profile", {}, "user"],
+    ["u/:userID", { userID: "someone" }, "user"],
+    ["about", {}, "static"],
+    ["privacy-policy", {}, "static"],
+    ["organizations/:slugOrId", { slugOrId: "club" }, "map"],
+    ["moderation/activity", {}, "map"],
+    // Substrings of another route name no longer match it.
+    ["community-map-settings", {}, "map"],
+    ["upcoming-events-feed", {}, "map"],
+    ["menu/profile-help", {}, "map"],
+  ] as const)("reads the route \"%s\" (params %o) as %s content", (path, params, expected) => {
+    const route = {
+      routeConfig: { path },
+      paramMap: convertToParamMap(params),
+      parent: null,
+      children: [],
+    } as unknown as ActivatedRouteSnapshot;
+
+    expect(determineContentType(route)).toBe(expected);
+  });
+
+  describe("profile routes", () => {
+    const profileRoute = (userID: string) =>
+      ({
+        routeConfig: { path: "u/:userID" },
+        paramMap: convertToParamMap({ userID }),
+        parent: null,
+        children: [],
+      }) as unknown as ActivatedRouteSnapshot;
+
+    it("answers 404 and noindex for a missing or non-public profile", async () => {
+      const response: ResponseInit = {};
+      TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
+      TestBed.overrideProvider(UsersService, {
+        useValue: { getPublicUserProfileByIdOnce: vi.fn().mockResolvedValue(null) },
+      });
+
+      await TestBed.runInInjectionContext(() => contentResolver(profileRoute("nobody")));
+
+      expect(response.status).toBe(404);
+      expect(getMetaContent(testDocument, 'meta[name="robots"]')).toBe("noindex,nofollow");
+    });
+
+    it("keeps 200 and the profile's own metadata for a public profile", async () => {
+      const response: ResponseInit = {};
+      TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
+      TestBed.overrideProvider(UsersService, {
+        useValue: {
+          getPublicUserProfileByIdOnce: vi.fn().mockResolvedValue(
+            new User("public-user", { display_name: "Public Person" } as UserSchema),
+          ),
+        },
+      });
+
+      const result = await TestBed.runInInjectionContext(() =>
+        contentResolver(profileRoute("public-user")),
+      );
+
+      expect(response.status).toBeUndefined();
+      expect((result as { user?: User }).user?.uid).toBe("public-user");
+      // Profiles stay out of the index by design, but links are followed.
+      expect(getMetaContent(testDocument, 'meta[name="robots"]')).toBe("noindex,follow");
+      expect(titleMock.setTitle).toHaveBeenCalledWith("Public Person | PK Spot");
+      expect(getLinkHref(testDocument, 'link[rel="canonical"]')).toBe(
+        "https://pkspot.app/en/u/public-user",
+      );
+    });
+
+    it("answers 404 without a read for an ID that contains a slash", async () => {
+      const response: ResponseInit = {};
+      TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
+      const read = vi.fn().mockRejectedValue(new Error("invalid path"));
+      TestBed.overrideProvider(UsersService, { useValue: { getPublicUserProfileByIdOnce: read } });
+
+      await TestBed.runInInjectionContext(() => contentResolver(profileRoute("a/b")));
+
+      expect(read).not.toHaveBeenCalled();
+      expect(response.status).toBe(404);
+    });
+
+    it("answers 503 and noindex when the profile read fails", async () => {
+      const response: ResponseInit = {};
+      TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
+      TestBed.overrideProvider(UsersService, {
+        useValue: {
+          getPublicUserProfileByIdOnce: vi.fn().mockRejectedValue(new Error("offline")),
+        },
+      });
+      const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        await TestBed.runInInjectionContext(() => contentResolver(profileRoute("someone")));
+      } finally {
+        errorLog.mockRestore();
+      }
+
+      expect(response.status).toBe(503);
+      expect(getMetaContent(testDocument, 'meta[name="robots"]')).toBe("noindex,nofollow");
+    });
   });
 
   it("keeps backend failures visible and does not misclassify them as missing Spots", async () => {
@@ -540,5 +664,55 @@ describe("contentResolver", () => {
         .querySelector('link[rel="canonical"]')
         ?.getAttribute("href")
     ).toBe("https://pkspot.app/en/map/spots/imax");
+  });
+
+  describe("event routes", () => {
+    const eventRoute = (slug: string, queryParams = {}) =>
+      ({
+        routeConfig: { path: "events/:slug" },
+        paramMap: convertToParamMap({ slug }),
+        queryParams,
+        parent: null,
+        children: [],
+      }) as unknown as ActivatedRouteSnapshot;
+    const provideEvent = (event: Record<string, unknown> | null) =>
+      TestBed.overrideProvider(EventPageDataService, {
+        useValue: {
+          loadEventBySlugOrId: vi.fn(async () => event),
+          eventCanonicalPath: (e: { slug?: string; id: string }) =>
+            `/events/${e.slug ?? e.id}`,
+        },
+      });
+
+    it("redirects an event ID URL to the slug with 301 and keeps query parameters", async () => {
+      const response: ResponseInit = {};
+      TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
+      provideEvent({ id: "evt-123", slug: "summer-jam" });
+
+      const result = await TestBed.runInInjectionContext(() =>
+        contentResolver(eventRoute("evt-123", { utm_source: "share" })),
+      );
+
+      expect(result).toBeInstanceOf(RedirectCommand);
+      expect(
+        TestBed.inject(Router).serializeUrl(
+          (result as RedirectCommand).redirectTo as UrlTree,
+        ),
+      ).toBe("/events/summer-jam?utm_source=share");
+      expect(response.status).toBe(301);
+    });
+
+    it("renders the slug URL and a slugless event without redirecting", async () => {
+      const response: ResponseInit = {};
+      TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
+      provideEvent({ id: "evt-456" });
+
+      const result = await TestBed.runInInjectionContext(() =>
+        contentResolver(eventRoute("evt-456")),
+      );
+
+      expect(result).not.toBeInstanceOf(RedirectCommand);
+      expect(response.status).toBeUndefined();
+    });
   });
 });

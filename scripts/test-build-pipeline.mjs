@@ -909,31 +909,30 @@ async function main() {
       "Map event SSR route should preserve the locale in its canonical target"
     );
 
-    const profilePreviewResponse = await fetchWithTimeout(
-      `${baseUrl}/en/u/lukas`,
+    // Missing and non-public profiles answer a real 404 with noindex, so
+    // they get no search entry and no rich link preview.
+    const missingProfileResponse = await fetchWithTimeout(
+      `${baseUrl}/en/u/not-a-real-user`,
       {
         redirect: "manual",
         headers: {
           "user-agent": "WhatsApp/2.24.1 A",
         },
       },
-      "profile social preview SSR route"
+      "missing profile SSR route"
     );
     assert.equal(
-      profilePreviewResponse.status,
-      200,
-      "Profile SSR route should render for social crawlers"
+      missingProfileResponse.status,
+      404,
+      "A missing or non-public profile should return a real 404 status"
     );
-    assertDynamicSsrCacheHeaders(profilePreviewResponse, "Profile SSR route");
-    const profilePreviewHtml = await profilePreviewResponse.text();
-    assertCrawlerSurface(profilePreviewHtml, "Profile SSR route", {
-      structuredData: false,
-      heading: /Lukas|profile|PK Spot user/i,
-      title: /\| PK Spot/,
-      ogUrl:
-        /<meta property="og:url"[^>]+content="https:\/\/pkspot\.app\/en\/u\/lukas"/,
-      body: /profile|spots|activity|Lukas/i,
-    });
+    const missingProfileHtml = await missingProfileResponse.text();
+    assert.match(missingProfileHtml, /<!doctype html>/i, "Missing profiles should still render HTML");
+    assert.match(
+      missingProfileHtml,
+      /<meta name="robots" content="noindex,nofollow"/,
+      "Missing profiles should stay out of the index"
+    );
 
     for (const [route, heading] of [
       ["about", /about|PK Spot|parkour/i], ["contact", /contact/i], ["support", /support/i],

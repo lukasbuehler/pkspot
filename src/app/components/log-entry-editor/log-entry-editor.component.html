@@ -5,7 +5,12 @@
     <p i18n="@@logEditor.privateHint">Only you can see your training log.</p>
   </header>
 
-  @if (loading()) {
+  @if (!signedIn()) {
+    <div class="state">
+      <h2 i18n="@@trainingLog.signInTitle">Sign in to use your training log</h2>
+      <a matButton="filled" routerLink="/account" i18n="@@trainingLog.signIn">Sign in</a>
+    </div>
+  } @else if (loading()) {
     <div class="state"><mat-progress-spinner diameter="36" mode="indeterminate" /></div>
   } @else {
     <form [formGroup]="form" (ngSubmit)="save()">
@@ -119,7 +124,7 @@
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
       <footer>
         <button matButton type="button" (click)="cancel()" i18n="@@common.cancel">Cancel</button>
-        <button matButton="filled" type="submit" [disabled]="saving()" [showProgress]="saving()">
+        <button matButton="filled" type="submit" [disabled]="saving() || loadFailed()" [showProgress]="saving()">
           <span i18n="@@logEditor.save">Save entry</span>
           <mat-progress-spinner progressIndicator diameter="18" mode="indeterminate" />
         </button>

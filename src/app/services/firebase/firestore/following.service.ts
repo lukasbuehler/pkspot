@@ -214,6 +214,16 @@ export class FollowingService extends ConsentAwareService {
         return Promise.reject("Your user data is not valid");
       }
 
+      // The rules check the follower edge against the name stored on the
+      // request, so use that one: the requester may have renamed since.
+      const storedRequest =
+        await this._firestoreAdapter.getDocument<FollowRequestDataSchema>(
+          `users/${myUserId}/follow_requests/${request.uid}`
+        );
+      if (!storedRequest) {
+        return Promise.reject("The follow request is no longer pending");
+      }
+
       const now = Date.now();
       const followingData: FollowingDataSchema = {
         display_name: myUserData.display_name,
@@ -221,7 +231,7 @@ export class FollowingService extends ConsentAwareService {
         start_following_raw_ms: now,
       };
       const followerData: FollowingDataSchema = {
-        display_name: request.display_name,
+        display_name: storedRequest.display_name ?? request.display_name,
         start_following: new Timestamp(now / 1000, 0),
         start_following_raw_ms: now,
       };

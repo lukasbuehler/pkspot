@@ -2308,6 +2308,36 @@
         <source>Not earned yet</source>
       </segment>
     </unit>
+    <unit id="block_user_dialog.confirm">
+      <segment>
+        <source>Are you sure you want to block this user?</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_images">
+      <segment>
+        <source>You will not see images they added to spots.</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_name">
+      <segment>
+        <source>You will not see their name on contributions or leaderboards.</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_profile">
+      <segment>
+        <source>You will not see their profile.</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effects">
+      <segment>
+        <source>Blocking this user has the following effects:</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.title">
+      <segment>
+        <source>Block User?</source>
+      </segment>
+    </unit>
     <unit id="bookmark_spot_tooltip">
       <segment>
         <source>Bookmark this spot</source>
@@ -2631,6 +2661,11 @@
     <unit id="common.close">
       <segment>
         <source>Close</source>
+      </segment>
+    </unit>
+    <unit id="common.ok">
+      <segment>
+        <source>OK</source>
       </segment>
     </unit>
     <unit id="common.or">
@@ -8286,6 +8321,106 @@
         <source> In this area </source>
       </segment>
     </unit>
+    <unit id="page_meta.account_action.title">
+      <segment>
+        <source>Account</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.duplicates.title">
+      <segment>
+        <source>Possible duplicate Spots</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.embed.description">
+      <segment>
+        <source>Add a PK Spot map or event to your own website.</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.embed.title">
+      <segment>
+        <source>Embed PK Spot</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.embedded_results.title">
+      <segment>
+        <source>Selection</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.event_claims.title">
+      <segment>
+        <source>Event ownership claims</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.finances.title">
+      <segment>
+        <source>Finances</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.leaderboard.title">
+      <segment>
+        <source>Leaderboard</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation.title">
+      <segment>
+        <source>Moderation</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation_media.title">
+      <segment>
+        <source>Media upload stream</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation_reports.title">
+      <segment>
+        <source>Moderation reports</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.my_reports.title">
+      <segment>
+        <source>My reports</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.organization_admin.title">
+      <segment>
+        <source>Organization admin</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.organization_reviews.title">
+      <segment>
+        <source>Organization reviews</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.report_update.title">
+      <segment>
+        <source>Report update</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.safety_incident.title">
+      <segment>
+        <source>Safety incident</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.shop_orders.title">
+      <segment>
+        <source>Shop orders</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.train.description">
+      <segment>
+        <source>Plan your next parkour session, log your training and see where you train most.</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.train.title">
+      <segment>
+        <source>Train</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.training_session.title">
+      <segment>
+        <source>Training session</source>
+      </segment>
+    </unit>
     <unit id="pk.home.description">
       <segment>
         <source>PK Spot is the spot for everything parkour. Find spots, check in, discover what is happening nearby, and connect with your local community.</source>
@@ -8670,6 +8805,16 @@
         <source>Open report target</source>
       </segment>
     </unit>
+    <unit id="moderation_activity.description">
+      <segment>
+        <source> Recent spot edit activity for moderation review. </source>
+      </segment>
+    </unit>
+    <unit id="moderation_activity.title">
+      <segment>
+        <source>Moderation activity</source>
+      </segment>
+    </unit>
     <unit id="moderation_label">
       <notes>
         <note category="description">A very short label for the admin moderation page button</note>
@@ -8943,9 +9088,49 @@
         <source>Freerunner since</source>
       </segment>
     </unit>
+    <unit id="profile.report.this_user">
+      <segment>
+        <source>this user</source>
+      </segment>
+    </unit>
     <unit id="profile.secondary_region">
       <segment>
         <source>Additional profile details</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.block_failed">
+      <segment>
+        <source>Error blocking user</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.blocked">
+      <segment>
+        <source>User blocked</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.report_submitted">
+      <segment>
+        <source>Profile report submitted</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.sign_in_to_follow">
+      <segment>
+        <source>You need to log in to follow!</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.sign_in_to_report">
+      <segment>
+        <source>You need to log in to report a profile.</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.unblock_failed">
+      <segment>
+        <source>Error unblocking user</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.unblocked">
+      <segment>
+        <source>User unblocked</source>
       </segment>
     </unit>
     <unit id="profile.stats.ariaLabel">
@@ -9378,6 +9563,26 @@
         <source>All settings</source>
       </segment>
     </unit>
+    <unit id="settings.blocked_users.description">
+      <segment>
+        <source>Unblock someone to see their profile, posts and contributions again.</source>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.empty">
+      <segment>
+        <source>You have not blocked anyone.</source>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.title">
+      <segment>
+        <source>Blocked users</source>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.unknown">
+      <segment>
+        <source>Unknown user</source>
+      </segment>
+    </unit>
     <unit id="settings.developer.capture.clear">
       <segment>
         <source>Clear capture</source>
@@ -9471,6 +9676,121 @@
     <unit id="selectLanguage.title">
       <segment>
         <source>Select language</source>
+      </segment>
+    </unit>
+    <unit id="seo.about.description">
+      <segment>
+        <source>Learn more about PK Spot and our mission to connect the parkour and freerunning community.</source>
+      </segment>
+    </unit>
+    <unit id="seo.about.title">
+      <segment>
+        <source>About</source>
+      </segment>
+    </unit>
+    <unit id="seo.event.title">
+      <segment>
+        <source>Event</source>
+      </segment>
+    </unit>
+    <unit id="seo.events.description">
+      <segment>
+        <source>Discover upcoming parkour and freerunning events near you.</source>
+      </segment>
+    </unit>
+    <unit id="seo.events.title">
+      <segment>
+        <source>Events</source>
+      </segment>
+    </unit>
+    <unit id="seo.impressum.description">
+      <segment>
+        <source>Legal information and contact details for PK Spot.</source>
+      </segment>
+    </unit>
+    <unit id="seo.impressum.title">
+      <segment>
+        <source>Impressum</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.community_spots">
+      <segment>
+        <source><ph id="0" equiv="name" disp="pageData.displayName"/> Parkour Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.dry_spots">
+      <segment>
+        <source>Dry Parkour Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.dry_spots_short">
+      <segment>
+        <source>Dry Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.spots">
+      <segment>
+        <source>Parkour Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.top_rated_spots">
+      <segment>
+        <source>Top Rated Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.post.description">
+      <segment>
+        <source>Check out this post on PK Spot.</source>
+      </segment>
+    </unit>
+    <unit id="seo.post.title">
+      <segment>
+        <source>Post</source>
+      </segment>
+    </unit>
+    <unit id="seo.privacy.description">
+      <segment>
+        <source>Read our privacy policy to understand how we protect and handle your data.</source>
+      </segment>
+    </unit>
+    <unit id="seo.privacy.title">
+      <segment>
+        <source>Privacy Policy</source>
+      </segment>
+    </unit>
+    <unit id="seo.profile.fallback_description">
+      <segment>
+        <source>Check out this user&apos;s profile and achievements on PK Spot.</source>
+      </segment>
+    </unit>
+    <unit id="seo.profile.fallback_title">
+      <segment>
+        <source><ph id="0" equiv="userId" disp="userId"/> Profile</source>
+      </segment>
+    </unit>
+    <unit id="seo.profile.title">
+      <segment>
+        <source>User Profile</source>
+      </segment>
+    </unit>
+    <unit id="seo.support.description">
+      <segment>
+        <source>Find answers to common questions or reach out to us directly. Get help with your account, using the map, or technical issues.</source>
+      </segment>
+    </unit>
+    <unit id="seo.support.title">
+      <segment>
+        <source>Support &amp; Resources</source>
+      </segment>
+    </unit>
+    <unit id="seo.terms.description">
+      <segment>
+        <source>Read our terms of service to understand the rules and guidelines for using PK Spot.</source>
+      </segment>
+    </unit>
+    <unit id="seo.terms.title">
+      <segment>
+        <source>Terms of Service</source>
       </segment>
     </unit>
     <unit id="session_planner.form.add_co_host">
@@ -10959,9 +11279,14 @@
         <source>Reason for rollback</source>
       </segment>
     </unit>
-    <unit id="7733953409417762446">
+    <unit id="sign_in.error.network">
       <segment>
-        <source>An unknown error has occured on sign in. Please try again.</source>
+        <source>Could not reach PK Spot. Check your connection and try again.</source>
+      </segment>
+    </unit>
+    <unit id="sign_in.error.unknown">
+      <segment>
+        <source>An unknown error occurred on sign in. Please try again.</source>
       </segment>
     </unit>
     <unit id="7734361235492917247">
@@ -12522,6 +12847,11 @@
     <unit id="openMapSourceButtonLabel">
       <segment>
         <source>Open Map</source>
+      </segment>
+    </unit>
+    <unit id="organization.meta.description">
+      <segment>
+        <source>Spots and events by <ph id="0" equiv="name" disp="organization.name"/> on PK Spot.</source>
       </segment>
     </unit>
     <unit id="spot.public-warning.access-concern">
@@ -14215,6 +14545,11 @@
         <source>We reviewed your report</source>
       </segment>
     </unit>
+    <unit id="notification_center.meta_description">
+      <segment>
+        <source>Your PK Spot notifications.</source>
+      </segment>
+    </unit>
     <unit id="notification_center.mutual_follower.body">
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;follower_name&quot;]"/> follows you back, too.</source>
@@ -14881,6 +15216,21 @@
       </notes>
       <segment>
         <source>Add Review</source>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.confirm">
+      <segment>
+        <source>Are you sure you want to unblock this user?</source>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.effects">
+      <segment>
+        <source> You will be able to see their profile, posts, and contributions again. </source>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.title">
+      <segment>
+        <source>Unblock User?</source>
       </segment>
     </unit>
     <unit id="update_review_label">

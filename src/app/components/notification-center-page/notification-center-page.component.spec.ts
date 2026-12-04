@@ -1,6 +1,7 @@
 import { signal, type WritableSignal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatSnackBar } from "@angular/material/snack-bar";
+import { Title } from "@angular/platform-browser";
 import { provideRouter, Router } from "@angular/router";
 import { BehaviorSubject } from "rxjs";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
@@ -328,4 +329,47 @@ describe("NotificationCenterPageComponent", () => {
       expect(actions.perform).toHaveBeenCalledWith("notification-1", actionId);
     },
   );
+
+  it("sends signed-out people to sign in and back to the inbox", async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [NotificationCenterPageComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthenticationService,
+          useValue: {
+            authState$: new BehaviorSubject(null),
+            initialAuthStateResolved: signal(true),
+          },
+        },
+        {
+          provide: NotificationCenterService,
+          useValue: {
+            items: signal([]),
+            unreadCount: signal(0),
+            loading: signal(false),
+            failed: signal(false),
+            refresh: vi.fn(),
+          },
+        },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+        { provide: NotificationActionsService, useValue: { perform: vi.fn() } },
+      ],
+    }).compileComponents();
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), "navigate")
+      .mockResolvedValue(true);
+    vi.spyOn(TestBed.inject(Router), "url", "get").mockReturnValue(
+      "/notifications",
+    );
+
+    const signedOut = TestBed.createComponent(NotificationCenterPageComponent);
+    await signedOut.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith(["/account"], {
+      queryParams: { returnUrl: "/notifications" },
+    });
+    expect(TestBed.inject(Title).getTitle()).toBe("Notifications | PK Spot");
+  });
 });

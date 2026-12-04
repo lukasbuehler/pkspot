@@ -195,20 +195,19 @@ export class UsersService extends ConsentAwareService {
     }
   }
 
+  /**
+   * The public (SEO) profile, or null when there is none. A failed read
+   * rejects, so callers can tell "no such profile" from "try again".
+   */
   async getPublicUserProfileByIdOnce(userId: string): Promise<User | null> {
     if (!userId) return null;
 
-    try {
-      const profile = await this.executeWhenConsent(() =>
-        this._firestoreAdapter.getDocument<
-          PublicUserProfileSchema & { id: string }
-        >(`public_user_profiles/${userId}`)
-      );
-      return profile ? new User(profile.id, profile) : null;
-    } catch (error) {
-      console.error("Public user profile fetch failed:", error);
-      return null;
-    }
+    const profile = await this.executeWhenConsent(() =>
+      this._firestoreAdapter.getDocument<
+        PublicUserProfileSchema & { id: string }
+      >(`public_user_profiles/${userId}`)
+    );
+    return profile ? new User(profile.id, profile) : null;
   }
 
   async getUserReferenceById(
@@ -234,12 +233,29 @@ export class UsersService extends ConsentAwareService {
     return this.getUserReferenceById(userId);
   }
 
+  /**
+   * Updates the user document. A field set to `undefined` is cleared:
+   * Firestore rejects `undefined`, so it becomes a field delete. Clearing
+   * `start_date` clears `start_date_raw_ms` with it.
+   */
   updateUser(userId: string, _data: Partial<UserSchema>) {
     return this.executeWithConsent(() => {
       if (_data.start_date && !_data.start_date_raw_ms) {
         _data.start_date_raw_ms = _data.start_date.seconds * 1000;
       }
-      return this._firestoreAdapter.updateDocument(`users/${userId}`, _data);
+      const update: Record<string, unknown> = { ..._data };
+      if ("start_date" in update && update["start_date"] === undefined) {
+        update["start_date_raw_ms"] = undefined;
+      }
+      for (const [key, value] of Object.entries(update)) {
+        if (value === undefined) {
+          update[key] = this._firestoreAdapter.deleteFieldValue();
+        }
+      }
+      return this._firestoreAdapter.updateDocument(
+        `users/${userId}`,
+        update as Partial<UserSchema>
+      );
     });
   }
 

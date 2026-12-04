@@ -20,6 +20,49 @@ describe("notification functions", () => {
     expect(clampFcmTtlMs(now + 90 * dayMs, now)).toBe(28 * dayMs);
   });
 
+  it.each([
+    ["en", "1 new Spot worth a look", "Alpha is a fresh recommendation from a community you follow."],
+    ["de", "1 neuer sehenswerter Spot", "Entdecke Alpha, neu empfohlen in deinen Communities."],
+  ])("words a %s Spot digest with a single Spot in the singular", (locale, title, body) => {
+    const digest = (count: string) => ({
+      type: "community_spot_digest",
+      payload: { spot_count: count, top_spot_name: "Alpha" },
+    }) as unknown as Parameters<typeof notificationCopy>[0];
+
+    expect(notificationCopy(digest("1"), locale)).toEqual({ title, body });
+    expect(notificationCopy(digest("3"), locale).title).toMatch(/^3 \S+ .*Spots/);
+  });
+
+  it.each(["es", "fr", "it", "nl"])("writes %s push notifications in that language, not English", (locale) => {
+    const intents: Array<[string, Record<string, string>]> = [
+      ["follow_request", { requester_name: "Alex" }],
+      ["follow_accepted", { followed_user_name: "Alex" }],
+      ["new_follower", { follower_name: "Alex" }],
+      ["new_follower", { follower_name: "Alex", relationship: "mutual" }],
+      ["event_reminder", { event_name: "Jam", rsvp: "interested", venue_name: "Park" }],
+      ["event_reminder", { event_name: "Jam", rsvp: "going" }],
+      ["event_registration_update", { event_name: "Jam" }],
+      ["event_update", { event_name: "Jam", change: "cancelled" }],
+      ["event_update", { event_name: "Jam", change: "location", venue_name: "Park" }],
+      ["spot_edit_update", { outcome: "approved", spot_name: "Alpha" }],
+      ["spot_edit_update", { outcome: "rejected", spot_name: "Alpha" }],
+      ["spot_report_update", { outcome: "action_taken", target_name: "Alpha" }],
+      ["spot_report_update", { outcome: "closed", target_name: "Alpha" }],
+      ["community_info_update", { outcome: "approved", community_name: "Zurich" }],
+      ["community_info_update", { outcome: "rejected", community_name: "Zurich" }],
+      ["community_event", { event_name: "Jam", community_name: "Zurich" }],
+      ["community_spot_digest", { spot_count: "3", top_spot_name: "Alpha" }],
+      ["community_spot_digest", { spot_count: "3" }],
+    ];
+    for (const [type, payload] of intents) {
+      const intent = { type, payload } as unknown as Parameters<typeof notificationCopy>[0];
+      const english = notificationCopy(intent, "en");
+      const localized = notificationCopy(intent, locale);
+      expect(localized.title, `${type} title`).not.toBe(english.title);
+      expect(localized.body, `${type} body`).not.toBe(english.body);
+    }
+  });
+
   it("reads the legacy 30-minute reminder offset as 2 hours", () => {
     expect(normalizeEventReminderOffsets(undefined)).toEqual([1440, 120]);
     expect(normalizeEventReminderOffsets(null)).toEqual([1440, 120]);
