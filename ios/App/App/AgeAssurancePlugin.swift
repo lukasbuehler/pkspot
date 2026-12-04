@@ -149,8 +149,9 @@ public class AgeAssurancePlugin: CAPPlugin, CAPBridgedPlugin {
     /// Region evidence for age eligibility, read without prompting: the App
     /// Store storefront country, Apple's age-law flags and a signed IP-region
     /// token. Every field is optional; a missing one means the source could
-    /// not answer. The storefront is used for the decision only and never
-    /// stored, as Apple requires.
+    /// not answer. The server keeps only the storefront's country code, and
+    /// only for a declared 18+ range: it tells residents of a restricted
+    /// country from travellers.
     @objc func getRegionSignals(_ call: CAPPluginCall) {
         let tokenUrl = Self.allowedGeoTokenUrl(call.getString("geoTokenUrl"))
         Task { @MainActor in

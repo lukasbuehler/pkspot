@@ -1,5 +1,6 @@
 import { ExternalMediaPreferencesService } from "../../services/external-media-preferences.service";
 import { AgeEligibilityService } from "../../services/age-eligibility.service";
+import { adultActionsPausedText } from "../age-band-dialog/age-band-copy";
 import {
   confirmDiscardChanges,
   type HasUnsavedChanges,
@@ -328,8 +329,33 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
     );
   }
 
+  /**
+   * New 18+ actions are paused (restricted IP or GPS region, usually
+   * travel): a profile that is already public stays public and editable,
+   * but a private one cannot be made public, and search discovery cannot be
+   * newly turned on. Going private always works.
+   */
+  get adultActionsPaused(): boolean {
+    return this.ageEligibility.adultActionsPaused();
+  }
+
+  readonly adultActionsPausedText = adultActionsPausedText();
+
   get canSelectPublicProfile(): boolean {
-    return this.ageAssurance.hasAdultFeatureEligibility();
+    if (!this.ageAssurance.hasAdultFeatureEligibility()) return false;
+    return (
+      !this.adultActionsPaused ||
+      this.authService.user.data?.data?.public_profile_enabled === true
+    );
+  }
+
+  get canEnablePublicSearch(): boolean {
+    return (
+      this.canSelectPublicProfile &&
+      this.profilePrivacy === "public" &&
+      (!this.adultActionsPaused ||
+        this.authService.user.data?.data?.public_search === true)
+    );
   }
 
   get isOAuthUser(): boolean {
@@ -482,7 +508,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
   }
 
   setPublicSearch(enabled: boolean): void {
-    this.publicSearch = enabled && this.profilePrivacy === "public";
+    this.publicSearch = enabled && this.canEnablePublicSearch;
   }
 
   saveProfileAccessSettings() {

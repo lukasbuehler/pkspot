@@ -29,6 +29,7 @@ import {
   consentAgeConfirmed,
   hasAdultFeatureEligibility,
   hasVerifiedAdultAgePolicy,
+  isAdultActionPause,
   suggestedAgeBand,
 } from "../../db/utils/age-eligibility";
 import { AgeRegionSignalsService } from "./age-region-signals.service";
@@ -71,10 +72,14 @@ function screenshotAgeRecord(): UserAgeSchema | undefined {
 /** Why a gated 18+ feature is unavailable, for one explanation in the UI. */
 export type AdultFeatureGate =
   | "available"
+  /** Existing 18+ content stays; new 18+ actions wait (travel, VPN). */
+  | "paused"
   | "no_declaration"
   | "minor"
   | "app_required"
   | "region"
+  /** The app store country requires verified ages: 18+ is locked. */
+  | "residence"
   | "platform"
   | "unavailable";
 
@@ -205,8 +210,24 @@ export class AgeEligibilityService {
     hasAdultFeatureEligibility(this.userData()),
   );
 
+  /**
+   * New 18+ actions are paused: the IP or GPS region requires verified ages
+   * but the store country does not, which usually means travel. Existing
+   * public content stays; turning the profile public, publishing community
+   * events or sessions and newly showing attendance wait until the person
+   * verifies or is back in an allowed region. The server enforces the same.
+   */
+  readonly adultActionsPaused = computed(
+    () =>
+      this.hasAdultFeatures() &&
+      !hasVerifiedAdultAgePolicy(this.userData()?.age_policy) &&
+      isAdultActionPause(this.eligibility()),
+  );
+
   readonly gate = computed((): AdultFeatureGate => {
-    if (this.hasAdultFeatures()) return "available";
+    if (this.hasAdultFeatures()) {
+      return this.adultActionsPaused() ? "paused" : "available";
+    }
     if (!this.userData()) return "unavailable";
     if (!this.declaration()) return "no_declaration";
     if (this.declaration()?.band !== "18_plus") return "minor";
@@ -218,6 +239,8 @@ export class AgeEligibilityService {
         return "platform";
       case "region_requires_verification":
         return "region";
+      case "residence_requires_verification":
+        return "residence";
       case "app_required":
       case "location_signal_missing":
         return "app_required";

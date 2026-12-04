@@ -8438,10 +8438,40 @@
         <target>Les fonctionnalités 18+ ne sont pas disponibles dans ta région actuelle sans vérification de l’âge.</target>
       </segment>
     </unit>
+    <unit id="age_gate.residence">
+      <segment state="translated">
+        <source>The country of your app store requires a verified age for 18+ features, so a self-declared age is not enough there. A public profile is made private, and public community events are no longer listed. Verify your age with Apple or Google to use 18+ features.</source>
+        <target>Le pays de ta boutique d’apps exige un âge vérifié pour les fonctionnalités 18+ : un âge déclaré n’y suffit pas. Un profil public passe en privé, et les événements publics de la communauté ne sont plus répertoriés. Vérifie ton âge via Apple ou Google pour utiliser les fonctionnalités 18+.</target>
+      </segment>
+    </unit>
     <unit id="age_gate.unavailable">
       <segment state="translated">
         <source>18+ features need an age verified by Apple or Google.</source>
         <target>Les fonctionnalités 18+ nécessitent un âge vérifié par Apple ou Google.</target>
+      </segment>
+    </unit>
+    <unit id="age_pause.support">
+      <segment state="translated">
+        <source>Contact support</source>
+        <target>Contacter l’assistance</target>
+      </segment>
+    </unit>
+    <unit id="age_pause.text">
+      <segment state="translated">
+        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public, publishing community events or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
+        <target>Tu te trouves dans une région qui exige un âge vérifié pour les nouvelles actions 18+, comme rendre ton profil public, publier des événements de la communauté ou afficher ta participation. Ce que tu as déjà partagé reste tel quel, et tu peux toujours le rendre privé ou l’annuler. Vérifie ton âge via Apple ou Google, ou réessaie depuis une région qui accepte un âge déclaré. Si cela te semble incorrect, contacte l’assistance.</target>
+      </segment>
+    </unit>
+    <unit id="age_pause.title">
+      <segment state="translated">
+        <source>New 18+ actions are paused</source>
+        <target>Les nouvelles actions 18+ sont en pause</target>
+      </segment>
+    </unit>
+    <unit id="age_pause.verify">
+      <segment state="translated">
+        <source>Verify your age</source>
+        <target>Vérifier ton âge</target>
       </segment>
     </unit>
     <unit id="agreeAndContinueLabel">

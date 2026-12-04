@@ -30,6 +30,17 @@
         <ng-container [ngTemplateOutlet]="cancelOnly" />
       </div>
     </section>
+  } @else if (adultActionsPaused()) {
+    <section class="status-card" role="status">
+      <mat-icon>location_off</mat-icon>
+      <div>
+        <h2 class="mat-title-medium">{{ pausedTitle }}</h2>
+        <p class="mat-body-medium">{{ pausedText }}</p>
+        <a matButton="text" routerLink="/settings/account" i18n="@@age_pause.verify">Verify your age</a>
+        <a matButton="text" routerLink="/contact" i18n="@@age_pause.support">Contact support</a>
+        <ng-container [ngTemplateOutlet]="cancelOnly" />
+      </div>
+    </section>
   } @else if (!hasPublicProfile()) {
     <section class="status-card" role="status">
       <mat-icon>visibility_off</mat-icon>

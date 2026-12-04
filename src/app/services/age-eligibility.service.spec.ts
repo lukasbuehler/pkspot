@@ -115,10 +115,10 @@ describe("AgeEligibilityService", () => {
     signIn({}, {
       ...declaredAdult,
       age_eligibility: {
-        adult_features: "suspended",
-        basis: "self_declared",
+        adult_features: "not_allowed",
+        basis: "none",
         reason: "region_requires_verification",
-        self_declaration_established: true,
+        self_declaration_established: false,
         signals: { ip: "restricted", platform_requirement: false },
         policy_version: 1,
         evaluated_at_raw_ms: 1,
@@ -131,6 +131,42 @@ describe("AgeEligibilityService", () => {
     expect(documentSnapshots).toHaveBeenCalledWith("user_age/u1");
     expect(service.declaration()?.band).toBe("18_plus");
     expect(service.gate()).toBe("region");
+  });
+
+  const decided = (
+    adult_features: "paused" | "suspended",
+    reason: "region_requires_verification" | "residence_requires_verification",
+  ): UserAgeSchema => ({
+    ...declaredAdult,
+    age_eligibility: {
+      adult_features,
+      basis: "self_declared",
+      reason,
+      self_declaration_established: true,
+      signals: { ip: "restricted", platform_requirement: false },
+      policy_version: 1,
+      evaluated_at_raw_ms: 1,
+    },
+  });
+
+  it("explains a residence lock by the store country", async () => {
+    signIn({}, decided("suspended", "residence_requires_verification"));
+    call.mockResolvedValue({ self_declaration_enabled: true });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    expect(service.hasAdultFeatures()).toBe(false);
+    expect(service.adultActionsPaused()).toBe(false);
+    expect(service.gate()).toBe("residence");
+  });
+
+  it("keeps 18+ features but pauses new 18+ actions while travelling", async () => {
+    signIn({ adult_features: true }, decided("paused", "region_requires_verification"));
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    expect(service.hasAdultFeatures()).toBe(true);
+    expect(service.adultActionsPaused()).toBe(true);
+    expect(service.gate()).toBe("paused");
   });
 
   it("waits for the first age snapshot before skipping the evidence", async () => {
