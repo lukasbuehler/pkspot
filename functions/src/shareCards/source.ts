@@ -51,10 +51,10 @@ export async function resolveCardSource(
     source.eligibleMedia.push(...candidate.eligibleMedia!);
     if (source.media.length === MAX_COMMUNITY_PHOTOS) continue;
     const photo = candidate.media.find((src) => {
-      const path = storageMediaPath(src, bucket);
+      const path = mediaReferenceCandidates(src, bucket).at(-1);
       return path && !paths.has(path);
     });
-    if (photo) { paths.add(storageMediaPath(photo, bucket)!); source.media.push(photo); }
+    if (photo) { paths.add(mediaReferenceCandidates(photo, bucket).at(-1)!); source.media.push(photo); }
   }
   source.eligibleMedia = [...new Set(source.eligibleMedia)];
   return source;
@@ -141,6 +141,37 @@ export function storageMediaPath(value: string, bucket: string): string | null {
     const path = decodeURIComponent(url.pathname.slice(prefix.length));
     return /^(spot_pictures|event_media)\/[\w./-]+$/.test(path) && !path.includes("..") ? path : null;
   } catch { return /^(spot_pictures|event_media)\/[\w.-]+$/.test(value) ? value : null; }
+}
+
+/** Marks a media reference that points at an image shipped with the web app. */
+export const SITE_ASSET_PREFIX = "site:";
+/** Origins that serve the app's own static files. Only paths under assets/ are
+ * accepted, so a card can show bundled images but never an external URL. */
+const SITE_ORIGINS = ["https://pkspot.app", "https://www.pkspot.app", "https://test.pkspot.app"];
+const SITE_ASSET_PATTERN = /^assets\/(?:[\w-]+\/)*[\w.-]+\.(?:jpe?g|png|webp)$/i;
+
+/** An image bundled with the web app, written as `assets/…`, `/assets/…` or
+ * a full URL on one of our own origins. Returns the normalized `assets/…` path. */
+export function siteAssetPath(value: string): string | null {
+  let path = value;
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const url = new URL(value);
+      if (!SITE_ORIGINS.includes(url.origin) || url.search || url.hash) return null;
+      path = url.pathname;
+    } catch { return null; }
+  }
+  path = path.replace(/^\/+/, "");
+  return SITE_ASSET_PATTERN.test(path) && !path.includes("..") ? path : null;
+}
+
+/** Every media reference a card may render: published Storage objects and
+ * images bundled with the app. The first candidate that exists is used. */
+export function mediaReferenceCandidates(value: string, bucket: string): string[] {
+  const storagePath = storageMediaPath(value, bucket);
+  if (storagePath) return shareCardMediaCandidates(storagePath);
+  const assetPath = siteAssetPath(value);
+  return assetPath ? [`${SITE_ASSET_PREFIX}${assetPath}`] : [];
 }
 
 /** Legacy uploads may have no extension and retain only resized derivatives. */
