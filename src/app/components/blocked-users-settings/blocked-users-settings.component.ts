@@ -53,13 +53,14 @@ export class BlockedUsersSettingsComponent {
   async unblock(userId: string): Promise<void> {
     const myId = this.auth.user.uid;
     if (!myId || this.unblocking()) return;
-    const confirmed = await firstValueFrom(
-      this.dialog.open(UnblockUserDialogComponent).afterClosed(),
-    );
-    if (!confirmed) return;
-
+    // Held from the dialog on: two unblocks at once would each write the
+    // whole list and could put the other person back.
     this.unblocking.set(userId);
     try {
+      const confirmed = await firstValueFrom(
+        this.dialog.open(UnblockUserDialogComponent).afterClosed(),
+      );
+      if (!confirmed) return;
       await this.users.unblockUser(myId, userId);
       const remaining = this.blockedIds().filter((id) => id !== userId);
       const userData = this.auth.user.data?.data;

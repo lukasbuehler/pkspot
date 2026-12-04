@@ -2,7 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { MatDialog } from "@angular/material/dialog";
 import { MatSnackBar } from "@angular/material/snack-bar";
 import { provideRouter } from "@angular/router";
-import { BehaviorSubject, of } from "rxjs";
+import { BehaviorSubject, Subject, of } from "rxjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { UsersService } from "../../services/firebase/firestore/users.service";
@@ -70,6 +70,21 @@ describe("BlockedUsersSettingsComponent", () => {
 
     expect(unblockUser).not.toHaveBeenCalled();
     expect(fixture.componentInstance.blockedIds()).toEqual(["blocked-a", "blocked-b"]);
+  });
+
+  it("ignores a second unblock while the first confirmation is open", async () => {
+    const closed = new Subject<boolean>();
+    dialogOpen.mockReturnValue({ afterClosed: () => closed });
+    const fixture = await render();
+    const first = fixture.componentInstance.unblock("blocked-a");
+    await fixture.componentInstance.unblock("blocked-b");
+    closed.next(true);
+    closed.complete();
+    await first;
+
+    expect(dialogOpen).toHaveBeenCalledTimes(1);
+    expect(unblockUser).toHaveBeenCalledTimes(1);
+    expect(unblockUser).toHaveBeenCalledWith("me", "blocked-a");
   });
 
   it("shows an empty state without blocked users", async () => {
