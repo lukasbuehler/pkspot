@@ -8276,6 +8276,11 @@
         <source>Embed PK Spot</source>
       </segment>
     </unit>
+    <unit id="page_meta.embedded_results.title">
+      <segment>
+        <source>Selection</source>
+      </segment>
+    </unit>
     <unit id="page_meta.event_claims.title">
       <segment>
         <source>Event ownership claims</source>

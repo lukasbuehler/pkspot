@@ -451,7 +451,7 @@ export const routes: Routes = [
     path: "embedded/results",
     loadComponent: () => import("./components/embedding/embedded-results-page/embedded-results-page.component").then(m => m.EmbeddedResultsPageComponent),
     resolve: { pageMeta: pageMetaResolver },
-    data: { routeName: "Embedded selection", discoverable: false, pageMeta: PAGE_META.embedded },
+    data: { routeName: "Embedded selection", discoverable: false, pageMeta: PAGE_META.embeddedResults },
   },
   {
     path: "embedded/map",
@@ -460,7 +460,7 @@ export const routes: Routes = [
         (m) => m.EmbeddedMapPageComponent,
       ),
     resolve: { pageMeta: pageMetaResolver },
-    data: { routeName: "Embedded Map", pageMeta: PAGE_META.embedded },
+    data: { routeName: "Embedded Map", pageMeta: PAGE_META.embeddedMap },
   },
 
   // Events

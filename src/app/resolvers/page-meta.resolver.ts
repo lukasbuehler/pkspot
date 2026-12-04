@@ -43,7 +43,9 @@ export const PAGE_META = {
     description: $localize`:@@page_meta.embed.description:Add a PK Spot map or event to your own website.`,
     indexable: true,
   }),
-  embedded: (): PageMeta => ({ title: "PK Spot" }),
+  // The title gets " | PK Spot" appended, so these name the page itself.
+  embeddedMap: (): PageMeta => ({ title: $localize`:@@community.breadcrumb.map:Map` }),
+  embeddedResults: (): PageMeta => ({ title: $localize`:@@page_meta.embedded_results.title:Selection` }),
   reportUpdate: (): PageMeta => ({ title: $localize`:@@page_meta.report_update.title:Report update` }),
   myReports: (): PageMeta => ({ title: $localize`:@@page_meta.my_reports.title:My reports` }),
   shopOrders: (): PageMeta => ({ title: $localize`:@@page_meta.shop_orders.title:Shop orders` }),

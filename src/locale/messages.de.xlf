@@ -14866,6 +14866,12 @@
         <target>PK Spot einbetten</target>
       </segment>
     </unit>
+    <unit id="page_meta.embedded_results.title">
+      <segment state="translated">
+        <source>Selection</source>
+        <target>Auswahl</target>
+      </segment>
+    </unit>
     <unit id="page_meta.event_claims.title">
       <segment state="translated">
         <source>Event ownership claims</source>

@@ -14866,6 +14866,12 @@
         <target>Intégrer PK Spot</target>
       </segment>
     </unit>
+    <unit id="page_meta.embedded_results.title">
+      <segment state="translated">
+        <source>Selection</source>
+        <target>Sélection</target>
+      </segment>
+    </unit>
     <unit id="page_meta.event_claims.title">
       <segment state="translated">
         <source>Event ownership claims</source>

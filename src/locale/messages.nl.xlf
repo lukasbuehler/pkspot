@@ -3283,7 +3283,7 @@
     <unit id="sign_in.error.unknown">
       <segment state="translated">
         <source>An unknown error occurred on sign in. Please try again.</source>
-        <target>Er is een onbekende fout opgetreden bij het inloggen. Probeer het alstublieft opnieuw.</target>
+        <target>Er is een onbekende fout opgetreden bij het inloggen. Probeer het opnieuw.</target>
       </segment>
     </unit>
     <unit id="7734361235492917247">
@@ -15080,6 +15080,12 @@
       <segment state="translated">
         <source>Embed PK Spot</source>
         <target>PK Spot inbedden</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.embedded_results.title">
+      <segment state="translated">
+        <source>Selection</source>
+        <target>Selectie</target>
       </segment>
     </unit>
     <unit id="page_meta.event_claims.title">
