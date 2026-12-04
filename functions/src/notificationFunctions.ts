@@ -218,6 +218,10 @@ export const onNewFollowerNotificationWrite = onDocumentWritten(
   async (event) => {
     const change = event.data;
     if (!change) return;
+    // Only a new or removed edge is news. The server updates existing edges,
+    // for example the display name after a rename, and that must not notify
+    // again.
+    if (change.before.exists && change.after.exists) return;
 
     const snapshot = change.after.exists ? change.after : change.before;
     const userId = String(event.params.userId);
@@ -274,6 +278,10 @@ export const onFollowingNotificationWrite = onDocumentWritten(
   async (event) => {
     const change = event.data;
     if (!change) return;
+    // Only a new or removed edge is news. The server updates existing edges,
+    // for example the display name after a rename, and that must not notify
+    // again.
+    if (change.before.exists && change.after.exists) return;
 
     const snapshot = change.after.exists ? change.after : change.before;
     const userId = String(event.params.userId);

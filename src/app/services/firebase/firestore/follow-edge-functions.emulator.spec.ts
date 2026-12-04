@@ -85,6 +85,11 @@ runWithEmulator("follow edge maintenance", () => {
       db.doc(`users/${idol}/followers/${renamed}`).set({ display_name: "Old Name" }),
     ]);
 
+    const idolIntents = async () =>
+      (await db.collection("notification_intents").where("recipient_uid", "==", idol).get()).size;
+    // Following the public idol notifies them once.
+    expect(await waitFor(idolIntents, (count) => count === 1)).toBe(1);
+
     await db.doc(`users/${renamed}`).update({ display_name: "New Name" });
 
     const names = await waitFor(
@@ -95,6 +100,9 @@ runWithEmulator("follow edge maintenance", () => {
       (values) => values.every((name) => name === "New Name"),
     );
     expect(names).toEqual(["New Name", "New Name"]);
+    // Updating the name on an existing edge is not a new follow.
+    await sleep(5000);
+    expect(await idolIntents()).toBe(1);
     expect((await db.doc(`users/${renamed}/followers/${fan}`).get()).get("display_name")).toBe("Fan");
   }, 60_000);
 
