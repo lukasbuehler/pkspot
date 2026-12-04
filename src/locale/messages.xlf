@@ -9493,6 +9493,26 @@
         <source>All settings</source>
       </segment>
     </unit>
+    <unit id="settings.blocked_users.description">
+      <segment>
+        <source>Unblock someone to see their profile, posts and contributions again.</source>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.empty">
+      <segment>
+        <source>You have not blocked anyone.</source>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.title">
+      <segment>
+        <source>Blocked users</source>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.unknown">
+      <segment>
+        <source>Unknown user</source>
+      </segment>
+    </unit>
     <unit id="settings.developer.capture.clear">
       <segment>
         <source>Clear capture</source>

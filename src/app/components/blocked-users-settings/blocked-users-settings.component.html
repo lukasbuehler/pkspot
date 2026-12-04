@@ -1,0 +1,25 @@
+<section class="blocked-users" aria-labelledby="blocked-users-title">
+  <div>
+    <h3 id="blocked-users-title" class="mat-title-medium m-0" i18n="@@settings.blocked_users.title">Blocked users</h3>
+    <p class="mat-body mt-2 mb-0" i18n="@@settings.blocked_users.description">Unblock someone to see their profile, posts and contributions again.</p>
+  </div>
+
+  @if (entries().length === 0) {
+    <p class="mat-body-small blocked-users__empty m-0" i18n="@@settings.blocked_users.empty">You have not blocked anyone.</p>
+  } @else {
+    <ul class="blocked-users__list">
+      @for (entry of entries(); track entry.id) {
+        <li class="blocked-users__item">
+          <a class="mat-body-large" [routerLink]="['/u', entry.id]">{{ entry.name ?? loadingLabel }}</a>
+          <button
+            matButton="outlined"
+            type="button"
+            [disabled]="unblocking() !== null"
+            (click)="unblock(entry.id)"
+            i18n="@@profile.actions.unblock"
+          >Unblock</button>
+        </li>
+      }
+    </ul>
+  }
+</section>

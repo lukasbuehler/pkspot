@@ -1718,6 +1718,30 @@
         <target>Alle instellingen</target>
       </segment>
     </unit>
+    <unit id="settings.blocked_users.description">
+      <segment state="translated">
+        <source>Unblock someone to see their profile, posts and contributions again.</source>
+        <target>Deblokkeer iemand om zijn of haar profiel, berichten en bijdragen weer te zien.</target>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.empty">
+      <segment state="translated">
+        <source>You have not blocked anyone.</source>
+        <target>Je hebt niemand geblokkeerd.</target>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.title">
+      <segment state="translated">
+        <source>Blocked users</source>
+        <target>Geblokkeerde gebruikers</target>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.unknown">
+      <segment state="translated">
+        <source>Unknown user</source>
+        <target>Onbekende gebruiker</target>
+      </segment>
+    </unit>
     <unit id="settings.developer.capture.clear">
       <segment state="initial">
         <source>Clear capture</source>

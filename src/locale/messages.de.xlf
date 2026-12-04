@@ -1616,6 +1616,30 @@
         <target>Alle Einstellungen</target>
       </segment>
     </unit>
+    <unit id="settings.blocked_users.description">
+      <segment state="translated">
+        <source>Unblock someone to see their profile, posts and contributions again.</source>
+        <target>Hebe eine Blockierung auf, um Profil, Beiträge und Mitwirkungen dieser Person wieder zu sehen.</target>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.empty">
+      <segment state="translated">
+        <source>You have not blocked anyone.</source>
+        <target>Du hast niemanden blockiert.</target>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.title">
+      <segment state="translated">
+        <source>Blocked users</source>
+        <target>Blockierte Personen</target>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.unknown">
+      <segment state="translated">
+        <source>Unknown user</source>
+        <target>Unbekannte Person</target>
+      </segment>
+    </unit>
     <unit id="settings.developer.capture.clear">
       <segment state="initial">
         <source>Clear capture</source>

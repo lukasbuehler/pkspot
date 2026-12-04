@@ -1616,6 +1616,30 @@
         <target>Todos los ajustes</target>
       </segment>
     </unit>
+    <unit id="settings.blocked_users.description">
+      <segment state="translated">
+        <source>Unblock someone to see their profile, posts and contributions again.</source>
+        <target>Desbloquea a alguien para volver a ver su perfil, sus publicaciones y sus contribuciones.</target>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.empty">
+      <segment state="translated">
+        <source>You have not blocked anyone.</source>
+        <target>No has bloqueado a nadie.</target>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.title">
+      <segment state="translated">
+        <source>Blocked users</source>
+        <target>Usuarios bloqueados</target>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.unknown">
+      <segment state="translated">
+        <source>Unknown user</source>
+        <target>Usuario desconocido</target>
+      </segment>
+    </unit>
     <unit id="settings.developer.capture.clear">
       <segment state="initial">
         <source>Clear capture</source>
