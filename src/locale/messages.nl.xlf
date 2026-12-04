@@ -6299,16 +6299,34 @@
         <target><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;spot_count&quot;]"/> nieuw aanbevolen Spots in je communities.</target>
       </segment>
     </unit>
+    <unit id="notification_center.community_spot_digest.body_one">
+      <segment state="initial">
+        <source>A fresh recommendation from a community you follow.</source>
+        <target>Een nieuwe aanrader uit een community die je volgt.</target>
+      </segment>
+    </unit>
     <unit id="notification_center.community_spot_digest.title">
       <segment state="initial">
         <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;spot_count&quot;]"/> new Spots worth a look</source>
         <target><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;spot_count&quot;]"/> nieuwe Spots die de moeite waard zijn</target>
       </segment>
     </unit>
+    <unit id="notification_center.community_spot_digest.title_one">
+      <segment state="initial">
+        <source>1 new Spot worth a look</source>
+        <target>1 nieuwe Spot die de moeite waard is</target>
+      </segment>
+    </unit>
     <unit id="notification_center.community_spot_digest.top_body">
       <segment state="initial">
         <source>Starting with <ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> and more fresh recommendations.</source>
         <target>Te beginnen met <ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> en meer nieuwe aanraders.</target>
+      </segment>
+    </unit>
+    <unit id="notification_center.community_spot_digest.top_body_one">
+      <segment state="initial">
+        <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> is a fresh recommendation from a community you follow.</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> is een nieuwe aanrader uit een community die je volgt.</target>
       </segment>
     </unit>
     <unit id="notification_center.dismiss">

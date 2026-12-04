@@ -1995,7 +1995,7 @@ export function notificationCopy(
     return {
       title: text.digestTitle(p["spot_count"]),
       body: p["top_spot_name"]
-        ? text.digestBodyWithSpot(p["top_spot_name"])
+        ? text.digestBodyWithSpot(p["top_spot_name"], p["spot_count"])
         : text.digestBody,
     };
   }
@@ -2045,7 +2045,7 @@ interface PushText {
   communityEventBody: string;
   digestTitle: (count: string) => string;
   digestBody: string;
-  digestBodyWithSpot: (spot: string) => string;
+  digestBodyWithSpot: (spot: string, count: string) => string;
 }
 
 const offsetLabel = (offset: number, labels: [string, string, string]): string =>
@@ -2086,9 +2086,10 @@ const PUSH_TEXT: Record<PushLanguage, PushText> = {
     communityInfoRejectedBody: (community) => `Review the feedback for ${community} before trying again.`,
     communityEventTitle: (event, community) => `${event} is coming to ${community}`,
     communityEventBody: "A new public event was published in a community you follow.",
-    digestTitle: (count) => `${count} new Spots worth a look`,
+    // A digest can hold a single Spot.
+    digestTitle: (count) => count === "1" ? "1 new Spot worth a look" : `${count} new Spots worth a look`,
     digestBody: "Fresh recommendations from communities you follow.",
-    digestBodyWithSpot: (spot) => `Starting with ${spot} and more fresh recommendations.`,
+    digestBodyWithSpot: (spot, count) => count === "1" ? `${spot} is a fresh recommendation from a community you follow.` : `Starting with ${spot} and more fresh recommendations.`,
   },
   de: {
     followRequestTitle: (name) => `${name} möchte dir folgen`, followRequestBody: "Nimm die Anfrage an oder sieh dir das Profil an.",
@@ -2108,7 +2109,7 @@ const PUSH_TEXT: Record<PushLanguage, PushText> = {
     communityInfoApprovedTitle: (community) => `Die Infos zu ${community} sind jetzt live`, communityInfoApprovedBody: "Danke, dass du die Community-Seite aktuell hältst.",
     communityInfoRejectedTitle: "Dein Community-Update wurde nicht veröffentlicht", communityInfoRejectedBody: (community) => `Sieh dir das Feedback zu ${community} an.`,
     communityEventTitle: (event, community) => `${event} kommt nach ${community}`, communityEventBody: "In einer Community, der du folgst, wurde ein öffentliches Event veröffentlicht.",
-    digestTitle: (count) => `${count} neue sehenswerte Spots`, digestBody: "Neue Empfehlungen aus deinen Communities.", digestBodyWithSpot: (spot) => `Entdecke ${spot} und weitere neue Empfehlungen.`,
+    digestTitle: (count) => count === "1" ? "1 neuer sehenswerter Spot" : `${count} neue sehenswerte Spots`, digestBody: "Neue Empfehlungen aus deinen Communities.", digestBodyWithSpot: (spot, count) => count === "1" ? `${spot} ist eine neue Empfehlung aus deinen Communities.` : `Entdecke ${spot} und weitere neue Empfehlungen.`,
   },
   es: undefined as unknown as PushText,
   fr: undefined as unknown as PushText,

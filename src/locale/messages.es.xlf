@@ -6137,16 +6137,34 @@
         <target><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;spot_count&quot;]"/> Spots recién recomendados en tus comunidades.</target>
       </segment>
     </unit>
+    <unit id="notification_center.community_spot_digest.body_one">
+      <segment state="initial">
+        <source>A fresh recommendation from a community you follow.</source>
+        <target>Una nueva recomendación de una comunidad que sigues.</target>
+      </segment>
+    </unit>
     <unit id="notification_center.community_spot_digest.title">
       <segment state="initial">
         <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;spot_count&quot;]"/> new Spots worth a look</source>
         <target><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;spot_count&quot;]"/> Spots nuevos que vale la pena visitar</target>
       </segment>
     </unit>
+    <unit id="notification_center.community_spot_digest.title_one">
+      <segment state="initial">
+        <source>1 new Spot worth a look</source>
+        <target>1 Spot nuevo que vale la pena visitar</target>
+      </segment>
+    </unit>
     <unit id="notification_center.community_spot_digest.top_body">
       <segment state="initial">
         <source>Starting with <ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> and more fresh recommendations.</source>
         <target>Empezando por <ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> y más recomendaciones nuevas.</target>
+      </segment>
+    </unit>
+    <unit id="notification_center.community_spot_digest.top_body_one">
+      <segment state="initial">
+        <source><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> is a fresh recommendation from a community you follow.</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="payload[&quot;top_spot_name&quot;]"/> es una nueva recomendación de una comunidad que sigues.</target>
       </segment>
     </unit>
     <unit id="notification_center.dismiss">

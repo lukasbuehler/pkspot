@@ -101,7 +101,11 @@ export class NotificationCenterService {
         `users/${userId}/notifications`,
         undefined,
         [
-          { type: "orderBy", fieldPath: "created_at_raw_ms", direction: "desc" },
+          // Newest delivery first. Scheduled items such as event reminders
+          // are created when someone saves the event but only appear later,
+          // so ordering by creation time buried them under older
+          // notifications of the same event.
+          { type: "orderBy", fieldPath: "available_at_raw_ms", direction: "desc" },
           { type: "limit", limit: 100 },
         ],
       )
@@ -130,7 +134,9 @@ export class NotificationCenterService {
     this.now.set(Date.now());
     this.storedItems.set(
       [...items].sort(
-        (left, right) => right.created_at_raw_ms - left.created_at_raw_ms,
+        (left, right) =>
+          right.available_at_raw_ms - left.available_at_raw_ms ||
+          right.created_at_raw_ms - left.created_at_raw_ms,
       ),
     );
     this._scheduleNextTransition();

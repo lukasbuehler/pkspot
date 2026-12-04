@@ -184,7 +184,8 @@ export class NotificationCenterPageComponent {
       // trailing full stop; show it only once.
       body: sameText(copy.body, copy.title) ? "" : copy.body,
       path: resolveNotificationPath(item),
-      time: this._relativeDate(item.created_at_raw_ms),
+      // When it reached the person, not when it was scheduled.
+      time: this._relativeDate(item.available_at_raw_ms),
       unread: !item.read_at_raw_ms,
       imageUrl: item.image_url,
       actions: this._actions(item),
@@ -376,14 +377,24 @@ export class NotificationCenterPageComponent {
           body: $localize`:@@notification_center.community_event.body:${payload["event_name"]}:INTERPOLATION: is a new public event in a community you follow.`,
           icon: "event_upcoming",
         };
-      case "community_spot_digest":
+      case "community_spot_digest": {
+        // A digest can hold a single Spot; "1 new Spots" and "and more"
+        // read wrong there.
+        const single = payload["spot_count"] === "1";
         return {
-          title: $localize`:@@notification_center.community_spot_digest.title:${payload["spot_count"]}:INTERPOLATION: new Spots worth a look`,
+          title: single
+            ? $localize`:@@notification_center.community_spot_digest.title_one:1 new Spot worth a look`
+            : $localize`:@@notification_center.community_spot_digest.title:${payload["spot_count"]}:INTERPOLATION: new Spots worth a look`,
           body: payload["top_spot_name"]
-            ? $localize`:@@notification_center.community_spot_digest.top_body:Starting with ${payload["top_spot_name"]}:INTERPOLATION: and more fresh recommendations.`
-            : $localize`:@@notification_center.community_spot_digest.body:${payload["spot_count"]}:INTERPOLATION: fresh recommendations from communities you follow.`,
+            ? single
+              ? $localize`:@@notification_center.community_spot_digest.top_body_one:${payload["top_spot_name"]}:INTERPOLATION: is a fresh recommendation from a community you follow.`
+              : $localize`:@@notification_center.community_spot_digest.top_body:Starting with ${payload["top_spot_name"]}:INTERPOLATION: and more fresh recommendations.`
+            : single
+              ? $localize`:@@notification_center.community_spot_digest.body_one:A fresh recommendation from a community you follow.`
+              : $localize`:@@notification_center.community_spot_digest.body:${payload["spot_count"]}:INTERPOLATION: fresh recommendations from communities you follow.`,
           icon: "location_city",
         };
+      }
       case "check_in":
         return {
           title: $localize`:@@notification_center.check_in.title:Check-in`,
