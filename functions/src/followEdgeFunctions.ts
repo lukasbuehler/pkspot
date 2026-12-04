@@ -42,6 +42,36 @@ export function renamedDisplayName(
 }
 
 /**
+ * What one user write asks of the follow graph, judged against the user as
+ * it is now (`current`), not only the event. A late or redelivered event
+ * must not cut a follow made after an unblock, or put back an older name
+ * after a quicker later rename.
+ */
+export function followEdgeSyncPlan(
+  userId: string,
+  before: Record<string, unknown> | undefined,
+  after: Record<string, unknown> | undefined,
+  current: Record<string, unknown> | undefined,
+): { blocked: string[]; newName: string | null } {
+  const stillBlocked = new Set(newlyBlockedUserIds(undefined, current));
+  const blocked = newlyBlockedUserIds(before, after).filter(
+    (id) => id !== userId && stillBlocked.has(id),
+  );
+  const currentName = current?.["display_name"];
+  const newName =
+    renamedDisplayName(before, after) !== null &&
+    typeof currentName === "string" && currentName.trim()
+      ? currentName
+      : null;
+  return { blocked, newName };
+}
+
+/** Firestore's NOT_FOUND, from an update of a document that is gone. */
+export function isMissingDocumentError(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 5;
+}
+
+/**
  * Keeps the follow graph in line with the user document:
  *
  * - Blocking someone ends the follow relationship both ways and drops pending
@@ -57,35 +87,27 @@ export const syncFollowEdgesOnUserWrite = onDocumentWritten(
     const userId = event.params.userId;
     const before = event.data?.before.data();
     const after = event.data?.after.data();
-    const newlyBlocked = newlyBlockedUserIds(before, after).filter((id) => id !== userId);
-    if (newlyBlocked.length === 0 && renamedDisplayName(before, after) === null) return;
+    const blocks = newlyBlockedUserIds(before, after).some((id) => id !== userId);
+    if (!blocks && renamedDisplayName(before, after) === null) return;
 
-    // Act on the user as it is now, not on this event: a late or redelivered
-    // event must not cut a follow made after an unblock, or put back an older
-    // name after a quicker later rename.
     const db = admin.firestore();
-    const current = (await db.doc(`users/${userId}`).get()).data();
-    const stillBlocked = new Set(
-      Array.isArray(current?.["blocked_users"]) ? current["blocked_users"] : [],
-    );
-    const blocked = newlyBlocked.filter((id) => stillBlocked.has(id));
-    const currentName = current?.["display_name"];
-    const newName =
-      renamedDisplayName(before, after) !== null &&
-      typeof currentName === "string" && currentName.trim()
-        ? currentName
-        : null;
+    const userRef = db.doc(`users/${userId}`);
+    // The block list is read and the edges are deleted in one transaction.
+    // An unblock in between waits for it, so a follow made after the unblock
+    // is never cut.
+    const current = blocks
+      ? await db.runTransaction(async (transaction) => {
+          const data = (await transaction.get(userRef)).data();
+          for (const otherUserId of followEdgeSyncPlan(userId, before, after, data).blocked) {
+            for (const path of followPathsBetween(userId, otherUserId)) {
+              transaction.delete(db.doc(path));
+            }
+          }
+          return data;
+        })
+      : (await userRef.get()).data();
 
-    if (blocked.length > 0) {
-      const batch = db.batch();
-      for (const otherUserId of blocked) {
-        for (const path of followPathsBetween(userId, otherUserId)) {
-          batch.delete(db.doc(path));
-        }
-      }
-      await batch.commit();
-    }
-
+    const { newName } = followEdgeSyncPlan(userId, before, after, current);
     if (newName !== null) {
       const [following, followers] = await Promise.all([
         db.collection(`users/${userId}/following`).get(),
@@ -120,10 +142,10 @@ export const refreshFollowerNameOnCreate = onDocumentCreated(
     if (typeof currentName !== "string" || !currentName.trim() || currentName === edgeName) {
       return;
     }
-    await event.data?.ref.update({ display_name: currentName }).catch((error: { code?: unknown }) => {
+    await event.data?.ref.update({ display_name: currentName }).catch((error: unknown) => {
       // An unfollow or a block can delete the edge before this runs. An update
       // never recreates it; only that NOT_FOUND is expected.
-      if (error?.code !== 5) throw error;
+      if (!isMissingDocumentError(error)) throw error;
     });
   },
 );
