@@ -25,6 +25,8 @@ import { InitialSpotSnapshotService } from "../services/initial-spot-snapshot.se
 import { EventPageDataService } from "../services/event-page/event-page-data.service";
 import { Spot } from "../../db/models/Spot";
 import { MediaType } from "../../db/models/Interfaces";
+import { User } from "../../db/models/User";
+import type { UserSchema } from "../../db/schemas/UserSchema";
 import { SpotId } from "../../db/schemas/SpotSchema";
 
 const DEFAULT_SOCIAL_IMAGE =
@@ -269,6 +271,43 @@ describe("contentResolver", () => {
 
       expect(response.status).toBe(404);
       expect(getMetaContent(testDocument, 'meta[name="robots"]')).toBe("noindex,nofollow");
+    });
+
+    it("keeps 200 and the profile's own metadata for a public profile", async () => {
+      const response: ResponseInit = {};
+      TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
+      TestBed.overrideProvider(UsersService, {
+        useValue: {
+          getPublicUserProfileByIdOnce: vi.fn().mockResolvedValue(
+            new User("public-user", { display_name: "Public Person" } as UserSchema),
+          ),
+        },
+      });
+
+      const result = await TestBed.runInInjectionContext(() =>
+        contentResolver(profileRoute("public-user")),
+      );
+
+      expect(response.status).toBeUndefined();
+      expect((result as { user?: User }).user?.uid).toBe("public-user");
+      // Profiles stay out of the index by design, but links are followed.
+      expect(getMetaContent(testDocument, 'meta[name="robots"]')).toBe("noindex,follow");
+      expect(titleMock.setTitle).toHaveBeenCalledWith("Public Person | PK Spot");
+      expect(getLinkHref(testDocument, 'link[rel="canonical"]')).toBe(
+        "https://pkspot.app/en/u/public-user",
+      );
+    });
+
+    it("answers 404 without a read for an ID that contains a slash", async () => {
+      const response: ResponseInit = {};
+      TestBed.overrideProvider(RESPONSE_INIT, { useValue: response });
+      const read = vi.fn().mockRejectedValue(new Error("invalid path"));
+      TestBed.overrideProvider(UsersService, { useValue: { getPublicUserProfileByIdOnce: read } });
+
+      await TestBed.runInInjectionContext(() => contentResolver(profileRoute("a/b")));
+
+      expect(read).not.toHaveBeenCalled();
+      expect(response.status).toBe(404);
     });
 
     it("answers 503 and noindex when the profile read fails", async () => {

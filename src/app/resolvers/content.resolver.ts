@@ -361,15 +361,18 @@ async function resolveUserContent(
 
   if (userId) {
     try {
-      const user =
-        await services.usersService.getPublicUserProfileByIdOnce(userId);
+      // A user ID never contains "/"; the read would fail as a bad path and
+      // tell crawlers to retry a URL that can never exist.
+      const user = userId.includes("/")
+        ? null
+        : await services.usersService.getPublicUserProfileByIdOnce(userId);
       if (user) {
         result.user = user;
         metaTagService.setUserMetaTags(user, `/u/${userId}`);
       } else {
-        // No public profile: unknown, or not shared publicly. A private
-        // profile is treated like a missing one, with a real 404 and no
-        // preview, so its existence is not revealed.
+        // No public profile: unknown, or not shared publicly. Both answer
+        // 404 with no preview and stay out of search. The page body can still
+        // offer a private profile's follow request after hydration.
         if (services.response) services.response.status = 404;
         setUserFallbackMetaTags(metaTagService, userId);
       }
