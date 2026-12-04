@@ -657,6 +657,12 @@ export interface EventSchema extends EventOrganizerSearchFields {
   listing_tier?: EventListingTier;
   /** ISO 3166-1 alpha-2 country selected for regional discovery. */
   country_code?: string;
+  /**
+   * Set by Functions when `country_code` came from the venue Spots instead of
+   * an organizer. Such a country is recomputed on every write. Anything that
+   * stores an organizer's country must also delete this flag.
+   */
+  country_code_inferred?: boolean;
   /** Server-derived continent keys; locationless legacy events omit them. */
   region_keys?: EventRegionKey[];
   /** One-time community follower broadcast choice at first publication. */

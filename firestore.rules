@@ -204,6 +204,8 @@ service cloud.firestore {
         'rsvp_counts',
         // Functions derive communities from the event's Spots and place.
         'resolved_community_keys',
+        // Functions mark a country that came from the venue Spots.
+        'country_code_inferred',
         // Localized place names are copied from place_names by Functions.
         'place_key',
         'place_names',

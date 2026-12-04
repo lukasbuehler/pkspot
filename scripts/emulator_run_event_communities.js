@@ -137,6 +137,41 @@ async function main() {
     "the country comes from the Spot"
   );
 
+  // Moving the venue to a Spot in another country moves the inferred country.
+  // Paris is in the emulator geocoder's mock data too.
+  await db.collection("spots").doc("paris-spot").set({
+    name: { en: "Paris spot" },
+    location_raw: { lat: 48.8566, lng: 2.3522 },
+    address: {
+      locality: "Paris",
+      region: { code: "IDF", name: "Île-de-France" },
+      country: { code: "FR", name: "France" },
+    },
+  });
+  await db.collection("events").doc("spot-jam").update({
+    spot_ids: ["paris-spot"],
+    location_raw: { lat: 48.8566, lng: 2.3522 },
+  });
+  const moved = await waitFor(async () => {
+    const snapshot = await db.collection("events").doc("spot-jam").get();
+    return snapshot.get("country_code") === "FR" ? snapshot : null;
+  }, "the country of the new venue");
+  assert.equal(moved.get("country_code_inferred"), true);
+  assert.deepEqual(moved.get("region_keys"), ["europe"]);
+  assert.ok(
+    !moved.get("resolved_community_keys").includes("country:ch"),
+    "the old country community is gone"
+  );
+
+  // An organizer's country stays, wherever the venue is.
+  assert.equal(
+    (await db.collection("events").doc("zurich-area-jam").get()).get(
+      "country_code_inferred"
+    ),
+    undefined,
+    "a chosen country is not marked as inferred"
+  );
+
   console.log("Event community integration tests passed.");
 }
 

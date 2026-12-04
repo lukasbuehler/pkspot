@@ -106,6 +106,7 @@ const SERVER_DERIVED_EVENT_FIELDS = [
   "bounds",
   "description",
   "resolved_community_keys",
+  "country_code_inferred",
 ] as const;
 /** Community areas and merges change rarely; event writes share one read. */
 const COMMUNITY_CONTEXT_TTL_MS = 10 * 60 * 1000;
@@ -831,22 +832,38 @@ const _addTypesenseFields = async (
     (derivedBounds ? _bboxCenterAndRadius(derivedBounds).center : undefined);
   out.has_location = location !== undefined;
 
+  // A country this trigger inferred earlier is not an organizer choice. Ignore
+  // it, so moving the event to a Spot in another country moves its country.
+  const storedCountryInferred = eventData.country_code_inferred === true;
   const pickedCountry = deriveEventCountryCode(
-    eventData.country_code,
+    storedCountryInferred ? undefined : eventData.country_code,
     eventData.community_keys,
   );
   try {
     const communities = await _loadCommunityContext();
-    out.resolved_community_keys = deriveEventCommunityKeys({
-      communityKeys: eventData.community_keys,
-      countryCode: pickedCountry,
-      spotCommunityKeys: spots.flatMap((spot) =>
-        getSpotCommunityCandidates(spot).map((candidate) => candidate.communityKey)
-      ),
-      location,
-      localityAreas: communities.localityAreas,
-      resolve: communities.resolve,
-    });
+    const deriveKeys = (countryCode: string | undefined) =>
+      deriveEventCommunityKeys({
+        communityKeys: eventData.community_keys,
+        countryCode,
+        spotCommunityKeys: spots.flatMap((spot) =>
+          getSpotCommunityCandidates(spot).map(
+            (candidate) => candidate.communityKey
+          )
+        ),
+        location,
+        localityAreas: communities.localityAreas,
+        resolve: communities.resolve,
+      });
+    out.resolved_community_keys = deriveKeys(pickedCountry);
+    // With no chosen country, derive again with the country the venue gives,
+    // so its country community is added in this write. The inferred country
+    // is not read back on the next write.
+    const venueCountry = pickedCountry
+      ? undefined
+      : normalizeEventCountryCode(
+          countryCodeFromCommunityKeys(out.resolved_community_keys)
+        );
+    if (venueCountry) out.resolved_community_keys = deriveKeys(venueCountry);
   } catch (error) {
     // Keep the last derived communities instead of deleting them.
     out.resolved_community_keys = eventData.resolved_community_keys;
@@ -868,6 +885,13 @@ const _addTypesenseFields = async (
     // event once. The field is platform-controlled; clients cannot write it.
     out.country_code = country;
     out.region_keys = eventRegionsForCountry(country);
+    // Only a country from the venue is marked. Without the mark the field is
+    // removed (it is server-derived), so an organizer's choice stays sticky.
+    if (!pickedCountry) out.country_code_inferred = true;
+  } else if (storedCountryInferred) {
+    // The venue no longer gives a country, so drop the one inferred from it.
+    out.country_code = FieldValue.delete() as unknown as string;
+    out.region_keys = FieldValue.delete() as unknown as EventSchema["region_keys"];
   }
   const timeZone = location
     ? eventTimeZoneAt(location)
