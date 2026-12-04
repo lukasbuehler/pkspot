@@ -40,4 +40,32 @@ describe('event discovery chip rows', () => {
     fixture.componentInstance.toggleDetail('region:europe');
     expect(region).toHaveBeenCalledWith('europe');
   });
+  it('shows the chosen country and community as removable chips', () => {
+    const fixture = TestBed.createComponent(EventDiscoveryToolbarComponent);
+    fixture.componentRef.setInput('view', 'list');
+    fixture.componentRef.setInput('countryOptions', [
+      { id: 'CH', label: 'Switzerland', flag: '🇨🇭', count: 3 },
+      { id: 'DE', label: 'Germany', flag: '🇩🇪', count: 1 },
+    ]);
+    fixture.componentRef.setInput('selectedCountries', ['CH']);
+    fixture.componentRef.setInput('areaKey', 'locality:ch:bs:basel');
+    fixture.componentRef.setInput('areaLabel', 'Basel');
+    const chips = fixture.componentInstance.detailChips();
+    expect(chips.map(chip => chip.label)).toEqual(['Basel', '🇨🇭 Switzerland']);
+    expect(fixture.componentInstance.selectedDetails()).toEqual(['community:locality:ch:bs:basel', 'country:CH']);
+    expect(fixture.componentInstance.dialogFiltersActive()).toBe(true);
+    const country = vi.fn(), area = vi.fn();
+    fixture.componentInstance.countryToggled.subscribe(country);
+    fixture.componentInstance.areaCleared.subscribe(area);
+    fixture.componentInstance.toggleDetail('country:CH');
+    fixture.componentInstance.toggleDetail('community:locality:ch:bs:basel');
+    expect(country).toHaveBeenCalledWith('CH');
+    expect(area).toHaveBeenCalledOnce();
+  });
+  it('shows no community chip for a map area', () => {
+    const fixture = TestBed.createComponent(EventDiscoveryToolbarComponent);
+    fixture.componentRef.setInput('view', 'list');
+    fixture.componentRef.setInput('areaKey', 'europe');
+    expect(fixture.componentInstance.detailChips()).toEqual([]);
+  });
 });

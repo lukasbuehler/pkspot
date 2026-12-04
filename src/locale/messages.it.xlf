@@ -2026,6 +2026,12 @@
         <target>Applica</target>
       </segment>
     </unit>
+    <unit id="events.filters_dialog.country">
+      <segment state="translated">
+        <source>Country</source>
+        <target>Paese</target>
+      </segment>
+    </unit>
     <unit id="events.filters_dialog.organiser">
       <segment state="translated">
         <source>Organised by</source>
@@ -8797,6 +8803,18 @@
       <segment state="initial">
         <source>@yourhandle, channel/id, or full profile URL</source>
         <target>@tuonomeutente, canale/ID o URL completa del profilo</target>
+      </segment>
+    </unit>
+    <unit id="embed.event_community_label">
+      <segment state="translated">
+        <source>Community</source>
+        <target>Community</target>
+      </segment>
+    </unit>
+    <unit id="embed.event_countries_limit">
+      <segment state="translated">
+        <source>You can choose up to <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> countries.</source>
+        <target>Puoi scegliere fino a <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> paesi.</target>
       </segment>
     </unit>
     <unit id="embedded-promo-powered-by">
@@ -22499,6 +22517,144 @@
       <segment state="translated">
         <source>Open Spot on map</source>
         <target>Apri lo Spot sulla mappa</target>
+      </segment>
+    </unit>
+    <unit id="6936987768041636688">
+      <segment state="translated">
+        <source>Outlook</source>
+        <target>Outlook</target>
+      </segment>
+    </unit>
+    <unit id="7570264910966501409">
+      <segment state="translated">
+        <source> Paste this link into any calendar app that can subscribe to a calendar from a URL. </source>
+        <target> Incolla questo link in qualsiasi app di calendario che può iscriversi a un calendario tramite URL. </target>
+      </segment>
+    </unit>
+    <unit id="3072510910221601904">
+      <segment state="translated">
+        <source>Upcoming parkour events</source>
+        <target>Prossimi eventi di parkour</target>
+      </segment>
+    </unit>
+    <unit id="309477929600270309">
+      <segment state="translated">
+        <source>Events could not be loaded.</source>
+        <target>Impossibile caricare gli eventi.</target>
+      </segment>
+    </unit>
+    <unit id="6855811936010626961">
+      <segment state="translated">
+        <source> Add the events for <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.filterSummary }}"/></pc> to your calendar app. New and changed events appear automatically. </source>
+        <target> Aggiungi gli eventi per <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.filterSummary }}"/></pc> alla tua app di calendario. Gli eventi nuovi o modificati compaiono automaticamente. </target>
+      </segment>
+    </unit>
+    <unit id="1222333919375451195">
+      <segment state="translated">
+        <source>Subscribe to events</source>
+        <target>Iscriviti agli eventi</target>
+      </segment>
+    </unit>
+    <unit id="3606116150235638472">
+      <segment state="translated">
+        <source>Could not copy the link. Select it and copy it manually.</source>
+        <target>Impossibile copiare il link. Selezionalo e copialo manualmente.</target>
+      </segment>
+    </unit>
+    <unit id="8453653872283557622">
+      <segment state="translated">
+        <source>Calendar link</source>
+        <target>Link del calendario</target>
+      </segment>
+    </unit>
+    <unit id="1144407473317535723">
+      <segment state="translated">
+        <source>Subscribe</source>
+        <target>Iscriviti</target>
+      </segment>
+    </unit>
+    <unit id="8611517726861102036">
+      <segment state="translated">
+        <source>Event calendar</source>
+        <target>Calendario eventi</target>
+      </segment>
+    </unit>
+    <unit id="6782077395930235254">
+      <segment state="translated">
+        <source>Countries</source>
+        <target>Paesi</target>
+      </segment>
+    </unit>
+    <unit id="2309237488614023099">
+      <segment state="translated">
+        <source>Calendar link copied</source>
+        <target>Link del calendario copiato</target>
+      </segment>
+    </unit>
+    <unit id="9177420670276562985">
+      <segment state="translated">
+        <source> No upcoming events right now. </source>
+        <target> Al momento non ci sono eventi in programma. </target>
+      </segment>
+    </unit>
+    <unit id="community.subscribe_events_tooltip">
+      <segment state="translated">
+        <source>Subscribe to this community&apos;s events</source>
+        <target>Iscriviti agli eventi di questa community</target>
+      </segment>
+    </unit>
+    <unit id="8786247520842004283">
+      <segment state="translated">
+        <source>Embed on a website</source>
+        <target>Incorpora in un sito web</target>
+      </segment>
+    </unit>
+    <unit id="3831299753843916160">
+      <segment state="translated">
+        <source> Loading events… </source>
+        <target> Caricamento eventi… </target>
+      </segment>
+    </unit>
+    <unit id="4151827756390243904">
+      <segment state="translated">
+        <source>Apple Calendar</source>
+        <target>Calendario di Apple</target>
+      </segment>
+    </unit>
+    <unit id="2787484985100780700">
+      <segment state="translated">
+        <source>Google Calendar</source>
+        <target>Google Calendar</target>
+      </segment>
+    </unit>
+    <unit id="8064270541640704396">
+      <segment state="translated">
+        <source>Show subscribe button</source>
+        <target>Mostra il pulsante di iscrizione</target>
+      </segment>
+    </unit>
+    <unit id="5400268572285807517">
+      <segment state="translated">
+        <source>Continents</source>
+        <target>Continenti</target>
+      </segment>
+    </unit>
+    <unit id="8894682062042872593">
+      <segment state="translated">
+        <source>Leave empty to show events from every country.</source>
+        <target>Lascia vuoto per mostrare gli eventi di tutti i paesi.</target>
+      </segment>
+    </unit>
+    <unit id="8396242606501636340">
+      <segment state="translated">
+        <source> Add all PK Spot events to your calendar app. New and changed events appear automatically. </source>
+        <target> Aggiungi tutti gli eventi PK Spot alla tua app di calendario. Gli eventi nuovi o modificati compaiono automaticamente. </target>
+      </segment>
+    </unit>
+    <unit id="4620583414893138856">
+      <segment state="translated">
+        <source>Copy calendar link</source>
+        <target>Copia il link del calendario</target>
       </segment>
     </unit>
   </file>

@@ -1,6 +1,17 @@
 import { ParamMap } from "@angular/router";
+import { isCommunityKey } from "../../../../db/schemas/EventCommunities";
+import {
+  type EventCalendarFilters,
+  eventCalendarFilterParams,
+} from "../../../shared/event-calendar-filters";
 
-export type EmbedType = "map" | "event" | "event-map" | "spot" | "community";
+export type EmbedType =
+  | "map"
+  | "event"
+  | "event-map"
+  | "events"
+  | "spot"
+  | "community";
 
 export type SupportedEmbedLanguage =
   | "en"
@@ -66,7 +77,14 @@ export const embedCreditTextByLanguage: Record<
 };
 
 export function coerceEmbedType(value: string | null): EmbedType | null {
-  if (value === "map" || value === "event" || value === "event-map" || value === "spot" || value === "community") {
+  if (
+    value === "map" ||
+    value === "event" ||
+    value === "event-map" ||
+    value === "events" ||
+    value === "spot" ||
+    value === "community"
+  ) {
     return value;
   }
 
@@ -125,10 +143,19 @@ export function buildEmbedPageQueryParams(input: {
   communityId?: string;
   communitySlug?: string;
   showMap?: boolean;
+  /** Event calendar filters; only used by the `events` embed type. */
+  eventFilters?: EventCalendarFilters;
+  showSubscribe?: boolean;
 }): Record<string, string | null> {
   const eventId = input.eventId.trim();
 
   return {
+    ...(input.embedType === "events" && input.eventFilters
+      ? eventCalendarFilterParams(input.eventFilters)
+      : {}),
+    ...(input.embedType === "events" && input.showSubscribe === false
+      ? { showSubscribe: "false" }
+      : {}),
     eventId: eventId || null,
     ...(input.spotIds?.length ? { spotIds: input.spotIds.join(",") } : {}),
     ...(input.communityId ? { communityId: input.communityId } : {}),
@@ -137,4 +164,18 @@ export function buildEmbedPageQueryParams(input: {
     embedType: input.embedType,
     language: input.language === "auto" ? null : input.language,
   };
+}
+
+/**
+ * The event filter's communities after the picker emits `key`. The picker
+ * shows one community, so choosing one replaces the list. When it restores a
+ * key that is already active, for example the first of two from a shared
+ * embed URL, the list stays as it is, so the other community is kept.
+ */
+export function eventCommunitiesAfterSelection(
+  current: readonly string[],
+  key: string,
+): readonly string[] {
+  if (isCommunityKey(key) && current.includes(key)) return current;
+  return isCommunityKey(key) ? [key] : [];
 }
