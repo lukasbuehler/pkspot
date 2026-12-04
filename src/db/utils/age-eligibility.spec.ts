@@ -539,6 +539,40 @@ describe("evaluateAgeEligibility location rule (native)", () => {
     expect(adultFeaturesFlag(lapsed, true)).toBe(false);
   });
 
+  it("keeps a known store restriction through a failed store lookup", () => {
+    const verified = evaluate(
+      { ...user, age_policy: verifiedPolicy, age_eligibility: established() },
+      { location: { ip: CH, store: GB } },
+    );
+    // The store lookup fails; the IP lookup works.
+    const lookupFailed = evaluate(
+      { ...user, age_policy: verifiedPolicy, age_eligibility: verified },
+      { location: { ip: CH } },
+    );
+    expect(lookupFailed).toMatchObject({
+      basis: "verified",
+      signals: { store: "restricted" },
+    });
+    // Verification lapses: still locked, as no lookup saw the store clear.
+    const lapsed = evaluate(
+      { ...user, age_eligibility: lookupFailed },
+      { context: "action", location: {} },
+    );
+    expect(lapsed.adult_features).toBe("suspended");
+    // A lookup that sees the store clear lifts it.
+    const clear = evaluate({ ...user, age_eligibility: lapsed });
+    expect(clear).toMatchObject({
+      adult_features: "allowed",
+      signals: { store: "clear" },
+    });
+    // Without an earlier restriction, a failed lookup stays missing.
+    expect(
+      evaluate({ ...user, age_eligibility: established() }, {
+        location: { ip: CH },
+      }).signals.store,
+    ).toBe("missing");
+  });
+
   it("drops establishment once a minor signal appears", () => {
     const decision = evaluate({
       age_declaration: declared("16_to_17"),

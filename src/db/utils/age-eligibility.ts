@@ -390,7 +390,15 @@ export function evaluateAgeEligibility(
   // resident whose verified evidence lapses is locked, not let through.
   const freshStore = context === "native" || location.store !== undefined;
   if (freshStore) {
-    signals.store = locationSignalState(location.store, regions, nowMs);
+    const state = locationSignalState(location.store, regions, nowMs);
+    // A failed store lookup says nothing about residence: a restriction an
+    // earlier refresh saw stays until a lookup sees the store clear, also
+    // while verified evidence makes it irrelevant (it matters once that
+    // evidence lapses).
+    signals.store =
+      state === "missing" && previous?.signals?.store === "restricted"
+        ? "restricted"
+        : state;
   } else if (previous?.signals?.store !== undefined) {
     signals.store = previous.signals.store;
   }
