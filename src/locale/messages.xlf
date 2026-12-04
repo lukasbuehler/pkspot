@@ -484,11 +484,6 @@
         <source>Map Spots</source>
       </segment>
     </unit>
-    <unit id="2580257792587718487">
-      <segment>
-        <source>Verified 18+ status required</source>
-      </segment>
-    </unit>
     <unit id="2592135485980390676">
       <segment>
         <source>Training log</source>
@@ -3056,6 +3051,11 @@
         <source>PK Spot counts visits anonymously and stores nothing on your device for it, so a visit cannot be linked to earlier ones. Optionally, you can let analytics remember this device and link it to your account. This helps us understand how people come back to PK Spot. It is off unless you turn it on, and you can turn it off at any time.</source>
       </segment>
     </unit>
+    <unit id="analytics.settings.needs_age">
+      <segment>
+        <source>Add your age range under Account to turn this on.</source>
+      </segment>
+    </unit>
     <unit id="analytics.settings.persistent">
       <segment>
         <source>Remember this device for analytics</source>
@@ -3064,6 +3064,11 @@
     <unit id="analytics.settings.title">
       <segment>
         <source>Analytics</source>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.young_teen">
+      <segment>
+        <source>Remembering this device is not offered for your age range.</source>
       </segment>
     </unit>
     <unit id="app.offline.named_page_unavailable">
@@ -10769,6 +10774,56 @@
         <source> Create account </source>
       </segment>
     </unit>
+    <unit id="signup.age_band.description">
+      <segment>
+        <source> We ask for an age range, never your birthday. Some features are only for people aged 18 or older. You can change this later in Settings. </source>
+      </segment>
+    </unit>
+    <unit id="signup.age_band.required">
+      <segment>
+        <source> Choose your age range. </source>
+      </segment>
+    </unit>
+    <unit id="signup.age_band.title">
+      <segment>
+        <source>How old are you?</source>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.body">
+      <segment>
+        <source> You can still look at Spots on the map without an account. No account was created and nothing about you was saved. </source>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.map">
+      <segment>
+        <source>Go to the map</source>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.title">
+      <segment>
+        <source> PK Spot is for people aged 13 and over </source>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.body">
+      <segment>
+        <source> Your account was created. Check your connection and try again. If you skip this, PK Spot asks again later. </source>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.retry">
+      <segment>
+        <source>Try again</source>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.skip">
+      <segment>
+        <source>Skip for now</source>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.title">
+      <segment>
+        <source> Your age range was not saved </source>
+      </segment>
+    </unit>
     <unit id="signup.analytics_optional">
       <segment>
         <source>Optional: let analytics remember this device and link it to my account, to help improve PK Spot. You can change this in Settings at any time.</source>
@@ -15084,9 +15139,9 @@
         <source>Become the local legend</source>
       </segment>
     </unit>
-    <unit id="whatsNew.privacy">
+    <unit id="whatsNew.privacy.ageRange">
       <segment>
-        <source> We updated our Privacy Policy for check-ins and training statistics. Your location stays off until you turn it on, and your history and ranks are visible only to you. </source>
+        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
       </segment>
     </unit>
     <unit id="whatsNew.review">
@@ -15102,6 +15157,11 @@
     <unit id="whatsNew.stats.title">
       <segment>
         <source>Your training stats</source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.termsTitle">
+      <segment>
+        <source>Welcome back! We updated our terms</source>
       </segment>
     </unit>
     <unit id="whatsNew.title">
@@ -15572,6 +15632,281 @@
     <unit id="welcomeDialogAboutButton">
       <segment>
         <source>About us</source>
+      </segment>
+    </unit>
+    <unit id="age.significant_change.description">
+      <segment>
+        <source>PK Spot now asks for an age range, checks the region before opening features for people aged 18 or older, and has new Terms of Service.</source>
+      </segment>
+    </unit>
+    <unit id="age_band.13_to_15">
+      <segment>
+        <source>13 to 15</source>
+      </segment>
+    </unit>
+    <unit id="age_band.16_to_17">
+      <segment>
+        <source>16 or 17</source>
+      </segment>
+    </unit>
+    <unit id="age_band.18_plus">
+      <segment>
+        <source>18 or older</source>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.body">
+      <segment>
+        <source> Where you are, the law asks apps to check your age range with your app store. Apple will ask if you want to share it with PK Spot. We only receive a range, never your birthday. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.body_signed_out">
+      <segment>
+        <source> Where you are, the law asks apps to check your age range with your app store. Apple will ask if you want to share it with PK Spot. Only a range is shared, never your birthday, and it stays on this device until you create an account. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.later">
+      <segment>
+        <source>Not now</source>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.skip">
+      <segment>
+        <source>Choose myself</source>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.title">
+      <segment>
+        <source>Confirm your age range</source>
+      </segment>
+    </unit>
+    <unit id="age_band.back">
+      <segment>
+        <source>Back</source>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.change">
+      <segment>
+        <source>Change from <ph id="0" equiv="INTERPOLATION" disp="{{ currentLabel }}"/> to <ph id="1" equiv="INTERPOLATION_1" disp="{{ choiceLabel() }}"/>?</source>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.closes">
+      <segment>
+        <source> Your public profile and other 18+ features turn off right away. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.community_events">
+      <segment>
+        <source> Your community events will be hidden from lists, search and the map. People with a link can still open them, and you can still cancel them. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.cooldown">
+      <segment>
+        <source> You can lower your age range at any time. A higher range can be chosen 7 days after this change. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.failed">
+      <segment>
+        <source> Your age range could not be saved. Check your connection and try again. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.raise">
+      <segment>
+        <source> Choose a higher range only if it is correct. Giving a false age breaks the Terms of Service. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.save">
+      <segment>
+        <source>Confirm</source>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.set">
+      <segment>
+        <source>Set your age range to <ph id="0" equiv="INTERPOLATION" disp="{{ choiceLabel() }}"/>?</source>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.title">
+      <segment>
+        <source>Confirm your age range</source>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.under_13">
+      <segment>
+        <source> PK Spot is for people aged 13 and over. Your account will be suspended now and deleted after 30 days. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.continue">
+      <segment>
+        <source>Continue</source>
+      </segment>
+    </unit>
+    <unit id="age_band.cooldown.body">
+      <segment>
+        <source> A higher age range can be chosen from <ph id="0" equiv="INTERPOLATION" disp="{{ retryAt() }}"/>. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.cooldown.title">
+      <segment>
+        <source>Not yet</source>
+      </segment>
+    </unit>
+    <unit id="age_band.dialog.intro">
+      <segment>
+        <source> PK Spot asks for an age range, never your birthday. Some features are only for people aged 18 or older. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.dialog.title">
+      <segment>
+        <source>Your age range</source>
+      </segment>
+    </unit>
+    <unit id="age_band.locked.body">
+      <segment>
+        <source> This account said it belongs to someone under 13. If that was a mistake, a parent or guardian can contact us. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.locked.title">
+      <segment>
+        <source>Contact us to change this</source>
+      </segment>
+    </unit>
+    <unit id="age_band.not_set">
+      <segment>
+        <source>Not set</source>
+      </segment>
+    </unit>
+    <unit id="age_band.question">
+      <segment>
+        <source>How old are you?</source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.add">
+      <segment>
+        <source>Add age range</source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.change">
+      <segment>
+        <source>Change age range</source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.current">
+      <segment>
+        <source>Age range:</source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.held">
+      <segment>
+        <source> This account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. A parent or guardian can contact us if this was a mistake. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.body">
+      <segment>
+        <source> Your app store says your age range is <ph id="0" equiv="INTERPOLATION" disp="{{ suggestedLabel() }}"/>. Is this correct? </source>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.no">
+      <segment>
+        <source>No, choose another</source>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.title">
+      <segment>
+        <source>Is this your age range?</source>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.yes">
+      <segment>
+        <source>Yes, that&apos;s correct</source>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13">
+      <segment>
+        <source>Under 13</source>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.contact">
+      <segment>
+        <source>Contact us</source>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.delete">
+      <segment>
+        <source>Delete my account</source>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.held">
+      <segment>
+        <source> Your account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ deletionDate() }}"/>. You can delete it now in Account settings. To get a copy of your data, or if this was a mistake, a parent or guardian can contact us. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.title">
+      <segment>
+        <source>PK Spot is for people aged 13 and over</source>
+      </segment>
+    </unit>
+    <unit id="age_gate.app_required">
+      <segment>
+        <source>Open the PK Spot app once to confirm your region, or verify your age with Apple or Google.</source>
+      </segment>
+    </unit>
+    <unit id="age_gate.available">
+      <segment>
+        <source>18+ features such as a public profile and community events are available.</source>
+      </segment>
+    </unit>
+    <unit id="age_gate.minor">
+      <segment>
+        <source>18+ features such as a public profile and community events are not available for your age range.</source>
+      </segment>
+    </unit>
+    <unit id="age_gate.no_declaration">
+      <segment>
+        <source>Add your age range to use 18+ features such as a public profile and community events.</source>
+      </segment>
+    </unit>
+    <unit id="age_gate.platform">
+      <segment>
+        <source>Your app store reports an age law that applies to you. Share your age with Apple or Google to use 18+ features.</source>
+      </segment>
+    </unit>
+    <unit id="age_gate.region">
+      <segment>
+        <source>18+ features are not available in your current region without age verification.</source>
+      </segment>
+    </unit>
+    <unit id="age_gate.residence">
+      <segment>
+        <source>Where you live, 18+ features need a verified age, so a self-declared age is not enough. Your app store country, or an age-law notice from your app store, tells us this. A public profile is made private, and public community events are no longer listed; you can still cancel them. Verify your age with Apple or Google to use 18+ features again.</source>
+      </segment>
+    </unit>
+    <unit id="age_gate.unavailable">
+      <segment>
+        <source>18+ features need an age verified by Apple or Google.</source>
+      </segment>
+    </unit>
+    <unit id="age_pause.support">
+      <segment>
+        <source>Contact support</source>
+      </segment>
+    </unit>
+    <unit id="age_pause.text">
+      <segment>
+        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public, publishing community events or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
+      </segment>
+    </unit>
+    <unit id="age_pause.title">
+      <segment>
+        <source>New 18+ actions are paused</source>
+      </segment>
+    </unit>
+    <unit id="age_pause.verify">
+      <segment>
+        <source>Verify your age</source>
+      </segment>
+    </unit>
+    <unit id="age_upcoming.text">
+      <segment>
+        <source>From <ph id="0" equiv="date" disp="date"/>, 18+ features where you live need a verified age. Verify now to keep your public profile and events.</source>
       </segment>
     </unit>
     <unit id="agreeAndContinueLabel">
@@ -18476,6 +18811,11 @@
         <source>Edit community event</source>
       </segment>
     </unit>
+    <unit id="community_event.open_age_settings">
+      <segment>
+        <source>Open age settings</source>
+      </segment>
+    </unit>
     <unit id="community_event.plan_heading">
       <segment>
         <source>Plan a community event</source>
@@ -18516,9 +18856,19 @@
         <source>Your community event is cancelled.</source>
       </segment>
     </unit>
+    <unit id="community_event.adult_required">
+      <segment>
+        <source>18+ features required</source>
+      </segment>
+    </unit>
     <unit id="community_event.cancel_failed">
       <segment>
         <source>Couldn&apos;t cancel this community event. Please try again.</source>
+      </segment>
+    </unit>
+    <unit id="community_event.cancel_still_possible">
+      <segment>
+        <source>You can still cancel this community event.</source>
       </segment>
     </unit>
     <unit id="events.listing_tier_event">
@@ -18534,11 +18884,6 @@
     <unit id="1723550153638974909">
       <segment>
         <source>Community events are created by verified adult community members.</source>
-      </segment>
-    </unit>
-    <unit id="1739404177510113816">
-      <segment>
-        <source>Your currently active server-confirmed adult assurance is required before publishing a community event.</source>
       </segment>
     </unit>
     <unit id="5462767174124636395">

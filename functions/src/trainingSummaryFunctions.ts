@@ -28,6 +28,8 @@ import {
   type TrainingSummarySession,
 } from "../../src/db/utils/training-summary";
 import {deleteCheckInForUser} from "./checkInFunctions";
+import type {UserAgeSchema} from "../../src/db/schemas/UserSchema";
+import {consentAgeConfirmed} from "../../src/db/utils/age-eligibility";
 
 /**
  * Private training summaries and private Spot ranks.
@@ -398,6 +400,13 @@ export const setLocalLegendParticipation = onCall(
     if (!uid) throw new HttpsError("unauthenticated", "Sign in to choose Local Legend.");
     const enabled = isRecord(request.data) ? request.data["enabled"] : undefined;
     if (typeof enabled !== "boolean") throw new HttpsError("invalid-argument", "Choose on or off.");
+    if (enabled) {
+      // Consent-based: joining needs a declared 16 or older.
+      const age = (await db().doc(`user_age/${uid}`).get()).data() as UserAgeSchema | undefined;
+      if (!consentAgeConfirmed(age?.age_declaration?.band)) {
+        throw new HttpsError("failed-precondition", "Local Legend is for people aged 16 and older.");
+      }
+    }
     const choice = await db().runTransaction(async (transaction) => {
       const ref = db().doc(settingsPath(uid));
       const [snapshot, tallies] = await Promise.all([
@@ -429,6 +438,27 @@ export const setLocalLegendParticipation = onCall(
     return {enabled, ...(choice.enabled_since_raw_ms !== undefined ? {enabledSinceRawMs: choice.enabled_since_raw_ms} : {})};
   },
 );
+
+/**
+ * Takes someone out of Local Legend after they declared an age under 16:
+ * their earlier 16+ confirmation was not true, so tallies and all ranks,
+ * past ones included, are deleted. Private check-ins and stats stay.
+ * @param {string} uid User id.
+ * @return {Promise<void>} Resolves when withdrawn.
+ */
+export async function withdrawLocalLegend(uid: string): Promise<void> {
+  const settingsRef = db().doc(settingsPath(uid));
+  const settings = (await settingsRef.get()).data() as LocalLegendSettingsSchema | undefined;
+  if (!settings) return;
+  const now = Date.now();
+  const tallies = await db().collection(TALLY_COLLECTION).where("uid", "==", uid).get();
+  const batch = db().batch();
+  tallies.docs.forEach((tally) => batch.delete(tally.ref));
+  batch.set(settingsRef, {enabled: false, decided_at_raw_ms: now});
+  await batch.commit();
+  await db().recursiveDelete(db().collection(`users/${uid}/training_ranks`));
+  await rebuildTrainingMonths(uid, openRankMonths(localDateKey(now, RANK_TIME_ZONE)));
+}
 
 /**
  * Removes one finished month's rank at one Spot from the person's own

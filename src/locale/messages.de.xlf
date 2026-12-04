@@ -1082,12 +1082,6 @@
         <target>Karten-Spots</target>
       </segment>
     </unit>
-    <unit id="2580257792587718487">
-      <segment state="initial">
-        <source>Verified 18+ status required</source>
-        <target>Bestätigter 18+-Status erforderlich</target>
-      </segment>
-    </unit>
     <unit id="2592135485980390676">
       <segment state="initial">
         <source>Training log</source>
@@ -2675,6 +2669,66 @@
       <segment state="initial">
         <source> Create account </source>
         <target>Hier registrieren</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_band.description">
+      <segment state="translated">
+        <source> We ask for an age range, never your birthday. Some features are only for people aged 18 or older. You can change this later in Settings. </source>
+        <target>Wir fragen nach einer Altersgruppe, nie nach deinem Geburtstag. Einige Funktionen sind nur für Personen ab 18 Jahren. Du kannst das später in den Einstellungen ändern.</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_band.required">
+      <segment state="translated">
+        <source> Choose your age range. </source>
+        <target>Wähle deine Altersgruppe.</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_band.title">
+      <segment state="translated">
+        <source>How old are you?</source>
+        <target>Wie alt bist du?</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.body">
+      <segment state="translated">
+        <source> You can still look at Spots on the map without an account. No account was created and nothing about you was saved. </source>
+        <target>Du kannst Spots auf der Karte weiterhin ohne Konto ansehen. Es wurde kein Konto erstellt und nichts über dich gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.map">
+      <segment state="translated">
+        <source>Go to the map</source>
+        <target>Zur Karte</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.title">
+      <segment state="translated">
+        <source> PK Spot is for people aged 13 and over </source>
+        <target>PK Spot ist für Personen ab 13 Jahren</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.body">
+      <segment state="translated">
+        <source> Your account was created. Check your connection and try again. If you skip this, PK Spot asks again later. </source>
+        <target> Dein Konto wurde erstellt. Prüfe deine Verbindung und versuche es erneut. Wenn du das überspringst, fragt PK Spot später noch einmal. </target>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.retry">
+      <segment state="translated">
+        <source>Try again</source>
+        <target>Erneut versuchen</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.skip">
+      <segment state="translated">
+        <source>Skip for now</source>
+        <target>Vorerst überspringen</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.title">
+      <segment state="translated">
+        <source> Your age range was not saved </source>
+        <target> Deine Altersgruppe wurde nicht gespeichert </target>
       </segment>
     </unit>
     <unit id="signup.analytics_optional">
@@ -5143,6 +5197,12 @@
         <target>PK Spot zählt Besuche anonym und speichert dafür nichts auf deinem Gerät, sodass ein Besuch nicht mit früheren verknüpft werden kann. Optional kannst du Analytics erlauben, sich dieses Gerät zu merken und es mit deinem Konto zu verknüpfen. Das hilft uns zu verstehen, wie Leute zu PK Spot zurückkommen. Es ist aus, solange du es nicht einschaltest, und du kannst es jederzeit wieder ausschalten.</target>
       </segment>
     </unit>
+    <unit id="analytics.settings.needs_age">
+      <segment state="translated">
+        <source>Add your age range under Account to turn this on.</source>
+        <target>Gib unter Konto deine Altersgruppe an, um das einzuschalten.</target>
+      </segment>
+    </unit>
     <unit id="analytics.settings.persistent">
       <segment state="translated">
         <source>Remember this device for analytics</source>
@@ -5153,6 +5213,12 @@
       <segment state="translated">
         <source>Analytics</source>
         <target>Nutzungsstatistiken</target>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.young_teen">
+      <segment state="translated">
+        <source>Remembering this device is not offered for your age range.</source>
+        <target>Das Merken dieses Geräts wird für deine Altersgruppe nicht angeboten.</target>
       </segment>
     </unit>
     <unit id="app.offline.named_page_unavailable">
@@ -8012,10 +8078,10 @@
         <target>Werde zur Local Legend</target>
       </segment>
     </unit>
-    <unit id="whatsNew.privacy">
+    <unit id="whatsNew.privacy.ageRange">
       <segment state="translated">
-        <source> We updated our Privacy Policy for check-ins and training statistics. Your location stays off until you turn it on, and your history and ranks are visible only to you. </source>
-        <target>Wir haben unsere Datenschutzerklärung für Check-ins und Trainingsstatistiken aktualisiert. Dein Standort bleibt aus, bis du ihn einschaltest, und dein Verlauf und deine Ränge sind nur für dich sichtbar.</target>
+        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
+        <target> Wir haben unsere Nutzungsbedingungen und Datenschutzerklärung aktualisiert. Jedes Konto hat jetzt eine Altersgruppe; nach deinem Geburtsdatum fragen wir nie. Öffentliche Profile und Community-Events sind für Personen ab 18 Jahren. Local Legend und das Wiedererkennen deines Geräts für Analysen sind für Personen ab 16 Jahren, und wir sagen jetzt klar, dass beides auf deiner Einwilligung beruht. </target>
       </segment>
     </unit>
     <unit id="whatsNew.review">
@@ -8034,6 +8100,12 @@
       <segment state="translated">
         <source>Your training stats</source>
         <target>Deine Trainingsstatistik</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.termsTitle">
+      <segment state="translated">
+        <source>Welcome back! We updated our terms</source>
+        <target>Willkommen zurück! Wir haben unsere Bedingungen aktualisiert</target>
       </segment>
     </unit>
     <unit id="whatsNew.title">
@@ -8100,6 +8172,336 @@
       <segment state="initial">
         <source>Watch on YouTube</source>
         <target>Auf YouTube ansehen</target>
+      </segment>
+    </unit>
+    <unit id="age.significant_change.description">
+      <segment state="translated">
+        <source>PK Spot now asks for an age range, checks the region before opening features for people aged 18 or older, and has new Terms of Service.</source>
+        <target>PK Spot fragt jetzt nach einer Altersgruppe, prüft die Region, bevor Funktionen für Personen ab 18 Jahren freigeschaltet werden, und hat neue Nutzungsbedingungen.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.13_to_15">
+      <segment state="translated">
+        <source>13 to 15</source>
+        <target>13 bis 15</target>
+      </segment>
+    </unit>
+    <unit id="age_band.16_to_17">
+      <segment state="translated">
+        <source>16 or 17</source>
+        <target>16 oder 17</target>
+      </segment>
+    </unit>
+    <unit id="age_band.18_plus">
+      <segment state="translated">
+        <source>18 or older</source>
+        <target>18 oder älter</target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.body">
+      <segment state="translated">
+        <source> Where you are, the law asks apps to check your age range with your app store. Apple will ask if you want to share it with PK Spot. We only receive a range, never your birthday. </source>
+        <target> Wo du bist, verlangt das Gesetz, dass Apps deine Altersgruppe über deinen App Store prüfen. Apple fragt dich, ob du sie mit PK Spot teilen möchtest. Wir erhalten nur eine Altersgruppe, nie dein Geburtsdatum. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.body_signed_out">
+      <segment state="translated">
+        <source> Where you are, the law asks apps to check your age range with your app store. Apple will ask if you want to share it with PK Spot. Only a range is shared, never your birthday, and it stays on this device until you create an account. </source>
+        <target> Wo du bist, verlangt das Gesetz, dass Apps deine Altersgruppe über deinen App Store prüfen. Apple fragt dich, ob du sie mit PK Spot teilen möchtest. Geteilt wird nur eine Altersgruppe, nie dein Geburtsdatum, und sie bleibt auf diesem Gerät, bis du ein Konto erstellst. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.later">
+      <segment state="translated">
+        <source>Not now</source>
+        <target>Nicht jetzt</target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.skip">
+      <segment state="translated">
+        <source>Choose myself</source>
+        <target>Selbst auswählen</target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.title">
+      <segment state="translated">
+        <source>Confirm your age range</source>
+        <target>Altersgruppe bestätigen</target>
+      </segment>
+    </unit>
+    <unit id="age_band.back">
+      <segment state="translated">
+        <source>Back</source>
+        <target>Zurück</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.change">
+      <segment state="translated">
+        <source>Change from <ph id="0" equiv="INTERPOLATION" disp="{{ currentLabel }}"/> to <ph id="1" equiv="INTERPOLATION_1" disp="{{ choiceLabel() }}"/>?</source>
+        <target>Von <ph id="0" equiv="INTERPOLATION" disp="{{ currentLabel }}"/> zu <ph id="1" equiv="INTERPOLATION_1" disp="{{ choiceLabel() }}"/> wechseln?</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.closes">
+      <segment state="translated">
+        <source> Your public profile and other 18+ features turn off right away. </source>
+        <target>Dein öffentliches Profil und andere 18+-Funktionen werden sofort ausgeschaltet.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.community_events">
+      <segment state="translated">
+        <source> Your community events will be hidden from lists, search and the map. People with a link can still open them, and you can still cancel them. </source>
+        <target> Deine Community-Events werden aus Listen, Suche und Karte ausgeblendet. Wer einen Link hat, kann sie weiterhin öffnen, und du kannst sie weiterhin absagen. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.cooldown">
+      <segment state="translated">
+        <source> You can lower your age range at any time. A higher range can be chosen 7 days after this change. </source>
+        <target>Du kannst deine Altersgruppe jederzeit senken. Eine höhere Gruppe kannst du 7 Tage nach dieser Änderung wählen.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.failed">
+      <segment state="translated">
+        <source> Your age range could not be saved. Check your connection and try again. </source>
+        <target>Deine Altersgruppe konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es erneut.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.raise">
+      <segment state="translated">
+        <source> Choose a higher range only if it is correct. Giving a false age breaks the Terms of Service. </source>
+        <target>Wähle eine höhere Gruppe nur, wenn sie stimmt. Ein falsches Alter verstösst gegen die Nutzungsbedingungen.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.save">
+      <segment state="translated">
+        <source>Confirm</source>
+        <target>Bestätigen</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.set">
+      <segment state="translated">
+        <source>Set your age range to <ph id="0" equiv="INTERPOLATION" disp="{{ choiceLabel() }}"/>?</source>
+        <target>Altersgruppe auf <ph id="0" equiv="INTERPOLATION" disp="{{ choiceLabel() }}"/> setzen?</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.title">
+      <segment state="translated">
+        <source>Confirm your age range</source>
+        <target>Altersgruppe bestätigen</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.under_13">
+      <segment state="translated">
+        <source> PK Spot is for people aged 13 and over. Your account will be suspended now and deleted after 30 days. </source>
+        <target> PK Spot ist für Personen ab 13 Jahren. Dein Konto wird jetzt gesperrt und nach 30 Tagen gelöscht. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.continue">
+      <segment state="translated">
+        <source>Continue</source>
+        <target>Weiter</target>
+      </segment>
+    </unit>
+    <unit id="age_band.cooldown.body">
+      <segment state="translated">
+        <source> A higher age range can be chosen from <ph id="0" equiv="INTERPOLATION" disp="{{ retryAt() }}"/>. </source>
+        <target>Eine höhere Altersgruppe kannst du ab <ph id="0" equiv="INTERPOLATION" disp="{{ retryAt() }}"/> wählen.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.cooldown.title">
+      <segment state="translated">
+        <source>Not yet</source>
+        <target>Noch nicht</target>
+      </segment>
+    </unit>
+    <unit id="age_band.dialog.intro">
+      <segment state="translated">
+        <source> PK Spot asks for an age range, never your birthday. Some features are only for people aged 18 or older. </source>
+        <target>PK Spot fragt nach einer Altersgruppe, nie nach deinem Geburtstag. Einige Funktionen sind nur für Personen ab 18 Jahren.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.dialog.title">
+      <segment state="translated">
+        <source>Your age range</source>
+        <target>Deine Altersgruppe</target>
+      </segment>
+    </unit>
+    <unit id="age_band.locked.body">
+      <segment state="translated">
+        <source> This account said it belongs to someone under 13. If that was a mistake, a parent or guardian can contact us. </source>
+        <target> Für dieses Konto wurde angegeben, dass es einer Person unter 13 gehört. Wenn das ein Fehler war, kann sich ein Elternteil oder eine erziehungsberechtigte Person bei uns melden. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.locked.title">
+      <segment state="translated">
+        <source>Contact us to change this</source>
+        <target>Melde dich bei uns, um das zu ändern</target>
+      </segment>
+    </unit>
+    <unit id="age_band.not_set">
+      <segment state="translated">
+        <source>Not set</source>
+        <target>Nicht festgelegt</target>
+      </segment>
+    </unit>
+    <unit id="age_band.question">
+      <segment state="translated">
+        <source>How old are you?</source>
+        <target>Wie alt bist du?</target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.add">
+      <segment state="translated">
+        <source>Add age range</source>
+        <target>Altersgruppe angeben</target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.change">
+      <segment state="translated">
+        <source>Change age range</source>
+        <target>Altersgruppe ändern</target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.current">
+      <segment state="translated">
+        <source>Age range:</source>
+        <target>Altersgruppe:</target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.held">
+      <segment state="translated">
+        <source> This account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. A parent or guardian can contact us if this was a mistake. </source>
+        <target> Dieses Konto ist gesperrt und wird am <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/> gelöscht. Wenn das ein Fehler war, kann sich ein Elternteil oder eine erziehungsberechtigte Person bei uns melden. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.body">
+      <segment state="translated">
+        <source> Your app store says your age range is <ph id="0" equiv="INTERPOLATION" disp="{{ suggestedLabel() }}"/>. Is this correct? </source>
+        <target> Laut deinem App Store ist deine Altersgruppe <ph id="0" equiv="INTERPOLATION" disp="{{ suggestedLabel() }}"/>. Stimmt das? </target>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.no">
+      <segment state="translated">
+        <source>No, choose another</source>
+        <target>Nein, andere wählen</target>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.title">
+      <segment state="translated">
+        <source>Is this your age range?</source>
+        <target>Ist das deine Altersgruppe?</target>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.yes">
+      <segment state="translated">
+        <source>Yes, that&apos;s correct</source>
+        <target>Ja, das stimmt</target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13">
+      <segment state="translated">
+        <source>Under 13</source>
+        <target>Unter 13</target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.contact">
+      <segment state="translated">
+        <source>Contact us</source>
+        <target>Kontakt aufnehmen</target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.delete">
+      <segment state="translated">
+        <source>Delete my account</source>
+        <target>Mein Konto löschen</target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.held">
+      <segment state="translated">
+        <source> Your account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ deletionDate() }}"/>. You can delete it now in Account settings. To get a copy of your data, or if this was a mistake, a parent or guardian can contact us. </source>
+        <target> Dein Konto ist gesperrt und wird am <ph id="0" equiv="INTERPOLATION" disp="{{ deletionDate() }}"/> gelöscht. Du kannst es jetzt in den Kontoeinstellungen löschen. Für eine Kopie deiner Daten, oder wenn das ein Fehler war, kann sich ein Elternteil oder eine erziehungsberechtigte Person bei uns melden. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.title">
+      <segment state="translated">
+        <source>PK Spot is for people aged 13 and over</source>
+        <target>PK Spot ist für Personen ab 13 Jahren</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.app_required">
+      <segment state="translated">
+        <source>Open the PK Spot app once to confirm your region, or verify your age with Apple or Google.</source>
+        <target>Öffne einmal die PK Spot App, um deine Region zu bestätigen, oder lass dein Alter von Apple oder Google bestätigen.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.available">
+      <segment state="translated">
+        <source>18+ features such as a public profile and community events are available.</source>
+        <target>18+-Funktionen wie ein öffentliches Profil und Community-Events sind verfügbar.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.minor">
+      <segment state="translated">
+        <source>18+ features such as a public profile and community events are not available for your age range.</source>
+        <target>18+-Funktionen wie ein öffentliches Profil und Community-Events sind für deine Altersgruppe nicht verfügbar.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.no_declaration">
+      <segment state="translated">
+        <source>Add your age range to use 18+ features such as a public profile and community events.</source>
+        <target>Gib deine Altersgruppe an, um 18+-Funktionen wie ein öffentliches Profil und Community-Events zu nutzen.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.platform">
+      <segment state="translated">
+        <source>Your app store reports an age law that applies to you. Share your age with Apple or Google to use 18+ features.</source>
+        <target>Dein App Store meldet ein Altersgesetz, das für dich gilt. Teile dein Alter über Apple oder Google, um 18+-Funktionen zu nutzen.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.region">
+      <segment state="translated">
+        <source>18+ features are not available in your current region without age verification.</source>
+        <target>18+-Funktionen sind in deiner aktuellen Region ohne Altersüberprüfung nicht verfügbar.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.residence">
+      <segment state="translated">
+        <source>Where you live, 18+ features need a verified age, so a self-declared age is not enough. Your app store country, or an age-law notice from your app store, tells us this. A public profile is made private, and public community events are no longer listed; you can still cancel them. Verify your age with Apple or Google to use 18+ features again.</source>
+        <target>Dort, wo du lebst, brauchen 18+-Funktionen ein bestätigtes Alter, ein selbst angegebenes Alter reicht nicht. Das zeigt uns das Land deines App Stores oder ein Hinweis deines App Stores zu einem Altersgesetz. Ein öffentliches Profil wird auf privat gestellt, und öffentliche Community-Events werden nicht mehr gelistet; du kannst sie weiterhin absagen. Bestätige dein Alter über Apple oder Google, um 18+-Funktionen wieder zu nutzen.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.unavailable">
+      <segment state="translated">
+        <source>18+ features need an age verified by Apple or Google.</source>
+        <target>18+-Funktionen brauchen ein von Apple oder Google bestätigtes Alter.</target>
+      </segment>
+    </unit>
+    <unit id="age_pause.support">
+      <segment state="translated">
+        <source>Contact support</source>
+        <target>Support kontaktieren</target>
+      </segment>
+    </unit>
+    <unit id="age_pause.text">
+      <segment state="translated">
+        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public, publishing community events or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
+        <target>Du bist in einer Region, die für neue 18+-Aktionen ein bestätigtes Alter verlangt, etwa um dein Profil öffentlich zu machen, Community-Events zu veröffentlichen oder deine Teilnahme zu zeigen. Was du schon geteilt hast, bleibt, wie es ist, und du kannst es weiterhin auf privat stellen oder absagen. Bestätige dein Alter über Apple oder Google oder versuche es aus einer Region erneut, die ein selbst angegebenes Alter erlaubt. Wenn das nicht stimmt, kontaktiere den Support.</target>
+      </segment>
+    </unit>
+    <unit id="age_pause.title">
+      <segment state="translated">
+        <source>New 18+ actions are paused</source>
+        <target>Neue 18+-Aktionen sind pausiert</target>
+      </segment>
+    </unit>
+    <unit id="age_pause.verify">
+      <segment state="translated">
+        <source>Verify your age</source>
+        <target>Alter bestätigen</target>
+      </segment>
+    </unit>
+    <unit id="age_upcoming.text">
+      <segment state="translated">
+        <source>From <ph id="0" equiv="date" disp="date"/>, 18+ features where you live need a verified age. Verify now to keep your public profile and events.</source>
+        <target>Ab <ph id="0" equiv="date" disp="date"/> brauchen 18+-Funktionen dort, wo du lebst, ein bestätigtes Alter. Bestätige es jetzt, damit dein öffentliches Profil und deine Events bleiben.</target>
       </segment>
     </unit>
     <unit id="agreeAndContinueLabel">
@@ -22087,6 +22489,12 @@
         <target>Community-Event bearbeiten</target>
       </segment>
     </unit>
+    <unit id="community_event.open_age_settings">
+      <segment state="translated">
+        <source>Open age settings</source>
+        <target>Alterseinstellungen öffnen</target>
+      </segment>
+    </unit>
     <unit id="community_event.plan_heading">
       <segment state="initial">
         <source>Plan a community event</source>
@@ -22135,10 +22543,22 @@
         <target>Dein Community-Event wurde abgesagt.</target>
       </segment>
     </unit>
+    <unit id="community_event.adult_required">
+      <segment state="translated">
+        <source>18+ features required</source>
+        <target>18+-Funktionen erforderlich</target>
+      </segment>
+    </unit>
     <unit id="community_event.cancel_failed">
       <segment state="initial">
         <source>Couldn&apos;t cancel this community event. Please try again.</source>
         <target>Dein Community-Event konnte nicht abgesagt werden. Bitte versuche es erneut.</target>
+      </segment>
+    </unit>
+    <unit id="community_event.cancel_still_possible">
+      <segment state="translated">
+        <source>You can still cancel this community event.</source>
+        <target>Du kannst dieses Community-Event weiterhin absagen.</target>
       </segment>
     </unit>
     <unit id="events.listing_tier_event">
@@ -22157,12 +22577,6 @@
       <segment state="initial">
         <source>Community events are created by verified adult community members.</source>
         <target>Community-Events werden von verifizierten volljährigen Community-Mitgliedern erstellt.</target>
-      </segment>
-    </unit>
-    <unit id="1739404177510113816">
-      <segment state="initial">
-        <source>Your currently active server-confirmed adult assurance is required before publishing a community event.</source>
-        <target>Dein aktuell aktiver serverbestätigter Volljährigkeitsnachweis ist erforderlich, um ein Community-Event zu veröffentlichen.</target>
       </segment>
     </unit>
     <unit id="5462767174124636395">

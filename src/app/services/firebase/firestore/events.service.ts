@@ -769,6 +769,26 @@ export class EventsService extends ConsentAwareService {
     );
   }
 
+  /**
+   * Whether the signed-in user has public community events in discovery,
+   * which lowering their age range would unlist. One equality filter, so the
+   * automatic single-field index serves it; the tier is checked here.
+   */
+  async hasMyPublicCommunityEvents(): Promise<boolean> {
+    const uid = this._authService.user.uid;
+    if (!uid) return false;
+    const docs =
+      await this._firestoreAdapter.getCollection<EventDiscoveryDocument>(
+        EVENT_DISCOVERY_COLLECTION,
+        [{ fieldPath: "organizer_user.uid", opStr: "==", value: uid }],
+      );
+    return docs.some(
+      (document) =>
+        document.listing_tier === "community" &&
+        isEventPubliclyDiscoverable(document),
+    );
+  }
+
   /** Load published events organized by one organization. */
   async getEventsForOrganization(organizationId: string): Promise<Event[]> {
     const docs = await this._firestoreAdapter.getCollection<EventDiscoveryDocument>(

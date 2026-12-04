@@ -173,7 +173,7 @@ function createComponent(options?: {
       {
         provide: AgeAssuranceService,
         useValue: {
-          hasVerifiedAdultEligibility: vi.fn().mockReturnValue(
+          hasAdultFeatureEligibility: vi.fn().mockReturnValue(
             options?.adult ?? options?.admin === true,
           ),
         },

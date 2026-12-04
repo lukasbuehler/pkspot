@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, convertToParamMap } from "@angular/router";
 import { BehaviorSubject, of } from "rxjs";
 import { describe, expect, it, vi } from "vitest";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { PlannedSessionsService } from "../../services/planned-sessions.service";
@@ -15,7 +16,8 @@ function setup() {
   const paramMap = convertToParamMap({});
   TestBed.configureTestingModule({ providers: [
     { provide: AuthenticationService, useValue: { authState$: new BehaviorSubject({ uid: "teen" }) } },
-    { provide: AgeAssuranceService, useValue: { hasVerifiedAdultEligibility: () => false } },
+    { provide: AgeAssuranceService, useValue: { hasAdultFeatureEligibility: () => false } },
+    { provide: AgeEligibilityService, useValue: { adultActionsPaused: () => false, upcomingVerificationMs: () => undefined } },
     { provide: PlannedSessionsService, useValue: { create } },
     { provide: FeatureTelemetryService, useValue: { run: (_f: string, _a: string, action: () => Promise<unknown>) => action(), failure: vi.fn() } },
     { provide: MetaTagService, useValue: { setStaticPageMetaTags: vi.fn(), setRobotsContent: vi.fn() } },

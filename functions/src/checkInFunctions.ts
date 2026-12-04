@@ -177,7 +177,9 @@ const parseConfirmInput = (value: unknown): ConfirmCheckInRequest => {
 const assertParticipationAllowed = (user: RecordValue | undefined): void => {
   const agePolicy = isRecord(user?.["age_policy"]) ? user["age_policy"] : {};
   const participation = agePolicy["participation_state"] ?? "allowed";
-  if (participation !== "allowed" && participation !== "platform_signal_unavailable") {
+  const moderation = isRecord(user?.["moderation_state"]) ? user["moderation_state"]["status"] : undefined;
+  if ((participation !== "allowed" && participation !== "platform_signal_unavailable") ||
+    moderation === "suspended") {
     throw new HttpsError("permission-denied", "This account cannot check in.");
   }
 };
