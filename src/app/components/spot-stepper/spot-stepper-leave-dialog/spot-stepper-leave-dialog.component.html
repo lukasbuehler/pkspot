@@ -1,0 +1,18 @@
+<h2 mat-dialog-title i18n="@@spotStepper.leave.title">Add this Spot now?</h2>
+<mat-dialog-content>
+  <p class="m-0" i18n="@@spotStepper.leave.body">
+    {{ data.name }} already has a name and a place on the map. You can add it now with what you have told us, and fill in the rest later.
+  </p>
+</mat-dialog-content>
+<!-- Adding is the primary action; discarding is the red text action. -->
+<mat-dialog-actions align="end">
+  <button matButton color="warn" [mat-dialog-close]="'discard'" i18n="@@spotStepper.leave.discard">
+    Discard
+  </button>
+  <button matButton [mat-dialog-close]="'keep'" i18n="@@spotStepper.leave.keep">
+    Keep going
+  </button>
+  <button matButton="filled" cdkFocusInitial [mat-dialog-close]="'add'" i18n="@@spotStepper.leave.add">
+    Add Spot
+  </button>
+</mat-dialog-actions>

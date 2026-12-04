@@ -206,6 +206,9 @@ export const plannedSessions = onCall(options, async (request) => {
   });
 });
 
+/** Session reminders go out 2 hours before the start, like event reminders. */
+const SESSION_REMINDER_OFFSET_MINUTES = 120;
+
 /** Reminders are scheduled from private plans, never RSVPs or public counters. */
 export const schedulePlannedSessionReminder = onDocumentWritten({ document: "users/{uid}/session_plans/{id}", region: "europe-west1", retry: true }, async event => {
   const plan = event.data?.after.data();
@@ -214,9 +217,9 @@ export const schedulePlannedSessionReminder = onDocumentWritten({ document: "use
   if (!session || session.cancelled || session.startsAt <= Date.now()) return;
   await upsertPendingIntent(`session-${event.params.id}-${event.params.uid}-${session.revision}`, {
     recipientUid: event.params.uid, type: "event_reminder", sourcePath: event.data!.after.ref.path,
-    sendAfter: Timestamp.fromMillis(Math.max(Date.now(), session.startsAt - 30 * 60000)), expiresAt: Timestamp.fromMillis(session.startsAt),
+    sendAfter: Timestamp.fromMillis(Math.max(Date.now(), session.startsAt - SESSION_REMINDER_OFFSET_MINUTES * 60000)), expiresAt: Timestamp.fromMillis(session.startsAt),
     path: `/events/session/${session.id}`, channelId: "event_reminders",
-    payload: { session_id: session.id, session_revision: String(session.revision), event_name: "PK Spot", venue_name: "", reminder_offset_minutes: "30", rsvp: "interested" },
+    payload: { session_id: session.id, session_revision: String(session.revision), event_name: "PK Spot", venue_name: "", reminder_offset_minutes: String(SESSION_REMINDER_OFFSET_MINUTES), rsvp: "interested" },
   });
 });
 

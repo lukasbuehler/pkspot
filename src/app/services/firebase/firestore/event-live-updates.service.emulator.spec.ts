@@ -484,13 +484,14 @@ runWithEmulator("EventLiveUpdatesService emulator integration", () => {
       const saved = (await db().doc(path).get()).data()!;
       expect(saved["user_id"]).toBe(userId);
       expect(saved["subscribed_at"].isEqual(subscribedAt)).toBe(true);
-      expect(saved["reminder_offsets_minutes"]).toEqual([1440, 120, 30]);
+      // The 30-minute choice from older builds becomes 2 hours.
+      expect(saved["reminder_offsets_minutes"]).toEqual([1440, 120]);
       await expect(firstValueFrom(service.observeNotificationLevel("live-event", userId)))
         .resolves.toBe(level);
     }
     await service.setReminderOffsets("live-event", [30]);
     expect((await db().doc(path).get()).data()?.["reminder_offsets_minutes"])
-      .toEqual([30]);
+      .toEqual([120]);
   }, timeoutMs);
 
   it("denies unfiltered, other-user, and signed-out subscription queries", async () => {

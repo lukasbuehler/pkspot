@@ -640,6 +640,21 @@
             </div>
           </div>
 
+          <div class="my-4 p-3 settings-box border">
+            <h3 class="mat-title-medium m-0" i18n="@@settings.spotEditor.title">Adding Spots</h3>
+            <p class="mat-body mt-2" i18n="@@settings.spotEditor.description">
+              New Spots open a guided set of questions. Turn this on to add them with the classic editor that shows every field at once.
+            </p>
+            <mat-slide-toggle
+              [checked]="appSettings.useClassicSpotEditor()"
+              (change)="appSettings.useClassicSpotEditor.set($event.checked)"
+              color="primary"
+              i18n="@@settings.spotEditor.toggle"
+            >
+              Use the classic editor for new Spots
+            </mat-slide-toggle>
+          </div>
+
           <mat-expansion-panel class="my-4">
             <mat-expansion-panel-header>
               <mat-panel-title i18n="@@settings.group.display">Advanced map display</mat-panel-title>

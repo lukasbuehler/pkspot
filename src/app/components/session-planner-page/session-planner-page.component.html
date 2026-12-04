@@ -56,7 +56,7 @@
             <h2 i18n="@@planned.yourPlan">Your plan</h2>
             <p i18n="@@planned.privateSave">Saving privately adds this to your sessions. The organizer and other users cannot see your save or reminders.</p>
             @if (v.mine?.saved) { <p role="status" i18n="@@planned.saved">Saved to My sessions</p> }
-            <mat-checkbox [checked]="reminder()" (change)="reminder.set($event.checked)" i18n="@@planned.reminder">Remind me 30 minutes before</mat-checkbox>
+            <mat-checkbox [checked]="reminder()" (change)="reminder.set($event.checked)" i18n="@@planned.reminder_two_hours">Remind me 2 hours before</mat-checkbox>
             @if (v.canAttendVisibly) {
               <mat-checkbox [checked]="visible()" (change)="visible.set($event.checked)" i18n="@@planned.visible">Share my attendance (with the organizer for private sessions, with verified adults for community sessions)</mat-checkbox>
             } @else if (paused() && v.session.audience === 'community') {

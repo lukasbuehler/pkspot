@@ -1,0 +1,467 @@
+:host {
+  display: block;
+  --spot-stepper-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.stepper {
+  display: grid;
+  gap: 0;
+  padding: 4px 16px 16px;
+  // The side panel on short landscape phones (iPhone, Duo outer display)
+  // reaches the bottom edge, so keep the last button above the home bar.
+  padding-block-end: max(
+    16px,
+    calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 8px)
+  );
+}
+
+// -- Header ------------------------------------------------------------------
+
+.stepper__header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+}
+
+.stepper__back.is-hidden {
+  visibility: hidden;
+}
+
+.stepper__title {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+}
+
+.stepper__eyebrow {
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-label-large);
+}
+
+.stepper__eyebrow--saved {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  mat-progress-spinner {
+    margin-inline-end: 2px;
+  }
+}
+
+.stepper__count {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+}
+
+.stepper__progress {
+  margin-block: 4px 12px;
+  border-radius: 4px;
+
+  // The bar fills smoothly between questions.
+  ::ng-deep .mdc-linear-progress__primary-bar {
+    transition-duration: 420ms;
+    transition-timing-function: var(--spot-stepper-ease);
+  }
+}
+
+// -- Steps -------------------------------------------------------------------
+
+// Leaving and entering questions share one grid cell, so they cross-slide
+// instead of stacking.
+.stepper__stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-x: clip;
+}
+
+.step {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+.step__question {
+  margin: 0;
+  font: var(--mat-sys-headline-small);
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+// "Optional" label above the questions that follow the save.
+.step__optional {
+  justify-self: start;
+  margin-block-end: -6px;
+  padding: 2px 10px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+}
+
+.step__hint {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+.step__hint-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  .step__hint {
+    flex: 1 1 12em;
+  }
+}
+
+.step__field {
+  width: 100%;
+}
+
+.step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.step__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-end: auto;
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-label-large);
+  animation: spot-stepper-pop 360ms var(--spot-stepper-ease) both;
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.step__peek {
+  display: grid;
+  gap: 12px;
+  // Room below the actions when the sheet peeks over the map.
+  padding-block-end: 8px;
+}
+
+// Outline prompt: outlined card with a separate 40px icon tile.
+.step__card {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 4px 14px;
+  align-items: center;
+  padding: 12px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 18px;
+}
+
+.step__card-tile {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 13px;
+}
+
+.step__card-tile {
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container-highest);
+}
+
+.step__card-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    font: var(--mat-sys-title-small);
+  }
+
+  span {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+  }
+}
+
+.step__card-action {
+  grid-column: 2;
+  justify-self: start;
+  margin-inline-start: -12px;
+}
+
+// Single-choice lists: whole rows are the targets, outlined like the
+// outline card so they read as things to tap.
+.step__options {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+
+  ::ng-deep .mat-mdc-list-option {
+    height: auto;
+    min-height: 48px;
+    padding-block: 8px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 14px;
+    transition:
+      border-color 160ms var(--spot-stepper-ease),
+      background-color 160ms var(--spot-stepper-ease);
+  }
+
+  // Names and descriptions wrap instead of being cut off, so the list's
+  // fixed-height baseline layout is replaced by a plain column.
+  ::ng-deep .mat-mdc-list-item .mdc-list-item__content {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    align-self: center;
+    padding-block: 4px;
+  }
+
+  ::ng-deep .mat-mdc-list-item .mdc-list-item__content .mdc-list-item__primary-text,
+  ::ng-deep .mat-mdc-list-item .mdc-list-item__content .mdc-list-item__secondary-text {
+    margin: 0;
+    line-height: 1.35;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    text-overflow: clip;
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+
+  ::ng-deep .mdc-list-item__start {
+    align-self: flex-start;
+    margin-block-start: 6px;
+  }
+
+  ::ng-deep .mdc-list-item--selected {
+    border-color: var(--mat-sys-primary);
+    background: var(--mat-sys-primary-container);
+
+    .mdc-list-item__primary-text,
+    .mat-mdc-list-item-icon {
+      color: var(--mat-sys-on-primary-container);
+    }
+  }
+}
+
+.step__options--grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+}
+
+.step__amenities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.step__amenity mat-icon {
+  transition: transform 200ms var(--spot-stepper-ease);
+}
+
+.step__amenity.is-on mat-icon {
+  animation: spot-stepper-pop 280ms var(--spot-stepper-ease) both;
+}
+
+// A toilet or drinking water the map shows nearby: the button glows to say
+// "check this", but stays unticked until the person taps it.
+.step__amenity.is-suggested {
+  border-color: var(--mat-sys-primary);
+  color: var(--mat-sys-primary);
+  animation: spot-stepper-glow 2.4s ease-in-out infinite;
+}
+
+.step__map-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: -4px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+
+  mat-icon {
+    flex: none;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--mat-sys-primary);
+  }
+}
+
+.step__more {
+  justify-self: start;
+}
+
+.step__translation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.step__media {
+  display: block;
+  min-width: 0;
+}
+
+.step__stars {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding-block: 8px;
+}
+
+.step__star {
+  --mat-icon-button-state-layer-size: 56px;
+  width: 56px;
+  height: 56px;
+  padding: 8px;
+  color: var(--mat-sys-outline-variant);
+  transition: color 160ms var(--spot-stepper-ease);
+
+  mat-icon {
+    font-size: 40px;
+    width: 40px;
+    height: 40px;
+  }
+
+  &.is-on {
+    color: var(--mat-sys-primary);
+  }
+
+  &.is-on mat-icon {
+    animation: spot-stepper-pop 280ms var(--spot-stepper-ease) both;
+  }
+}
+
+.step__error {
+  margin: 0;
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-medium);
+}
+
+// -- Question transitions ----------------------------------------------------
+
+// The leaving question fades out quickly and the next one waits until it is
+// nearly gone, so the two barely overlap in the shared grid cell.
+.step--enter-forward {
+  animation: spot-stepper-in-from-end 300ms 130ms var(--spot-stepper-ease) both;
+}
+
+.step--enter-back {
+  animation: spot-stepper-in-from-start 300ms 130ms var(--spot-stepper-ease) both;
+}
+
+.step--leave-forward {
+  animation: spot-stepper-out-to-start 150ms ease-in both;
+  pointer-events: none;
+}
+
+.step--leave-back {
+  animation: spot-stepper-out-to-end 150ms ease-in both;
+  pointer-events: none;
+}
+
+.step--enter-thanks {
+  animation: spot-stepper-rise 420ms var(--spot-stepper-ease) both;
+}
+
+@keyframes spot-stepper-in-from-end {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+@keyframes spot-stepper-in-from-start {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+
+@keyframes spot-stepper-out-to-start {
+  to {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+
+@keyframes spot-stepper-out-to-end {
+  to {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+@keyframes spot-stepper-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes spot-stepper-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--mat-sys-primary) 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--mat-sys-primary) 28%, transparent);
+  }
+}
+
+@keyframes spot-stepper-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step--enter-forward,
+  .step--enter-back,
+  .step--leave-forward,
+  .step--leave-back,
+  .step--enter-thanks,
+  .step__status,
+  .step__amenity.is-on mat-icon,
+  .step__amenity.is-suggested,
+  .step__star.is-on mat-icon {
+    animation: none;
+  }
+
+  // Without the pulse, a steady ring still marks the suggestion.
+  .step__amenity.is-suggested {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--mat-sys-primary) 24%, transparent);
+  }
+}

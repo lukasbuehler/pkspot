@@ -1,0 +1,13 @@
+<main class="spot-stepper-visual-page">
+  <div class="map-backdrop" aria-hidden="true">
+    <span class="map-marker"></span>
+  </div>
+  <div class="visual-panel">
+    <app-spot-stepper
+      [spot]="draft"
+      [savedSpot]="saved"
+      [initialStep]="phase"
+      entryPoint="visual-test"
+    ></app-spot-stepper>
+  </div>
+</main>

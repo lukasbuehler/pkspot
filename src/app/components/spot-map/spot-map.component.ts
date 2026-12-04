@@ -1320,6 +1320,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    // A new Spot has nothing to restore on discard.
+    delete this.uneditedSpot;
     this.selectedSpot.set(
       new LocalSpot(
         {
@@ -1362,7 +1364,13 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     return JSON.stringify(spot.data()) !== JSON.stringify(this.uneditedSpot.data());
   }
 
-  async saveSpot(spot: LocalSpot | Spot) {
+  /**
+   * Saves the Spot through the shared save path. Resolves with the saved Spot
+   * (for a new Spot, its optimistic copy with the new ID), or null when the
+   * save was blocked or failed; failures are reported to the person here.
+   */
+  async saveSpot(spot: LocalSpot | Spot): Promise<Spot | null> {
+    let saved: Spot | null = null;
     if (this.isSavingSpot()) {
       if (spot instanceof LocalSpot && !(spot instanceof Spot)) {
         this._blockedCreateInvocations.set(
@@ -1370,7 +1378,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
           (this._blockedCreateInvocations.get(spot.creationSubmissionId) ?? 0) + 1,
         );
       }
-      return;
+      return null;
     }
     if (!this._ageAssuranceService.canParticipatePublicly()) {
       this.snackBar.open(
@@ -1378,7 +1386,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
         $localize`Dismiss`,
         { duration: 6000 },
       );
-      return;
+      return null;
     }
 
     this.isSavingSpot.set(true);
@@ -1400,7 +1408,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
         $localize`Dismiss`,
         { duration: 6000 },
       );
-      return;
+      return null;
     }
 
     await this._spotMapDataManager
@@ -1452,6 +1460,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
           );
           this.selectedSpot.set(spot as Spot);
           this.uneditedSpot = (spot as Spot).clone();
+          saved = spot as Spot;
         } else {
           // For new spots, don't wait for server - update optimistically!
           // Convert the LocalSpot to a proper Spot with the new ID
@@ -1468,6 +1477,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
           // Set as selected and current
           this.selectedSpot.set(optimisticSpot);
           this.uneditedSpot = optimisticSpot.clone();
+          saved = optimisticSpot;
 
           // Still try to fetch the real data in background to eventually sync timestamps/metadata
           // But don't block the UI or show loading state
@@ -1502,6 +1512,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     } finally {
       this.isSavingSpot.set(false);
     }
+    return saved;
   }
 
   private _hasEnoughDataForNewSpot(spot: LocalSpot): boolean {
@@ -1537,20 +1548,23 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     // reset paths of editing polygon
     this.isEditing.set(false);
 
-    if (!this.uneditedSpot) {
-      // there is no backup unedited spot of the selected spot, therefore this is a newly created spot
-      // delete local newly created spots
-      //this.removeNewSpotFromLoadedSpotsAndUpdate();
-      this.selectedSpot.set(null);
+    // The backup only counts when it is of the Spot being edited. A backup
+    // left from an earlier save must not bring that Spot back (and move the
+    // map to it) when a new draft is thrown away.
+    const selected = this.selectedSpot();
+    const backup = this.uneditedSpot;
+    delete this.uneditedSpot;
+
+    if (
+      backup instanceof Spot &&
+      selected instanceof Spot &&
+      backup.id === selected.id
+    ) {
+      // Restore the Spot as it was before the edit.
+      this.selectedSpot.set(backup);
     } else {
-      // set the selected spot to be the backup unedited spot
-      this.selectedSpot.set(this.uneditedSpot);
-
-      delete this.uneditedSpot;
-
-      // reset the map to show the unedited spot
-      // this.updateSpotInLoadedSpots(this.selectedSpot);
-      // this.updateVisibleSpots();
+      // A new Spot that was never saved: just drop the draft.
+      this.selectedSpot.set(null);
     }
   }
 

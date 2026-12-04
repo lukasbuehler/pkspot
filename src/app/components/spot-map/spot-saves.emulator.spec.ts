@@ -18,7 +18,7 @@ import {
 import { connectFunctionsEmulator, getFunctions } from "firebase/functions";
 import * as admin from "firebase-admin";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Spot } from "../../../db/models/Spot";
+import { LocalSpot, Spot } from "../../../db/models/Spot";
 import type { SpotSchema } from "../../../db/schemas/SpotSchema";
 import { SpotAccess, SpotTypes } from "../../../db/schemas/SpotTypeAndAccess";
 import { AnalyticsService } from "../../services/analytics.service";
@@ -39,6 +39,7 @@ import { OsmDataService } from "../../services/osm-data.service";
 import { PlatformService } from "../../services/platform.service";
 import { SearchService } from "../../services/search.service";
 import { SpotMapDataManager } from "./SpotMapDataManager";
+import { toggleAmenity, withLocaleText } from "../spot-stepper/spot-stepper.model";
 
 /**
  * Pins how the Spot editor saves today, through the real client save path:
@@ -286,6 +287,62 @@ runWithEmulator("Spot editor saves (emulator)", () => {
     second.amenities.set({ ...second.amenities(), lighting: true });
     const stored = await saveAndWait(second, secondUnedited);
     expect(stored["amenities"]).toMatchObject({ outdoor: true, lighting: true });
+  }, timeoutMs);
+
+  // -- New Spots from the stepper -------------------------------------------
+
+  /** A fresh draft as the map creates it when someone starts adding a Spot. */
+  function newDraft(): LocalSpot {
+    return new LocalSpot(
+      { name: { en: { text: "Unnamed Spot", provider: "user" } }, location_raw: START, address: null },
+      "en",
+    );
+  }
+
+  /** Save a new Spot like the map does and return the stored document. */
+  async function createAndWait(draft: LocalSpot): Promise<admin.firestore.DocumentData> {
+    const { spotId } = await manager.saveSpot(draft);
+    const ref = adminDb().doc(`spots/${spotId}`);
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      const data = (await ref.get()).data();
+      if (data?.["location_raw"]) return data;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    throw new Error(`Timed out waiting for new Spot ${spotId}`);
+  }
+
+  it("creates a new Spot at the pin the person moved, with nothing else changed", async () => {
+    const draft = newDraft();
+    draft.names.set(withLocaleText(draft.names(), "en", "Moved Pin Walls"));
+    draft.location.set(MOVED);
+
+    const stored = await createAndWait(draft);
+    expect(stored["location_raw"]).toEqual(MOVED);
+    expect(stored["location"].latitude).toBe(MOVED.lat);
+    expect(stored["location"].longitude).toBe(MOVED.lng);
+    expect(stored["name"]["en"]["text"]).toBe("Moved Pin Walls");
+    expect(stored["bounds_raw"] ?? []).toEqual([]);
+  }, timeoutMs);
+
+  it("creates a new Spot with every stepper answer", async () => {
+    const draft = newDraft();
+    draft.names.set(withLocaleText(draft.names(), "en", "Stepper Walls"));
+    draft.location.set(MOVED);
+    draft.paths.set([OUTLINE]);
+    draft.type.set(SpotTypes.Park);
+    draft.access.set(SpotAccess.Public);
+    draft.amenities.set(toggleAmenity(toggleAmenity(draft.amenities(), "outdoor"), "lighting"));
+    draft.descriptions.set(withLocaleText(draft.descriptions(), "en", "Long walls by the river."));
+
+    const stored = await createAndWait(draft);
+    expect(stored["location_raw"]).toEqual(MOVED);
+    expect(stored["bounds_raw"]).toEqual(OUTLINE);
+    expect(stored["type"]).toBe(SpotTypes.Park);
+    expect(stored["access"]).toBe(SpotAccess.Public);
+    expect(stored["amenities"]).toEqual({ outdoor: true, lighting: true });
+    expect(stored["description"]["en"]["text"]).toBe("Long walls by the river.");
+    expect(stored["name"]["en"]["text"]).toBe("Stepper Walls");
   }, timeoutMs);
 
   it("creates no edit when nothing changed", async () => {

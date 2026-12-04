@@ -189,6 +189,8 @@ import {
 import { MapSpotEditsPanelComponent } from "../map/map-spot-edits-panel/map-spot-edits-panel.component";
 import { MapSpotChallengesPanelComponent } from "../map/map-spot-challenges-panel/map-spot-challenges-panel.component";
 import { MapSpotDetailsPanelComponent } from "../map/map-spot-details-panel/map-spot-details-panel.component";
+import { SpotStepperComponent } from "../spot-stepper/spot-stepper.component";
+import type { SpotStepperPhase } from "../spot-stepper/spot-stepper.model";
 import { MapEventPreviewPanelComponent } from "../map/map-event-preview-panel/map-event-preview-panel.component";
 import { MapCommunityLandingPanelComponent } from "../map/map-community-landing-panel/map-community-landing-panel.component";
 import {
@@ -197,6 +199,7 @@ import {
   PanelBackTarget,
   PendingEventPanel,
   PendingSpotPanel,
+  SpotStepperPanel,
 } from "../map/map-panel-view.model";
 import { MapCheckInBannerComponent } from "../map/map-check-in-banner/map-check-in-banner.component";
 import type { MapPointMarker } from "../maps/map-overlays";
@@ -276,7 +279,7 @@ const DENSE_MAP_PERFORMANCE_VARIANTS = new Set<DenseMapPerformanceVariant>([
   host: {
     "[class.map-with-bottom-sheet]": "usesMapBottomSheet()",
     "[class.map-with-overlay-panel]": "usesOverlayMapDrawer() && sidenavOpen()",
-    "[style.--map-sheet-closed-height.px]": "mapSheetClosedHeight()",
+    "[style.--map-sheet-closed-height.px]": "bottomSheetClosedHeight()",
     "(document:keydown.escape)": "onEscapeKey($event)",
   },
   templateUrl: "./map-page.component.html",
@@ -337,6 +340,7 @@ const DENSE_MAP_PERFORMANCE_VARIANTS = new Set<DenseMapPerformanceVariant>([
     MapSpotEditsPanelComponent,
     MapSpotChallengesPanelComponent,
     MapSpotDetailsPanelComponent,
+    SpotStepperComponent,
     MapEventPreviewPanelComponent,
     MapCommunityLandingPanelComponent,
     MapCheckInBannerComponent,
@@ -443,6 +447,7 @@ export class MapPageComponent
 
   mapPanelView = computed<MapPanelView>(() =>
     getMapPanelView({
+      spotStepper: this.spotStepper(),
       poi: this.selectedPoi(),
       spot: this.selectedSpot(),
       pendingSpot: this.pendingSpotPreview(),
@@ -533,6 +538,127 @@ export class MapPageComponent
 
   onSpotPanelSave(spot: Spot | LocalSpot) {
     this.spotMap?.saveSpot(spot);
+  }
+
+  // -- New Spot stepper ------------------------------------------------------
+
+  /**
+   * Holds the stepper on screen while its draft saves and while the
+   * thank-you sheet shows, after the map has already switched to the saved
+   * Spot.
+   */
+  private readonly _spotStepperResult = signal<SpotStepperPanel | null>(null);
+  /** A new, unsaved Spot open for editing goes through the stepper. */
+  private readonly _spotStepperDraft = computed(() => {
+    const spot = this.selectedSpot();
+    if (
+      this.appSettings.useClassicSpotEditor() ||
+      !this.isEditing() ||
+      !spot ||
+      spot instanceof Spot
+    ) {
+      return null;
+    }
+    return spot;
+  });
+  readonly spotStepper = computed<SpotStepperPanel | null>(() => {
+    const result = this._spotStepperResult();
+    if (result) return result;
+    const draft = this._spotStepperDraft();
+    return draft ? { draft, saved: null } : null;
+  });
+  readonly spotStepperPhase = signal<SpotStepperPhase | null>(null);
+  /** How far the stepper's location question reaches from the sheet's top. */
+  readonly spotStepperPeekHeight = signal(0);
+  /**
+   * On the location question the bottom sheet only peeks over the map, just
+   * far enough to show the question and its Next button, so the pin can be
+   * dragged. 30px is the sheet's handle; the measured closed height carries
+   * the bottom navigation clearance on top of the default 90px peek.
+   */
+  readonly bottomSheetClosedHeight = computed(() => {
+    const closed = this.mapSheetClosedHeight();
+    const peek = this.spotStepperPeekHeight();
+    if (
+      this.spotStepper() &&
+      this.spotStepperPhase() === "location" &&
+      peek > 0
+    ) {
+      return peek + 30 + Math.max(0, closed - 90);
+    }
+    return closed;
+  });
+  /** Counts failed stepper saves; each one sends the stepper back to its last question. */
+  readonly spotStepperSaveFailures = signal(0);
+
+  async onSpotStepperSave(draft: LocalSpot): Promise<void> {
+    if (!this.spotMap) {
+      this.spotStepperSaveFailures.update((count) => count + 1);
+      return;
+    }
+    this._spotStepperResult.set({ draft, saved: null });
+    const saved = await this.spotMap.saveSpot(draft);
+    // On failure the draft stays open in the stepper (the map keeps editing
+    // it) and the save path has already told the person why. The stepper
+    // has moved on while saving, so it is sent back to its last question.
+    this._spotStepperResult.set(saved ? { draft, saved } : null);
+    if (!saved) this.spotStepperSaveFailures.update((count) => count + 1);
+  }
+
+  onSpotStepperDiscard(): void {
+    this._spotStepperResult.set(null);
+    this.spotStepperPhase.set(null);
+    this.spotMap?.discardEdit();
+    this.closeSpot();
+  }
+
+  onSpotStepperPhaseChange(phase: SpotStepperPhase): void {
+    const previous = this.spotStepperPhase();
+    this.spotStepperPhase.set(phase);
+    const draft = this.spotStepper()?.draft;
+    if (phase === "location") {
+      if (!this.usesMapBottomSheet()) {
+        if (draft) this.spotMap?.focusSpot(draft);
+        return;
+      }
+      // Wait for the new closed height, then settle the sheet there and
+      // centre the pin in the map area the sheet leaves free.
+      afterNextRender(
+        () => {
+          this.bottomSheet?.minimize();
+          if (draft) this.spotMap?.focusSpot(draft);
+        },
+        { injector: this.injector },
+      );
+    } else if (
+      this.usesMapBottomSheet() &&
+      (previous === "location" || !this.bottomSheet?.isOpen())
+    ) {
+      // Every other question needs the whole sheet; typing into a field of
+      // a closed sheet would scroll the sheet's clipped host instead.
+      this.bottomSheet?.maximize();
+    }
+  }
+
+  onSpotStepperPeekHeight(height: number): void {
+    if (height === this.spotStepperPeekHeight()) return;
+    this.spotStepperPeekHeight.set(height);
+    if (this.spotStepperPhase() === "location" && this.usesMapBottomSheet()) {
+      // Settle the closed sheet at the new height once it has applied.
+      afterNextRender(() => this.bottomSheet?.minimize(), {
+        injector: this.injector,
+      });
+    }
+  }
+
+  onSpotStepperAddOutline(): void {
+    this.spotMap?.addBounds();
+  }
+
+  /** Leaves the thank-you sheet for the new Spot's details. */
+  onSpotStepperDone(): void {
+    this._spotStepperResult.set(null);
+    this.spotStepperPhase.set(null);
   }
 
   onSpotPanelReviewSubmitted(spot: Spot) {
