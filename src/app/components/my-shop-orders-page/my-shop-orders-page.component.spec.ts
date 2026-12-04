@@ -65,6 +65,9 @@ describe("MyShopOrdersPageComponent", () => {
     const reloaded = TestBed.createComponent(MyShopOrdersPageComponent);
     await Promise.resolve();
     expect(reloaded.componentInstance.loading()).toBe(true);
+    reloaded.detectChanges();
+    expect(reloaded.nativeElement.textContent).toContain("Loading your orders");
+    expect(reloaded.nativeElement.textContent).not.toContain("Sign in to see your orders");
 
     auth.isSignedIn = true;
     restore();
