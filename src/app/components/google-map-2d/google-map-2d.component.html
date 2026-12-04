@@ -153,6 +153,20 @@
       }
     }
 
+    <!-- The area a Spot without an outline covers, while it is edited, so the
+         person can judge whether it needs an outline. It follows the pin. -->
+    @if (isEditing() && !selectedChallenge()) {
+      @if (selectedSpot(); as editedSpot) {
+        @if (!editedSpot.hasBounds()) {
+          <map-circle
+            [center]="editingSpotDragPosition() ?? editedSpot.location()"
+            [radius]="defaultSpotAreaRadiusM"
+            [options]="editingSpotCircleOptions"
+          ></map-circle>
+        }
+      }
+    }
+
     <!-- Selected spot polygon (when editing) - uses recreation key to force re-render -->
     @if (selectedSpot() && isEditing() && showSelectedSpotPolygon()) {
       <map-polygon
@@ -247,6 +261,7 @@
             #selectedSpotMarker
             id="selectedSpotMarker"
             [position]="selectedSpot()!.location()"
+            (mapDrag)="editingSpotDragPosition.set($event.latLng?.toJSON() ?? null)"
             (mapDragend)="editingSpotPositionChanged($event.latLng!)"
             [content]="selectedSpotMarkerNode.elementRef.nativeElement"
             [zIndex]="60000"

@@ -29,11 +29,9 @@ function logicalStoragePath(value, bucket) {
 
 async function auditMediaReferences(outputPath) {
   const admin = require("firebase-admin");
-  const keyPath = process.env.GOOGLE_APPLICATION_CREDENTIALS || "scripts/serviceAccountKey.json";
-  const key = JSON.parse(fs.readFileSync(path.resolve(keyPath), "utf8"));
-  admin.initializeApp({ credential: admin.credential.cert(key), projectId: key.project_id });
+  const { projectId } = require("./lib/firebase-admin-app.cjs").initAdminApp(admin);
   const db = admin.firestore();
-  const bucketName = `${key.project_id}.appspot.com`;
+  const bucketName = `${projectId}.appspot.com`;
   const bucket = admin.storage().bucket(bucketName);
   const assets = new Map();
   const references = new Map();

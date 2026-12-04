@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 import {
   clampFcmTtlMs,
   firstSpotIdPayload,
+  notificationCopy,
 } from "../functions/src/notificationFunctions";
+import { normalizeEventReminderOffsets } from "./db/schemas/NotificationSchema";
 
 describe("notification functions", () => {
   it("clamps FCM transport TTLs independently from intent retention", () => {
@@ -16,6 +18,42 @@ describe("notification functions", () => {
     expect(clampFcmTtlMs(now - dayMs, now)).toBe(0);
     expect(clampFcmTtlMs(now + dayMs, now)).toBe(dayMs);
     expect(clampFcmTtlMs(now + 90 * dayMs, now)).toBe(28 * dayMs);
+  });
+
+  it("reads the legacy 30-minute reminder offset as 2 hours", () => {
+    expect(normalizeEventReminderOffsets(undefined)).toEqual([1440, 120]);
+    expect(normalizeEventReminderOffsets(null)).toEqual([1440, 120]);
+    expect(normalizeEventReminderOffsets([])).toEqual([]);
+    expect(normalizeEventReminderOffsets([120])).toEqual([120]);
+    expect(normalizeEventReminderOffsets([30])).toEqual([120]);
+    // No build ever wrote 60; it is read as 2 hours to be safe.
+    expect(normalizeEventReminderOffsets([60])).toEqual([120]);
+    expect(normalizeEventReminderOffsets([30, 120, 1440])).toEqual([1440, 120]);
+    expect(normalizeEventReminderOffsets([15, "120", 1440])).toEqual([1440]);
+  });
+
+  it("words event reminder pushes for 1 day, 2 hours and the legacy 30 minutes", () => {
+    const title = (offset: string, locale: string) =>
+      notificationCopy(
+        {
+          type: "event_reminder",
+          payload: {
+            event_name: "Jam",
+            reminder_offset_minutes: offset,
+            rsvp: "going",
+          },
+        } as unknown as Parameters<typeof notificationCopy>[0],
+        locale,
+      ).title;
+
+    expect(title("1440", "en")).toBe("Jam is tomorrow");
+    expect(title("120", "en")).toBe("Jam starts in 2 hours");
+    expect(title("30", "en")).toBe("Jam starts in 30 minutes");
+    expect(title("120", "de")).toBe("Jam beginnt in 2 Stunden");
+    expect(title("120", "es")).toBe("Jam empieza en 2 horas");
+    expect(title("120", "fr")).toBe("Jam commence dans 2 heures");
+    expect(title("120", "it")).toBe("Jam inizia tra 2 ore");
+    expect(title("120", "nl")).toBe("Jam begint over 2 uur");
   });
 
   it("bounds legacy digest Spot IDs to one FCM payload item", () => {

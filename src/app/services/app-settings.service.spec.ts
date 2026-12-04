@@ -29,6 +29,20 @@ describe("AppSettingsService", () => {
     localStorage.clear();
   });
 
+  it("adds new Spots with the stepper unless the classic editor is chosen", () => {
+    expect(createSettingsService().useClassicSpotEditor()).toBe(false);
+    TestBed.resetTestingModule();
+
+    const service = createSettingsService({ useClassicSpotEditor: true });
+    expect(service.useClassicSpotEditor()).toBe(true);
+
+    service.useClassicSpotEditor.set(false);
+    flushSignalEffects();
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}")).toMatchObject({
+      useClassicSpotEditor: false,
+    });
+  });
+
   it("keeps map glass blur disabled by default", () => {
     const service = createSettingsService();
 

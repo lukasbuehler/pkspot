@@ -209,6 +209,32 @@ export class OsmDataService {
     return toNearestAmenitySearchResult(nearest, searchedTileCount, true);
   }
 
+  /**
+   * Toilets and drinking water within `maxDistanceMeters` of a place, from
+   * the tiles this device has already loaded for the map. It never fetches,
+   * so it can miss amenities in tiles the map has not shown yet. Fountains
+   * not tagged as drinkable do not count as drinking water.
+   */
+  loadedAmenitiesNear(
+    origin: google.maps.LatLngLiteral,
+    maxDistanceMeters: number,
+  ): Map<OsmAmenityMarkerType, number> {
+    const nearest = new Map<OsmAmenityMarkerType, number>();
+    for (const markers of this.markerCache.values()) {
+      for (const marker of markers) {
+        const type = marker.type;
+        if (type !== "wc" && type !== "drinking_water") continue;
+        if (type === "drinking_water" && marker.icons?.[0] !== "water_full") {
+          continue;
+        }
+        const distance = getDistanceMeters(origin, marker.location);
+        if (distance > maxDistanceMeters) continue;
+        nearest.set(type, Math.min(distance, nearest.get(type) ?? Infinity));
+      }
+    }
+    return nearest;
+  }
+
   private toMarker(element: OsmAmenityRecord): MarkerSchema {
     const id = `osm-node-${element.id}`;
     const location = { lat: element.lat, lng: element.lng };

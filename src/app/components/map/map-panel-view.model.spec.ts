@@ -27,6 +27,20 @@ describe("getMapPanelView", () => {
     expect(getMapPanelView(baseState()).kind).toBe("objects");
   });
 
+  it("keeps a new Spot in the stepper above every other panel", () => {
+    const state = baseState();
+    const draft = {} as Spot;
+    state.poi = { name: "Water fountain" } as PoiData;
+    state.spot = spot;
+    state.spotStepper = { draft, saved: spot };
+
+    expect(getMapPanelView(state)).toEqual({
+      kind: "spot-stepper",
+      draft,
+      saved: spot,
+    });
+  });
+
   it("prioritizes point-of-interest panels above spot previews", () => {
     const state = baseState();
     state.poi = { name: "Water fountain" } as PoiData;

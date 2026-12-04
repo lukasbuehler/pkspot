@@ -45,6 +45,14 @@ const visualTestRoutes: Routes = environment.production
           ),
         data: { routeName: "Spot Bottom Sheet Visual Test" },
       },
+      {
+        path: "__visual/spot-stepper",
+        loadComponent: () =>
+          import("./components/spot-stepper/spot-stepper-visual-test-page/spot-stepper-visual-test-page.component").then(
+            (m) => m.SpotStepperVisualTestPageComponent,
+          ),
+        data: { routeName: "Spot Stepper Visual Test" },
+      },
     ];
 
 function redirectWithQueryParams(path: string, queryParams: Params): string {

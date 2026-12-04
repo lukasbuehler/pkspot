@@ -261,3 +261,7 @@ insights
 arrow_forward
 event_repeat
 visibility
+pentagon
+add_location_alt
+stadium
+trending_up
