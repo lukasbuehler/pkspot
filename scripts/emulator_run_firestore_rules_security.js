@@ -2146,6 +2146,11 @@ async function testEventWriteGuards(owner, other, orgManager, adminUser) {
       rsvp_counts: { going: 99, interested: 99, notgoing: 0, total: 198 },
     })
   );
+  await assertDenied("admin cannot write derived event communities", () =>
+    updateDoc(doc(adminUser.db, "events/admin-event"), {
+      resolved_community_keys: ["locality:ch:zh:zuerich"],
+    })
+  );
   await assertAllowed("admin can update event editable fields", () =>
     updateDoc(doc(adminUser.db, "events/admin-event"), {
       location_raw: { lat: 47.37, lng: 8.55 },

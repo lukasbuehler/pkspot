@@ -35,6 +35,8 @@ interface RouteVisualCase {
   maxDiffPixels?: number;
   eventMapLayout?: "full" | "embedded";
   eventIndexFixture?: boolean;
+  /** Community documents for the browser's community lookups; defaults to none with `eventIndexFixture`. */
+  communityFixture?: Record<string, unknown>[];
   liveEventFixture?: boolean;
   myEventsDialogFixture?: boolean;
   trainFixture?: boolean;
@@ -261,6 +263,15 @@ const routeVisualCases: RouteVisualCase[] = [
   {
     name: "events-filtered-zurich",
     path: "/events?view=list&area=locality:ch:zh:zurich",
+    fullPage: true,
+    maxDiffPixels: 2_000,
+    eventIndexFixture: true,
+    fixedTime: "2026-07-20T12:00:00.000Z",
+  },
+  {
+    name: "events-filtered-country",
+    path: "/events?view=list&country=ch",
+    viewport: mobileViewport,
     fullPage: true,
     maxDiffPixels: 2_000,
     eventIndexFixture: true,
@@ -771,6 +782,114 @@ test.describe("Route visual regression @visual", () => {
     await expect(player).toBeVisible();
     await expect(player.locator("iframe")).toHaveCount(0);
     expect(requests).toHaveLength(count);
+  });
+
+  test("embeds a country event calendar for partner websites", async ({ page }) => {
+    const searches: URL[] = [];
+    const event = (id: string, name: string, start: string, end: string, extra: Record<string, unknown> = {}) => ({
+      document: {
+        id, slug: id, name, published: true, venue_string: "Grandstand Parkour Park",
+        locality_string: "Luzern, CH", community_keys: ["country:ch", "locality:ch:lu:luzern"],
+        start_seconds: Date.parse(start) / 1000, end_seconds: Date.parse(end) / 1000,
+        time_zone: "Europe/Zurich", listing_tier: "formal", event_categories: ["jam"],
+        lifecycle_status: "planned", ...extra,
+      },
+    });
+    // The browser reloads discovery after hydration; answer it with stable fixture data.
+    await page.route("https://search.pkspot.app/collections/events_v1/documents/search?**", async (route) => {
+      searches.push(new URL(route.request().url()));
+      await route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          found: 2, page: 1, facet_counts: [],
+          hits: [
+            event("visual-santa-jam", "Visual Santa Jam", "2026-12-05T10:00:00Z", "2026-12-05T17:00:00Z", {
+              timing: { mode: "open_end", start_date: "2026-12-05", start_time: "11:00" },
+            }),
+            event("visual-winter-camp", "Visual Winter Camp", "2026-12-27T23:00:00Z", "2026-12-29T23:00:00Z", {
+              timing: { mode: "date_only", start_date: "2026-12-28", end_date: "2026-12-29" },
+              event_categories: ["camp"],
+            }),
+          ],
+        }),
+      });
+    });
+    await prepareRoute(page, {
+      name: "embedded-events", path: "/embedded/events?country=ch",
+      viewport: mobileViewport, fixedTime: "2026-11-21T12:00:00.000Z",
+    });
+
+    const embed = page.locator("app-embedded-events-page");
+    await expect(embed).toContainText("Visual Santa Jam");
+    await expect(embed).toContainText("Visual Winter Camp");
+    expect(searches.some((url) =>
+      (url.searchParams.get("filter_by") ?? "").includes(
+        "(community_keys:=[`country:ch`] || country_code:=[`CH`])",
+      ),
+    )).toBe(true);
+    await expect(embed.locator("a.event-card-action").first()).toHaveAttribute("target", "_blank");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect(page).toHaveScreenshot("embedded-events-mobile.png", { fullPage: true, maxDiffPixels: 2_000 });
+
+    await expect(page.locator("[ngh]")).toHaveCount(0);
+    await embed.locator(".embedded-events__actions button").click();
+    // The app-wide dialog defaults currently omit role="dialog", so locate the container.
+    const dialog = page.locator("mat-dialog-container");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Schweiz");
+    await expect(dialog.locator('a[href*="/embed"]')).toHaveCount(0);
+    await expect(dialog.getByRole("textbox")).toHaveValue(
+      "https://pkspot.app/calendar/events.ics?country=ch&lang=de",
+    );
+    await expect(dialog.locator('a[href^="webcal://"]')).toHaveAttribute(
+      "href", "webcal://pkspot.app/calendar/events.ics?country=ch&lang=de",
+    );
+    await expect(dialog).toHaveScreenshot("embedded-events-subscribe-dialog.png");
+
+    // The configurator keeps the filters from the Events page "Embed on a website" link.
+    await page.setViewportSize(desktopViewport);
+    await page.goto("/de/embed?embedType=events&country=ch", { waitUntil: "domcontentloaded" });
+    const preview = page.locator(".embed-preview iframe");
+    await expect(preview).toHaveAttribute("src", /\/embedded\/events\?country=ch$/u);
+    await expect(page.locator("app-code-block")).toContainText("/embedded/events?country=ch");
+    await expect(page.frameLocator(".embed-preview iframe").locator("app-embedded-events-page"))
+      .toContainText("Visual Santa Jam");
+    await expect(page.locator("#alainMenuButton")).toHaveCount(0);
+    // A full-page capture resizes the viewport, which briefly switches the shell to Alain mode.
+    await expect(page).toHaveScreenshot("embed-event-calendar.png", { maxDiffPixels: 2_000 });
+  });
+
+  test("filters the Events page by a community and subscribes to its calendar", async ({ page }) => {
+    // Community pages link here with only the key; the page loads the name.
+    await prepareRoute(page, {
+      name: "events-filtered-community", path: "/events?view=list&area=locality:ch:bs:basel",
+      viewport: mobileViewport, eventIndexFixture: true, fixedTime: "2026-07-20T12:00:00.000Z",
+    });
+
+    // The community shows as a selected chip in the filter row.
+    const chip = page.locator("app-event-discovery-toolbar .detail-filters mat-chip-option", { hasText: "Basel" });
+    await expect(chip).toHaveCount(1);
+    await expect(page.locator("app-event-discovery-toolbar")).toHaveScreenshot(
+      "events-filtered-community-toolbar.png", { maxDiffPixels: 500 },
+    );
+
+    await expect(page.locator("[ngh]")).toHaveCount(0);
+    // On a phone the button shows only its icon; its name stays.
+    await page.locator("app-event-discovery-toolbar").getByRole("button", { name: "Abonnieren" }).click();
+    const dialog = page.locator("mat-dialog-container");
+    await expect(dialog).toContainText("Basel");
+    await expect(dialog.getByRole("textbox")).toHaveValue(
+      "https://pkspot.app/calendar/events.ics?area=locality:ch:bs:basel&lang=de",
+    );
+    await expect(dialog.locator('a[href*="/embed"]')).toHaveAttribute(
+      "href", /embedType=events&area=locality(%3A|:)ch(%3A|:)bs(%3A|:)basel/u,
+    );
+
+    // Removing the chip clears the community from the URL.
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await chip.click();
+    await expect(page).not.toHaveURL(/area=/u);
   });
 
   for (const route of routeVisualCases) {
@@ -1455,6 +1574,26 @@ test.describe("Route visual regression @visual", () => {
   });
 });
 
+const visualCommunityDocuments: Record<string, unknown>[] = [
+  {
+    id: "country:ch", communityKey: "country:ch", displayName: "Switzerland", scope: "country",
+    preferredSlug: "switzerland", canonicalPath: "/map/communities/switzerland",
+    geography: { countryCode: "CH", countryName: "Switzerland", countryLocalName: "Switzerland" },
+    counts: { totalSpots: 555 }, image: { url: "/assets/banner_1200x630.png" },
+  },
+  {
+    id: "locality:ch:bs:basel", communityKey: "locality:ch:bs:basel", displayName: "Basel", scope: "locality",
+    preferredSlug: "basel", canonicalPath: "/map/communities/basel",
+    geography: {
+      countryCode: "CH", countryName: "Switzerland", countryLocalName: "Switzerland",
+      regionCode: "BS", regionName: "Basel-Stadt", regionLocalName: "Basel-Stadt",
+      localityName: "Basel", localityLocalName: "Basel",
+    },
+    counts: { totalSpots: 41 }, image: { url: "/assets/banner_1200x630.png" },
+    place_localization: { names: { de: "Basel", en: "Basel", fr: "Bâle", it: "Basilea" } },
+  },
+];
+
 /**
  * Hides fixed, floating UI (bottom navigation, legal bar, page action
  * buttons) for a long screenshot, where it would land in an arbitrary place
@@ -1489,6 +1628,20 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
       latitude: 47.3769,
       longitude: 8.5417,
       accuracy: 20,
+    });
+  }
+  if (route.eventIndexFixture || route.communityFixture) {
+    // Community names and Spot counts come from search; keep them off the network.
+    const documents = route.communityFixture ?? visualCommunityDocuments;
+    await page.route("https://search.pkspot.app/collections/communities_v1/documents/search?**", (request) => {
+      const filter = new URL(request.request().url()).searchParams.get("filter_by") ?? "";
+      const hits = documents
+        .filter((document) => !filter.includes("communityKey:") || filter.includes(`\`${document["communityKey"]}\``))
+        .map((document) => ({ document }));
+      return request.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ found: hits.length, page: 1, hits }),
+      });
     });
   }
   if (route.fixedTime && route.flowingTime) {

@@ -259,6 +259,7 @@ group
 military_tech
 insights
 arrow_forward
+event_repeat
 visibility
 pentagon
 add_location_alt

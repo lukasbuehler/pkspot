@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildEmbedPageQueryParams,
   embedCreditTextForLanguage,
+  eventCommunitiesAfterSelection,
   normalizeEmbedLanguage,
   readEmbedPageEventId,
   readEmbedPageLanguage,
@@ -58,6 +59,34 @@ describe("embed page helpers", () => {
     });
   });
 
+  it("keeps event calendar filters in the configurator URL", () => {
+    expect(
+      buildEmbedPageQueryParams({
+        eventId: "",
+        embedType: "events",
+        language: "auto",
+        eventFilters: {
+          communities: ["locality:ch:zh:zuerich"],
+          countries: ["CH"],
+          regions: ["europe"],
+          categories: [],
+          listingTiers: [],
+          seriesIds: [],
+        },
+        showSubscribe: false,
+      }),
+    ).toEqual({
+      area: "locality:ch:zh:zuerich",
+      country: "ch",
+      region: "europe",
+      showSubscribe: "false",
+      eventId: null,
+      embedType: "events",
+      language: null,
+    });
+    expect(readEmbedPageType(convertToParamMap({ embedType: "events" }))).toBe("events");
+  });
+
   it("normalizes locale variants for embed credit text", () => {
     expect(normalizeEmbedLanguage("fr-CH")).toBe("fr");
     expect(normalizeEmbedLanguage("pt-BR")).toBe("en");
@@ -65,5 +94,12 @@ describe("embed page helpers", () => {
     expect(embedCreditTextForLanguage("de-CH").dataByLabel).toBe(
       "Eventdaten von",
     );
+  });
+
+  it("keeps every community of a restored embed URL when the picker restores the first", () => {
+    const restored = ["locality:ch:zh:zuerich", "locality:ch:be:bern"];
+    expect(eventCommunitiesAfterSelection(restored, "locality:ch:zh:zuerich")).toBe(restored);
+    expect(eventCommunitiesAfterSelection(restored, "country:ch")).toEqual(["country:ch"]);
+    expect(eventCommunitiesAfterSelection(restored, "")).toEqual([]);
   });
 });
