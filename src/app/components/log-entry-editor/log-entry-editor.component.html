@@ -124,7 +124,7 @@
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
       <footer>
         <button matButton type="button" (click)="cancel()" i18n="@@common.cancel">Cancel</button>
-        <button matButton="filled" type="submit" [disabled]="saving()" [showProgress]="saving()">
+        <button matButton="filled" type="submit" [disabled]="saving() || loadFailed()" [showProgress]="saving()">
           <span i18n="@@logEditor.save">Save entry</span>
           <mat-progress-spinner progressIndicator diameter="18" mode="indeterminate" />
         </button>

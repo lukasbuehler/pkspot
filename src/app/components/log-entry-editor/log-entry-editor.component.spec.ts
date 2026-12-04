@@ -145,6 +145,23 @@ describe('cold load and reload', () => {
     expect(update).not.toHaveBeenCalled();
   });
 });
+describe('new entry after a failed load', () => {
+  it('still saves a new manual entry when the check-in list fails to load', async () => {
+    const manual = { ...record, id: 'manual', source: 'manual' as const };
+    const authState$ = new BehaviorSubject<{ uid: string } | null>(null);
+    const { component, createManual, create, listMine } = setup({}, [], manual, undefined, authState$);
+    listMine.mockRejectedValue(new Error('offline'));
+    createManual.mockResolvedValue('manual');
+    authState$.next({ uid: 'owner' });
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+    component.spotIds.set(['spot']);
+    component.detailsForm.patchValue({ date: '2026-10-10', time: '18:00' });
+    component.setDuration(60);
+    await component.save();
+    expect(createManual).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenCalledWith({ note: '', sessions: [manual] });
+  });
+});
 describe('previousDateKey', () => {
   it('steps back one calendar day across month, year and DST boundaries', () => {
     expect(previousDateKey('2026-08-20')).toBe('2026-08-19');

@@ -96,8 +96,8 @@ export class LogEntryEditorComponent {
   readonly saving = signal(false);
   readonly error = signal("");
   readonly signedIn = signal(!!this.auth.user.uid);
-  /** Set when the entry or session could not be loaded; saving would overwrite it. */
-  private readonly loadFailed = signal(false);
+  /** Set when an existing entry could not be loaded; saving would overwrite it. */
+  protected readonly loadFailed = signal(false);
   private loadStarted = false;
   readonly spotNames = signal<ReadonlyMap<string, string>>(new Map());
   /** Recent sessions, used to find check-ins on the chosen day. */
@@ -403,7 +403,8 @@ export class LogEntryEditorComponent {
       }
     } catch (error) {
       this.featureTelemetry.failure("log-entry-editor", "load", error);
-      this.loadFailed.set(true);
+      // A new entry stays savable; it only misses the check-ins to link.
+      if (this.entryId) this.loadFailed.set(true);
       this.error.set(error instanceof Error ? error.message : String(error));
     } finally {
       this.loading.set(false);
