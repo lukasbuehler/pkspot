@@ -2,16 +2,10 @@ const admin = require("firebase-admin");
 const path = require("node:path");
 
 const APPLY = process.argv.includes("--apply");
-const SERVICE_ACCOUNT_PATH =
-  process.env.GOOGLE_APPLICATION_CREDENTIALS || "./scripts/serviceAccountKey.json";
 const BUG_FRAGMENT = 'Cannot use "undefined" as a Firestore value';
 
-const serviceAccount = require(path.resolve(process.cwd(), SERVICE_ACCOUNT_PATH));
-
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount),
-  projectId: serviceAccount.project_id,
-});
+// Uses gcloud Application Default Credentials; see lib/firebase-admin-app.cjs.
+require(path.resolve(__dirname, "lib/firebase-admin-app.cjs")).initAdminApp(admin);
 
 const db = admin.firestore();
 const { FieldValue, GeoPoint } = admin.firestore;
