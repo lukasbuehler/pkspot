@@ -685,17 +685,20 @@ restrict-list pass and `syncPublicUserProfileOnWrite` (when `age_policy`
 changes) keep the flag current. Location evidence is a Worker-signed IP
 region token, plus, for calls whose App Check app id is a native app, the
 store country, optional coarse GPS (reduced to a country or US state on the
-server and discarded) and platform age-law flags. Coordinates are never
-stored; the store country is kept as `user_age/{uid}.store_country` for a
-declared 18+ range, because it stands for where the person lives. A
-restricted store country locks 18+ features (decision `suspended`: flag
-cleared, profile private, public community events unlisted); a restricted
-IP or GPS region alone only pauses new 18+ actions (decision `paused`: the
-flag and existing public content stay, and Functions and rules refuse new
-exposure). `age_regions/{code}` is a default-allow restrict list;
-`onAgeRegionWritten` and the daily `dailyAgeMaintenance` job lock stored
-self-declared decisions whose store country became restricted and pause
-those whose last IP region did. An account that declares under 13 is suspended through
+server and discarded) and platform age-law flags. The store country and
+coordinates are never stored; the store country is used only in the native
+evaluation that receives it. A restricted store country or a platform
+age-law flag is a residence signal and locks 18+ features (decision
+`suspended`: flag cleared, profile private, public community events
+unlisted); web and action checks keep the lock until a native refresh sees
+the store country clear or verified evidence arrives. A restricted IP or GPS
+region alone only pauses new 18+ actions (decision `paused`: the flag and
+existing public content stay). `age_regions/{code}` is a default-allow
+restrict list; `onAgeRegionWritten` and the daily `dailyAgeMaintenance` job
+pause stored self-declared decisions whose last IP region became restricted
+(also when an entry's start date passes) and lift IP pauses when an entry
+expires. A native refresh returns the start date of an entry for the store
+country within 90 days, without storing it. An account that declares under 13 is suspended through
 `moderation_state` and deleted by `dailyAgeMaintenance` after 30 days.
 Declaring under 16 withdraws Local Legend and deletes its data. The
 `AGE_SELF_DECLARATION_ENABLED` parameter keeps self-declared access off until

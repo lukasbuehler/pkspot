@@ -11,6 +11,7 @@ import type {
   UserSchema,
 } from "../../src/db/schemas/UserSchema";
 import {
+  AgeEligibilityDecision,
   activeAgeRegionEntry,
   ageDeclarationChange,
   consentAgeConfirmed,
@@ -18,7 +19,9 @@ import {
   hasVerifiedAdultAgePolicy,
   isDeclaredAgeBand,
   restrictListDecision,
+  restrictionLiftedDecision,
   storeAgeBand,
+  upcomingVerificationRequirement,
 } from "../../src/db/utils/age-eligibility";
 import type {IsoRegion} from "../../src/db/utils/iso-region-codes";
 import {profileAccessFieldsForPrivacy} from "../../src/db/utils/profile-access";
@@ -29,7 +32,7 @@ import {
   geoTokenSecret,
   loadAgeRegions,
   replaceAgeFields,
-  residenceLockStarts,
+  adultAccessLossStarts,
   stageAgeDecision,
   userAgeRef,
 } from "./adultFeatureEligibility";
@@ -57,10 +60,11 @@ export const UNDER_13_DELETION_MS = 30 * 24 * 60 * 60 * 1000;
 const HOLDABLE_MODERATION = new Set(["active", "profile_restricted"]);
 const RESTRICT_MAX_PAGES = 20;
 /**
- * A reported store country is re-stamped at most this often, so an app open
- * does not write the age record every time.
+ * The daily job lifts pauses for restrict-list changes (an entry expired,
+ * or an allow entry took effect) this far back. Lifting is idempotent, so
+ * the overlap only covers missed runs.
  */
-const STORE_COUNTRY_RESTAMP_MS = 24 * 60 * 60 * 1000;
+const RESTRICT_LIFT_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -140,11 +144,11 @@ export const setAgeDeclaration = onCall(
       const becameMinor =
         band !== "18_plus" &&
         (change.direction === "down" || change.direction === "initial");
-      // A residence lock can start here too: the stored store country may
-      // have joined the restrict list since the last check.
-      const locked = residenceLockStarts(decision, age.age_eligibility, user);
-      // Read before any write. A minor range or a residence lock has no 18+
-      // access and no public profile, so the events leave discovery too.
+      // 18+ access can be lost here without a lower range too, for example
+      // a platform age-law signal that arrived since the last check.
+      const locked = adultAccessLossStarts(decision, age.age_eligibility, user);
+      // Read before any write. A minor range or lost 18+ access has no
+      // public profile, so the events leave discovery too.
       const publicCommunityEvents = becameMinor || locked ?
         await transaction.get(publicCommunityEventsQuery(uid)) :
         undefined;
@@ -168,14 +172,6 @@ export const setAgeDeclaration = onCall(
         },
         ...writes.age,
         ...(under13 ? {deletion_due_raw_ms: nowMs + UNDER_13_DELETION_MS} : {}),
-        // Region checks run only for a declared 18+ range, so the store
-        // country is not kept for any other range.
-        ...(declaration.band !== "18_plus" && age.store_country !== undefined ?
-          {
-            store_country: FieldValue.delete(),
-            store_country_observed_at_raw_ms: FieldValue.delete(),
-          } :
-          {}),
       };
       transaction.set(ageRef, ageUpdate, replaceAgeFields(ageUpdate));
       const moderation = user.moderation_state?.status ?? "active";
@@ -230,10 +226,19 @@ export const setAgeDeclaration = onCall(
  * Whether a call is native is decided by its App Check app id, never by the
  * payload, so a browser cannot supply a store country or platform flags.
  *
- * A native call also stores the reported store country (owner-only, for a
- * declared 18+ range only): it stands for where the person lives, so web
- * checks and restrict-list changes can tell residents (locked) from
- * travellers (paused).
+ * The store country stands for where the person lives: a restricted one
+ * locks 18+ features (residents), while a restricted IP or GPS region alone
+ * only pauses new 18+ actions (travellers). It is used only in this
+ * evaluation and never stored, as Google Play Billing asks (Apple's
+ * storefront is treated the same); only the decision is kept, and web and
+ * action checks keep a lock until a native refresh sees the store clear.
+ *
+ * Advance notice: when the store country will require verified ages within
+ * {@link AGE_REGION_NOTICE_WINDOW_MS} and the person relies on a
+ * self-declared age, the response carries the date in
+ * `upcoming_verification.from_raw_ms` (`null` when the store was checked and
+ * nothing is coming). Nothing about it is written: the region would reveal
+ * the store country.
  *
  * A call without evidence only reports the release switch and changes
  * nothing; the app makes it first and collects evidence only when the switch
@@ -309,25 +314,25 @@ export const refreshAgeEligibility = onCall(
         userUpdate["age_policy.platform_age_requirement"] = requirement ??
           FieldValue.delete();
       }
-      const restamp = store && (
-        store.country !== age.store_country ||
-        nowMs - (age.store_country_observed_at_raw_ms ?? 0) >=
-          STORE_COUNTRY_RESTAMP_MS
-      );
+      // The store country is deliberately not written anywhere.
       await stageAgeDecision(transaction, {
         uid,
         user,
         age,
         decision,
         userUpdate,
-        ageUpdate: restamp ?
-          {
-            store_country: store.country,
-            store_country_observed_at_raw_ms: nowMs,
-          } :
-          {},
       });
-      return {self_declaration_enabled: true};
+      if (!store) return {self_declaration_enabled: true};
+      const selfDeclared = decision.basis === "self_declared" &&
+        (decision.adult_features === "allowed" ||
+          decision.adult_features === "paused");
+      const from = selfDeclared ?
+        upcomingVerificationRequirement(regions, store, nowMs) :
+        undefined;
+      return {
+        self_declaration_enabled: true,
+        upcoming_verification: from !== undefined ? {from_raw_ms: from} : null,
+      };
     });
   },
 );
@@ -335,15 +340,17 @@ export const refreshAgeEligibility = onCall(
 /**
  * Applies one restricted region to stored self-declared decisions.
  *
- * Residents and travellers are handled differently on purpose. Accounts
- * whose stored store country is the region are residents: a law change
- * applies to them, so they are locked at once (flag cleared, profile
- * private, public community events unlisted). Accounts whose last IP
- * region is the region may just be travelling or using a VPN: they are only
- * paused, which keeps everything they published and refuses new 18+
- * actions until a check from an allowed region or verification lifts it.
- * Store countries are country codes, so a subdivision entry (`US-CA`) can
- * only ever pause.
+ * Accounts whose last IP region is the region are paused: that keeps
+ * everything they published and refuses new 18+ actions until a check from
+ * an allowed region or verification lifts it. Residents (a law change
+ * applies to them) cannot be found here because the store country is never
+ * stored; they are paused now and get the residence lock (flag cleared,
+ * profile private, public community events unlisted) at their next native
+ * app open, which sees the store country.
+ *
+ * Open decision: a subdivision entry (`US-CA`) only pauses by IP, and only
+ * platform age-law signals lock US residents. Whether a US state entry
+ * should lock every account whose store country is US is still undecided.
  *
  * This never resumes. A decision that changed since it was read is
  * re-evaluated inside the transaction; changed accounts leave the queries,
@@ -351,98 +358,128 @@ export const refreshAgeEligibility = onCall(
  * @param {AgeRegionSchema} entry Restricted region entry.
  * @param {AgeRegionSchema[]} regions Whole restrict list.
  * @param {number} nowMs Current time.
- * @return {Promise<{locked: number, paused: number}>} Accounts changed.
+ * @return {Promise<{paused: number}>} Accounts changed.
  */
 export async function applyAgeRegionRestriction(
   entry: AgeRegionSchema,
   regions: readonly AgeRegionSchema[],
   nowMs: number,
-): Promise<{locked: number; paused: number}> {
-  const subdivision = entry.code.includes("-");
-  const collection = admin.firestore().collection("user_age");
-  const selfDeclared = (
-    query: admin.firestore.Query,
-    state: "allowed" | "paused",
-  ): admin.firestore.Query => query
+): Promise<{paused: number}> {
+  const paused = await forEachSelfDeclaredInRegion(
+    entry.code,
+    "allowed",
+    (uid) => applyDecisionToAccount(uid, (age) =>
+      restrictListDecision(age, regions, nowMs)),
+  );
+  return {paused};
+}
+
+/**
+ * Lifts IP pauses in a region that no longer requires verified ages (its
+ * entry expired, or an allow entry for it took effect). Residence locks
+ * stay until a native refresh sees the store country clear.
+ * @param {string} code Region code of the changed entry.
+ * @param {AgeRegionSchema[]} regions Whole restrict list.
+ * @param {number} nowMs Current time.
+ * @return {Promise<{resumed: number}>} Accounts changed.
+ */
+export async function liftAgeRegionRestriction(
+  code: string,
+  regions: readonly AgeRegionSchema[],
+  nowMs: number,
+): Promise<{resumed: number}> {
+  const resumed = await forEachSelfDeclaredInRegion(
+    code,
+    "paused",
+    (uid) => applyDecisionToAccount(uid, (age) =>
+      restrictionLiftedDecision(age, regions, nowMs)),
+  );
+  return {resumed};
+}
+
+/**
+ * Runs `apply` for each self-declared account in `state` whose last IP
+ * region is `code` (a country, or a subdivision such as `US-CA`), page by
+ * page. Changed accounts leave the query, so the next run continues.
+ * @param {string} code Region code.
+ * @param {string} state Stored `age_eligibility.adult_features`.
+ * @param {Function} apply Changes one account; true when it did.
+ * @return {Promise<number>} Accounts changed.
+ */
+async function forEachSelfDeclaredInRegion(
+  code: string,
+  state: "allowed" | "paused",
+  apply: (uid: string) => Promise<boolean>,
+): Promise<number> {
+  const baseQuery = admin.firestore().collection("user_age")
+    .where(
+      code.includes("-") ?
+        "age_eligibility.region.subdivision" :
+        "age_eligibility.region.country",
+      "==",
+      code,
+    )
     .where("age_eligibility.adult_features", "==", state)
     .where("age_eligibility.basis", "==", "self_declared")
     .orderBy(FieldPath.documentId())
     .limit(RESTRICT_PAGE_SIZE);
-  const queries = [
-    // Residents: allowed and paused accounts are locked.
-    ...(subdivision ? [] : (["allowed", "paused"] as const).map((state) =>
-      selfDeclared(collection.where("store_country", "==", entry.code), state),
-    )),
-    // Last seen there: allowed accounts are paused.
-    selfDeclared(collection.where(
-      subdivision ?
-        "age_eligibility.region.subdivision" :
-        "age_eligibility.region.country",
-      "==",
-      entry.code,
-    ), "allowed"),
-  ];
-
-  const counts = {locked: 0, paused: 0};
-  for (const baseQuery of queries) {
-    let after: admin.firestore.QueryDocumentSnapshot | undefined;
-    for (let page = 0; page < RESTRICT_MAX_PAGES; page++) {
-      const snapshot = await (after ? baseQuery.startAfter(after) : baseQuery)
-        .get();
-      if (snapshot.empty) break;
-      const results = await Promise.all(snapshot.docs.map((document) =>
-        applyRestrictListToAccount(document.id, regions, nowMs)));
-      for (const result of results) {
-        if (result) counts[result]++;
-      }
-      if (snapshot.size < RESTRICT_PAGE_SIZE) break;
-      after = snapshot.docs[snapshot.docs.length - 1];
-      if (page === RESTRICT_MAX_PAGES - 1) {
-        logger.warn("Restrict-list pass stopped at the page limit.", {
-          code: entry.code,
-          ...counts,
-        });
-      }
+  let changed = 0;
+  let after: admin.firestore.QueryDocumentSnapshot | undefined;
+  for (let page = 0; page < RESTRICT_MAX_PAGES; page++) {
+    const snapshot = await (after ? baseQuery.startAfter(after) : baseQuery)
+      .get();
+    if (snapshot.empty) break;
+    const results = await Promise.all(
+      snapshot.docs.map((document) => apply(document.id)),
+    );
+    changed += results.filter(Boolean).length;
+    if (snapshot.size < RESTRICT_PAGE_SIZE) break;
+    after = snapshot.docs[snapshot.docs.length - 1];
+    if (page === RESTRICT_MAX_PAGES - 1) {
+      logger.warn("Restrict-list pass stopped at the page limit.", {
+        code,
+        state,
+        changed,
+      });
     }
   }
-  return counts;
+  return changed;
 }
 
 /**
  * Re-checks one account against the restrict list, in a transaction.
  * @param {string} uid User id.
- * @param {AgeRegionSchema[]} regions Whole restrict list.
- * @param {number} nowMs Current time.
- * @return {Promise<"locked"|"paused"|undefined>} What changed.
+ * @param {Function} next The new decision for the stored age record, or
+ *   undefined when nothing changes.
+ * @return {Promise<boolean>} Whether the account changed.
  */
-async function applyRestrictListToAccount(
+async function applyDecisionToAccount(
   uid: string,
-  regions: readonly AgeRegionSchema[],
-  nowMs: number,
-): Promise<"locked" | "paused" | undefined> {
+  next: (age: UserAgeSchema) => AgeEligibilityDecision | undefined,
+): Promise<boolean> {
   const userRef = admin.firestore().doc(`users/${uid}`);
   try {
     return await admin.firestore().runTransaction(async (transaction) => {
       const [userSnapshot, ageSnapshot] =
         await transaction.getAll(userRef, userAgeRef(uid));
-      if (!userSnapshot.exists) return undefined;
+      if (!userSnapshot.exists) return false;
       const user = userSnapshot.data() as UserSchema;
       const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
-      const decision = restrictListDecision(age, regions, nowMs);
-      if (!decision) return undefined;
+      const decision = next(age);
+      if (!decision) return false;
       await stageAgeDecision(transaction, {uid, user, age, decision});
-      return decision.adult_features === "suspended" ? "locked" : "paused";
+      return true;
     });
   } catch (error) {
     logger.info("Skipped an account in the restrict-list pass.", {error});
-    return undefined;
+    return false;
   }
 }
 
 /**
- * A new or changed `verification_required` entry locks residents and pauses
- * people last seen there at once. An entry that becomes effective later is
- * picked up by the daily job.
+ * A new or changed `verification_required` entry pauses people last seen
+ * there at once; residents are locked at their next native app open. An
+ * entry that becomes effective later is picked up by the daily job.
  */
 export const onAgeRegionWritten = onDocumentWritten(
   {document: "age_regions/{code}", retry: true},
@@ -540,8 +577,9 @@ export async function revokeSelfDeclaredAdultFeatures(
 /**
  * Daily: deletes under-13 accounts whose grace period ended (the account
  * deletion cleanup removes their data), clears self-declared 18+ access
- * while the release switch is off, then catches restrict-list entries
- * whose `effective_from` has passed and missed triggers.
+ * while the release switch is off, then applies the restrict list by date.
+ * `onAgeRegionWritten` only runs when an entry is written, so the start and
+ * end dates are applied here: see {@link applyRestrictListSchedule}.
  */
 export const dailyAgeMaintenance = onSchedule(
   {schedule: "41 2 * * *", timeZone: "Europe/Zurich"},
@@ -560,14 +598,51 @@ export const dailyAgeMaintenance = onSchedule(
         logger.info("Cleared self-declared 18+ access.", {revoked});
       }
     }
-    const regions = await loadAgeRegions(nowMs, true);
-    for (const entry of regions) {
-      if (isActiveRestriction(entry, regions, nowMs)) {
-        await applyAgeRegionRestriction(entry, regions, nowMs);
-      }
-    }
+    await applyRestrictListSchedule(nowMs);
   },
 );
+
+/**
+ * Applies restrict-list dates, idempotently. Every effective
+ * `verification_required` entry is applied again, which pauses accounts
+ * last seen in a region whose entry became effective since the last run
+ * (and catches missed triggers); accounts already paused do not match.
+ * Then entries whose `effective_until_raw_ms` passed, or allow entries
+ * whose `effective_from_raw_ms` passed, within
+ * {@link RESTRICT_LIFT_LOOKBACK_MS} lift IP pauses where the region no
+ * longer requires verified ages. Residence locks are never lifted here; a
+ * native refresh does that.
+ * @param {number} nowMs Current time.
+ * @return {Promise<{paused: number, resumed: number}>} Accounts changed.
+ */
+export async function applyRestrictListSchedule(
+  nowMs: number,
+): Promise<{paused: number; resumed: number}> {
+  const regions = await loadAgeRegions(nowMs, true);
+  const counts = {paused: 0, resumed: 0};
+  for (const entry of regions) {
+    if (isActiveRestriction(entry, regions, nowMs)) {
+      counts.paused +=
+        (await applyAgeRegionRestriction(entry, regions, nowMs)).paused;
+    }
+  }
+  const passedRecently = (time: number | undefined): boolean =>
+    time !== undefined && time <= nowMs &&
+    time > nowMs - RESTRICT_LIFT_LOOKBACK_MS;
+  for (const entry of regions) {
+    const lifted = passedRecently(entry.effective_until_raw_ms) ||
+      (entry.status === "self_declaration_allowed" &&
+        passedRecently(entry.effective_from_raw_ms));
+    if (lifted) {
+      counts.resumed +=
+        (await liftAgeRegionRestriction(entry.code, regions, nowMs)).resumed;
+    }
+  }
+  if (counts.paused > 0 || counts.resumed > 0) {
+    logger.info("Applied restrict-list dates.", counts);
+  }
+  return counts;
+}
 
 /**
  * Re-evaluates the stored decision without new location evidence after
@@ -593,8 +668,11 @@ export async function reconcileAgeEligibility(uid: string): Promise<void> {
       regions,
       nowMs,
     });
-    // For example verified evidence lapsed while the stored store country
-    // is restricted: the lock and its consequences apply then.
+    // For example verified evidence lapsed: the flag is cleared with the
+    // same consequences as a residence lock (profile private, public
+    // community events unlisted), and a resident whose last native refresh
+    // saw a restricted store country, or who has a platform age-law signal,
+    // is locked.
     await stageAgeDecision(transaction, {uid, user, age, decision});
   });
 }

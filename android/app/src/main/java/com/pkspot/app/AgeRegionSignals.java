@@ -55,9 +55,9 @@ final class AgeRegionSignals {
   }
 
   /**
-   * The Google Play billing country (ISO 3166-1 alpha-2). Nothing is kept on
-   * the device; the server keeps the code for a declared 18+ range as the
-   * residence signal (`user_age/{uid}.store_country`).
+   * The Google Play billing country (ISO 3166-1 alpha-2). Read at each app
+   * open and used only for that eligibility decision (it tells residents of
+   * a restricted country from travellers); never stored, as Google requires.
    */
   static CompletableFuture<String> playBillingCountry(Context context) {
     CompletableFuture<String> future = new CompletableFuture<>();
