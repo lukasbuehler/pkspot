@@ -20,11 +20,12 @@ import { UserPickerComponent } from "../user-picker/user-picker.component";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import { environment } from "../../../environments/environment.default";
 import type { PlannedSessionInput, PlannedSessionView } from "../../../db/schemas/PlannedSessionSchema";
+import { AgeUpcomingNoticeComponent } from "../age-upcoming-notice/age-upcoming-notice.component";
 
 @Component({
   selector: "app-session-planner-page",
   imports: [ClipboardModule, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule,
-    MatCheckboxModule, RouterLink, SpotPickerComponent, UserPickerComponent, SystemDatePipe],
+    MatCheckboxModule, RouterLink, SpotPickerComponent, UserPickerComponent, SystemDatePipe, AgeUpcomingNoticeComponent],
   templateUrl: "./session-planner-page.component.html",
   styleUrl: "./session-planner-page.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -9304,8 +9304,8 @@
     </unit>
     <unit id="age_gate.residence">
       <segment state="translated">
-        <source>The country of your app store requires a verified age for 18+ features, so a self-declared age is not enough there. A public profile is made private, and public community events are no longer listed. Verify your age with Apple or Google to use 18+ features.</source>
-        <target>El país de tu tienda de apps exige una edad verificada para las funciones para mayores de 18, así que allí no basta con declarar tu edad. Un perfil público pasa a ser privado y los eventos públicos de la comunidad dejan de aparecer en las listas. Verifica tu edad con Apple o Google para usar las funciones para mayores de 18.</target>
+        <source>Where you live, 18+ features need a verified age, so a self-declared age is not enough. Your app store country, or an age-law notice from your app store, tells us this. A public profile is made private, and public community events are no longer listed; you can still cancel them. Verify your age with Apple or Google to use 18+ features again.</source>
+        <target>Donde vives, las funciones para mayores de 18 necesitan una edad verificada, así que no basta con declarar tu edad. Nos lo indica el país de tu tienda de apps o un aviso de tu tienda de apps sobre una ley de edad. Un perfil público pasa a ser privado y los eventos públicos de la comunidad dejan de aparecer en las listas; aún puedes cancelarlos. Verifica tu edad con Apple o Google para volver a usar las funciones para mayores de 18.</target>
       </segment>
     </unit>
     <unit id="age_gate.unavailable">
@@ -9336,6 +9336,12 @@
       <segment state="translated">
         <source>Verify your age</source>
         <target>Verificar tu edad</target>
+      </segment>
+    </unit>
+    <unit id="age_upcoming.text">
+      <segment state="translated">
+        <source>From <ph id="0" equiv="date" disp="date"/>, 18+ features where you live need a verified age. Verify now to keep your public profile and events.</source>
+        <target>A partir del <ph id="0" equiv="date" disp="date"/>, las funciones para mayores de 18 necesitarán una edad verificada donde vives. Verifícala ahora para mantener tu perfil público y tus eventos.</target>
       </segment>
     </unit>
     <unit id="agreeAndContinueLabel">

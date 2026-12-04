@@ -9304,8 +9304,8 @@
     </unit>
     <unit id="age_gate.residence">
       <segment state="translated">
-        <source>The country of your app store requires a verified age for 18+ features, so a self-declared age is not enough there. A public profile is made private, and public community events are no longer listed. Verify your age with Apple or Google to use 18+ features.</source>
-        <target>Das Land deines App Stores verlangt für 18+-Funktionen ein bestätigtes Alter, ein selbst angegebenes Alter reicht dort nicht. Ein öffentliches Profil wird auf privat gestellt, und öffentliche Community-Events werden nicht mehr gelistet. Bestätige dein Alter über Apple oder Google, um 18+-Funktionen zu nutzen.</target>
+        <source>Where you live, 18+ features need a verified age, so a self-declared age is not enough. Your app store country, or an age-law notice from your app store, tells us this. A public profile is made private, and public community events are no longer listed; you can still cancel them. Verify your age with Apple or Google to use 18+ features again.</source>
+        <target>Dort, wo du lebst, brauchen 18+-Funktionen ein bestätigtes Alter, ein selbst angegebenes Alter reicht nicht. Das zeigt uns das Land deines App Stores oder ein Hinweis deines App Stores zu einem Altersgesetz. Ein öffentliches Profil wird auf privat gestellt, und öffentliche Community-Events werden nicht mehr gelistet; du kannst sie weiterhin absagen. Bestätige dein Alter über Apple oder Google, um 18+-Funktionen wieder zu nutzen.</target>
       </segment>
     </unit>
     <unit id="age_gate.unavailable">
@@ -9336,6 +9336,12 @@
       <segment state="translated">
         <source>Verify your age</source>
         <target>Alter bestätigen</target>
+      </segment>
+    </unit>
+    <unit id="age_upcoming.text">
+      <segment state="translated">
+        <source>From <ph id="0" equiv="date" disp="date"/>, 18+ features where you live need a verified age. Verify now to keep your public profile and events.</source>
+        <target>Ab <ph id="0" equiv="date" disp="date"/> brauchen 18+-Funktionen dort, wo du lebst, ein bestätigtes Alter. Bestätige es jetzt, damit dein öffentliches Profil und deine Events bleiben.</target>
       </segment>
     </unit>
     <unit id="agreeAndContinueLabel">

@@ -9466,8 +9466,8 @@
     </unit>
     <unit id="age_gate.residence">
       <segment state="translated">
-        <source>The country of your app store requires a verified age for 18+ features, so a self-declared age is not enough there. A public profile is made private, and public community events are no longer listed. Verify your age with Apple or Google to use 18+ features.</source>
-        <target>Het land van je app store vereist een geverifieerde leeftijd voor 18+-functies, dus een zelf opgegeven leeftijd is daar niet genoeg. Een openbaar profiel wordt privé gemaakt en openbare community-evenementen staan niet meer in de lijsten. Verifieer je leeftijd via Apple of Google om 18+-functies te gebruiken.</target>
+        <source>Where you live, 18+ features need a verified age, so a self-declared age is not enough. Your app store country, or an age-law notice from your app store, tells us this. A public profile is made private, and public community events are no longer listed; you can still cancel them. Verify your age with Apple or Google to use 18+ features again.</source>
+        <target>Waar je woont, hebben 18+-functies een geverifieerde leeftijd nodig, dus een zelf opgegeven leeftijd is niet genoeg. Dat zien we aan het land van je app store of aan een melding van je app store over een leeftijdswet. Een openbaar profiel wordt privé gemaakt en openbare community-evenementen staan niet meer in de lijsten; je kunt ze nog steeds annuleren. Verifieer je leeftijd via Apple of Google om 18+-functies weer te gebruiken.</target>
       </segment>
     </unit>
     <unit id="age_gate.unavailable">
@@ -9498,6 +9498,12 @@
       <segment state="translated">
         <source>Verify your age</source>
         <target>Leeftijd verifiëren</target>
+      </segment>
+    </unit>
+    <unit id="age_upcoming.text">
+      <segment state="translated">
+        <source>From <ph id="0" equiv="date" disp="date"/>, 18+ features where you live need a verified age. Verify now to keep your public profile and events.</source>
+        <target>Vanaf <ph id="0" equiv="date" disp="date"/> hebben 18+-functies waar je woont een geverifieerde leeftijd nodig. Verifieer die nu om je openbare profiel en evenementen te behouden.</target>
       </segment>
     </unit>
     <unit id="agreeAndContinueLabel">

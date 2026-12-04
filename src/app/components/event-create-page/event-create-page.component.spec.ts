@@ -40,7 +40,10 @@ describe("EventCreatePageComponent", () => {
         },
         {
           provide: AgeEligibilityService,
-          useValue: { adultActionsPaused: () => false },
+          useValue: {
+            adultActionsPaused: () => false,
+            upcomingVerificationMs: () => undefined,
+          },
         },
         { provide: EventsService, useValue: events },
         {

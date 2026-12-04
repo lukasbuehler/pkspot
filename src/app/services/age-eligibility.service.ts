@@ -46,6 +46,37 @@ const RECORD_WAIT_MS = 10_000;
 
 interface RefreshResponse {
   self_declaration_enabled: boolean;
+  /**
+   * Native refreshes only: when the app store country will require verified
+   * ages soon, its start date; `null` when the store was checked and nothing
+   * is coming; absent when the store country was not checked.
+   */
+  upcoming_verification?: { from_raw_ms: number } | null;
+}
+
+/** Per-device key for the advance notice date; see `upcomingVerificationMs`. */
+const UPCOMING_VERIFICATION_KEY = "pkspot.ageUpcomingVerification";
+
+function readUpcomingVerification(uid: string): number | undefined {
+  try {
+    const raw = globalThis.localStorage?.getItem(
+      `${UPCOMING_VERIFICATION_KEY}.${uid}`,
+    );
+    const value = raw ? Number(raw) : NaN;
+    return Number.isFinite(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeUpcomingVerification(uid: string, value: number | null): void {
+  try {
+    const key = `${UPCOMING_VERIFICATION_KEY}.${uid}`;
+    if (value === null) globalThis.localStorage?.removeItem(key);
+    else globalThis.localStorage?.setItem(key, String(value));
+  } catch {
+    // Storage may be blocked; the notice then lasts for this session only.
+  }
 }
 
 export type SetAgeDeclarationResult =
@@ -78,7 +109,10 @@ export type AdultFeatureGate =
   | "minor"
   | "app_required"
   | "region"
-  /** The app store country requires verified ages: 18+ is locked. */
+  /**
+   * Residence lock: the app store country, or an age law Apple or Google
+   * reports for the account, requires verified ages: 18+ is locked.
+   */
   | "residence"
   | "platform"
   | "unavailable";
@@ -224,6 +258,25 @@ export class AgeEligibilityService {
       isAdultActionPause(this.eligibility()),
   );
 
+  /**
+   * The date from which the app store country requires verified ages, when
+   * that is soon and this account relies on a self-declared age. The server
+   * returns it on a native refresh and stores nothing that would reveal the
+   * country, so it is kept on this device only.
+   */
+  private readonly upcomingVerification = signal<{
+    uid: string;
+    fromMs: number;
+  } | null>(null);
+
+  readonly upcomingVerificationMs = computed((): number | undefined => {
+    const upcoming = this.upcomingVerification();
+    if (!upcoming || upcoming.uid !== this.uid()) return undefined;
+    if (!this.hasAdultFeatures()) return undefined;
+    if (hasVerifiedAdultAgePolicy(this.userData()?.age_policy)) return undefined;
+    return upcoming.fromMs > Date.now() ? upcoming.fromMs : undefined;
+  });
+
   readonly gate = computed((): AdultFeatureGate => {
     if (this.hasAdultFeatures()) {
       return this.adultActionsPaused() ? "paused" : "available";
@@ -232,6 +285,9 @@ export class AgeEligibilityService {
     if (!this.declaration()) return "no_declaration";
     if (this.declaration()?.band !== "18_plus") return "minor";
     if (!this.selfDeclarationEnabled()) return "unavailable";
+    // A lock has one explanation, whether the store country or a platform
+    // age-law signal caused it.
+    if (this.eligibility()?.adult_features === "suspended") return "residence";
     switch (this.eligibility()?.reason) {
       case "minor":
         return "minor";
@@ -274,6 +330,10 @@ export class AgeEligibilityService {
     if (uid === this.signedInUid) return;
     this.signedInUid = uid;
     if (!uid) return;
+    const stored = this.browser ? readUpcomingVerification(uid) : undefined;
+    this.upcomingVerification.set(
+      stored !== undefined ? { uid, fromMs: stored } : null,
+    );
     void this.refresh();
     if (this.browser && this.platform.isNative() && !this.resumeListener) {
       this.resumeListener = true;
@@ -312,6 +372,7 @@ export class AgeEligibilityService {
           await this.regionSignals.collect(),
         );
         this.setEnabled(uid, result.self_declaration_enabled);
+        this.setUpcomingVerification(uid, result.upcoming_verification);
       } catch (error) {
         console.warn("[AgeEligibility] Refresh failed", error);
       } finally {
@@ -338,6 +399,17 @@ export class AgeEligibilityService {
 
   private setEnabled(uid: string, value: boolean): void {
     if (this.auth.user.uid === uid) this.enabled.set({ uid, value });
+  }
+
+  private setUpcomingVerification(
+    uid: string,
+    value: RefreshResponse["upcoming_verification"],
+  ): void {
+    // Absent: the store country was not checked, so the last answer stays.
+    if (value === undefined || this.auth.user.uid !== uid) return;
+    const fromMs = value?.from_raw_ms ?? null;
+    writeUpcomingVerification(uid, fromMs);
+    this.upcomingVerification.set(fromMs === null ? null : { uid, fromMs });
   }
 
   private callRefresh(payload: object): Promise<RefreshResponse> {

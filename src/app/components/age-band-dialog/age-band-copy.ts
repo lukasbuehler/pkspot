@@ -42,7 +42,9 @@ export function adultFeatureGateText(gate: AdultFeatureGate): string {
     case "region":
       return $localize`:@@age_gate.region:18+ features are not available in your current region without age verification.`;
     case "residence":
-      return $localize`:@@age_gate.residence:The country of your app store requires a verified age for 18+ features, so a self-declared age is not enough there. A public profile is made private, and public community events are no longer listed. Verify your age with Apple or Google to use 18+ features.`;
+      // One message for both causes of a residence lock: the app store
+      // country, or an age law Apple or Google reports for the account.
+      return $localize`:@@age_gate.residence:Where you live, 18+ features need a verified age, so a self-declared age is not enough. Your app store country, or an age-law notice from your app store, tells us this. A public profile is made private, and public community events are no longer listed; you can still cancel them. Verify your age with Apple or Google to use 18+ features again.`;
     case "platform":
       return $localize`:@@age_gate.platform:Your app store reports an age law that applies to you. Share your age with Apple or Google to use 18+ features.`;
     case "unavailable":
@@ -62,4 +64,12 @@ export function adultActionsPausedTitle(): string {
  */
 export function adultActionsPausedText(): string {
   return $localize`:@@age_pause.text:You are in a region that requires a verified age for new 18+ actions, such as making your profile public, publishing community events or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.`;
+}
+
+/**
+ * Advance notice that 18+ features where the person lives will need a
+ * verified age from `date` (already formatted for the locale).
+ */
+export function upcomingVerificationText(date: string): string {
+  return $localize`:@@age_upcoming.text:From ${date}:date:, 18+ features where you live need a verified age. Verify now to keep your public profile and events.`;
 }
