@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { Event as PkEvent } from "../../../db/models/Event";
 import { EventId, EventSchema } from "../../../db/schemas/EventSchema";
 import {
-  getEventTimelinessBoost,
+  getEventLeadDays,
+  getEventTimeliness,
   getMapEventMarkerPriority,
   rankMapPanelEvents,
   rankMapIslandEventsForPoint,
@@ -117,17 +118,36 @@ describe("rankMapIslandEventsForPoint", () => {
       },
     );
 
-    expect(getMapEventMarkerPriority(farEvent, now)).toBe(250);
+    expect(getMapEventMarkerPriority(farEvent, now)).toBe(120);
   });
 
   it("rises smoothly toward the start, without steps", () => {
     const days = [240, 56, 30, 21, 14, 7, 1, 0, -1];
-    const boosts = days.map(getEventTimelinessBoost);
-    for (let i = 1; i < boosts.length; i++) {
-      expect(boosts[i]).toBeGreaterThan(boosts[i - 1]);
+    const values = days.map((day) => getEventTimeliness(day, 14));
+    for (let i = 1; i < values.length; i++) {
+      expect(values[i]).toBeGreaterThan(values[i - 1]);
     }
-    expect(Math.round(getEventTimelinessBoost(21))).toBe(400);
-    expect(getEventTimelinessBoost(240)).toBeLessThan(1);
+    expect(getEventTimeliness(14, 14)).toBe(0.5);
+    // Midpoint and width scale together, so every event is equally far up
+    // its curve at the start.
+    expect(getEventTimeliness(0, 14)).toBeCloseTo(getEventTimeliness(0, 50), 10);
+  });
+
+  it("phases an active promotion into the lead time over a week", () => {
+    const promoted = event(
+      "promo-jam",
+      { lat: 47.5596, lng: 7.5886 },
+      150_000,
+      "2026-08-01T10:00:00.000Z",
+      "2026-08-01T18:00:00.000Z",
+      { promo_starts_at: "2026-06-01T10:00:00.000Z" },
+    );
+    const at = (iso: string) => getEventLeadDays(promoted, new Date(iso));
+
+    expect(at("2026-05-31T10:00:00.000Z")).toBe(14);
+    expect(at("2026-06-01T10:00:00.000Z")).toBe(14);
+    expect(at("2026-06-04T22:00:00.000Z")).toBeCloseTo(29, 5);
+    expect(at("2026-06-20T10:00:00.000Z")).toBe(44);
   });
 
   it("ranks an event 8 months away below a 4.7 Spot", () => {
@@ -146,12 +166,12 @@ describe("rankMapIslandEventsForPoint", () => {
     );
     const december = new Date("2026-12-05T12:00:00.000Z");
 
-    expect(getMapEventMarkerPriority(camp, december)).toBe(335);
+    expect(getMapEventMarkerPriority(camp, december)).toBe(120);
     expect(getMapEventMarkerPriority(camp, december)).toBeLessThan(470);
-    // Once its promotion starts it beats a 4.7 Spot with photos and activity.
+    // A week into its promotion (7 weeks out) it beats a 4.7 Spot.
     expect(
-      getMapEventMarkerPriority(camp, new Date("2027-06-01T12:00:00.000Z")),
-    ).toBeGreaterThan(700);
+      getMapEventMarkerPriority(camp, new Date("2027-06-08T12:00:00.000Z")),
+    ).toBeGreaterThan(520);
   });
 
   it("puts any event above every Spot (999) from its start", () => {
@@ -192,7 +212,8 @@ describe("rankMapIslandEventsForPoint", () => {
     expect(
       getMapEventMarkerPriority(
         promotedVenueEvent,
-        new Date("2026-06-01T10:00:00.000Z"),
+        // A week into the promotion, once it has fully phased in.
+        new Date("2026-06-08T10:00:00.000Z"),
       ),
     ).toBeGreaterThan(500);
   });
@@ -212,8 +233,8 @@ describe("rankMapIslandEventsForPoint", () => {
       },
     );
 
-    // 250 base + 762 timeliness + 400 active promo + 35 org + 50 venue.
-    expect(getMapEventMarkerPriority(liveEvent, now)).toBe(1497);
+    // Live: just past the start of its curve, whatever its extras.
+    expect(getMapEventMarkerPriority(liveEvent, now)).toBe(1054);
   });
 
   it("sorts an upcoming promoted event before a normal event one week earlier in the map panel", () => {
