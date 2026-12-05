@@ -104,6 +104,7 @@ import {
 } from "../../shared/map-coordinate-utils";
 
 import { calculateViewportTiles } from "./viewport-tiles";
+import { thinSpotPresenceDots } from "./spot-presence-thinning";
 
 interface SpotPreviewAreaOverlay {
   id: string;
@@ -169,6 +170,7 @@ export interface SpotPresenceDot {
 }
 
 interface SpotPresenceDotsCache {
+  zoom: number;
   presence: SpotPreviewData[];
   previews: SpotPreviewData[];
   regularSpots: (LocalSpot | Spot)[];
@@ -858,9 +860,11 @@ export class GoogleMap2dComponent
     const previews = this._getVisibleHighlightedSpotPreviews();
     const regularSpots = this._getVisibleRegularSpotMarkers();
     const layout = this._getMarkerCollisionLayout();
+    const zoom = Math.round(this._getMarkerCollisionZoom());
     const cached = this._spotPresenceDotsCache;
     if (
-      cached?.presence === presence &&
+      cached?.zoom === zoom &&
+      cached.presence === presence &&
       cached.previews === previews &&
       cached.regularSpots === regularSpots &&
       cached.layout === layout
@@ -903,8 +907,10 @@ export class GoogleMap2dComponent
       });
     }
 
-    const result = [...dots.values()];
-    this._spotPresenceDotsCache = { presence, previews, regularSpots, layout, dots: result };
+    // Dots of pills that lost the collision come first, then the presence
+    // points in rating order, so thinning keeps the best Spot per square.
+    const result = thinSpotPresenceDots([...dots.values()], zoom);
+    this._spotPresenceDotsCache = { zoom, presence, previews, regularSpots, layout, dots: result };
     return result;
   }
 
