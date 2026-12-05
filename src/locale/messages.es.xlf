@@ -1640,6 +1640,72 @@
         <target>Usuario desconocido</target>
       </segment>
     </unit>
+    <unit id="settings.dataExport.checkAgain">
+      <segment state="translated">
+        <source> Check again </source>
+        <target> Comprobar de nuevo </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.description">
+      <segment state="translated">
+        <source> Download a copy of your PK Spot data as a ZIP file: your profile, check-ins, training log, contributions, reports and uploaded photos. The data is in JSON, a format other apps can read. </source>
+        <target> Descarga una copia de tus datos de PK Spot como archivo ZIP: tu perfil, check-ins, registro de entrenamiento, contribuciones, reportes y fotos subidas. Los datos están en formato JSON, que otras apps pueden leer. </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.download">
+      <segment state="translated">
+        <source>Download ZIP</source>
+        <target>Descargar ZIP</target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.failed">
+      <segment state="translated">
+        <source> We couldn&apos;t prepare your export. Please try again later. </source>
+        <target> No pudimos preparar tu exportación. Inténtalo de nuevo más tarde. </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.inProgress">
+      <segment state="translated">
+        <source> Your export is still being prepared. Please check again in a minute. </source>
+        <target> Tu exportación todavía se está preparando. Vuelve a comprobarlo en un minuto. </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.newLink">
+      <segment state="translated">
+        <source> Get a new link </source>
+        <target> Obtener un enlace nuevo </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.prepare">
+      <segment state="translated">
+        <source>Prepare export</source>
+        <target>Preparar exportación</target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.preparingHelp">
+      <segment state="translated">
+        <source> This can take a few minutes. </source>
+        <target> Esto puede tardar unos minutos. </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.ready">
+      <segment state="translated">
+        <source> Your export from <ph id="0" equiv="INTERPOLATION" disp="{{ result.created_at | date: &quot;medium&quot; }}"/> is ready (<ph id="1" equiv="INTERPOLATION_1" disp="{{ sizeLabel() }}"/>). </source>
+        <target> Tu exportación del <ph id="0" equiv="INTERPOLATION" disp="{{ result.created_at | date: &quot;medium&quot; }}"/> está lista (<ph id="1" equiv="INTERPOLATION_1" disp="{{ sizeLabel() }}"/>). </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.readyHelp">
+      <segment state="translated">
+        <source> The download link works for 15 minutes. You can create a new export with up-to-date data from <ph id="0" equiv="INTERPOLATION" disp="{{ result.next_export_available_at | date: &quot;medium&quot; }}"/>. </source>
+        <target> El enlace de descarga funciona durante 15 minutos. Podrás crear una nueva exportación con datos actualizados a partir del <ph id="0" equiv="INTERPOLATION" disp="{{ result.next_export_available_at | date: &quot;medium&quot; }}"/>. </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.title">
+      <segment state="translated">
+        <source> Export your data </source>
+        <target> Exportar tus datos </target>
+      </segment>
+    </unit>
     <unit id="settings.developer.capture.clear">
       <segment state="initial">
         <source>Clear capture</source>

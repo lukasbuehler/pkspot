@@ -1421,6 +1421,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Rate-limit and build state of the self-service data export. Only the
+    // exportMyUserData Function reads and writes it.
+    match /user_data_exports/{uid} {
+      allow read, write: if false;
+    }
+
     match /users/{userId} 
     {
       // Released clients still read this legacy profile document. The

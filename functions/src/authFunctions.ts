@@ -82,6 +82,10 @@ export const cleanupOnUserDelete = functions.auth
     await db.recursiveDelete(db.collection(`users/${userId}/apple_age_keys`));
     await db.doc(`age_assurance_challenges/apple-${createHash("sha256").update(userId).digest("hex")}`).delete();
 
+    // A data export is a full copy of the account; it must not outlive it.
+    const { deleteUserDataExports } = await import("./userDataExportFunctions");
+    await deleteUserDataExports(userId);
+
     // 3. Delete the user document itself if it exists
     await db.doc(`users/${userId}`).delete();
 
