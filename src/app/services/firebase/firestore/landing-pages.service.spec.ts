@@ -436,13 +436,25 @@ describe("LandingPagesService", () => {
     expect(functionsCall).toHaveBeenNthCalledWith(1, "getCommunityMergeAdminState", {
       targetCommunityKey: "locality:dk:84:copenhagen",
     });
-    expect(functionsCall).toHaveBeenNthCalledWith(2, "mergeUnpublishedLocality", {
-      sourceCommunityKey: "locality:dk:84:frederiksberg",
-      targetCommunityKey: "locality:dk:84:copenhagen",
-    });
-    expect(functionsCall).toHaveBeenNthCalledWith(3, "unmergeUnpublishedLocality", {
-      sourceCommunityKey: "locality:dk:84:frederiksberg",
-      targetCommunityKey: "locality:dk:84:copenhagen",
-    });
+    expect(functionsCall).toHaveBeenNthCalledWith(
+      2,
+      "mergeUnpublishedLocality",
+      {
+        sourceCommunityKey: "locality:dk:84:frederiksberg",
+        targetCommunityKey: "locality:dk:84:copenhagen",
+      },
+      // Merges rebuild every page, so they wait longer than 70 s.
+      { timeoutMs: 550_000 },
+    );
+    expect(functionsCall).toHaveBeenNthCalledWith(
+      3,
+      "unmergeUnpublishedLocality",
+      {
+        sourceCommunityKey: "locality:dk:84:frederiksberg",
+        targetCommunityKey: "locality:dk:84:copenhagen",
+      },
+      // Merges rebuild every page, so they wait longer than 70 s.
+      { timeoutMs: 550_000 },
+    );
   });
 });

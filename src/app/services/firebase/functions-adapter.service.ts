@@ -43,15 +43,24 @@ export class FunctionsAdapterService {
   private readonly appCheckService = inject(FirebaseAppCheckService);
   private readonly pendingTasks = inject(PendingTasks);
 
+  /**
+   * `timeoutMs` overrides the web SDK's 70-second wait, for callables that
+   * run longer by design. Native calls go through fetch and ignore it.
+   */
   async call<TRequest, TResponse>(
     functionName: string,
     payload: TRequest,
+    options: { timeoutMs?: number } = {},
   ): Promise<TResponse> {
     return this.telemetry.run("callable", functionName, async () => {
       return this.trackPending(() =>
         this.platformService.isNative()
           ? this.callNative<TRequest, TResponse>(functionName, payload, true)
-          : this.callWeb<TRequest, TResponse>(functionName, payload),
+          : this.callWeb<TRequest, TResponse>(
+              functionName,
+              payload,
+              options.timeoutMs,
+            ),
       );
 
     }, false);
@@ -174,11 +183,13 @@ export class FunctionsAdapterService {
   private async callWeb<TRequest, TResponse>(
     functionName: string,
     payload: TRequest,
+    timeoutMs?: number,
   ): Promise<TResponse> {
-    const callable = httpsCallable<TRequest, TResponse>(
-      this.functions,
-      functionName,
-    );
+    const callable = timeoutMs
+      ? httpsCallable<TRequest, TResponse>(this.functions, functionName, {
+          timeout: timeoutMs,
+        })
+      : httpsCallable<TRequest, TResponse>(this.functions, functionName);
     return (await callable(payload)).data;
   }
 

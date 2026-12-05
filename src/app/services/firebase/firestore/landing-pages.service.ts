@@ -124,6 +124,13 @@ const publicCommunityInfoCard = (
   };
 };
 
+/**
+ * Merges and region radii rebuild every community page on the server, which
+ * takes about two minutes. Wait as long as the Functions may run (540 s), so
+ * a slow save is not reported as failed while it still completes.
+ */
+const COMMUNITY_REBUILD_CALLABLE_OPTIONS = { timeoutMs: 550_000 };
+
 @Injectable({
   providedIn: "root",
 })
@@ -323,7 +330,11 @@ export class LandingPagesService {
     await this._functionsAdapter.call<
       MergeUnpublishedLocalityRequest,
       CommunityMergeActionResponse
-    >("mergeUnpublishedLocality", { sourceCommunityKey, targetCommunityKey });
+    >(
+      "mergeUnpublishedLocality",
+      { sourceCommunityKey, targetCommunityKey },
+      COMMUNITY_REBUILD_CALLABLE_OPTIONS,
+    );
   }
 
   async unmergeUnpublishedLocality(
@@ -333,7 +344,11 @@ export class LandingPagesService {
     await this._functionsAdapter.call<
       UnmergeUnpublishedLocalityRequest,
       CommunityMergeActionResponse
-    >("unmergeUnpublishedLocality", { sourceCommunityKey, targetCommunityKey });
+    >(
+      "unmergeUnpublishedLocality",
+      { sourceCommunityKey, targetCommunityKey },
+      COMMUNITY_REBUILD_CALLABLE_OPTIONS,
+    );
   }
 
   /**
@@ -347,7 +362,11 @@ export class LandingPagesService {
     return this._functionsAdapter.call<
       SetCommunityRegionOverrideRequest,
       CommunityRegionOverrideActionResponse
-    >("setCommunityRegionOverride", { targetCommunityKey, radiusKm });
+    >(
+      "setCommunityRegionOverride",
+      { targetCommunityKey, radiusKm },
+      COMMUNITY_REBUILD_CALLABLE_OPTIONS,
+    );
   }
 
   removeCommunityRegionOverride(
@@ -356,7 +375,11 @@ export class LandingPagesService {
     return this._functionsAdapter.call<
       RemoveCommunityRegionOverrideRequest,
       CommunityRegionOverrideActionResponse
-    >("removeCommunityRegionOverride", { targetCommunityKey });
+    >(
+      "removeCommunityRegionOverride",
+      { targetCommunityKey },
+      COMMUNITY_REBUILD_CALLABLE_OPTIONS,
+    );
   }
 
   private _normalizeCommunityPath(path: string): string {
