@@ -1053,16 +1053,19 @@
 
         <app-spot-provenance [spot]="spot()"></app-spot-provenance>
       } @else {
-        <app-spot-editor
-          [spot]="spot()!"
-          [editable]="editable()"
-          [isSaving]="isSaving()"
-          (save)="onEditorSave($event)"
-          (discard)="onEditorDiscard()"
-          (addBounds)="addBoundsClick.emit()"
-          (addMedia)="openMediaUploadDialog()"
-          (organizationsSaved)="isEditing.set(false)"
-        />
+        <!-- The editor loads with the first edit, not with every Spot page. -->
+        @defer (on immediate) {
+          <app-spot-editor
+            [spot]="spot()!"
+            [editable]="editable()"
+            [isSaving]="isSaving()"
+            (save)="onEditorSave($event)"
+            (discard)="onEditorDiscard()"
+            (addBounds)="addBoundsClick.emit()"
+            (addMedia)="openMediaUploadDialog()"
+            (organizationsSaved)="isEditing.set(false)"
+          />
+        }
       }
     </mat-card-content>
   }

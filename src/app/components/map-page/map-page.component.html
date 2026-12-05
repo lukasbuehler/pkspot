@@ -16,25 +16,31 @@
   @let panel = mapPanelView();
   @switch (panel.kind) {
     @case ("spot-stepper") {
-      <app-spot-stepper
-        @fadeInOut
-        [spot]="panel.draft"
-        [savedSpot]="panel.saved"
-        [isSaving]="spotMap?.isSavingSpot() ?? false"
-        [saveFailures]="spotStepperSaveFailures()"
-        (save)="onSpotStepperSave($event)"
-        (discard)="onSpotStepperDiscard()"
-        (phaseChange)="onSpotStepperPhaseChange($event)"
-        (addOutline)="onSpotStepperAddOutline()"
-        (mapPeekHeight)="onSpotStepperPeekHeight($event)"
-        (done)="onSpotStepperDone()"
-      ></app-spot-stepper>
+      <!-- Only needed once someone adds a Spot; see _warmUpDeferredPanels(). -->
+      @defer (on immediate) {
+        <app-spot-stepper
+          @fadeInOut
+          [spot]="panel.draft"
+          [savedSpot]="panel.saved"
+          [isSaving]="spotMap?.isSavingSpot() ?? false"
+          [saveFailures]="spotStepperSaveFailures()"
+          (save)="onSpotStepperSave($event)"
+          (discard)="onSpotStepperDiscard()"
+          (phaseChange)="onSpotStepperPhaseChange($event)"
+          (addOutline)="onSpotStepperAddOutline()"
+          (mapPeekHeight)="onSpotStepperPeekHeight($event)"
+          (done)="onSpotStepperDone()"
+        ></app-spot-stepper>
+      }
     }
     @case ("poi") {
-      <app-poi-detail
-        [poi]="panel.poi"
-        (dismiss)="closeSpot()"
-      ></app-poi-detail>
+      <!-- Only needed after a tap on a Google place; see _warmUpDeferredPanels(). -->
+      @defer (on immediate) {
+        <app-poi-detail
+          [poi]="panel.poi"
+          (dismiss)="closeSpot()"
+        ></app-poi-detail>
+      }
     }
     @case ("spot-details") {
       <app-map-spot-details-panel
@@ -72,14 +78,17 @@
       ></app-map-spot-challenges-panel>
     }
     @case ("spot-edits") {
-      <app-map-spot-edits-panel
-        @slideInOut
-        [spotName]="panel.spotName"
-        [spotSlugOrId]="selectedSpotIdOrSlug()"
-        [spotId]="selectedSpotIdForEdits()"
-        [spotEdits]="spotEdits()"
-        [mapQueryParams]="activeMapQueryParams()"
-      ></app-map-spot-edits-panel>
+      <!-- Only needed on the edit history; see _warmUpDeferredPanels(). -->
+      @defer (on immediate) {
+        <app-map-spot-edits-panel
+          @slideInOut
+          [spotName]="panel.spotName"
+          [spotSlugOrId]="selectedSpotIdOrSlug()"
+          [spotId]="selectedSpotIdForEdits()"
+          [spotEdits]="spotEdits()"
+          [mapQueryParams]="activeMapQueryParams()"
+        ></app-map-spot-edits-panel>
+      }
     }
     @case ("event-preview") {
       <app-map-event-preview-panel
@@ -150,9 +159,13 @@
 </ng-template>
 
 <ng-template #mapContent>
-  <!-- The spot map, defer loading to make sure it is not loaded on the server. -->
+  <!--
+    The spot map, deferred so it is not loaded on the server. It loads at once
+    rather than "on idle": the browser is busy starting the app, and waiting
+    for an idle moment would hold back the first map tiles.
+  -->
   @if (mapsService.isApiLoaded()) {
-    @defer {
+    @defer (on immediate) {
       <app-spot-map
         [allowLocationSelection]="true"
         @fadeInOut

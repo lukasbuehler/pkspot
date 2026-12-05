@@ -243,7 +243,21 @@ async function render(
     fixture.componentRef.setInput(name, value);
   }
   await fixture.whenStable();
+  await editorLoaded(harness);
   return harness;
+}
+
+/**
+ * The editor sits in a `@defer` block, so it loads with the first edit
+ * instead of with every Spot page. Wait until it has loaded and rendered.
+ */
+async function editorLoaded(harness: Harness): Promise<void> {
+  if (!harness.fixture.componentInstance.isEditing()) return;
+  await vi.waitFor(() => {
+    harness.fixture.detectChanges();
+    expect(harness.host.querySelector("app-spot-editor")).not.toBeNull();
+  });
+  await harness.fixture.whenStable();
 }
 
 function buttons(harness: Harness, label: string): HTMLButtonElement[] {
@@ -257,6 +271,7 @@ async function click(harness: Harness, label: string): Promise<void> {
   expect(button, `button "${label}"`).toBeTruthy();
   button.click();
   await harness.fixture.whenStable();
+  await editorLoaded(harness);
 }
 
 /** Lets pending promises (organization saves) settle, then re-renders. */
