@@ -42,7 +42,13 @@
   <div
     class="event-map-marker map-marker-hit-target"
     [class.event-map-marker-live]="isLive()"
-    [style.background-color]="marker().imageBackgroundColor ?? 'var(--mat-sys-surface-container-highest)'"
+    [class.event-map-marker-icon-only]="!marker().imageSrc"
+    [style.background-color]="
+      marker().imageSrc
+        ? (marker().imageBackgroundColor ??
+          'var(--mat-sys-surface-container-highest)')
+        : null
+    "
   >
     @if(marker().imageSrc) {
     <img
