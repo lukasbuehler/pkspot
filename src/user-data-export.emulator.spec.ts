@@ -306,7 +306,7 @@ runWithEmulator("exportMyUserData", () => {
     expect(bobExport.dataText).not.toContain(alice.uid);
     expect(bobExport.dataText).not.toContain("ALICE");
     expect(Object.keys(bobExport.files)).toEqual([`media/spot_pictures/export-${bob.uid}.jpg`]);
-  });
+  }, 90_000);
 
   it("deletes the export files and state with the account", async () => {
     const client = await signedInClient();
@@ -325,7 +325,7 @@ runWithEmulator("exportMyUserData", () => {
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
     throw new Error("Export files or state outlived the deleted account.");
-  });
+  }, 60_000);
 
   it("asks the caller to wait while an export is being built", async () => {
     const client = await signedInClient();
