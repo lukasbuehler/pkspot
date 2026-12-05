@@ -1076,11 +1076,12 @@ Source: [`eventRegistrationFunctions.ts`](functions/src/eventRegistrationFunctio
 | `rebuildCommunityEventPreviewsOnEventWrite` | write `event_discovery/{eventId}` | Per impacted key `E_c + 1 R + 0..1 W`. |
 | `patchCommunityPageOnWrite` | write `community_pages/{key}` | Applies requested legacy merge patch, then runs full rebuild and status write. |
 | `rebuildAllCommunityPages` | create `maintenance/run-rebuild-community-pages` | Full high-fan-out rebuild described in section 7. |
+| `runCommunityRebuildRequest` | create `community_rebuild_requests/{id}` | Takes the lease in `maintenance/community-rebuild-state`, runs the full rebuild, runs again while newer requests arrive (within 4 minutes), then deletes its request. |
 | `getCommunityMergeAdminState` | admin callable | Reads target/source pages, Spot groups, aliases, and merge state to preview choices. |
-| `mergeUnpublishedLocality` | admin callable | Validates pages/groups, writes merge/redirect/aliases/authored-card changes, then rebuilds. |
-| `unmergeUnpublishedLocality` | admin callable | Reads merge/source aliases, restores source and aliases, removes merge, then rebuilds affected state. |
-| `setCommunityRegionOverride` | admin callable | Writes `community_region_overrides/{targetKey}`, reconciles `region_override` merges for its country, then runs the full rebuild. |
-| `removeCommunityRegionOverride` | admin callable | Deletes the override, releases its `region_override` merges and placeholders, then runs the full rebuild. |
+| `mergeUnpublishedLocality` | admin callable | Validates pages/groups, writes merge/redirect/aliases/authored-card changes, then queues the full rebuild. |
+| `unmergeUnpublishedLocality` | admin callable | Reads merge/source aliases, restores source and aliases, removes merge, then queues the full rebuild. |
+| `setCommunityRegionOverride` | admin callable | Writes `community_region_overrides/{targetKey}`, reconciles `region_override` merges for its country, then queues the full rebuild and answers with `rebuildSeq`. |
+| `removeCommunityRegionOverride` | admin callable | Deletes the override, releases its `region_override` merges and placeholders, then queues the full rebuild. |
 | `saveCommunityKnowledge` | authenticated callable | Creates or updates a community knowledge edit; approved path can update public/private card data. |
 | `reviewCommunityEdit` | admin/reviewer callable | Reads edit/community authority and writes decision plus public/private community content. |
 
