@@ -36,6 +36,40 @@ describe("full modulepreload hints for SSR pages", () => {
     expect(expanded.endsWith("\n</body>")).toBe(true);
   });
 
+  it("hints a component the page defers but loads at once, and nothing else it loads lazily", () => {
+    const withMap = {
+      outputs: {
+        ...metafile.outputs,
+        "map-route-D.js": {
+          entryPoint: "src/app/components/map-page/map-page.component.ts",
+          imports: [
+            { path: "map-deep-E.js", kind: "import-statement" },
+            { path: "spot-map-H.js", kind: "dynamic-import" },
+            { path: "stepper-J.js", kind: "dynamic-import" },
+          ],
+        },
+        "spot-map-H.js": {
+          entryPoint: "src/app/components/spot-map/spot-map.component.ts",
+          imports: [{ path: "google-map-I.js", kind: "import-statement" }],
+        },
+        "google-map-I.js": { imports: [] },
+        "stepper-J.js": { entryPoint: "src/app/components/spot-stepper/spot-stepper.component.ts", imports: [] },
+      },
+    };
+    const expanded = expandModulePreloads(
+      '<link rel="modulepreload" href="map-route-D.js">',
+      createPreloadGraph(withMap) as PreloadGraph,
+    );
+    expect(hints(expanded)).toEqual(expect.arrayContaining(["spot-map-H.js", "google-map-I.js"]));
+    expect(expanded).not.toContain("stepper-J.js");
+    // A page that does not load the map route gets no map hints.
+    const other = expandModulePreloads(
+      '<link rel="modulepreload" href="map-deep-E.js">',
+      createPreloadGraph(withMap) as PreloadGraph,
+    );
+    expect(other).not.toContain("spot-map-H.js");
+  });
+
   it("leaves pages without hints or without a graph unchanged", () => {
     const withoutHints = "<body><app-root></app-root></body>";
     expect(expandModulePreloads(withoutHints, graph)).toBe(withoutHints);
