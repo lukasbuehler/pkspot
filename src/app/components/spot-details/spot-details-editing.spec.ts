@@ -477,6 +477,22 @@ describe("Spot editor behaviour (through app-spot-details)", () => {
       expect(names).toEqual(["b", "new"]);
     });
 
+    it("follows a Google Place linked or unlinked mid-edit", async () => {
+      const linked = { external_references: { google_maps_place_id: "place-1" } } as Partial<SpotSchema>;
+      const spot = existingSpot(linked);
+      const harness = await render(spot, { liveUpdates: true });
+      spot.type.set(SpotTypes.Playground);
+
+      liveSpot$.next(existingSpot());
+      await harness.fixture.whenStable();
+      expect(spot.googlePlaceId()).toBeUndefined();
+      expect(spot.type()).toBe(SpotTypes.Playground);
+
+      liveSpot$.next(existingSpot({ external_references: { google_maps_place_id: "place-2" } } as Partial<SpotSchema>));
+      await harness.fixture.whenStable();
+      expect(spot.googlePlaceId()).toBe("place-2");
+    });
+
     it("shows the latest snapshot once editing ends", async () => {
       const harness = await render(existingSpot(), { liveUpdates: true });
 

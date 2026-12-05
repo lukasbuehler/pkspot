@@ -1684,6 +1684,12 @@ export class SpotDetailsComponent
           if (!(current instanceof Spot) || current.id !== incoming.id) return;
           if (this.isEditing()) {
             this._mergeNewlyPublishedMedia(current, incoming);
+            // The editor links and unlinks a Google Place with its own edit,
+            // saved at once, so the draft never holds an unsaved place id and
+            // can follow the server's.
+            if (current.googlePlaceId() !== incoming.googlePlaceId()) {
+              current.googlePlaceId.set(incoming.googlePlaceId());
+            }
             this._snapshotHeldDuringEdit = incoming;
             return;
           }
