@@ -5,6 +5,7 @@ import { SystemDatePipe } from "../../pipes/system-date.pipe";
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   LOCALE_ID,
   TemplateRef,
   computed,
@@ -16,7 +17,7 @@ import {
   signal,
   viewChild,
 } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { MatCardModule } from "@angular/material/card";
 import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
@@ -78,6 +79,7 @@ import {
 import { NotificationOptInService } from "../../services/notification-opt-in.service";
 import type {
   CommunityMergeLocalityOptionSchema,
+  CommunityRegionOverrideActionResponse,
   CommunityRegionOverrideAdminSchema,
 } from "../../../db/schemas/CommunityMergeAdminSchema";
 import { CommunityLocalityPickerComponent } from "../community-locality-picker/community-locality-picker.component";
@@ -138,6 +140,10 @@ export function initialRegionOverrideRadiusKm(
     Math.max(override!.minRadiusKm, Math.ceil(circle)),
   );
 }
+
+/** Admin-only copy, like the rest of the merge tools. */
+const REBUILD_NOTE =
+  "Community pages update in about 2 minutes; you can leave this page.";
 
 @Component({
   selector: "app-community-landing-page",
@@ -272,6 +278,9 @@ export class CommunityLandingPageComponent {
   /** Radius typed by the admin; null while the field is empty or invalid. */
   regionOverrideRadiusKm = signal<number | null>(null);
   isSavingRegionOverride = signal(false);
+  /** A merge or radius was saved; every community page is being rebuilt. */
+  isRebuildingCommunityPages = signal(false);
+  private readonly _destroyRef = inject(DestroyRef);
   canSaveRegionOverride = computed(() => {
     const state = this.regionOverride();
     const radiusKm = this.regionOverrideRadiusKm();
@@ -1003,28 +1012,31 @@ export class CommunityLandingPageComponent {
       return;
     }
     this.isSavingLocalityMerge.set(true);
+    let rebuildSeq: number | undefined;
     try {
-      if (action === "merge") {
-        await this._landingPagesService.mergeUnpublishedLocality(
-          locality.communityKey,
-          data.communityKey,
-        );
-      } else {
-        await this._landingPagesService.unmergeUnpublishedLocality(
-          locality.communityKey,
-          data.communityKey,
-        );
-      }
+      const result =
+        action === "merge"
+          ? await this._landingPagesService.mergeUnpublishedLocality(
+              locality.communityKey,
+              data.communityKey,
+            )
+          : await this._landingPagesService.unmergeUnpublishedLocality(
+              locality.communityKey,
+              data.communityKey,
+            );
+      rebuildSeq = result?.rebuildSeq;
       await Promise.all([
         this.loadLocalityMergeAdminState(true),
         this._refreshCommunityPage(data),
       ]);
-      this._snackbar.open(
+      const saved =
         action === "merge"
           ? `${locality.displayName} now belongs to ${data.displayName}`
-          : `${locality.displayName} is no longer merged into ${data.displayName}`,
+          : `${locality.displayName} is no longer merged into ${data.displayName}`;
+      this._snackbar.open(
+        rebuildSeq === undefined ? saved : `${saved}. ${REBUILD_NOTE}`,
         undefined,
-        { duration: 4000 },
+        { duration: 5000 },
       );
     } catch (error) {
       this.featureTelemetry.failure("community-landing-page", "_saveUnpublishedLocalityMerge", error);
@@ -1039,6 +1051,7 @@ export class CommunityLandingPageComponent {
     } finally {
       this.isSavingLocalityMerge.set(false);
     }
+    this._followCommunityRebuild(data, rebuildSeq);
   }
 
   setRegionOverrideRadius(event: globalThis.Event): void {
@@ -1082,23 +1095,23 @@ export class CommunityLandingPageComponent {
   private async _runRegionOverrideAction(
     data: CommunityPanelData,
     action: "save" | "remove",
-    run: () => Promise<{
-      addedLocalityCount: number;
-      removedLocalityCount: number;
-    }>,
+    run: () => Promise<CommunityRegionOverrideActionResponse>,
   ): Promise<void> {
     if (!this.canEditKnowledge()) {
       return;
     }
     this.isSavingRegionOverride.set(true);
+    let rebuildSeq: number | undefined;
     try {
       const result = await run();
+      rebuildSeq = result.rebuildSeq;
       await Promise.all([
         this.loadLocalityMergeAdminState(true),
         this._refreshCommunityPage(data),
       ]);
+      const saved = `${data.displayName}: ${result.addedLocalityCount} localities added, ${result.removedLocalityCount} released`;
       this._snackbar.open(
-        `${data.displayName}: ${result.addedLocalityCount} localities added, ${result.removedLocalityCount} released`,
+        rebuildSeq === undefined ? saved : `${saved}. ${REBUILD_NOTE}`,
         undefined,
         { duration: 5000 },
       );
@@ -1119,6 +1132,50 @@ export class CommunityLandingPageComponent {
     } finally {
       this.isSavingRegionOverride.set(false);
     }
+    this._followCommunityRebuild(data, rebuildSeq);
+  }
+
+  /**
+   * Saves answer before the rebuild of every community page. Follows that
+   * rebuild and refreshes this page once its counts and lists are current.
+   * Functions without the rebuild queue send no `rebuildSeq`; they rebuilt
+   * before answering.
+   */
+  private _followCommunityRebuild(
+    data: CommunityPanelData,
+    rebuildSeq: number | undefined,
+  ): void {
+    if (rebuildSeq === undefined) return;
+    this.isRebuildingCommunityPages.set(true);
+    this._landingPagesService
+      .communityRebuildDone(rebuildSeq)
+      .pipe(takeUntilDestroyed(this._destroyRef))
+      .subscribe({
+        next: () => {
+          this.isRebuildingCommunityPages.set(false);
+          void Promise.all([
+            this.loadLocalityMergeAdminState(true),
+            this._refreshCommunityPage(data),
+          ]);
+          this._snackbar.open("Community pages updated", undefined, {
+            duration: 4000,
+          });
+        },
+        error: (error: unknown) => {
+          this.isRebuildingCommunityPages.set(false);
+          this.featureTelemetry.failure(
+            "community-landing-page",
+            "_followCommunityRebuild",
+            error,
+          );
+          console.error("Community page rebuild did not finish", error);
+          this._snackbar.open(
+            "Your change is saved, but the community pages did not finish updating. Save again to retry.",
+            undefined,
+            { duration: 8000 },
+          );
+        },
+      });
   }
 
   private async _refreshCommunityPage(
