@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Event as PkEvent } from "../../../db/models/Event";
 import { EventId, EventSchema } from "../../../db/schemas/EventSchema";
 import {
+  getEventTimelinessBoost,
   getMapEventMarkerPriority,
   rankMapPanelEvents,
   rankMapIslandEventsForPoint,
@@ -119,6 +120,61 @@ describe("rankMapIslandEventsForPoint", () => {
     expect(getMapEventMarkerPriority(farEvent, now)).toBe(250);
   });
 
+  it("rises smoothly toward the start, without steps", () => {
+    const days = [240, 56, 30, 21, 14, 7, 1, 0, -1];
+    const boosts = days.map(getEventTimelinessBoost);
+    for (let i = 1; i < boosts.length; i++) {
+      expect(boosts[i]).toBeGreaterThan(boosts[i - 1]);
+    }
+    expect(Math.round(getEventTimelinessBoost(21))).toBe(400);
+    expect(getEventTimelinessBoost(240)).toBeLessThan(1);
+  });
+
+  it("ranks an event 8 months away below a 4.7 Spot", () => {
+    const camp = event(
+      "wpfcamp-2027",
+      { lat: 47.5596, lng: 7.5886 },
+      150_000,
+      "2027-07-28T14:00:00.000Z",
+      "2027-08-01T15:00:00.000Z",
+      {
+        promo_starts_at: "2027-05-31T22:00:00.000Z",
+        has_organization: true,
+        has_venue_spot: true,
+        venue_spot_count: 15,
+      },
+    );
+    const december = new Date("2026-12-05T12:00:00.000Z");
+
+    expect(getMapEventMarkerPriority(camp, december)).toBe(335);
+    expect(getMapEventMarkerPriority(camp, december)).toBeLessThan(470);
+    // Once its promotion starts it beats a 4.7 Spot with photos and activity.
+    expect(
+      getMapEventMarkerPriority(camp, new Date("2027-06-01T12:00:00.000Z")),
+    ).toBeGreaterThan(700);
+  });
+
+  it("puts any event above every Spot (999) from its start", () => {
+    const bare = event(
+      "bare-jam",
+      { lat: 47.5596, lng: 7.5886 },
+      150_000,
+      "2026-06-14T10:00:00.000Z",
+      "2026-06-14T22:00:00.000Z",
+      { is_promoted: false, promo_region: undefined, promo_starts_at: undefined },
+    );
+
+    expect(
+      getMapEventMarkerPriority(bare, new Date("2026-06-14T10:00:00.000Z")),
+    ).toBeGreaterThan(999);
+    expect(
+      getMapEventMarkerPriority(bare, new Date("2026-06-14T20:00:00.000Z")),
+    ).toBeGreaterThan(999);
+    expect(
+      getMapEventMarkerPriority(bare, new Date("2026-06-07T10:00:00.000Z")),
+    ).toBeLessThan(999);
+  });
+
   it("lets active promo venue events overtake five-star spots", () => {
     const promotedVenueEvent = event(
       "wpf-camp",
@@ -156,7 +212,8 @@ describe("rankMapIslandEventsForPoint", () => {
       },
     );
 
-    expect(getMapEventMarkerPriority(liveEvent, now)).toBe(685);
+    // 250 base + 762 timeliness + 400 active promo + 35 org + 50 venue.
+    expect(getMapEventMarkerPriority(liveEvent, now)).toBe(1497);
   });
 
   it("sorts an upcoming promoted event before a normal event one week earlier in the map panel", () => {

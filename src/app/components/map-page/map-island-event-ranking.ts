@@ -13,40 +13,61 @@ export interface MapIslandEventRank {
   normalizedCenterDistance: number;
 }
 
+/*
+ * Event marker priority shares the Spot scale (Spots: 0–999, see
+ * getSpotPriority), so the map can compare the two when markers overlap:
+ *
+ *   priority = base + organization + venue + active promotion + timeliness
+ *
+ * Timeliness is a logistic curve over the days until the start:
+ *
+ *   timeliness(d) = 800 / (1 + e^((d - 21) / 7))
+ *
+ *   days until start    8 weeks   30   21   14    7   start   live
+ *   timeliness               5   173  400  585  705    762   →800
+ *   priority (no boosts)   255   423  650  835  955   1012   →1050
+ *
+ * An event far away competes like an average Spot: one in 8 months loses to
+ * a well-rated Spot (a 4.7 is at least 470). From about two weeks out it
+ * beats almost every Spot, and from its start (base 250 + 762) it is above
+ * the Spot maximum of 999, whatever its other fields.
+ */
 const EVENT_MARKER_PRIORITY_BASE = 250;
-const EVENT_RECENCY_MAX_BOOST = 125;
-const EVENT_PROMO_ACTIVE_BOOST = 175;
+const EVENT_TIMELINESS_MAX_BOOST = 800;
+const EVENT_TIMELINESS_MIDPOINT_DAYS = 21;
+const EVENT_TIMELINESS_SCALE_DAYS = 7;
+// An active (paid) promotion lifts an event above most Spots in its region
+// weeks before the timeliness curve would.
+const EVENT_PROMO_ACTIVE_BOOST = 400;
 const EVENT_ORGANIZATION_BOOST = 35;
 const EVENT_VENUE_BOOST = 50;
-const EVENT_ACTIVE_VENUE_BOOST = 50;
-const EVENT_RECENCY_WINDOW_DAYS = 90;
-const EVENT_MARKER_PRIORITY_CLAMP = 999;
+// Below the "required" marker priority (10 000).
+const EVENT_MARKER_PRIORITY_CLAMP = 1999;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Rises smoothly from 0 to 800 as the start nears; past the start ≈ 800. */
+export function getEventTimelinessBoost(daysUntilStart: number): number {
+  return (
+    EVENT_TIMELINESS_MAX_BOOST /
+    (1 +
+      Math.exp(
+        (daysUntilStart - EVENT_TIMELINESS_MIDPOINT_DAYS) /
+          EVENT_TIMELINESS_SCALE_DAYS,
+      ))
+  );
+}
 
 export function getMapEventMarkerPriority(
   event: PkEvent,
   now: Date = new Date(),
 ): number {
-  const live = event.isLive(now);
-  const activePromotion = event.isPromotable(now);
   const daysUntilStart = (event.start.getTime() - now.getTime()) / ONE_DAY_MS;
-  const recencyProgress = live
-    ? 1
-    : Math.max(
-        0,
-        Math.min(
-          1,
-          (EVENT_RECENCY_WINDOW_DAYS - daysUntilStart) /
-            EVENT_RECENCY_WINDOW_DAYS,
-        ),
-      );
   const score =
     EVENT_MARKER_PRIORITY_BASE +
-    recencyProgress * EVENT_RECENCY_MAX_BOOST +
-    (activePromotion ? EVENT_PROMO_ACTIVE_BOOST : 0) +
+    getEventTimelinessBoost(daysUntilStart) +
+    (event.isPromotable(now) ? EVENT_PROMO_ACTIVE_BOOST : 0) +
     (event.hasOrganization ? EVENT_ORGANIZATION_BOOST : 0) +
-    (event.hasVenueSpot ? EVENT_VENUE_BOOST : 0) +
-    (live && event.hasVenueSpot ? EVENT_ACTIVE_VENUE_BOOST : 0);
+    (event.hasVenueSpot ? EVENT_VENUE_BOOST : 0);
 
   return Math.max(
     0,
