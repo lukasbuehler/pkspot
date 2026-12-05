@@ -724,6 +724,15 @@
                   Community merges rewrite the public community relationship and
                   can move, copy, or skip its knowledge cards.
                 </p>
+                @if (isRebuildingCommunityPages()) {
+                  <div class="community-locality-merge-loading" role="status">
+                    <mat-progress-spinner mode="indeterminate" diameter="22" />
+                    <span>
+                      Saved. Rebuilding all community pages, about 2 minutes.
+                      You can leave this page.
+                    </span>
+                  </div>
+                }
                 <div class="community-admin-settings-grid">
                   <mat-form-field appearance="outline">
                     <mat-label>Is part of community</mat-label>
@@ -965,14 +974,9 @@
                           </button>
                         }
                       </div>
-                      @if (isSavingRegionOverride()) {
-                        <!-- The server merges and then rebuilds every
-                             community page; it finishes even if this page
-                             is closed. -->
+                      @if (isRebuildingCommunityPages()) {
                         <p class="mat-body-small m-0" role="status">
-                          Saving and rebuilding all community pages. This
-                          takes about 2 minutes. You can leave this page; the
-                          update finishes anyway.
+                          Saved. Community pages update in about 2 minutes.
                         </p>
                       }
 

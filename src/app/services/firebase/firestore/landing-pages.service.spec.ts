@@ -1,3 +1,4 @@
+import { Subject } from "rxjs";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { TestBed } from "@angular/core/testing";
 import { LandingPagesService } from "./landing-pages.service";
@@ -7,6 +8,7 @@ import { FunctionsAdapterService } from "../functions-adapter.service";
 
 const createMockFirestoreAdapter = () => ({
   getDocument: vi.fn(),
+  documentSnapshots: vi.fn(),
   getCollection: vi.fn(),
   setDocument: vi.fn(),
   updateDocument: vi.fn(),
@@ -456,5 +458,30 @@ describe("LandingPagesService", () => {
       // Merges rebuild every page, so they wait longer than 70 s.
       { timeoutMs: 550_000 },
     );
+  });
+  it("finishes following a rebuild once it covers the saved change", async () => {
+    const states = new Subject<Record<string, unknown> | null>();
+    mockFirestoreAdapter.documentSnapshots.mockReturnValue(states);
+    const done = vi.fn();
+    service.communityRebuildDone(4).subscribe({ next: done });
+
+    expect(mockFirestoreAdapter.documentSnapshots).toHaveBeenCalledWith(
+      "maintenance/community-rebuild-state",
+    );
+    // An earlier request finishing is not enough.
+    states.next({ status: "running", requested_seq: 4, completed_seq: 3 });
+    expect(done).not.toHaveBeenCalled();
+    states.next({ status: "done", requested_seq: 4, completed_seq: 4 });
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a failed rebuild instead of waiting for it", () => {
+    const states = new Subject<Record<string, unknown> | null>();
+    mockFirestoreAdapter.documentSnapshots.mockReturnValue(states);
+    const failed = vi.fn();
+    service.communityRebuildDone(2).subscribe({ error: failed });
+
+    states.next({ status: "failed", requested_seq: 2, completed_seq: 1, error: "boom" });
+    expect(failed).toHaveBeenCalledWith(new Error("boom"));
   });
 });

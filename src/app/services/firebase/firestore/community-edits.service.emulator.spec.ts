@@ -453,10 +453,20 @@ runWithEmulator("CommunityEditsService emulator integration", () => {
       expect.objectContaining({ communityKey: sourceKey, spotCount: 3 }),
     );
 
-    await functionsAdapter.call("mergeUnpublishedLocality", {
+    const merged = await functionsAdapter.call<
+      { sourceCommunityKey: string; targetCommunityKey: string },
+      { rebuildSeq: number }
+    >("mergeUnpublishedLocality", {
       sourceCommunityKey: sourceKey,
       targetCommunityKey: targetKey,
     });
+    expect(merged.rebuildSeq).toBeGreaterThan(0);
+    // The merge is saved when the call returns; pages rebuild afterwards.
+    await waitForAdminDocument(
+      `community_pages/${targetKey}`,
+      (data) => (data?.["counts"]?.totalSpots === 8 ? true : null),
+      120_000,
+    );
     const [merge, sourcePage, targetPage, sourceSpot] = await Promise.all([
       adminDb().doc(`community_merges/${sourceKey}`).get(),
       adminDb().doc(`community_pages/${sourceKey}`).get(),
@@ -491,6 +501,7 @@ runWithEmulator("CommunityEditsService emulator integration", () => {
     const restoredTotalSpots = await waitForAdminDocument(
       `community_pages/${targetKey}`,
       (data) => (data?.["counts"]?.totalSpots === 5 ? 5 : null),
+      120_000,
     );
     expect(restoredTotalSpots).toBe(5);
   }, 180_000);
@@ -635,13 +646,31 @@ runWithEmulator("CommunityEditsService emulator integration", () => {
         radiusKm: 500,
       }),
     ).rejects.toThrow();
+    type RebuildResponse = {
+      addedLocalityCount: number;
+      removedLocalityCount: number;
+      rebuildSeq: number;
+    };
+    // The callable answers once merges are saved; pages rebuild afterwards.
+    const waitForRebuild = (seq: number) =>
+      waitForAdminDocument(
+        "maintenance/community-rebuild-state",
+        (data) =>
+          data?.["status"] === "done" &&
+          (data["completed_seq"] as number) >= seq
+            ? true
+            : null,
+        120_000,
+      );
     const saved = await functionsAdapter.call<
       { targetCommunityKey: string; radiusKm: number },
-      { addedLocalityCount: number; removedLocalityCount: number }
+      RebuildResponse
     >("setCommunityRegionOverride", { targetCommunityKey: targetKey, radiusKm: 60 });
     expect(saved).toEqual(
       expect.objectContaining({ addedLocalityCount: 1, removedLocalityCount: 0 }),
     );
+    expect(saved.rebuildSeq).toBeGreaterThan(0);
+    await waitForRebuild(saved.rebuildSeq);
 
     const [nearMerge, farMerge, nearPage, targetPage] = await Promise.all([
       adminDb().doc(`community_merges/${nearKey}`).get(),
@@ -684,9 +713,11 @@ runWithEmulator("CommunityEditsService emulator integration", () => {
 
     const removed = await functionsAdapter.call<
       { targetCommunityKey: string },
-      { addedLocalityCount: number; removedLocalityCount: number }
+      RebuildResponse
     >("removeCommunityRegionOverride", { targetCommunityKey: targetKey });
     expect(removed.removedLocalityCount).toBe(2);
+    expect(removed.rebuildSeq).toBeGreaterThan(saved.rebuildSeq);
+    await waitForRebuild(removed.rebuildSeq);
     const [releasedMerge, releasedPage, restoredTarget, overrideDoc] =
       await Promise.all([
         adminDb().doc(`community_merges/${nearKey}`).get(),
@@ -699,7 +730,33 @@ runWithEmulator("CommunityEditsService emulator integration", () => {
     expect(overrideDoc.exists).toBe(false);
     expect(restoredTarget.data()?.["counts"]?.totalSpots).toBe(5);
     expect(restoredTarget.data()?.["merged_community_keys"]).toBeUndefined();
-  }, 240_000);
+
+    // Saves made together share one rebuild lease: the last request is
+    // covered and no run is left holding the lease.
+    const together = await Promise.all(
+      [0, 1].map(() =>
+        functionsAdapter.call<{ targetCommunityKey: string }, RebuildResponse>(
+          "removeCommunityRegionOverride",
+          { targetCommunityKey: targetKey },
+        ),
+      ),
+    );
+    const lastSeq = Math.max(...together.map(({ rebuildSeq }) => rebuildSeq));
+    await waitForRebuild(lastSeq);
+    const state = (
+      await adminDb().doc("maintenance/community-rebuild-state").get()
+    ).data();
+    expect(state?.["lease_owner"]).toBeUndefined();
+    // Each runner deletes its request document when it ends.
+    const startedAt = Date.now();
+    let leftover = -1;
+    while (leftover !== 0 && Date.now() - startedAt < 30_000) {
+      leftover = (await adminDb().collection("community_rebuild_requests").get())
+        .size;
+      if (leftover !== 0) await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    expect(leftover).toBe(0);
+  }, 300_000);
 
   it("backfills edit targets and migrates legacy community suggestions", async () => {
     const uid = auth.currentUser?.uid;
