@@ -936,6 +936,7 @@
                           [disabled]="
                             !canSaveRegionOverride() || isSavingRegionOverride()
                           "
+                          [showProgress]="isSavingRegionOverride()"
                           (click)="saveRegionOverride()"
                         >
                           <mat-icon>merge_type</mat-icon>
@@ -946,6 +947,11 @@
                                 : "Save radius"
                             }}
                           </span>
+                          <mat-progress-spinner
+                            progressIndicator
+                            mode="indeterminate"
+                            diameter="20"
+                          />
                         </button>
                         @if (override.radiusKm !== null) {
                           <button
@@ -959,6 +965,16 @@
                           </button>
                         }
                       </div>
+                      @if (isSavingRegionOverride()) {
+                        <!-- The server merges and then rebuilds every
+                             community page; it finishes even if this page
+                             is closed. -->
+                        <p class="mat-body-small m-0" role="status">
+                          Saving and rebuilding all community pages. This
+                          takes about 2 minutes. You can leave this page; the
+                          update finishes anyway.
+                        </p>
+                      }
 
                       @if (regionOverridePreview(); as preview) {
                         <p class="mat-body-small m-0">
