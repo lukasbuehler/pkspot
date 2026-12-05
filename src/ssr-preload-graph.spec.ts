@@ -28,7 +28,7 @@ describe("full modulepreload hints for SSR pages", () => {
   });
 
   it("adds every statically imported chunk of the hinted route and the bootstrap once", () => {
-    const html = '<body><app-root></app-root><link rel="modulepreload" href="map-route-D.js">\n</body>';
+    const html = '<body><app-root><app-map-page _nghost-ng-c1=""></app-map-page></app-root><link rel="modulepreload" href="map-route-D.js">\n</body>';
     const expanded = expandModulePreloads(html, graph);
     expect(hints(expanded)).toEqual(["map-route-D.js", "bootstrap-B.js", "map-deep-E.js", "shared-C.js"]);
     // Dynamic imports, such as analytics, stay lazy.
@@ -57,31 +57,37 @@ describe("full modulepreload hints for SSR pages", () => {
       },
     };
     const expanded = expandModulePreloads(
-      '<link rel="modulepreload" href="map-route-D.js">',
+      '<app-map-page></app-map-page><link rel="modulepreload" href="map-route-D.js">',
       createPreloadGraph(withMap) as PreloadGraph,
     );
     expect(hints(expanded)).toEqual(expect.arrayContaining(["spot-map-H.js", "google-map-I.js"]));
     expect(expanded).not.toContain("stepper-J.js");
-    // A page that does not load the map route gets no map hints.
+    // A page whose hints do not include the map route gets no map hints.
     const other = expandModulePreloads(
-      '<link rel="modulepreload" href="map-deep-E.js">',
+      '<app-map-page></app-map-page><link rel="modulepreload" href="map-deep-E.js">',
       createPreloadGraph(withMap) as PreloadGraph,
     );
     expect(other).not.toContain("spot-map-H.js");
   });
 
   it("leaves pages without hints or without a graph unchanged", () => {
-    const withoutHints = "<body><app-root></app-root></body>";
+    const withoutHints = "<body><app-root><app-map-page></app-map-page></app-root></body>";
     expect(expandModulePreloads(withoutHints, graph)).toBe(withoutHints);
-    const hinted = '<link rel="modulepreload" href="map-route-D.js">';
+    const hinted = '<app-map-page></app-map-page><link rel="modulepreload" href="map-route-D.js">';
     expect(expandModulePreloads(hinted, undefined)).toBe(hinted);
+  });
+
+  it("keeps Angular's own hints on pages without the map", () => {
+    // Their largest element is server-rendered; more hints only compete with it.
+    const events = '<body><app-root><app-events-page></app-events-page></app-root><link rel="modulepreload" href="map-route-D.js">\n</body>';
+    expect(expandModulePreloads(events, graph)).toBe(events);
   });
 
   it("keeps all hints held back for the first-visit welcome", () => {
     const global = globalThis as Record<string, unknown>;
     global[PRELOAD_GRAPH_GLOBAL] = graph;
     try {
-      const document = prepareSsrDocument('<link rel="modulepreload" href="map-route-D.js"></body>');
+      const document = prepareSsrDocument('<app-map-page></app-map-page><link rel="modulepreload" href="map-route-D.js"></body>');
       expect(document).not.toContain('<link rel="modulepreload"');
       expect(hints(document)).toHaveLength(4);
     } finally {

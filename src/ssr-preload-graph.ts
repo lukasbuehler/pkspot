@@ -10,6 +10,13 @@
  * {@link expandModulePreloads} adds hints for everything the hinted chunks and
  * the app bootstrap import statically. Chunk names are the same in every
  * locale, so one graph serves all of them.
+ *
+ * Only pages that show the map get the full set. There the largest element is
+ * a map tile, which needs all of the app's code first: on a throttled phone
+ * the full hints brought it 1.2 s earlier. On the other pages the largest
+ * element is server-rendered, often an image from another host, and a hundred
+ * chunks requested at once take the bandwidth it needs: the events page's
+ * first banner came 1 s later. Those pages keep Angular's 10 hints.
  */
 export interface PreloadGraph {
   /** Browser chunk file names, for example `chunk-ABC123.js`. */
@@ -21,6 +28,9 @@ export interface PreloadGraph {
 }
 
 export const PRELOAD_GRAPH_GLOBAL = "__PKSPOT_PRELOAD_GRAPH__";
+
+/** The map page's host element, which the server renders on every map route. */
+const MAP_PAGE = /<app-map-page[\s>]/u;
 
 /** Angular writes hints exactly like this (see `appendPreloadHintsToHtml`). */
 const ANGULAR_PRELOAD = /<link rel="modulepreload" href="([^"]+)">/gu;
@@ -34,7 +44,7 @@ export function expandModulePreloads(
   html: string,
   graph: PreloadGraph | undefined = readPreloadGraph(),
 ): string {
-  if (!graph) return html;
+  if (!graph || !MAP_PAGE.test(html)) return html;
   const matches = [...html.matchAll(ANGULAR_PRELOAD)];
   // Pages without hints (errors, the bundled CSR index) stay as they are.
   if (!matches.length) return html;
