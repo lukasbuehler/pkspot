@@ -241,6 +241,11 @@
         <source>Apply</source>
       </segment>
     </unit>
+    <unit id="events.filters_dialog.country">
+      <segment>
+        <source>Country</source>
+      </segment>
+    </unit>
     <unit id="events.filters_dialog.organiser">
       <segment>
         <source>Organised by</source>
@@ -797,6 +802,11 @@
         <source>Upload</source>
       </segment>
     </unit>
+    <unit id="6936987768041636688">
+      <segment>
+        <source>Outlook</source>
+      </segment>
+    </unit>
     <unit id="3031673576218082316">
       <segment>
         <source>The selected file was too big. It must be smaller than <ph id="0" equiv="PH" disp="humanFileSize( this.maximumSizeInBytes(), )"/>.</source>
@@ -817,6 +827,11 @@
         <source>Actual creations</source>
       </segment>
     </unit>
+    <unit id="3072510910221601904">
+      <segment>
+        <source>Upcoming parkour events</source>
+      </segment>
+    </unit>
     <unit id="3076687427621376223">
       <segment>
         <source>Organization</source>
@@ -835,6 +850,11 @@
     <unit id="309182425721385503">
       <segment>
         <source>Use OneID’s privacy-preserving 18+ check when it is available for your account.</source>
+      </segment>
+    </unit>
+    <unit id="309477929600270309">
+      <segment>
+        <source>Events could not be loaded.</source>
       </segment>
     </unit>
     <unit id="8337024335699759741">
@@ -1777,6 +1797,11 @@
         <source> — We never sell your data. No tracking cookies, no shady ad networks. <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/privacy-policy&quot; (click)=&quot; trackInternalCtaClick( &apos;about_privacy_policy&apos;, &apos;/privacy-policy&apos; ) &quot; &gt;" dispEnd="&lt;/a &gt;">Privacy Policy</pc>. </source>
       </segment>
     </unit>
+    <unit id="7570264910966501409">
+      <segment>
+        <source> Paste this link into any calendar app that can subscribe to a calendar from a URL. </source>
+      </segment>
+    </unit>
     <unit id="7578499311504842568">
       <segment>
         <source>Events could not be loaded</source>
@@ -2070,6 +2095,11 @@
         <source>Current weather details</source>
       </segment>
     </unit>
+    <unit id="3831299753843916160">
+      <segment>
+        <source> Loading events… </source>
+      </segment>
+    </unit>
     <unit id="3837011087922351865">
       <segment>
         <source>Only Event Updates</source>
@@ -2101,6 +2131,11 @@
     <unit id="8392044408171513189">
       <segment>
         <source> We don&apos;t have a PK Spot community page for this route yet. </source>
+      </segment>
+    </unit>
+    <unit id="8396242606501636340">
+      <segment>
+        <source> Add all PK Spot events to your calendar app. New and changed events appear automatically. </source>
       </segment>
     </unit>
     <unit id="7150227608403439982">
@@ -2271,6 +2306,36 @@
     <unit id="badges.dialog.not_earned">
       <segment>
         <source>Not earned yet</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.confirm">
+      <segment>
+        <source>Are you sure you want to block this user?</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_images">
+      <segment>
+        <source>You will not see images they added to spots.</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_name">
+      <segment>
+        <source>You will not see their name on contributions or leaderboards.</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effect_profile">
+      <segment>
+        <source>You will not see their profile.</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.effects">
+      <segment>
+        <source>Blocking this user has the following effects:</source>
+      </segment>
+    </unit>
+    <unit id="block_user_dialog.title">
+      <segment>
+        <source>Block User?</source>
       </segment>
     </unit>
     <unit id="bookmark_spot_tooltip">
@@ -2598,6 +2663,11 @@
         <source>Close</source>
       </segment>
     </unit>
+    <unit id="common.ok">
+      <segment>
+        <source>OK</source>
+      </segment>
+    </unit>
     <unit id="common.or">
       <segment>
         <source>or</source>
@@ -2811,6 +2881,11 @@
     <unit id="community.stats.total">
       <segment>
         <source>Total Spots</source>
+      </segment>
+    </unit>
+    <unit id="community.subscribe_events_tooltip">
+      <segment>
+        <source>Subscribe to this community&apos;s events</source>
       </segment>
     </unit>
     <unit id="community_activity.invalid_times">
@@ -3355,6 +3430,16 @@
     <unit id="editProfile.youtube.placeholder">
       <segment>
         <source>@yourhandle, channel/id, or full profile URL</source>
+      </segment>
+    </unit>
+    <unit id="embed.event_community_label">
+      <segment>
+        <source>Community</source>
+      </segment>
+    </unit>
+    <unit id="embed.event_countries_limit">
+      <segment>
+        <source>You can choose up to <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> countries.</source>
       </segment>
     </unit>
     <unit id="embedded-promo-powered-by">
@@ -8236,6 +8321,106 @@
         <source> In this area </source>
       </segment>
     </unit>
+    <unit id="page_meta.account_action.title">
+      <segment>
+        <source>Account</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.duplicates.title">
+      <segment>
+        <source>Possible duplicate Spots</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.embed.description">
+      <segment>
+        <source>Add a PK Spot map or event to your own website.</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.embed.title">
+      <segment>
+        <source>Embed PK Spot</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.embedded_results.title">
+      <segment>
+        <source>Selection</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.event_claims.title">
+      <segment>
+        <source>Event ownership claims</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.finances.title">
+      <segment>
+        <source>Finances</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.leaderboard.title">
+      <segment>
+        <source>Leaderboard</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation.title">
+      <segment>
+        <source>Moderation</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation_media.title">
+      <segment>
+        <source>Media upload stream</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.moderation_reports.title">
+      <segment>
+        <source>Moderation reports</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.my_reports.title">
+      <segment>
+        <source>My reports</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.organization_admin.title">
+      <segment>
+        <source>Organization admin</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.organization_reviews.title">
+      <segment>
+        <source>Organization reviews</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.report_update.title">
+      <segment>
+        <source>Report update</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.safety_incident.title">
+      <segment>
+        <source>Safety incident</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.shop_orders.title">
+      <segment>
+        <source>Shop orders</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.train.description">
+      <segment>
+        <source>Plan your next parkour session, log your training and see where you train most.</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.train.title">
+      <segment>
+        <source>Train</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.training_session.title">
+      <segment>
+        <source>Training session</source>
+      </segment>
+    </unit>
     <unit id="pk.home.description">
       <segment>
         <source>PK Spot is the spot for everything parkour. Find spots, check in, discover what is happening nearby, and connect with your local community.</source>
@@ -8620,6 +8805,16 @@
         <source>Open report target</source>
       </segment>
     </unit>
+    <unit id="moderation_activity.description">
+      <segment>
+        <source> Recent spot edit activity for moderation review. </source>
+      </segment>
+    </unit>
+    <unit id="moderation_activity.title">
+      <segment>
+        <source>Moderation activity</source>
+      </segment>
+    </unit>
     <unit id="moderation_label">
       <notes>
         <note category="description">A very short label for the admin moderation page button</note>
@@ -8893,9 +9088,49 @@
         <source>Freerunner since</source>
       </segment>
     </unit>
+    <unit id="profile.report.this_user">
+      <segment>
+        <source>this user</source>
+      </segment>
+    </unit>
     <unit id="profile.secondary_region">
       <segment>
         <source>Additional profile details</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.block_failed">
+      <segment>
+        <source>Error blocking user</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.blocked">
+      <segment>
+        <source>User blocked</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.report_submitted">
+      <segment>
+        <source>Profile report submitted</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.sign_in_to_follow">
+      <segment>
+        <source>You need to log in to follow!</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.sign_in_to_report">
+      <segment>
+        <source>You need to log in to report a profile.</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.unblock_failed">
+      <segment>
+        <source>Error unblocking user</source>
+      </segment>
+    </unit>
+    <unit id="profile.snackbar.unblocked">
+      <segment>
+        <source>User unblocked</source>
       </segment>
     </unit>
     <unit id="profile.stats.ariaLabel">
@@ -9328,6 +9563,26 @@
         <source>All settings</source>
       </segment>
     </unit>
+    <unit id="settings.blocked_users.description">
+      <segment>
+        <source>Unblock someone to see their profile, posts and contributions again.</source>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.empty">
+      <segment>
+        <source>You have not blocked anyone.</source>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.title">
+      <segment>
+        <source>Blocked users</source>
+      </segment>
+    </unit>
+    <unit id="settings.blocked_users.unknown">
+      <segment>
+        <source>Unknown user</source>
+      </segment>
+    </unit>
     <unit id="settings.dataExport.checkAgain">
       <segment>
         <source> Check again </source>
@@ -9476,6 +9731,121 @@
     <unit id="selectLanguage.title">
       <segment>
         <source>Select language</source>
+      </segment>
+    </unit>
+    <unit id="seo.about.description">
+      <segment>
+        <source>Learn more about PK Spot and our mission to connect the parkour and freerunning community.</source>
+      </segment>
+    </unit>
+    <unit id="seo.about.title">
+      <segment>
+        <source>About</source>
+      </segment>
+    </unit>
+    <unit id="seo.event.title">
+      <segment>
+        <source>Event</source>
+      </segment>
+    </unit>
+    <unit id="seo.events.description">
+      <segment>
+        <source>Discover upcoming parkour and freerunning events near you.</source>
+      </segment>
+    </unit>
+    <unit id="seo.events.title">
+      <segment>
+        <source>Events</source>
+      </segment>
+    </unit>
+    <unit id="seo.impressum.description">
+      <segment>
+        <source>Legal information and contact details for PK Spot.</source>
+      </segment>
+    </unit>
+    <unit id="seo.impressum.title">
+      <segment>
+        <source>Impressum</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.community_spots">
+      <segment>
+        <source><ph id="0" equiv="name" disp="pageData.displayName"/> Parkour Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.dry_spots">
+      <segment>
+        <source>Dry Parkour Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.dry_spots_short">
+      <segment>
+        <source>Dry Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.spots">
+      <segment>
+        <source>Parkour Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.list.top_rated_spots">
+      <segment>
+        <source>Top Rated Spots</source>
+      </segment>
+    </unit>
+    <unit id="seo.post.description">
+      <segment>
+        <source>Check out this post on PK Spot.</source>
+      </segment>
+    </unit>
+    <unit id="seo.post.title">
+      <segment>
+        <source>Post</source>
+      </segment>
+    </unit>
+    <unit id="seo.privacy.description">
+      <segment>
+        <source>Read our privacy policy to understand how we protect and handle your data.</source>
+      </segment>
+    </unit>
+    <unit id="seo.privacy.title">
+      <segment>
+        <source>Privacy Policy</source>
+      </segment>
+    </unit>
+    <unit id="seo.profile.fallback_description">
+      <segment>
+        <source>Check out this user&apos;s profile and achievements on PK Spot.</source>
+      </segment>
+    </unit>
+    <unit id="seo.profile.fallback_title">
+      <segment>
+        <source><ph id="0" equiv="userId" disp="userId"/> Profile</source>
+      </segment>
+    </unit>
+    <unit id="seo.profile.title">
+      <segment>
+        <source>User Profile</source>
+      </segment>
+    </unit>
+    <unit id="seo.support.description">
+      <segment>
+        <source>Find answers to common questions or reach out to us directly. Get help with your account, using the map, or technical issues.</source>
+      </segment>
+    </unit>
+    <unit id="seo.support.title">
+      <segment>
+        <source>Support &amp; Resources</source>
+      </segment>
+    </unit>
+    <unit id="seo.terms.description">
+      <segment>
+        <source>Read our terms of service to understand the rules and guidelines for using PK Spot.</source>
+      </segment>
+    </unit>
+    <unit id="seo.terms.title">
+      <segment>
+        <source>Terms of Service</source>
       </segment>
     </unit>
     <unit id="session_planner.form.add_co_host">
@@ -9823,6 +10193,11 @@
     <unit id="8609785202570000921">
       <segment>
         <source>Quarantined media revealed for moderation</source>
+      </segment>
+    </unit>
+    <unit id="8611517726861102036">
+      <segment>
+        <source>Event calendar</source>
       </segment>
     </unit>
     <unit id="8613763801282551204">
@@ -10295,6 +10670,11 @@
         <source>Settings - </source>
       </segment>
     </unit>
+    <unit id="5400268572285807517">
+      <segment>
+        <source>Continents</source>
+      </segment>
+    </unit>
     <unit id="5400391042453835180">
       <segment>
         <source>Manage your <ph id="0" equiv="PH" disp="point.name"/> settings.</source>
@@ -10338,6 +10718,11 @@
     <unit id="805182578389935261">
       <segment>
         <source>Latest information from <ph id="0" equiv="INTERPOLATION" disp="{{ event().organizer?.organization?.name ?? event().name }}"/>.</source>
+      </segment>
+    </unit>
+    <unit id="8064270541640704396">
+      <segment>
+        <source>Show subscribe button</source>
       </segment>
     </unit>
     <unit id="8072434875780801374">
@@ -10949,9 +11334,14 @@
         <source>Reason for rollback</source>
       </segment>
     </unit>
-    <unit id="7733953409417762446">
+    <unit id="sign_in.error.network">
       <segment>
-        <source>An unknown error has occured on sign in. Please try again.</source>
+        <source>Could not reach PK Spot. Check your connection and try again.</source>
+      </segment>
+    </unit>
+    <unit id="sign_in.error.unknown">
+      <segment>
+        <source>An unknown error occurred on sign in. Please try again.</source>
       </segment>
     </unit>
     <unit id="7734361235492917247">
@@ -11012,6 +11402,11 @@
     <unit id="6849734841047073254">
       <segment>
         <source>App &amp; Technical</source>
+      </segment>
+    </unit>
+    <unit id="6855811936010626961">
+      <segment>
+        <source> Add the events for <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ data.filterSummary }}"/></pc> to your calendar app. New and changed events appear automatically. </source>
       </segment>
     </unit>
     <unit id="6858563845386603352">
@@ -11777,6 +12172,11 @@
         <source>Before</source>
       </segment>
     </unit>
+    <unit id="1222333919375451195">
+      <segment>
+        <source>Subscribe to events</source>
+      </segment>
+    </unit>
     <unit id="1231404040125306617">
       <segment>
         <source> Review every scanned upload over time. Approved media is shown from its released public location; flagged media remains hidden in quarantine. </source>
@@ -11905,6 +12305,11 @@
     <unit id="3601523967492159201">
       <segment>
         <source>Could not create account!</source>
+      </segment>
+    </unit>
+    <unit id="3606116150235638472">
+      <segment>
+        <source>Could not copy the link. Select it and copy it manually.</source>
       </segment>
     </unit>
     <unit id="3614817395578126884">
@@ -12497,6 +12902,11 @@
     <unit id="openMapSourceButtonLabel">
       <segment>
         <source>Open Map</source>
+      </segment>
+    </unit>
+    <unit id="organization.meta.description">
+      <segment>
+        <source>Spots and events by <ph id="0" equiv="name" disp="organization.name"/> on PK Spot.</source>
       </segment>
     </unit>
     <unit id="spot.public-warning.access-concern">
@@ -13717,6 +14127,11 @@
         <source> Your report could not be saved. Please check your connection and try again. </source>
       </segment>
     </unit>
+    <unit id="8453653872283557622">
+      <segment>
+        <source>Calendar link</source>
+      </segment>
+    </unit>
     <unit id="8453764144686440551">
       <segment>
         <source>Could not prepare shared photos. Share up to 8 JPEG, PNG or WebP photos and try again.</source>
@@ -13745,6 +14160,11 @@
     <unit id="2781971407154812080">
       <segment>
         <source>Unlinked Google Place</source>
+      </segment>
+    </unit>
+    <unit id="2787484985100780700">
+      <segment>
+        <source>Google Calendar</source>
       </segment>
     </unit>
     <unit id="2788894705152239347">
@@ -13797,6 +14217,11 @@
         <source>Error saving profile access settings.</source>
       </segment>
     </unit>
+    <unit id="8894682062042872593">
+      <segment>
+        <source>Leave empty to show events from every country.</source>
+      </segment>
+    </unit>
     <unit id="6663339750681146068">
       <segment>
         <source>Meet-up time</source>
@@ -13840,6 +14265,11 @@
     <unit id="4616666625375010169">
       <segment>
         <source> The report could not be submitted. Please check your connection and try again. </source>
+      </segment>
+    </unit>
+    <unit id="4620583414893138856">
+      <segment>
+        <source>Copy calendar link</source>
       </segment>
     </unit>
     <unit id="4626291526592310042">
@@ -14168,6 +14598,11 @@
     <unit id="notification_center.media_report.reviewed_title">
       <segment>
         <source>We reviewed your report</source>
+      </segment>
+    </unit>
+    <unit id="notification_center.meta_description">
+      <segment>
+        <source>Your PK Spot notifications.</source>
       </segment>
     </unit>
     <unit id="notification_center.mutual_follower.body">
@@ -14765,6 +15200,11 @@
         <source> Also block this user after reporting </source>
       </segment>
     </unit>
+    <unit id="6782077395930235254">
+      <segment>
+        <source>Countries</source>
+      </segment>
+    </unit>
     <unit id="678566336962698407">
       <segment>
         <source>Which Spot is this a duplicate of?</source>
@@ -14833,6 +15273,21 @@
         <source>Add Review</source>
       </segment>
     </unit>
+    <unit id="unblock_user_dialog.confirm">
+      <segment>
+        <source>Are you sure you want to unblock this user?</source>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.effects">
+      <segment>
+        <source> You will be able to see their profile, posts, and contributions again. </source>
+      </segment>
+    </unit>
+    <unit id="unblock_user_dialog.title">
+      <segment>
+        <source>Unblock User?</source>
+      </segment>
+    </unit>
     <unit id="update_review_label">
       <notes>
         <note category="description">update review button label</note>
@@ -14874,6 +15329,11 @@
     <unit id="5823022281127676839">
       <segment>
         <source> Have a question, found a bug, or want to request a feature? We&apos;d love to hear from you! </source>
+      </segment>
+    </unit>
+    <unit id="2309237488614023099">
+      <segment>
+        <source>Calendar link copied</source>
       </segment>
     </unit>
     <unit id="2312227289513761859">
@@ -15006,6 +15466,11 @@
         <source>Not required</source>
       </segment>
     </unit>
+    <unit id="1144407473317535723">
+      <segment>
+        <source>Subscribe</source>
+      </segment>
+    </unit>
     <unit id="1147358182484006761">
       <segment>
         <source>Shop</source>
@@ -15102,6 +15567,11 @@
     <unit id="9172233176401579786">
       <segment>
         <source>Scheduled</source>
+      </segment>
+    </unit>
+    <unit id="9177420670276562985">
+      <segment>
+        <source> No upcoming events right now. </source>
       </segment>
     </unit>
     <unit id="welcomeDialogTitle">
@@ -16277,6 +16747,11 @@
         <source>Early Bird</source>
       </segment>
     </unit>
+    <unit id="8786247520842004283">
+      <segment>
+        <source>Embed on a website</source>
+      </segment>
+    </unit>
     <unit id="8790355239373900199">
       <segment>
         <source>Publish warning</source>
@@ -16345,6 +16820,11 @@
     <unit id="4148975909996198269">
       <segment>
         <source>Data by</source>
+      </segment>
+    </unit>
+    <unit id="4151827756390243904">
+      <segment>
+        <source>Apple Calendar</source>
       </segment>
     </unit>
     <unit id="4152341800436198728">

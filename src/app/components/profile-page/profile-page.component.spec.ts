@@ -52,9 +52,17 @@ describe("ProfilePageComponent", () => {
     uid: "profile-user",
   });
   const getFollowRequestsForUser = vi.fn();
+  const unfollowUser = vi.fn();
+  const approveFollowRequest = vi.fn();
+  const blockUser = vi.fn();
+  const dialogOpen = vi.fn();
 
   beforeEach(() => {
+    blockUser.mockReset().mockResolvedValue(undefined);
+    dialogOpen.mockReset();
     getFollowRequestsForUser.mockReset();
+    unfollowUser.mockReset().mockResolvedValue(undefined);
+    approveFollowRequest.mockReset().mockResolvedValue(undefined);
 
     TestBed.configureTestingModule({
       imports: [ProfilePageComponent],
@@ -62,18 +70,25 @@ describe("ProfilePageComponent", () => {
         {
           provide: AuthenticationService,
           useValue: {
-            user: { uid: "profile-user" },
+            user: {
+              uid: "profile-user",
+              data: { data: { display_name: "Profile User" } },
+            },
             authState$: authState,
             isAdmin: () => false,
           },
         },
         {
           provide: FollowingService,
-          useValue: { getFollowRequestsForUser },
+          useValue: {
+            getFollowRequestsForUser,
+            unfollowUser,
+            approveFollowRequest,
+          },
         },
         {
           provide: UsersService,
-          useValue: { getPrivateData: () => NEVER },
+          useValue: { getPrivateData: () => NEVER, blockUser },
         },
         {
           provide: PostsService,
@@ -121,6 +136,71 @@ describe("ProfilePageComponent", () => {
     });
   });
 
+  function otherProfile() {
+    const fixture = TestBed.createComponent(ProfilePageComponent);
+    const component = fixture.componentInstance;
+    component.userId = "other-user";
+    component.isMyProfile = false;
+    component.user = {
+      uid: "other-user",
+      data: { display_name: "Other User" },
+    } as ProfilePageComponent["user"];
+    vi.spyOn(component, "init").mockImplementation(() => undefined);
+    return { fixture, component };
+  }
+
+  it("unfollows when the button says Unfollow, even with their request pending", async () => {
+    const { fixture, component } = otherProfile();
+    component.isFollowing = true;
+    component.isIncomingFollowRequest = true;
+
+    component.followButtonClick();
+    await fixture.whenStable();
+
+    expect(unfollowUser).toHaveBeenCalledWith("profile-user", "other-user");
+    expect(approveFollowRequest).not.toHaveBeenCalled();
+  });
+
+  it("does not mark me as following them after I accept their request", async () => {
+    const { fixture, component } = otherProfile();
+    component.isFollowing = false;
+    component.isIncomingFollowRequest = true;
+
+    component.followButtonClick();
+    await fixture.whenStable();
+
+    expect(approveFollowRequest).toHaveBeenCalled();
+    expect(component.isIncomingFollowRequest).toBe(false);
+    expect(component.isFollowing).toBe(false);
+  });
+
+  it("shows the blocked state right after blocking, without a reload", async () => {
+    const { fixture, component } = otherProfile();
+    const auth = TestBed.inject(AuthenticationService);
+    const ownBlockedList = ["someone-else"];
+    auth.user.data!.data!.blocked_users = ownBlockedList;
+    component.blockedUsers = ownBlockedList;
+    const markForCheck = vi.spyOn(
+      (component as unknown as { _cdr: { markForCheck(): void } })._cdr,
+      "markForCheck",
+    );
+    dialogOpen.mockReturnValue({ afterClosed: () => of(true) });
+    // The page's own imports provide a real MatDialog; confirm the dialog here.
+    component.followListDialog = { open: dialogOpen } as unknown as MatDialog;
+
+    component.toggleBlockUser();
+    // Let the block write settle without a change detection pass, which
+    // would run ngOnInit and reload this page from the route.
+    await blockUser.mock.results[0].value;
+    await Promise.resolve();
+
+    expect(blockUser).toHaveBeenCalledWith("profile-user", "other-user");
+    expect(component.isBlocked).toBe(true);
+    expect(markForCheck).toHaveBeenCalled();
+    // The list shared with the signed-in user holds the ID once.
+    expect(auth.user.data!.data!.blocked_users).toEqual(["someone-else", "other-user"]);
+  });
+
   it("restarts an interrupted follow-request load when the profile is reinitialized", async () => {
     getFollowRequestsForUser
       .mockReturnValueOnce(NEVER)
@@ -163,6 +243,21 @@ describe("ProfilePageComponent", () => {
     expect(styles).toMatch(
       /\.profile-overview__metadata-item\s*{[^}]*max-width:\s*100%[^}]*white-space:\s*normal/s,
     );
+  });
+
+  it("translates its snackbars and the block and unblock dialogs", () => {
+    const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+    // A plain string literal shows English in every locale.
+    expect(read("src/app/components/profile-page/profile-page.component.ts"))
+      .not.toMatch(/_snackbar\.open\(\s*["']/);
+    for (const dialog of ["block-user-dialog", "unblock-user-dialog"]) {
+      const template = read(`src/app/components/${dialog}/${dialog}.component.ts`);
+      const textElements = [...template.matchAll(/<(h2|p|li|button)\b([^>]*)>\s*[A-Z]/g)];
+      expect(textElements.length, dialog).toBeGreaterThan(0);
+      for (const [element, , attributes] of textElements) {
+        expect(attributes, `${dialog}: ${element}`).toContain('i18n="@@');
+      }
+    }
   });
 
   it("keeps the Contributions heading in a custom split header", () => {

@@ -657,6 +657,12 @@ export interface EventSchema extends EventOrganizerSearchFields {
   listing_tier?: EventListingTier;
   /** ISO 3166-1 alpha-2 country selected for regional discovery. */
   country_code?: string;
+  /**
+   * Set by Functions when `country_code` came from the venue Spots instead of
+   * an organizer. Such a country is recomputed on every write. Anything that
+   * stores an organizer's country must also delete this flag.
+   */
+  country_code_inferred?: boolean;
   /** Server-derived continent keys; locationless legacy events omit them. */
   region_keys?: EventRegionKey[];
   /** One-time community follower broadcast choice at first publication. */
@@ -739,6 +745,15 @@ export interface EventSchema extends EventOrganizerSearchFields {
    * can list under both its country and its host city.
    */
   community_keys?: string[];
+
+  /**
+   * Server-owned. `community_keys` resolved through community merges, plus
+   * the communities of the event's linked Spots, place and country. The
+   * discovery projection lists these together with `community_keys`, so
+   * search, community pages and follower notifications reach the event's
+   * local community without an organizer picking it.
+   */
+  resolved_community_keys?: string[];
 
   /**
    * Series the event belongs to (e.g. `swiss-parkour-tour`,

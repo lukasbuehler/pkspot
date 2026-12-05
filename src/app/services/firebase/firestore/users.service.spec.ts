@@ -27,6 +27,7 @@ describe("UsersService", () => {
     updateDocument: ReturnType<typeof vi.fn>;
     deleteDocument: ReturnType<typeof vi.fn>;
     documentSnapshots: ReturnType<typeof vi.fn>;
+    deleteFieldValue: ReturnType<typeof vi.fn>;
   };
   let functions: {
     callPublic: ReturnType<typeof vi.fn>;
@@ -39,6 +40,7 @@ describe("UsersService", () => {
       updateDocument: vi.fn(),
       deleteDocument: vi.fn(),
       documentSnapshots: vi.fn(),
+      deleteFieldValue: vi.fn(() => "<delete>"),
     };
     functions = {
       callPublic: vi.fn(),
@@ -109,6 +111,23 @@ describe("UsersService", () => {
 
     expect(user?.displayName).toBe("Visual User");
     expect(adapter.documentSnapshots).not.toHaveBeenCalled();
+  });
+
+  it("clears profile fields set to undefined instead of sending undefined", async () => {
+    adapter.updateDocument.mockResolvedValue(undefined);
+
+    await service.updateUser("user-1", {
+      nationality_code: undefined,
+      start_date: undefined,
+      biography: "Still here",
+    });
+
+    expect(adapter.updateDocument).toHaveBeenCalledWith("users/user-1", {
+      nationality_code: "<delete>",
+      start_date: "<delete>",
+      start_date_raw_ms: "<delete>",
+      biography: "Still here",
+    });
   });
 
   it("loads a user once through the Firestore adapter", async () => {

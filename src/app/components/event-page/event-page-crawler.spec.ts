@@ -30,6 +30,21 @@ describe("event crawler failures", () => {
     expect(component.canEditEvent()).toBe(false);
     expect(component.canManageEvent()).toBe(false);
   });
+
+  it("keeps a redirect status so the server answers a followable redirect", async () => {
+    const response: ResponseInit = { status: 302 };
+    const component = Object.assign(Object.create(EventInfoPageComponent.prototype), {
+      _eventLoadRequestVersion: 0,
+      _eventPageData: { loadEventBySlugOrId: vi.fn().mockResolvedValue(null) },
+      serverResponse: response, _metaTags: { setRobotsContent: vi.fn() },
+      _structuredData: { removeStructuredData: vi.fn() },
+      featureTelemetry: { failure: vi.fn() },
+      event: signal(null), isLoadingEvent: signal(true), eventLoadFailed: signal(false),
+      isEditingEvent: signal(false), canEditEvent: signal(false), canManageEvent: signal(false),
+    }) as { _loadEventFromRoute(params: ParamMap): Promise<void> };
+    await component._loadEventFromRoute(convertToParamMap({ slug: "missing" }));
+    expect(response.status).toBe(302);
+  });
 });
 
 describe("event structured schedule", () => {

@@ -23,7 +23,7 @@ import {
 import { MAT_DIALOG_DEFAULT_OPTIONS } from "@angular/material/dialog";
 import { MAT_MENU_SCROLL_STRATEGY } from "@angular/material/menu";
 import { Overlay } from "@angular/cdk/overlay";
-import { provideNativeDateAdapter } from "@angular/material/core";
+import { provideLocaleDateAdapter } from "./shared/locale-date-adapter";
 
 import { routes } from "./app.routes";
 import {
@@ -70,7 +70,7 @@ export const appConfig: ApplicationConfig = {
       useFactory: (overlay: Overlay) => () => overlay.scrollStrategies.block(),
       deps: [Overlay],
     },
-    provideNativeDateAdapter(),
+    provideLocaleDateAdapter(),
     // The app has no `@defer (... hydrate ...)` blocks. Disabling incremental
     // hydration also keeps its browser-only event replay initializer out of
     // Vite's dev SSR runtime, where it would otherwise access `window`.

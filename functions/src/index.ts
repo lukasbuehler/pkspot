@@ -286,6 +286,8 @@ export {
   syncPublicUserProfileOnWrite,
 } from "./userProfileFunctions";
 
+export { refreshFollowerNameOnCreate, syncFollowEdgesOnUserWrite } from "./followEdgeFunctions";
+
 export { cleanupAllOrphanedMedia } from "./mediaCleanupFunctions";
 
 export { cleanupExpiredWeatherCache, getWeather } from "./weatherFunctions";

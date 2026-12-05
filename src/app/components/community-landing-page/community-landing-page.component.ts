@@ -59,6 +59,17 @@ import { AuthenticationService } from "../../services/firebase/authentication.se
 import { CommunityKnowledgeEditorComponent } from "../community-knowledge-editor/community-knowledge-editor.component";
 import { CommunityEditsService } from "../../services/firebase/firestore/community-edits.service";
 import { collectCommunitySpotDirectory } from "../../shared/community-spot-directory";
+import { environment } from "../../../environments/environment.default";
+import {
+  EMPTY_EVENT_CALENDAR_FILTERS,
+  eventCalendarFilterParams,
+} from "../../shared/event-calendar-filters";
+import { eventCalendarFeedName } from "../../shared/event-calendar-feed-name";
+import { eventCalendarSubscribeLinks } from "../../shared/event-calendar-subscribe";
+import {
+  EventCalendarSubscribeDialogComponent,
+  type EventCalendarSubscribeDialogData,
+} from "../event-calendar-subscribe-dialog/event-calendar-subscribe-dialog.component";
 import { AnalyticsService } from "../../services/analytics.service";
 import {
   CommunitySearchPreview,
@@ -347,6 +358,41 @@ export class CommunityLandingPageComponent {
       buildAbsoluteUrlNoLocale(data.canonicalPath),
       data.displayName,
     );
+  }
+
+  /** Events page filtered to this community, for the "more events" link. */
+  readonly eventsQueryParams = computed(() => {
+    const communityKey = this.communityData()?.communityKey;
+    return communityKey ? { area: communityKey } : null;
+  });
+
+  openEventCalendarSubscribe(): void {
+    const data = this.communityData();
+    if (!data?.communityKey || data.notFound) return;
+    const filters = { ...EMPTY_EVENT_CALENDAR_FILTERS, communities: [data.communityKey] };
+    const language = this._locale.split("-")[0];
+    this._analytics.trackEvent("event_calendar_subscribe_opened", {
+      ...this._communityAnalyticsProperties(),
+      filtered: true,
+      surface: "community",
+    });
+    this._dialog.open<
+      EventCalendarSubscribeDialogComponent,
+      EventCalendarSubscribeDialogData
+    >(EventCalendarSubscribeDialogComponent, {
+      data: {
+        links: eventCalendarSubscribeLinks(
+          environment.baseUrl || "https://pkspot.app",
+          filters,
+          eventCalendarFeedName(filters, language, [data.displayName]),
+          language,
+        ),
+        filterSummary: data.displayName,
+        embedQueryParams: { embedType: "events", ...eventCalendarFilterParams(filters) },
+      },
+      width: "560px",
+      maxWidth: "calc(100vw - 32px)",
+    });
   }
 
   async toggleFollow(): Promise<void> {

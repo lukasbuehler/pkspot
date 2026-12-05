@@ -77,6 +77,7 @@ import { LocationAccessDialogComponent } from "../location-access-dialog/locatio
 
 import { LocalLegendSettingsComponent } from "../local-legend-settings/local-legend-settings.component";
 import { DataExportCardComponent } from "../data-export-card/data-export-card.component";
+import { BlockedUsersSettingsComponent } from "../blocked-users-settings/blocked-users-settings.component";
 @Component({
   selector: "app-settings-page",
   templateUrl: "./settings-page.component.html",
@@ -84,6 +85,7 @@ import { DataExportCardComponent } from "../data-export-card/data-export-card.co
   imports: [
     DataExportCardComponent,
     LocalLegendSettingsComponent,
+    BlockedUsersSettingsComponent,
     MatButtonModule,
     MatIcon,
     MatBadge,
@@ -356,6 +358,8 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
       $localize`Settings`,
       $localize`Manage your profile and account settings.`
     );
+    // Account settings are private; keep them out of search results.
+    this._metaTagService.setRobotsContent("noindex,nofollow");
 
     let resumeVerification = this.route.snapshot.queryParamMap.get("oneid") === "return";
     this.emailAddress = this.authService?.user?.email || "";
@@ -373,10 +377,18 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
         this.changeDetector.markForCheck();
       });
 
-    let tab: string = this.route.snapshot.paramMap.get("tab") || "";
-    if (tab) {
-      this.openMenuPoint(tab);
-    }
+    // The component is reused between /settings/:tab URLs, so browser Back
+    // and Forward only change the param; follow it instead of the snapshot.
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const tab = params.get("tab") || "";
+        if (tab && (tab !== this.selectedPoint || !this.sectionOpen())) {
+          void this.openMenuPoint(tab).then(() =>
+            this.changeDetector.markForCheck(),
+          );
+        }
+      });
   }
 
   /** Closing or reloading the tab with unsaved edits gets the browser's own prompt. */
@@ -422,6 +434,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
         $localize`Settings - ` + point.name,
         $localize`Manage your ${point.name} settings.`
       );
+      this._metaTagService.setRobotsContent("noindex,nofollow");
     }
     // else do nothing
   }
@@ -617,6 +630,8 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
       })
       .finally(() => {
         this.isChangingEmail = false;
+        // OnPush: the form state changed after an async call.
+        this.changeDetector.markForCheck();
       });
   }
 
@@ -672,6 +687,8 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
       })
       .finally(() => {
         this.isChangingPassword = false;
+        // OnPush: the form state changed after an async call.
+        this.changeDetector.markForCheck();
       });
   }
 
@@ -700,7 +717,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
       .catch((err) => {
         console.error("Error deleting account:", err);
         let message = $localize`Error deleting account. Please try again.`;
-        if (err.code === "auth/wrong-password") {
+        if (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential") {
           message = $localize`Incorrect password. Please try again.`;
         } else if (err.code === "auth/requires-recent-login") {
           message = $localize`Security check failed. Please sign in again and try deleting your account.`;
@@ -708,9 +725,11 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
         this._snackbar.open(message, "OK", { duration: 5000 });
       })
       .finally(() => {
+        // Keep the confirmation open after a failure, so "try again" means
+        // typing the password again, not reopening the form.
         this.isDeletingAccount = false;
-        this.showDeleteConfirmation = false;
         this.deleteAccountPassword = "";
+        this.changeDetector.markForCheck();
       });
   }
 
@@ -734,6 +753,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
               `UID Mismatch: Original ${originalUid} vs New ${newUid}`
             );
             this.isDeletingAccount = false;
+            this.changeDetector.markForCheck();
             this._snackbar.open(
               $localize`Account mismatch. Please sign in to the correct account.`,
               "OK",
@@ -755,6 +775,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
           }
 
           this.isDeletingAccount = false;
+          this.changeDetector.markForCheck();
           this._snackbar.open(
             $localize`Re-authentication failed. Account not deleted.`,
             "OK",

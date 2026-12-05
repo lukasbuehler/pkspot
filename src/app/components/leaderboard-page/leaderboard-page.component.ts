@@ -99,6 +99,9 @@ export class LeaderboardPageComponent implements OnInit {
   async loadLeaderboard(): Promise<void> {
     this.isLoading = true;
     try {
+      // After a reload the session and profile arrive later; without waiting,
+      // the own row is not marked and blocked users keep their names.
+      await this._authService.waitForAuthorizationState();
       const users = await this._firestoreAdapter.getCollection<UserData>(
         "users",
         [],

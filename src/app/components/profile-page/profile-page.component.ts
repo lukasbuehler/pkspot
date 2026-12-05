@@ -541,9 +541,8 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
     this.loadingFollowing = true;
 
     if (this.user && !this.isMyProfile) {
-      if (this.isIncomingFollowRequest) {
-        this._acceptIncomingFollowRequest();
-      } else if (this._authService.user.uid && this.isFollowing) {
+      // Same order as the button label: "Unfollow" wins over "Accept".
+      if (this._authService.user.uid && this.isFollowing) {
         // Already following this user, unfollow
         this._followingService
           .unfollowUser(this._authService.user.uid, this.userId)
@@ -565,6 +564,8 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
               }
             );
           });
+      } else if (this.isIncomingFollowRequest) {
+        this._acceptIncomingFollowRequest();
       } else {
         // Not following this user, try to follow
         if (
@@ -573,7 +574,7 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
           !this._authService.user.data?.data
         ) {
           this.loadingFollowing = false;
-          this._snackbar.open("You need to log in to follow!", "Ok", {
+          this._snackbar.open($localize`:@@profile.snackbar.sign_in_to_follow:You need to log in to follow!`, $localize`:@@common.ok:OK`, {
             verticalPosition: "bottom",
             horizontalPosition: "center",
             duration: 5000,
@@ -683,8 +684,8 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
         display_name: requester.data.display_name,
       })
       .then(() => {
+        // Approval adds their follow of me, not mine of them.
         this.isIncomingFollowRequest = false;
-        this.isFollowing = true;
         this._snackbar.open(
           $localize`:@@notification_center.success.accepted:Follow request accepted`,
           "OK",
@@ -1005,22 +1006,16 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
             this._usersService
               .unblockUser(myId, targetId)
               .then(() => {
-                this.blockedUsers = (this.blockedUsers || []).filter(
-                  (id) => id !== targetId
+                this._setBlockedUsers(
+                  (this.blockedUsers || []).filter((id) => id !== targetId)
                 );
-                this._snackbar.open("User unblocked", "OK", { duration: 3000 });
-                // Update local auth user data if needed or rely on reload?
-                // It's better to update local state immediately.
-                if (this._authService.user.data?.data) {
-                  this._authService.user.data.data.blocked_users =
-                    this.blockedUsers;
-                }
+                this._snackbar.open($localize`:@@profile.snackbar.unblocked:User unblocked`, $localize`:@@common.ok:OK`, { duration: 3000 });
                 // Reload profile to ensure clean state and avoid bugs where stats might be mixed up
                 this.loadProfile(this.userId);
               })
               .catch((err) => {
                 console.error(err);
-                this._snackbar.open("Error unblocking user", "OK", {
+                this._snackbar.open($localize`:@@profile.snackbar.unblock_failed:Error unblocking user`, $localize`:@@common.ok:OK`, {
                   duration: 3000,
                 });
               });
@@ -1036,20 +1031,12 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
             this._usersService
               .blockUser(myId, targetId)
               .then(() => {
-                if (!this.blockedUsers) this.blockedUsers = [];
-                this.blockedUsers.push(targetId);
-                this._snackbar.open("User blocked", "OK", { duration: 3000 });
-                if (this._authService.user.data?.data) {
-                  // Initialize if undefined
-                  if (!this._authService.user.data.data.blocked_users) {
-                    this._authService.user.data.data.blocked_users = [];
-                  }
-                  this._authService.user.data.data.blocked_users.push(targetId);
-                }
+                this._setBlockedUsers([...(this.blockedUsers || []), targetId]);
+                this._snackbar.open($localize`:@@profile.snackbar.blocked:User blocked`, $localize`:@@common.ok:OK`, { duration: 3000 });
               })
               .catch((err) => {
                 console.error(err);
-                this._snackbar.open("Error blocking user", "OK", {
+                this._snackbar.open($localize`:@@profile.snackbar.block_failed:Error blocking user`, $localize`:@@common.ok:OK`, {
                   duration: 3000,
                 });
               });
@@ -1064,7 +1051,7 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
     }
 
     if (!this._authService.user.uid) {
-      this._snackbar.open("You need to log in to report a profile.", "OK", {
+      this._snackbar.open($localize`:@@profile.snackbar.sign_in_to_report:You need to log in to report a profile.`, $localize`:@@common.ok:OK`, {
         duration: 5000,
         horizontalPosition: "center",
         verticalPosition: "bottom",
@@ -1086,7 +1073,7 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
         width: "min(560px, 95vw)",
         data: {
           reportedUser,
-          displayName: this.user.displayName || "this user",
+          displayName: this.user.displayName || $localize`:@@profile.report.this_user:this user`,
           sourcePath: this._router.url,
         },
       })
@@ -1096,7 +1083,7 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
           return;
         }
 
-        this._snackbar.open("Profile report submitted", "OK", {
+        this._snackbar.open($localize`:@@profile.snackbar.report_submitted:Profile report submitted`, $localize`:@@common.ok:OK`, {
           duration: 3000,
         });
 
@@ -1116,20 +1103,28 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
     this._usersService
       .blockUser(myId, targetId)
       .then(() => {
-        this.blockedUsers = Array.from(
-          new Set([...(this.blockedUsers || []), targetId])
-        );
-        if (this._authService.user.data?.data) {
-          this._authService.user.data.data.blocked_users = this.blockedUsers;
-        }
-        this._snackbar.open("User blocked", "OK", { duration: 3000 });
+        this._setBlockedUsers([...(this.blockedUsers || []), targetId]);
+        this._snackbar.open($localize`:@@profile.snackbar.blocked:User blocked`, $localize`:@@common.ok:OK`, { duration: 3000 });
       })
       .catch((error) => {
         console.error(error);
-        this._snackbar.open("Error blocking user", "OK", {
+        this._snackbar.open($localize`:@@profile.snackbar.block_failed:Error blocking user`, $localize`:@@common.ok:OK`, {
           duration: 3000,
         });
       });
+  }
+
+  /**
+   * Replaces the blocked list here and on the signed-in user. A new array,
+   * not an in-place push: the list is shared with the auth user, and this
+   * OnPush page only shows the blocked state after a check is marked.
+   */
+  private _setBlockedUsers(ids: string[]): void {
+    this.blockedUsers = Array.from(new Set(ids));
+    if (this._authService.user.data?.data) {
+      this._authService.user.data.data.blocked_users = this.blockedUsers;
+    }
+    this._cdr.markForCheck();
   }
 
   get isBlocked(): boolean {

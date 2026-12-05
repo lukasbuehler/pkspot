@@ -3,7 +3,7 @@ import { MatSnackBar } from "@angular/material/snack-bar";
 import { provideRouter } from "@angular/router";
 import { NoopAnimationsModule } from "@angular/platform-browser/animations";
 import { Timestamp } from "firebase/firestore";
-import { of } from "rxjs";
+import { BehaviorSubject, of } from "rxjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SpotEdit } from "../../../db/models/SpotEdit";
 import { SpotEditSchema } from "../../../db/schemas/SpotEditSchema";
@@ -27,6 +27,12 @@ describe("SpotEditDetailsComponent", () => {
     getUserRefernceById: ReturnType<typeof vi.fn>;
   };
   let snackBar: { open: ReturnType<typeof vi.fn> };
+  let auth: {
+    isSignedIn: boolean;
+    user: { uid?: string; data?: { uid: string; display_name: string } };
+    authState$: BehaviorSubject<{ uid: string } | null>;
+    waitForAuthorizationState: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     spotEditsService = {
@@ -41,24 +47,24 @@ describe("SpotEditDetailsComponent", () => {
       getUserRefernceById: vi.fn().mockResolvedValue(null),
     };
     snackBar = { open: vi.fn() };
+    auth = {
+      isSignedIn: true,
+      user: {
+        uid: "reviewer-user",
+        data: {
+          uid: "reviewer-user",
+          display_name: "Reviewer",
+        },
+      },
+      authState$: new BehaviorSubject<{ uid: string } | null>({ uid: "reviewer-user" }),
+      waitForAuthorizationState: vi.fn().mockResolvedValue(undefined),
+    };
 
     await TestBed.configureTestingModule({
       imports: [SpotEditDetailsComponent, NoopAnimationsModule],
       providers: [
         provideRouter([]),
-        {
-          provide: AuthenticationService,
-          useValue: {
-            isSignedIn: true,
-            user: {
-              uid: "reviewer-user",
-              data: {
-                uid: "reviewer-user",
-                display_name: "Reviewer",
-              },
-            },
-          },
-        },
+        { provide: AuthenticationService, useValue: auth },
         { provide: SpotEditsService, useValue: spotEditsService },
         { provide: OrganizationsService, useValue: organizationsService },
         { provide: UsersService, useValue: usersService },
@@ -94,6 +100,40 @@ describe("SpotEditDetailsComponent", () => {
       "edit-1",
       "approve"
     );
+  });
+
+  it("shows review and vote actions once a reload has restored the session", async () => {
+    let restore!: () => void;
+    auth.isSignedIn = false;
+    auth.user = {};
+    auth.authState$.next(null);
+    auth.waitForAuthorizationState.mockReturnValue(
+      new Promise<void>((resolve) => (restore = resolve)),
+    );
+    organizationsService.getReviewerOrganizations.mockResolvedValue([
+      { id: "wpf", name: "World's Parkour Family" },
+    ]);
+    const review = createFixture();
+    review.componentRef.setInput("spotId", "spot-1");
+    review.componentRef.setInput("spotEdit", makeOrganizationReviewEdit());
+    const vote = createFixture();
+    vote.componentRef.setInput("spotId", "spot-1");
+    vote.componentRef.setInput("spotEdit", makeCommunityVoteEdit());
+    review.detectChanges();
+    vote.detectChanges();
+    expect(getButtonText(vote)).not.toContain("Yes");
+
+    auth.isSignedIn = true;
+    auth.user = { uid: "reviewer-user", data: { uid: "reviewer-user", display_name: "Reviewer" } };
+    auth.authState$.next({ uid: "reviewer-user" });
+    restore();
+    await review.whenStable();
+    await vote.whenStable();
+    review.detectChanges();
+    vote.detectChanges();
+
+    expect(getButtonText(review)).toContain("Approve");
+    expect(getButtonText(vote)).toContain("Yes");
   });
 
   it("hides merge vote buttons for organization review edits when the user cannot review", async () => {

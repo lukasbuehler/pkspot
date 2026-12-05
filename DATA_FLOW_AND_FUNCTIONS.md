@@ -1220,11 +1220,14 @@ Source modules: [`userSignupFunctions.ts`](functions/src/userSignupFunctions.ts)
 | Export | Trigger/interface | Primary interaction and cost shape |
 | --- | --- | --- |
 | `countPostLikesOnWrite` | write post like | Full likes query + one post write. |
-| `countFollowersOnWrite` | write follower edge | Full followers query + one user write. |
-| `countFollowingOnWrite` | write following edge | Full following query + one user write. |
+| `countFollowersOnWrite` | create/delete follower edge | Full followers query + one user write. Edge updates (such as a name refresh) are skipped. |
+| `countFollowingOnWrite` | create/delete following edge | Full following query + one user write. Edge updates are skipped. |
+| `syncFollowEdgesOnUserWrite` | write `users/{uid}` | No-op unless `blocked_users` gained IDs or `display_name` changed. Then 1 R of the current user. Block: one transaction that rereads the user and deletes 6 D per ID still blocked (both edge directions and both follow requests). Rename: full followers + following queries, then 1 W per edge with the current name on the other user's copy. |
+| `refreshFollowerNameOnCreate` | create follower edge | 1 R of the follower's user + 0..1 W, so an edge written with an outdated name gets the current one. |
 | `onContactMessageCreate` | create contact message | No Firestore reads/writes beyond trigger; sends sanitized Discord webhook. |
 
-Source modules: [`postFunctions.ts`](functions/src/postFunctions.ts) and
+Source modules: [`postFunctions.ts`](functions/src/postFunctions.ts),
+[`followEdgeFunctions.ts`](functions/src/followEdgeFunctions.ts) and
 [`contactMessageFunctions.ts`](functions/src/contactMessageFunctions.ts).
 
 ### Notifications
@@ -1232,8 +1235,8 @@ Source modules: [`postFunctions.ts`](functions/src/postFunctions.ts) and
 | Export | Trigger/interface | Primary interaction and cost shape |
 | --- | --- | --- |
 | `onFollowRequestNotificationCreate` | write follow request | Reads requester and creates/cancels one intent. |
-| `onNewFollowerNotificationWrite` | write follower | Reads recipient relationship/profile (up to 3) and creates/cancels one intent. |
-| `onFollowingNotificationWrite` | write following | Reads followed user and conditionally creates one private-account acceptance intent. |
+| `onNewFollowerNotificationWrite` | create/delete follower | Reads recipient relationship/profile (up to 3) and creates/cancels one intent. Edge updates are ignored. |
+| `onFollowingNotificationWrite` | create/delete following | Reads followed user and conditionally creates one private-account acceptance intent. Edge updates are ignored. |
 | `onEventRsvpNotificationWrite` | write RSVP | Event + subscription + up to 3 intent reads; up to 3 intent writes/cancels. |
 | `onEventNotificationSubscriptionWrite` | write live subscriber | Reads event/RSVP/registration relationship and reconciles reminders. |
 | `onEventNotificationSourceWrite` | write Event with auth context | Reads all RSVPs and optional subscriptions; per-recipient update/reminder intent work. |

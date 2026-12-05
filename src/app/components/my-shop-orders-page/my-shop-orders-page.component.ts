@@ -62,9 +62,17 @@ export class MyShopOrdersPageComponent implements OnInit {
       undefined,
       "/shop/my-orders",
     );
+    // A signed-in customer's order history stays out of search results.
+    this._metaTagService.setRobotsContent("noindex,nofollow");
   }
 
   async load(): Promise<void> {
+    if (!this.auth.isSignedIn && !this.auth.initialAuthStateResolved()) {
+      // On a reload the session is restored after the first, signed-out
+      // emission; keep loading instead of flashing the signed-out state.
+      await this.auth.waitForAuthorizationState();
+      if (this.auth.isSignedIn) return; // authState$ emits the user and loads.
+    }
     if (!this.auth.isSignedIn) {
       this.orders.set([]);
       this.failed.set(false);

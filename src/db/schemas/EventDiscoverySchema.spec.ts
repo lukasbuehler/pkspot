@@ -26,6 +26,17 @@ describe("event discovery projection", () => {
     expect(buildEventDiscoveryProjection(event({livestream_live: live}))?.livestream_live).toBe(live);
   });
 
+  it("lists picked and derived communities so followers of the place are reached", () => {
+    const projection = buildEventDiscoveryProjection(
+      event({
+        community_keys: ["country:ch"],
+        resolved_community_keys: ["country:ch", "locality:ch:zh:zuerich"],
+      }),
+    );
+    expect(projection?.community_keys).toEqual(["country:ch", "locality:ch:zh:zuerich"]);
+    expect(projection).not.toHaveProperty("resolved_community_keys");
+  });
+
   it("keeps legacy published events publicly discoverable by default", () => {
     expect(isEventPubliclyDiscoverable(event())).toBe(true);
   });

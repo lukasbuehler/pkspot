@@ -7,6 +7,44 @@ Disallow: /qr
 Disallow: /settings
 Disallow: /profile/edit
 Disallow: /__
+# Pages live under a locale prefix; the rules above match only the
+# unprefixed paths, which redirect there.
+Disallow: /en/activity
+Disallow: /de/activity
+Disallow: /fr/activity
+Disallow: /it/activity
+Disallow: /es/activity
+Disallow: /nl/activity
+Disallow: /en/embedded
+Disallow: /de/embedded
+Disallow: /fr/embedded
+Disallow: /it/embedded
+Disallow: /es/embedded
+Disallow: /nl/embedded
+Disallow: /en/kml-import
+Disallow: /de/kml-import
+Disallow: /fr/kml-import
+Disallow: /it/kml-import
+Disallow: /es/kml-import
+Disallow: /nl/kml-import
+Disallow: /en/qr
+Disallow: /de/qr
+Disallow: /fr/qr
+Disallow: /it/qr
+Disallow: /es/qr
+Disallow: /nl/qr
+Disallow: /en/settings
+Disallow: /de/settings
+Disallow: /fr/settings
+Disallow: /it/settings
+Disallow: /es/settings
+Disallow: /nl/settings
+Disallow: /en/profile/edit
+Disallow: /de/profile/edit
+Disallow: /fr/profile/edit
+Disallow: /it/profile/edit
+Disallow: /es/profile/edit
+Disallow: /nl/profile/edit
 
 User-agent: facebookexternalhit
 Allow: /

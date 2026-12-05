@@ -168,8 +168,12 @@ try {
     [
       "node_modules/wrangler/bin/wrangler.js",
       "dev",
+      // The front Worker forwards page renders to the renderer Worker over a
+      // service binding; wrangler dev runs both when given both configs.
       "--config",
       `${profile.outputDirectory}/wrangler.jsonc`,
+      "--config",
+      `${profile.outputDirectory}/wrangler.renderer.jsonc`,
       "--port",
       String(port),
       "--ip",
@@ -268,6 +272,17 @@ try {
     localizedMessagingWorker.headers.get("cache-control") ?? "", /immutable/,
   );
   await asset(worker, "/robots.txt", /text\/plain/);
+  // The front Worker serves the iCal feed itself, from live search data.
+  for (const query of ["", "?country=ch&lang=de", "?area=locality:ch:zh:zuerich&lang=de"]) {
+    const feed = await request(worker, `/calendar/events.ics${query}`);
+    assert.equal(feed.status, 200, `feed ${query}`);
+    assert.match(feed.headers.get("content-type") ?? "", /text\/calendar/, `feed ${query}`);
+    const body = await feed.text();
+    assert.match(body, /^BEGIN:VCALENDAR\r\n[\s\S]*END:VCALENDAR\r\n$/u, `feed ${query}`);
+    checks++;
+  }
+  await page(worker, "/en/embedded/events?country=ch", null);
+  await page(worker, "/de/embedded/events?area=locality:ch:zh:zuerich", null);
   const missing = await request(worker, "/assets/not-a-real-file.png");
   assert.equal(missing.status, 404);
   assert.equal(missing.headers.get("location"), null);

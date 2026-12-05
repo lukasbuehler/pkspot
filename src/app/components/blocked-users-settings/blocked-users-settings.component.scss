@@ -1,0 +1,39 @@
+:host {
+  display: block;
+}
+
+// Matches the outlined boxes around it in the account settings.
+.blocked-users {
+  display: grid;
+  gap: 12px;
+  padding: 1rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 18px;
+}
+
+.blocked-users__empty {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.blocked-users__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blocked-users__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+
+  a {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--mat-sys-on-surface);
+  }
+}

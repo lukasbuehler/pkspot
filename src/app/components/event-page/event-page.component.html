@@ -413,9 +413,9 @@
                 <h4 class="mat-title-medium" i18n="@@event_info.map_label">
                   Event map
                 </h4>
-                <p class="map-preview-title">
-                  {{ event.venueString }}, {{ event.localityLabel }}
-                </p>
+                @if (mapPreviewPlace()) {
+                  <p class="map-preview-title">{{ mapPreviewPlace() }}</p>
+                }
               </div>
               <a
                 matButton="filled"
@@ -472,9 +472,9 @@
                 <span class="info-label" i18n="@@event_info.map_label">
                   Event map
                 </span>
-                <p class="map-preview-title">
-                  {{ event.venueString }}, {{ event.localityLabel }}
-                </p>
+                @if (mapPreviewPlace()) {
+                  <p class="map-preview-title">{{ mapPreviewPlace() }}</p>
+                }
               </div>
               <a
                 mat-icon-button
