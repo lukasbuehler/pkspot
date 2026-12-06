@@ -55,6 +55,14 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   readonly halfStop = input(false);
   /** The stop the sheet starts at. Read once, when the sheet first lays out. */
   readonly initialStop = input<BottomSheetStop>("closed");
+  /**
+   * An element around the sheet that receives `--sheet-lift` on every frame:
+   * how far the sheet's top edge is above its peek, in px, up to the half
+   * stop. Controls beside the sheet ride on it, so they move with the sheet
+   * instead of jumping when it comes to rest; above the half stop the sheet
+   * covers them. Stays 0px without a half stop.
+   */
+  readonly liftHost = input<HTMLElement | null>(null);
 
   /**
    * Moves the sheet one stop up; from fully open, one stop down.
@@ -177,6 +185,8 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   private activeTouchId: number | null = null;
   private lastEmittedProgressBand = -1;
   private lastEmittedCoverBand = -1;
+  private lastLift = -1;
+  private lastLiftHost: HTMLElement | null = null;
   private lastIsAtTop: boolean | null = null;
   // Track current offset internally to avoid reading offsetTop (layout thrashing)
   private currentOffset = 0;
@@ -1117,6 +1127,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.cancelAnimation();
+    this.lastLiftHost?.style.removeProperty("--sheet-lift");
     this.cancelScrollInertia();
     this.destroyListeners.forEach((fn) => fn());
     this.destroyListeners = [];
@@ -1222,6 +1233,14 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       "--sheet-open-progress",
       String(progress),
     );
+
+    const liftHost = this.liftHost();
+    const lift = firstStop > 0 ? alwaysVisibleHeight - Math.max(clampedTop, firstStop) : 0;
+    if (liftHost && (lift !== this.lastLift || liftHost !== this.lastLiftHost)) {
+      this.lastLift = lift;
+      this.lastLiftHost = liftHost;
+      liftHost.style.setProperty("--sheet-lift", `${lift}px`);
+    }
 
     // Until the sheet is fully open, vertical gestures belong to the sheet.
     // Content links and buttons allow pan-y for scrolling the open sheet;

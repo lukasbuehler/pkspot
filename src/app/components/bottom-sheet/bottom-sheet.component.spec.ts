@@ -548,6 +548,29 @@ describe("BottomSheetComponent half stop", () => {
     expect(sheet.style.transform).toBe("translateY(270px)");
   });
 
+  it("tells a surrounding element how far it is raised, up to the half stop", async () => {
+    const around = document.createElement("div");
+    const lift = () => around.style.getPropertyValue("--sheet-lift");
+    await create({ liftHost: around });
+    expect(lift()).toBe("0px");
+
+    fixture.componentInstance.snapTo("half");
+    settle();
+    // From the peek at 510px up to the half stop at 270px.
+    expect(lift()).toBe("240px");
+
+    // Above the half stop the sheet covers what rides on it; the lift stays.
+    fixture.componentInstance.snapTo("open");
+    settle();
+    expect(lift()).toBe("240px");
+
+    fixture.componentInstance.snapTo("closed");
+    settle();
+    expect(lift()).toBe("0px");
+    fixture.destroy();
+    expect(lift()).toBe("");
+  });
+
   it("has no half stop on a screen where it would sit below the peek", async () => {
     await create({ initialStop: "half", closedHeight: 90 }, 160);
     // The half stop of a 160px sheet would hide 72px, more than the 70px the peek hides: start closed.

@@ -283,7 +283,7 @@ const DENSE_MAP_PERFORMANCE_VARIANTS = new Set<DenseMapPerformanceVariant>([
   host: {
     "[class.map-with-bottom-sheet]": "usesMapBottomSheet()",
     "[class.map-with-overlay-panel]": "usesOverlayMapDrawer() && sidenavOpen()",
-    "[style.--map-sheet-rest-height.px]": "mapSheetRestHeight()",
+    "[style.--map-sheet-closed-height.px]": "bottomSheetClosedHeight()",
     "(document:keydown.escape)": "onEscapeKey($event)",
   },
   templateUrl: "./map-page.component.html",
@@ -754,13 +754,8 @@ export class MapPageComponent
     return this.bottomSheetProgress();
   });
 
-  /** What the resting sheet covers at the bottom of the map: its peek or half of its area. */
-  readonly mapSheetRestHeight = computed(() => {
-    const half = this.bottomSheetHalfHeight();
-    return this.bottomSheetStop() !== "closed" && half
-      ? half
-      : this.bottomSheetClosedHeight();
-  });
+  /** The sheet writes its lift here each frame; see `liftHost` on the sheet. */
+  readonly sheetLiftHost = this._hostElement.nativeElement;
 
   /**
    * How far above the map's centre a focused Spot is placed in the sheet

@@ -533,6 +533,7 @@
             [closedHeight]="bottomSheetClosedHeight()"
             [halfStop]="!spotStepper()"
             [initialStop]="sheetSpotKey() ? 'half' : 'closed'"
+            [liftHost]="sheetLiftHost"
             (isAtTopChange)="bottomSheetOpen.set($event)"
             (openProgressChange)="onBottomSheetProgress($event)"
             (coverProgressChange)="bottomSheetCoverProgress.set($event)"

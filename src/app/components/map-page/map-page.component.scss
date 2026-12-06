@@ -7,7 +7,6 @@
   --map-overlay-panel-width: calc(
     var(--map-overlay-content-width) + var(--map-leading-safe-area, 0px)
   );
-  --map-bottom-obstruction: 0px;
   // What the closed bottom sheet shows: a content preview above the
   // navigation pill. Shared by the element the sheet's peek is measured from
   // and by the server-rendered panel.
@@ -27,8 +26,8 @@
   // The sheet and floating navigation share the physical bottom edge. Map
   // controls only clear the sheet's visible peek height, not the navigation
   // pill that floats above both layers.
-  // Its peek, or half of its area once it is raised to the half stop.
-  --map-bottom-obstruction: var(--map-sheet-rest-height, 0px);
+  // Its peek plus how far it is raised, up to the half stop, frame by frame.
+  --map-bottom-obstruction: calc(var(--map-sheet-closed-height, 0px) + var(--sheet-lift, 0px));
 }
 
 app-spot-map {
