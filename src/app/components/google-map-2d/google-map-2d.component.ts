@@ -278,9 +278,6 @@ export interface PickedSpotMarker {
       ]),
     ]),
   ],
-  host: {
-    "[class.with-bottom-offset]": "bottomSheetOffset()",
-  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoogleMap2dComponent
@@ -1532,11 +1529,6 @@ export class GoogleMap2dComponent
   readonly fitToBounds = input<google.maps.LatLngBoundsLiteral | null>(null);
   readonly fitBoundsPadding = input<number | google.maps.Padding>(40);
   readonly minZoom = input<number | null>(null);
-  /**
-   * Whether to apply a bottom offset (via CSS) to the Google Maps logo/copyright.
-   * Useful when a bottom sheet is overlaying the map on mobile.
-  */
-  readonly bottomSheetOffset = input<boolean>(false);
   /**
    * Credits the independent OpenStreetMap amenity layer without obscuring
    * Google Maps' own required attribution.
