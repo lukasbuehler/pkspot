@@ -1,7 +1,9 @@
 import { TestBed } from "@angular/core/testing";
+import { BehaviorSubject } from "rxjs";
 import { describe, expect, it, vi } from "vitest";
 import type { ExportMyUserDataResponse } from "../../../db/schemas/UserDataExportSchema";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
+import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { UserDataExportService } from "../../services/user-data-export.service";
 import { DataExportCardComponent } from "./data-export-card.component";
 
@@ -18,8 +20,10 @@ const ready: ExportMyUserDataResponse = {
 
 function render(requestExport: () => Promise<ExportMyUserDataResponse>) {
   const failure = vi.fn();
+  const authState$ = new BehaviorSubject<{ uid?: string } | null>({ uid: "UID_A" });
   TestBed.configureTestingModule({
     providers: [
+      { provide: AuthenticationService, useValue: { authState$ } },
       { provide: UserDataExportService, useValue: { requestExport: vi.fn(requestExport) } },
       { provide: FeatureTelemetryService, useValue: { failure } },
     ],
@@ -29,7 +33,7 @@ function render(requestExport: () => Promise<ExportMyUserDataResponse>) {
   const element = fixture.nativeElement as HTMLElement;
   const button = (label: string) =>
     Array.from(element.querySelectorAll("button")).find((item) => item.textContent?.includes(label));
-  return { fixture, element, button, failure };
+  return { fixture, element, button, failure, authState$ };
 }
 
 describe("DataExportCardComponent", () => {
@@ -66,5 +70,33 @@ describe("DataExportCardComponent", () => {
     expect(element.querySelector("[role=alert]")?.textContent).toContain("couldn't prepare your export");
     expect(failure).toHaveBeenCalledWith("data-export-card", "requestExport", expect.any(Error));
     expect(button("Prepare export")?.disabled).toBe(false);
+  });
+
+  it("forgets the download link when another account signs in", async () => {
+    const { fixture, element, button, authState$ } = render(async () => ready);
+    button("Prepare export")!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector("a[href]")).not.toBeNull();
+
+    authState$.next({ uid: "UID_B" });
+    fixture.detectChanges();
+    expect(element.querySelector("a[href]")).toBeNull();
+    expect(button("Prepare export")).toBeDefined();
+  });
+
+  it("drops a late answer that belongs to the previous account", async () => {
+    let answer!: (value: ExportMyUserDataResponse) => void;
+    const { fixture, element, button, authState$ } = render(
+      () => new Promise<ExportMyUserDataResponse>((resolve) => (answer = resolve)),
+    );
+    button("Prepare export")!.click();
+    fixture.detectChanges();
+    authState$.next({ uid: "UID_B" });
+    fixture.detectChanges();
+    answer(ready);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector("a[href]")).toBeNull();
   });
 });

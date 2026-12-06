@@ -1750,8 +1750,8 @@
     </unit>
     <unit id="settings.dataExport.description">
       <segment state="translated">
-        <source> Download a copy of your PK Spot data as a ZIP file: your profile, check-ins, training log, contributions, reports and uploaded photos. The data is in JSON, a format other apps can read. </source>
-        <target> Download een kopie van je PK Spot-gegevens als zip-bestand: je profiel, check-ins, trainingslog, bijdragen, meldingen en geüploade foto’s. De gegevens staan in JSON, een formaat dat andere apps kunnen lezen. </target>
+        <source> Download a copy of your PK Spot data as a ZIP file: your profile, check-ins, training log, contributions, reports and your approved photos. The data is in JSON, a format other apps can read. With a very large number of photos, some may not fit; the export lists what it left out. </source>
+        <target> Download een kopie van je PK Spot-gegevens als zip-bestand: je profiel, check-ins, trainingslog, bijdragen, meldingen en je goedgekeurde foto’s. De gegevens staan in JSON, een formaat dat andere apps kunnen lezen. Bij een heel groot aantal foto’s passen ze misschien niet allemaal; de export vermeldt wat is weggelaten. </target>
       </segment>
     </unit>
     <unit id="settings.dataExport.download">

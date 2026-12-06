@@ -82,12 +82,24 @@ export const cleanupOnUserDelete = functions.auth
     await db.recursiveDelete(db.collection(`users/${userId}/apple_age_keys`));
     await db.doc(`age_assurance_challenges/apple-${createHash("sha256").update(userId).digest("hex")}`).delete();
 
-    // A data export is a full copy of the account; it must not outlive it.
-    const { deleteUserDataExports } = await import("./userDataExportFunctions");
-    await deleteUserDataExports(userId);
+    // A data export is a full copy of the account; it must not outlive it. A
+    // failure here must not keep the user document alive, so it is reported
+    // after the rest of the cleanup. The 7-day lifecycle rule on
+    // `user_data_exports/` removes files a failed run leaves behind.
+    let exportCleanupError: unknown;
+    try {
+      const { deleteUserDataExports } = await import("./userDataExportFunctions");
+      await deleteUserDataExports(userId);
+    } catch (error) {
+      exportCleanupError = error;
+    }
 
     // 3. Delete the user document itself if it exists
     await db.doc(`users/${userId}`).delete();
 
+    if (exportCleanupError) {
+      console.error(`Could not delete data exports for deleted user ${userId}`, exportCleanupError);
+      throw exportCleanupError;
+    }
     return null;
   });

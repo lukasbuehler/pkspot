@@ -12,7 +12,7 @@ import type {
   UserDataExportReady,
   UserDataExportStateSchema,
 } from "../../src/db/schemas/UserDataExportSchema";
-import {publicSafetyCaseView} from "./safetyCaseHelpers";
+import {SAFETY_CASE_HOLDS, publicSafetyCaseView} from "./safetyCaseHelpers";
 import {DEFAULT_STORAGE_BUCKET} from "./storageBucket";
 import {
   NOT_EXPORTED,
@@ -24,6 +24,8 @@ import {
   exportDocument,
   exportReadme,
   exportableMediaPath,
+  heldMediaIdentities,
+  mediaIdentity,
   mediaZipPath,
   omitFields,
   toExportValue,
@@ -41,6 +43,8 @@ const MAX_DOCUMENTS_PER_AREA = 10_000;
 /** Media caps keep the archive below the ZIP32 limit and the timeout. */
 const MAX_MEDIA_FILES = 1_000;
 const MAX_MEDIA_BYTES = 1.5 * 1024 * 1024 * 1024;
+/** Safety cases per role (submitted, concerning you). */
+const MAX_SAFETY_CASES_PER_ROLE = 500;
 
 interface AreaOutput {
   description: string;
@@ -55,7 +59,8 @@ interface MediaEntry {
   size_bytes?: number;
   content_type?: string;
   included: boolean;
-  reason?: "missing" | "limit";
+  /** `restricted`: a moderation decision holds this upload. */
+  reason?: "missing" | "limit" | "restricted";
 }
 
 function documentsArea(
@@ -67,19 +72,22 @@ function documentsArea(
     description: source.description,
     documents: present
       .slice(0, MAX_DOCUMENTS_PER_AREA)
-      .map((doc) => exportDocument(doc.ref.path, doc.data() ?? {}, source.omit)),
+      .map((doc) => exportDocument(doc.ref.path, doc.data() ?? {}, source.omit))
+      .map((document, index) => source.transform?.(document, index) ?? document),
     ...(present.length > MAX_DOCUMENTS_PER_AREA ? {truncated: true} : {}),
   };
 }
 
 async function safetyCasesArea(uid: string, source: UserDataExportSource): Promise<AreaOutput> {
   const [submitted, concerning] = await Promise.all([
-    db().collection("safety_cases").where("submitter_uid", "==", uid).limit(500).get(),
-    db().collection("safety_cases").where("subject_uid", "==", uid).limit(500).get(),
+    db().collection("safety_cases").where("submitter_uid", "==", uid).limit(MAX_SAFETY_CASES_PER_ROLE + 1).get(),
+    db().collection("safety_cases").where("subject_uid", "==", uid).limit(MAX_SAFETY_CASES_PER_ROLE + 1).get(),
   ]);
   const views: unknown[] = [];
+  let truncated = false;
   for (const [role, snapshot] of [["submitter", submitted], ["subject", concerning]] as const) {
-    for (const caseDocument of snapshot.docs) {
+    if (snapshot.size > MAX_SAFETY_CASES_PER_ROLE) truncated = true;
+    for (const caseDocument of snapshot.docs.slice(0, MAX_SAFETY_CASES_PER_ROLE)) {
       // The participant view hides reporter details from the subject and
       // staff-only events and notes from both (FADP Art. 26, GDPR Art. 15(4)).
       const view = await publicSafetyCaseView({
@@ -95,38 +103,61 @@ async function safetyCasesArea(uid: string, source: UserDataExportSource): Promi
       )}));
     }
   }
-  return {description: source.description, documents: views};
+  return {description: source.description, documents: views, ...(truncated ? {truncated: true} : {})};
 }
 
-async function mediaArea(
-  uid: string,
-  source: UserDataExportSource,
-): Promise<{area: AreaOutput; paths: string[]}> {
-  const reviews = await db()
-    .collection("media_upload_reviews")
-    .where("uid", "==", uid)
-    .limit(MAX_DOCUMENTS_PER_AREA)
-    .get();
+interface MediaSelection {
+  area: AreaOutput;
+  paths: string[];
+  /** Approved uploads a moderation decision currently holds. */
+  restricted: string[];
+}
+
+async function mediaArea(uid: string, source: UserDataExportSource): Promise<MediaSelection> {
+  const [reviews, holds] = await Promise.all([
+    db()
+      .collection("media_upload_reviews")
+      .where("uid", "==", uid)
+      .limit(MAX_DOCUMENTS_PER_AREA + 1)
+      .get(),
+    db().collection(SAFETY_CASE_HOLDS).where("subject.owner_uid", "==", uid).get(),
+  ]);
   // Only approved uploads: anything else is in quarantine, blocked or under
   // review and may not be redistributed (see NOT_EXPORTED).
-  const approved = reviews.docs.filter((doc) => doc.data()["status"] === "approved");
-  const paths = new Set<string>([`profile_pictures/${uid}`]);
-  for (const review of approved) {
-    const path = exportableMediaPath(review.data()["approved_path"]);
-    if (path) paths.add(path);
+  const approved = reviews.docs
+    .slice(0, MAX_DOCUMENTS_PER_AREA)
+    .filter((doc) => doc.data()["status"] === "approved");
+  // A media hold moves the published file away but leaves the approval and
+  // the archived original in place, so held uploads are skipped by identity.
+  const held = heldMediaIdentities(holds.docs.map((doc) => doc.data()));
+  const paths = new Set<string>();
+  const restricted = new Set<string>();
+  for (const candidate of [`profile_pictures/${uid}`, ...approved.map((review) => review.data()["approved_path"])]) {
+    const path = exportableMediaPath(candidate);
+    if (!path) continue;
+    (held.has(mediaIdentity(path)) ? restricted : paths).add(path);
   }
   return {
     area: {
       description: source.description,
       documents: approved.map((doc) => exportDocument(doc.ref.path, doc.data(), source.omit)),
+      ...(reviews.size > MAX_DOCUMENTS_PER_AREA ? {truncated: true} : {}),
     },
     paths: [...paths],
+    restricted: [...restricted],
   };
 }
 
-async function collectAreas(uid: string): Promise<{areas: Record<string, AreaOutput>; mediaPaths: string[]}> {
+interface CollectedAreas {
+  areas: Record<string, AreaOutput>;
+  mediaPaths: string[];
+  restrictedMedia: string[];
+}
+
+async function collectAreas(uid: string): Promise<CollectedAreas> {
   const areas: Record<string, AreaOutput> = {};
   let mediaPaths: string[] = [];
+  let restrictedMedia: string[] = [];
   for (const source of USER_DATA_EXPORT_SOURCES) {
     switch (source.kind) {
     case "auth": {
@@ -169,11 +200,12 @@ async function collectAreas(uid: string): Promise<{areas: Record<string, AreaOut
       const media = await mediaArea(uid, source);
       areas[source.area] = media.area;
       mediaPaths = media.paths;
+      restrictedMedia = media.restricted;
       break;
     }
     }
   }
-  return {areas, mediaPaths};
+  return {areas, mediaPaths, restrictedMedia};
 }
 
 /**
@@ -198,7 +230,7 @@ async function resolveMediaFile(
 async function buildExport(uid: string, exportId: string, now: Date): Promise<{storagePath: string; sizeBytes: number}> {
   const bucket = getStorage().bucket(DEFAULT_STORAGE_BUCKET);
   const storagePath = `${STORAGE_PREFIX}/${uid}/${exportId}.zip`;
-  const {areas, mediaPaths} = await collectAreas(uid);
+  const {areas, mediaPaths, restrictedMedia} = await collectAreas(uid);
 
   const output = bucket.file(storagePath).createWriteStream({
     contentType: "application/zip",
@@ -214,7 +246,11 @@ async function buildExport(uid: string, exportId: string, now: Date): Promise<{s
   const zip = new ZipWriter(output, now);
 
   try {
-    const media: MediaEntry[] = [];
+    const media: MediaEntry[] = restrictedMedia.map((path) => ({
+      storage_path: path,
+      included: false,
+      reason: "restricted" as const,
+    }));
     let mediaBytes = 0;
     let mediaFiles = 0;
     for (const path of mediaPaths) {
@@ -307,13 +343,60 @@ async function readyResponse(
   };
 }
 
-/** Deletes every export file and the export state of a deleted account. */
+/**
+ * Deletes every export file and the export state of a deleted account.
+ *
+ * The state is first marked `deleting`, so a build that is still running
+ * cannot publish: publishing only succeeds while the state still names that
+ * build (see `publishExport`). The marker is removed with the files.
+ */
 export async function deleteUserDataExports(uid: string): Promise<void> {
+  const stateRef = db().doc(`${STATE_COLLECTION}/${uid}`);
+  await stateRef.set({
+    status: "deleting",
+    export_id: "account-deletion",
+    started_at_raw_ms: Date.now(),
+  } satisfies UserDataExportStateSchema);
   await getStorage()
     .bucket(DEFAULT_STORAGE_BUCKET)
     .deleteFiles({prefix: `${STORAGE_PREFIX}/${uid}/`});
-  await db().doc(`${STATE_COLLECTION}/${uid}`).delete();
+  await stateRef.delete();
 }
+
+async function accountExists(uid: string): Promise<boolean> {
+  try {
+    await admin.auth().getUser(uid);
+    return true;
+  } catch (error) {
+    if ((error as {code?: unknown}).code === "auth/user-not-found") return false;
+    throw error;
+  }
+}
+
+/**
+ * Writes `next` only while the state still names this build. Account
+ * deletion, or another request whose lease replaced an expired one, changes
+ * the state first, and then this build must not write.
+ */
+async function writeIfStillBuilding(
+  stateRef: admin.firestore.DocumentReference,
+  exportId: string,
+  next: UserDataExportStateSchema,
+): Promise<boolean> {
+  return db().runTransaction(async (transaction) => {
+    const current = (await transaction.get(stateRef)).data() as UserDataExportStateSchema | undefined;
+    if (current?.status !== "building" || current.export_id !== exportId) return false;
+    transaction.set(stateRef, next);
+    return true;
+  });
+}
+
+const deleteExportFile = (storagePath: string) =>
+  getStorage()
+    .bucket(DEFAULT_STORAGE_BUCKET)
+    .file(storagePath)
+    .delete({ignoreNotFound: true})
+    .catch((error: unknown) => logger.warn("Could not delete an abandoned data export", {storagePath, error}));
 
 /** Removes the person's earlier export files once a new one is ready. */
 async function deleteOlderExports(uid: string, keepPath: string): Promise<void> {
@@ -345,17 +428,20 @@ export const exportMyUserData = onCall<ExportMyUserDataRequest, Promise<ExportMy
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in to export your data.");
+    // An ID token stays valid for up to an hour after the account is deleted.
+    if (!(await accountExists(uid))) throw new HttpsError("not-found", "This account no longer exists.");
     const stateRef = db().doc(`${STATE_COLLECTION}/${uid}`);
 
     // At most two rounds: the second runs only when a recent export's file
     // has gone missing and must be rebuilt.
+    let missingStoragePath: string | undefined;
     for (let round = 0; round < 2; round++) {
       const nowMs = Date.now();
       const exportId = `${new Date(nowMs).toISOString().slice(0, 10)}-${randomUUID()}`;
       const decision = await db().runTransaction(async (transaction) => {
         const snapshot = await transaction.get(stateRef);
         const state = snapshot.data() as UserDataExportStateSchema | undefined;
-        const next = round === 0 ? decideUserDataExport(state, nowMs) : {action: "build" as const};
+        const next = decideUserDataExport(state, nowMs, missingStoragePath);
         if (next.action === "build") {
           const building: UserDataExportStateSchema = {
             status: "building",
@@ -367,6 +453,9 @@ export const exportMyUserData = onCall<ExportMyUserDataRequest, Promise<ExportMy
         return next;
       });
 
+      if (decision.action === "refuse") {
+        throw new HttpsError("not-found", "This account no longer exists.");
+      }
       if (decision.action === "wait") {
         return {status: "in_progress", retry_after_seconds: decision.retry_after_seconds};
       }
@@ -376,34 +465,49 @@ export const exportMyUserData = onCall<ExportMyUserDataRequest, Promise<ExportMy
           .file(decision.state.storage_path)
           .exists();
         if (exists) return readyResponse(decision.state, true);
+        missingStoragePath = decision.state.storage_path;
         continue;
       }
 
+      let built: {storagePath: string; sizeBytes: number};
       try {
-        const {storagePath, sizeBytes} = await buildExport(uid, exportId, new Date(nowMs));
-        const ready: UserDataExportStateSchema = {
-          status: "ready",
-          export_id: exportId,
-          started_at_raw_ms: nowMs,
-          completed_at_raw_ms: Date.now(),
-          storage_path: storagePath,
-          size_bytes: sizeBytes,
-        };
-        await stateRef.set(ready);
-        await deleteOlderExports(uid, storagePath).catch((error: unknown) =>
-          logger.warn("Could not delete older data exports", {uid, error}));
-        logger.info("Built user data export", {uid, export_id: exportId, size_bytes: sizeBytes});
-        return readyResponse(ready, false);
+        built = await buildExport(uid, exportId, new Date(nowMs));
       } catch (error) {
         logger.error("User data export failed", {uid, export_id: exportId, error});
-        await stateRef.set({
+        await writeIfStillBuilding(stateRef, exportId, {
           status: "failed",
           export_id: exportId,
           started_at_raw_ms: nowMs,
           failure: error instanceof Error ? error.message.slice(0, 500) : "unknown",
-        } satisfies UserDataExportStateSchema);
+        }).catch((stateError: unknown) =>
+          logger.warn("Could not record the failed data export", {uid, error: stateError}));
         throw new HttpsError("internal", "The export could not be created. Please try again later.");
       }
+
+      const ready: UserDataExportStateSchema = {
+        status: "ready",
+        export_id: exportId,
+        started_at_raw_ms: nowMs,
+        completed_at_raw_ms: Date.now(),
+        storage_path: built.storagePath,
+        size_bytes: built.sizeBytes,
+      };
+      if (!(await writeIfStillBuilding(stateRef, exportId, ready))) {
+        // Account deletion started, or this build outlived its lease.
+        await deleteExportFile(built.storagePath);
+        if (!(await accountExists(uid))) throw new HttpsError("not-found", "This account no longer exists.");
+        throw new HttpsError("aborted", "The export was replaced by a newer request. Please try again.");
+      }
+      // The account may have been deleted after the check above and its
+      // cleanup may have run before this export was published.
+      if (!(await accountExists(uid))) {
+        await deleteUserDataExports(uid);
+        throw new HttpsError("not-found", "This account no longer exists.");
+      }
+      await deleteOlderExports(uid, built.storagePath).catch((error: unknown) =>
+        logger.warn("Could not delete older data exports", {uid, error}));
+      logger.info("Built user data export", {uid, export_id: exportId, size_bytes: built.sizeBytes});
+      return readyResponse(ready, false);
     }
     throw new HttpsError("internal", "The export could not be created. Please try again later.");
   },

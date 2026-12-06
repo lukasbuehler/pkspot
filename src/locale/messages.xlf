@@ -9590,7 +9590,7 @@
     </unit>
     <unit id="settings.dataExport.description">
       <segment>
-        <source> Download a copy of your PK Spot data as a ZIP file: your profile, check-ins, training log, contributions, reports and uploaded photos. The data is in JSON, a format other apps can read. </source>
+        <source> Download a copy of your PK Spot data as a ZIP file: your profile, check-ins, training log, contributions, reports and your approved photos. The data is in JSON, a format other apps can read. With a very large number of photos, some may not fit; the export lists what it left out. </source>
       </segment>
     </unit>
     <unit id="settings.dataExport.download">

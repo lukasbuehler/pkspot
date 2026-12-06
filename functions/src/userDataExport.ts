@@ -61,6 +61,11 @@ interface SourceBase {
    * comment next to the list.
    */
   omit?: readonly string[];
+  /**
+   * Rewrites a document after `omit` and conversion, for records whose
+   * envelope (ID, path) or content must be projected per type.
+   */
+  transform?: (document: ExportedDocument, index: number) => ExportedDocument;
 }
 
 export type UserDataExportSource =
@@ -357,6 +362,11 @@ export const USER_DATA_EXPORT_SOURCES: readonly UserDataExportSource[] = [
     kind: "collection",
     path: (uid) => `users/${uid}/notifications`,
     description: "Notifications sent to you.",
+    // Follow notifications name the other person (uid, name, picture, profile
+    // link) in their payload, ID, path and thread key. Incoming follow
+    // requests and followers are exported as counts only, so these keep just
+    // the type and timestamps (GDPR Art. 15(4), FADP Art. 26).
+    transform: redactSocialNotification,
   },
   {
     area: "notification_devices",
@@ -572,6 +582,7 @@ export const USER_DATA_EXPORT_BUILD_LEASE_MS = 15 * 60 * 1_000;
 
 export type UserDataExportDecision =
   | {action: "build"}
+  | {action: "refuse"}
   | {action: "reuse"; state: UserDataExportStateSchema & {storage_path: string; completed_at_raw_ms: number}}
   | {action: "wait"; retry_after_seconds: number};
 
@@ -579,11 +590,25 @@ export type UserDataExportDecision =
  * Rate limit: one new export per 24 hours. A repeat request in that window
  * gets a fresh link to the same file, so a lost link never blocks access.
  * Failed builds do not count against the limit.
+ *
+ * `missingStoragePath` is set when a reused export's file turned out to be
+ * missing: only that same ready state is rebuilt early. Anything newer, such
+ * as another request's build lease, takes the normal path.
  */
 export function decideUserDataExport(
   state: UserDataExportStateSchema | undefined,
   nowMs: number,
+  missingStoragePath?: string,
 ): UserDataExportDecision {
+  // Account deletion is removing the exports; never start a new one.
+  if (state?.status === "deleting") return {action: "refuse"};
+  if (
+    missingStoragePath !== undefined &&
+    state?.status === "ready" &&
+    state.storage_path === missingStoragePath
+  ) {
+    return {action: "build"};
+  }
   if (state?.status === "building") {
     const elapsed = nowMs - state.started_at_raw_ms;
     if (elapsed >= 0 && elapsed < USER_DATA_EXPORT_BUILD_LEASE_MS) {
@@ -672,7 +697,14 @@ export class ZipWriter {
   private offset = 0;
   private readonly entries: CentralEntry[] = [];
 
-  constructor(private readonly out: Writable, private readonly now = new Date()) {}
+  /** First error the output emitted; a destroyed stream never drains. */
+  private failure: Error | undefined;
+
+  constructor(private readonly out: Writable, private readonly now = new Date()) {
+    out.on("error", (error: Error) => {
+      this.failure ??= error;
+    });
+  }
 
   get bytesWritten(): number {
     return this.offset;
@@ -785,8 +817,12 @@ export class ZipWriter {
   }
 
   private async write(chunk: Buffer): Promise<void> {
+    if (this.failure) throw this.failure;
     this.offset += chunk.length;
-    if (!this.out.write(chunk)) await once(this.out, "drain");
+    if (!this.out.write(chunk)) {
+      // `once` rejects if the stream errors while we wait for it to drain.
+      await once(this.out, "drain");
+    }
   }
 }
 
@@ -807,4 +843,87 @@ export function exportReadme(generatedAt: string): string {
     "and why. To ask about it, contact us at the address on pkspot.app/impressum.",
     "",
   ].join("\n");
+}
+
+/** Notification types whose records identify another account. */
+export const SOCIAL_NOTIFICATION_TYPES: ReadonlySet<string> = new Set([
+  "follow_request",
+  "new_follower",
+  "follow_accepted",
+]);
+
+/**
+ * Keeps a follow notification's type, state and timestamps and drops
+ * everything that names the other person, including the document ID, which
+ * is derived from their uid. Other notification types are unchanged.
+ */
+export function redactSocialNotification(document: ExportedDocument, index: number): ExportedDocument {
+  const data = document.data;
+  if (!data || typeof data !== "object") return document;
+  const record = data as Record<string, unknown>;
+  if (typeof record["type"] !== "string" || !SOCIAL_NOTIFICATION_TYPES.has(record["type"])) {
+    return document;
+  }
+  const kept: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(record)) {
+    if (key === "type" || key === "active" || key === "channel_id" || /_at(_raw_ms)?$/u.test(key)) {
+      kept[key] = value;
+    }
+  }
+  const id = `redacted-${index + 1}`;
+  const parent = document.path.slice(0, document.path.lastIndexOf("/"));
+  return {path: `${parent}/${id}`, id, data: {...kept, redacted: true}};
+}
+
+/**
+ * Identifies one uploaded image across its stored forms: the published path,
+ * the archived original under `resized_originals/` and the `_<n>x<n>` sizes
+ * the resizer writes next to it.
+ */
+export function mediaIdentity(path: string): string {
+  const withoutArchive = path.replace(/^resized_originals\//u, "");
+  return withoutArchive
+    .replace(/\.[A-Za-z0-9]+$/u, "")
+    .replace(/_\d+x\d+$/u, "");
+}
+
+/** Storage paths a media hold refers to, as stored on a safety case hold. */
+export function heldMediaIdentities(holds: readonly Record<string, unknown>[]): Set<string> {
+  const identities = new Set<string>();
+  for (const hold of holds) {
+    if (hold["kind"] !== "media" || hold["state"] === "restored") continue;
+    const storage = hold["storage"] as Record<string, unknown> | undefined;
+    const subject = hold["subject"] as Record<string, unknown> | undefined;
+    const item = hold["media_item"] as Record<string, unknown> | undefined;
+    for (const candidate of [
+      storage?.["original_path"],
+      subject?.["storage_path"],
+      storagePathFromMediaUrl(item?.["src"]),
+      storagePathFromMediaUrl(subject?.["media_src"]),
+    ]) {
+      if (typeof candidate === "string" && candidate) identities.add(mediaIdentity(candidate));
+    }
+  }
+  return identities;
+}
+
+/**
+ * Object path of a stored media item: a plain path, a Firebase download URL
+ * (`…/o/<encoded path>`) or a direct `storage.googleapis.com/<bucket>/<path>` URL.
+ */
+export function storagePathFromMediaUrl(src: unknown): string | undefined {
+  if (typeof src !== "string" || !src) return undefined;
+  if (!src.startsWith("http")) return src;
+  try {
+    const url = new URL(src);
+    const firebase = /\/o\/([^?]+)/u.exec(url.pathname);
+    if (firebase) return decodeURIComponent(firebase[1]);
+    if (url.hostname === "storage.googleapis.com") {
+      const [, , ...rest] = url.pathname.split("/");
+      return rest.length > 0 ? decodeURIComponent(rest.join("/")) : undefined;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }

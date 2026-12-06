@@ -15,8 +15,12 @@ import {
   exportAuthUser,
   exportDocument,
   exportableMediaPath,
+  heldMediaIdentities,
+  mediaIdentity,
   mediaZipPath,
   omitFields,
+  redactSocialNotification,
+  storagePathFromMediaUrl,
   toExportValue,
 } from "../functions/src/userDataExport";
 
@@ -221,6 +225,126 @@ describe("decideUserDataExport", () => {
       ),
     ).toEqual({ action: "build" });
   });
+
+  it("refuses while the account is being deleted", () => {
+    expect(
+      decideUserDataExport({ status: "deleting", export_id: "account-deletion", started_at_raw_ms: now }, now),
+    ).toEqual({ action: "refuse" });
+  });
+
+  it("rebuilds a missing file only while the state still points to it", () => {
+    const ready = {
+      status: "ready" as const,
+      export_id: "x",
+      started_at_raw_ms: now - 60_000,
+      completed_at_raw_ms: now - 30_000,
+      storage_path: "user_data_exports/UID_A/x.zip",
+      size_bytes: 10,
+    };
+    const missing = ready.storage_path;
+    expect(decideUserDataExport(ready, now, missing)).toEqual({ action: "build" });
+    // Another request already claimed the rebuild.
+    expect(
+      decideUserDataExport({ status: "building", export_id: "y", started_at_raw_ms: now - 1_000 }, now, missing),
+    ).toEqual({ action: "wait", retry_after_seconds: 60 });
+    // Another request already finished a newer export.
+    const newer = { ...ready, export_id: "z", storage_path: "user_data_exports/UID_A/z.zip" };
+    expect(decideUserDataExport(newer, now, missing)).toEqual({ action: "reuse", state: newer });
+  });
+});
+
+describe("redactSocialNotification", () => {
+  const base = {
+    path: "users/UID_A/notifications/follow_request_UID_A_UID_B_1",
+    id: "follow_request_UID_A_UID_B_1",
+  };
+
+  it("keeps only type, state and timestamps of follow notifications", () => {
+    const redacted = redactSocialNotification(
+      {
+        ...base,
+        data: {
+          type: "follow_request",
+          active: true,
+          channel_id: "follow_incoming",
+          created_at: "2026-11-24T08:00:00.000Z",
+          created_at_raw_ms: 1,
+          read_at: "2026-11-24T09:00:00.000Z",
+          path: "/u/UID_B",
+          source_path: "users/UID_A/follow_requests/UID_B",
+          dedupe_key: "follow_request_UID_A_UID_B_1",
+          thread_key: "follow:UID_B",
+          image_url: "https://example.test/bob.jpg",
+          payload: { requester_id: "UID_B", requester_name: "Bob" },
+          actions: [{ id: "accept_follow_request" }],
+        },
+      },
+      2,
+    );
+    expect(redacted).toEqual({
+      path: "users/UID_A/notifications/redacted-3",
+      id: "redacted-3",
+      data: {
+        type: "follow_request",
+        active: true,
+        channel_id: "follow_incoming",
+        created_at: "2026-11-24T08:00:00.000Z",
+        created_at_raw_ms: 1,
+        read_at: "2026-11-24T09:00:00.000Z",
+        redacted: true,
+      },
+    });
+    expect(JSON.stringify(redacted)).not.toMatch(/UID_B|Bob/u);
+  });
+
+  it("leaves other notification types unchanged", () => {
+    const eventUpdate = { ...base, id: "event_update_1", data: { type: "event_update", payload: { event_id: "E1" } } };
+    expect(redactSocialNotification(eventUpdate, 0)).toBe(eventUpdate);
+  });
+
+  it("is applied to the notifications area", () => {
+    const source = USER_DATA_EXPORT_SOURCES.find((candidate) => candidate.area === "notifications");
+    expect(source?.transform).toBe(redactSocialNotification);
+  });
+});
+
+describe("held media", () => {
+  it("matches an upload across its archived original and resized sizes", () => {
+    expect(mediaIdentity("spot_pictures/abc.jpg")).toBe("spot_pictures/abc");
+    expect(mediaIdentity("resized_originals/spot_pictures/abc.jpg")).toBe("spot_pictures/abc");
+    expect(mediaIdentity("spot_pictures/abc_800x800.jpg")).toBe("spot_pictures/abc");
+    expect(mediaIdentity("profile_pictures/UID_A")).toBe("profile_pictures/UID_A");
+  });
+
+  it("reads held paths from active media holds only", () => {
+    const held = heldMediaIdentities([
+      {
+        kind: "media",
+        state: "held",
+        media_item: {
+          src: "https://firebasestorage.googleapis.com/v0/b/bucket/o/spot_pictures%2Fheld_800x800.jpg?alt=media",
+        },
+        subject: { owner_uid: "UID_A" },
+      },
+      {
+        kind: "media",
+        state: "preparing",
+        subject: { storage_path: "post_media/pending.webp" },
+      },
+      { kind: "media", state: "restored", subject: { storage_path: "spot_pictures/restored.jpg" } },
+      { kind: "account", state: "held", subject: { storage_path: "spot_pictures/other.jpg" } },
+    ]);
+    expect([...held].sort()).toEqual(["post_media/pending", "spot_pictures/held"]);
+  });
+
+  it("reads Storage paths from download URLs and plain paths", () => {
+    expect(
+      storagePathFromMediaUrl("https://storage.googleapis.com/bucket/spot_pictures/a%20b.jpg"),
+    ).toBe("spot_pictures/a b.jpg");
+    expect(storagePathFromMediaUrl("spot_pictures/a.jpg")).toBe("spot_pictures/a.jpg");
+    expect(storagePathFromMediaUrl("https://example.test/other")).toBeUndefined();
+    expect(storagePathFromMediaUrl(undefined)).toBeUndefined();
+  });
 });
 
 describe("exportableMediaPath", () => {
@@ -282,5 +406,13 @@ describe("ZipWriter", () => {
     const sink = new PassThrough();
     sink.resume();
     await expect(new ZipWriter(sink).addStream("media/a.jpg", failing)).rejects.toThrow("download failed");
+  });
+
+  it("fails the next write after the output stream errored instead of waiting for drain", async () => {
+    const out = new PassThrough({ highWaterMark: 1 });
+    const zip = new ZipWriter(out);
+    out.destroy(new Error("upload failed"));
+    await new Promise((resolveTick) => setImmediate(resolveTick));
+    await expect(zip.addBuffer("data.json", "{}")).rejects.toThrow("upload failed");
   });
 });

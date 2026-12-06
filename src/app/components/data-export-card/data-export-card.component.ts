@@ -4,14 +4,19 @@ import {
   Component,
   LOCALE_ID,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { MatButtonModule } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import type { UserDataExportReady } from "../../../db/schemas/UserDataExportSchema";
+import { map } from "rxjs";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
+import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { UserDataExportService } from "../../services/user-data-export.service";
 
 type DataExportState =
@@ -37,8 +42,25 @@ export class DataExportCardComponent {
   private readonly exports = inject(UserDataExportService);
   private readonly telemetry = inject(FeatureTelemetryService);
   private readonly locale = inject(LOCALE_ID);
+  private readonly uid = toSignal(
+    inject(AuthenticationService).authState$.pipe(map((user) => user?.uid ?? null)),
+    { initialValue: null },
+  );
 
   readonly state = signal<DataExportState>({ kind: "idle" });
+
+  constructor() {
+    // A download link belongs to the account that asked for it. If another
+    // account signs in while Settings stays open, forget it.
+    let previousUid: string | null | undefined;
+    effect(() => {
+      const uid = this.uid();
+      if (previousUid !== undefined && uid !== previousUid) {
+        untracked(() => this.state.set({ kind: "idle" }));
+      }
+      previousUid = uid;
+    });
+  }
   readonly ready = computed(() => {
     const state = this.state();
     return state.kind === "ready" ? state.result : null;
@@ -57,11 +79,15 @@ export class DataExportCardComponent {
 
   async prepare(): Promise<void> {
     if (this.state().kind === "preparing") return;
+    const requestedBy = this.uid();
     this.state.set({ kind: "preparing" });
     try {
       const result = await this.exports.requestExport();
+      // A late answer for an account that is no longer signed in is dropped.
+      if (this.uid() !== requestedBy) return;
       this.state.set(result.status === "ready" ? { kind: "ready", result } : { kind: "in_progress" });
     } catch (error) {
+      if (this.uid() !== requestedBy) return;
       this.telemetry.failure("data-export-card", "requestExport", error);
       this.state.set({ kind: "error" });
     }

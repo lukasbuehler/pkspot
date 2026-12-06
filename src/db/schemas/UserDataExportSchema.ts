@@ -33,7 +33,8 @@ export type ExportMyUserDataResponse =
 
 /** Server-only state in `user_data_exports/{uid}`. */
 export interface UserDataExportStateSchema {
-  status: "building" | "ready" | "failed";
+  /** `deleting` marks an account deletion in progress; no build may publish then. */
+  status: "building" | "ready" | "failed" | "deleting";
   export_id: string;
   started_at_raw_ms: number;
   completed_at_raw_ms?: number;

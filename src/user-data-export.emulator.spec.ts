@@ -131,6 +131,27 @@ async function seedPerson(uid: string, marker: string, options: { suspended?: bo
   });
   await firestore.doc(`users/${uid}/check_in_integrity/main`).set({ marker: `integrity-${marker}` });
   await firestore.doc(`users/${uid}/followers/follower-of-${marker}`).set({ uid: `follower-of-${marker}` });
+  // Inbox records as the notification Functions write them. The follow
+  // request names the other person everywhere, including its ID.
+  const requestId = `follow_request_${uid}_follower-of-${marker}_1`;
+  await firestore.doc(`users/${uid}/notifications/${requestId}`).set({
+    type: "follow_request",
+    active: true,
+    channel_id: "follow_incoming",
+    path: `/u/follower-of-${marker}`,
+    source_path: `users/${uid}/follow_requests/follower-of-${marker}`,
+    dedupe_key: requestId,
+    thread_key: `follow:follower-of-${marker}`,
+    image_url: `https://example.test/follower-of-${marker}.jpg`,
+    payload: { requester_id: `follower-of-${marker}`, requester_name: `Follower name ${marker}` },
+    created_at: admin.firestore.Timestamp.now(),
+  });
+  await firestore.doc(`users/${uid}/notifications/event_update_${marker}`).set({
+    type: "event_update",
+    active: true,
+    payload: { event_id: "export-test", title: `Event update ${marker}` },
+    created_at: admin.firestore.Timestamp.now(),
+  });
   await firestore.doc(`community_pages/export-test/edits/edit-${uid}`).set({
     user: { uid, display_name: `Editor ${marker}` },
     data: { text: `Edit ${marker}` },
@@ -154,6 +175,21 @@ async function seedPerson(uid: string, marker: string, options: { suspended?: bo
     status: "blocked",
     approved_path: `spot_pictures/blocked-${uid}.jpg`,
   });
+  // Approved, then held by a moderation decision: the hold moved the
+  // published size away, but the approval and archived original remain.
+  await firestore.doc(`media_upload_reviews/held-${uid}`).set({
+    uid,
+    status: "approved",
+    approved_path: `spot_pictures/held-${uid}.jpg`,
+  });
+  await firestore.doc(`safety_case_holds/hold-${uid}`).set({
+    kind: "media",
+    state: "held",
+    decision_type: "restrict_media",
+    subject: { type: "media", owner_uid: uid, media_src: `spot_pictures/held-${uid}_800x800.jpg` },
+    media_item: { src: `spot_pictures/held-${uid}_800x800.jpg` },
+  });
+  await upload(`resized_originals/spot_pictures/held-${uid}.jpg`, `held bytes ${marker}`);
   // Already-archived original, as after image resizing.
   await upload(`resized_originals/spot_pictures/export-${uid}.jpg`, `photo bytes ${marker}`);
   await upload(`spot_pictures/blocked-${uid}.jpg`, `blocked bytes ${marker}`);
@@ -255,9 +291,22 @@ runWithEmulator("exportMyUserData", () => {
             },
           ],
         },
-        uploaded_media: { documents: [{ data: { status: "approved" } }] },
+        uploaded_media: { documents: [{ data: { status: "approved" } }, { data: { status: "approved" } }] },
+        notifications: {
+          documents: expect.arrayContaining([
+            {
+              path: `users/${alice.uid}/notifications/redacted-2`,
+              id: "redacted-2",
+              data: expect.objectContaining({ type: "follow_request", redacted: true }),
+            },
+            expect.objectContaining({ data: expect.objectContaining({ type: "event_update" }) }),
+          ]),
+        },
       },
-      media: [{ storage_path: `spot_pictures/export-${alice.uid}.jpg`, included: true }],
+      media: [
+        { storage_path: `spot_pictures/held-${alice.uid}.jpg`, included: false, reason: "restricted" },
+        { storage_path: `spot_pictures/export-${alice.uid}.jpg`, included: true },
+      ],
     });
     expect(files).toEqual({ [`media/spot_pictures/export-${alice.uid}.jpg`]: "photo bytes ALICE" });
 
@@ -273,7 +322,9 @@ runWithEmulator("exportMyUserData", () => {
       "integrity-ALICE",
       "follower-of-ALICE",
       "Scanner ALICE",
+      "Follower name",
       "blocked bytes",
+      "held bytes",
     ]) {
       expect(dataText).not.toContain(forbidden);
       expect(JSON.stringify(files)).not.toContain(forbidden);
@@ -326,6 +377,24 @@ runWithEmulator("exportMyUserData", () => {
     }
     throw new Error("Export files or state outlived the deleted account.");
   }, 60_000);
+
+  it("refuses a deleted account whose sign-in token is still valid", async () => {
+    const client = await signedInClient();
+    await seedPerson(client.uid, "DELETED");
+    await admin.auth(adminSdk()).deleteUser(client.uid);
+    await expect(client.exportData()).rejects.toMatchObject({ code: "functions/not-found" });
+    expect((await bucket().getFiles({ prefix: `user_data_exports/${client.uid}/` }))[0]).toHaveLength(0);
+  }, 60_000);
+
+  it("never starts an export while account deletion is removing them", async () => {
+    const client = await signedInClient();
+    await db().doc(`user_data_exports/${client.uid}`).set({
+      status: "deleting",
+      export_id: "account-deletion",
+      started_at_raw_ms: Date.now(),
+    });
+    await expect(client.exportData()).rejects.toMatchObject({ code: "functions/not-found" });
+  });
 
   it("asks the caller to wait while an export is being built", async () => {
     const client = await signedInClient();
