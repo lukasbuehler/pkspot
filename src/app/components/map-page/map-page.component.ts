@@ -445,6 +445,32 @@ export class MapPageComponent
   showSpotEditHistory: WritableSignal<boolean> = signal(false);
   private _routeChallengeId: string | null = null;
 
+  /**
+   * The stepper, place and edit-history panels are `@defer`red in the
+   * template, so their code does not hold back the first map tiles. Fetch it
+   * once those tiles are drawn, so that opening one of the panels later does
+   * not wait for the network.
+   */
+  private _warmUpDeferredPanels(): void {
+    void this.mapsService.firstTilesLoaded.then(() => {
+      const load = () => {
+        for (const panel of [
+          () => import("../spot-stepper/spot-stepper.component"),
+          () => import("../poi-detail/poi-detail.component"),
+          () => import("../map/map-spot-edits-panel/map-spot-edits-panel.component"),
+        ]) {
+          // Offline or mid-deploy: the panel loads again when it is opened.
+          panel().catch(() => undefined);
+        }
+      };
+      if (typeof requestIdleCallback === "function") {
+        requestIdleCallback(load, { timeout: 5000 });
+      } else {
+        setTimeout(load, 2000);
+      }
+    });
+  }
+
   mapPanelView = computed<MapPanelView>(() =>
     getMapPanelView({
       spotStepper: this.spotStepper(),
@@ -2456,6 +2482,7 @@ export class MapPageComponent
     }
 
     if (isPlatformBrowser(this.platformId)) {
+      this._warmUpDeferredPanels();
       const denseMapPerformanceMode =
         !environment.production &&
         localStorage.getItem("pkspotDenseMapPerformance") === "1";

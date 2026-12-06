@@ -39,12 +39,24 @@
               : null
           "
         >
-          <img
-            [src]="src"
-            [alt]="event().name"
-            loading="lazy"
-            [class.fit-contain]="event().bannerFit === 'contain'"
-          />
+          <!-- Two elements, so that `loading` is set before `src`: bound after
+               it, a lazy image the browser creates would already be loading. -->
+          @if (priority()) {
+            <img
+              loading="eager"
+              fetchpriority="high"
+              [src]="src"
+              [alt]="event().name"
+              [class.fit-contain]="event().bannerFit === 'contain'"
+            />
+          } @else {
+            <img
+              loading="lazy"
+              [src]="src"
+              [alt]="event().name"
+              [class.fit-contain]="event().bannerFit === 'contain'"
+            />
+          }
         </div>
       } @else {
         <app-media-placeholder
