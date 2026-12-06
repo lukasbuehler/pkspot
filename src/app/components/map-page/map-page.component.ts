@@ -3563,6 +3563,10 @@ export class MapPageComponent
       if (resolvedSpot && this.selectedSpot() !== resolvedSpot) {
         this.selectSpot(resolvedSpot, false);
       } else if (this.selectedSpotIdOrSlug() !== spotIdOrSlug) {
+        // This Spot is the one wanted from now on. Without the new version,
+        // an earlier Spot that finished loading while this one's slug was
+        // still being resolved took the panel back for a moment.
+        const requestVersion = ++this._spotLoadRequestVersion;
         this._openPendingSpotPanel(
           pendingPreview ?? {
             id: spotIdOrSlug,
@@ -3572,6 +3576,8 @@ export class MapPageComponent
         );
         try {
           const spotId = await this._getSpotIdFromSlugOrId(spotIdOrSlug);
+          // Something newer was opened or the Spot was closed meanwhile.
+          if (requestVersion !== this._spotLoadRequestVersion) return;
           if (!spotId) {
             this.pendingSpotPreview.set(null);
             return;
