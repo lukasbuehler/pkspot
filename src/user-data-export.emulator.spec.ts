@@ -168,6 +168,8 @@ async function seedPerson(uid: string, marker: string, options: { suspended?: bo
     uid,
     status: "approved",
     approved_path: `spot_pictures/export-${uid}.jpg`,
+    intake_path: `media_intake/${uid}/upload/intake-${marker}.jpg`,
+    sha256: `fingerprint-${marker}`,
     scan_result: { provider: "test", decision: "allow", reason: `Scanner ${marker}` },
   });
   await firestore.doc(`media_upload_reviews/blocked-${uid}`).set({
@@ -322,6 +324,8 @@ runWithEmulator("exportMyUserData", () => {
       "integrity-ALICE",
       "follower-of-ALICE",
       "Scanner ALICE",
+      "intake-ALICE",
+      "fingerprint-ALICE",
       "Follower name",
       "blocked bytes",
       "held bytes",

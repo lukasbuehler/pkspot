@@ -42,17 +42,27 @@ function knownUserSubcollections(): Set<string> {
     rules.indexOf("match /users/{userId}"),
     rules.indexOf("match /public_user_profiles/"),
   );
-  for (const match of userBlock.matchAll(/match \/([a-z_]+)\/\{/gu)) {
-    if (match[1] !== "users") names.add(match[1]);
-  }
-  for (const match of rules.matchAll(/match \/users\/\{[a-zA-Z]+\}\/([a-z_]+)\//gu)) {
-    names.add(match[1]);
-  }
+  for (const name of userSubcollectionsInRules(userBlock, rules)) names.add(name);
   for (const file of listTypeScriptFiles(resolve(repoRoot, "functions/src"))) {
     const source = readFileSync(file, "utf8");
-    for (const match of source.matchAll(/users\/\$\{[^}]+\}\/([a-z_]+)/gu)) {
+    for (const match of source.matchAll(/users\/\$\{[^}]+\}\/([A-Za-z0-9_-]+)/gu)) {
       names.add(match[1]);
     }
+  }
+  return names;
+}
+
+/**
+ * Subcollection IDs declared in the rules, nested inside the `users/{userId}`
+ * block or as a full path. IDs are whole path segments in any case.
+ */
+function userSubcollectionsInRules(userBlock: string, rules: string): Set<string> {
+  const names = new Set<string>();
+  for (const match of userBlock.matchAll(/match \/([A-Za-z0-9_-]+)\/\{/gu)) {
+    if (match[1] !== "users") names.add(match[1]);
+  }
+  for (const match of rules.matchAll(/match \/users\/\{[A-Za-z0-9_]+\}\/([A-Za-z0-9_-]+)\//gu)) {
+    names.add(match[1]);
   }
   return names;
 }
@@ -92,6 +102,21 @@ describe("user data export inventory", () => {
       .map((name) => `users/{uid}/${name}`)
       .filter((path) => !exported.has(path) && !(path in NOT_EXPORTED));
     expect(missing).toEqual([]);
+  });
+
+  it("finds subcollection IDs in rules whatever their case", () => {
+    const userBlock = [
+      "match /users/{userId} {",
+      "  match /check_ins/{id} { allow read; }",
+      "  match /savedRoutes/{id} { allow read; }",
+      "}",
+    ].join("\n");
+    const rules = `${userBlock}\nmatch /users/{userId}/trainingPlans-v2/{id} { allow read; }`;
+    expect([...userSubcollectionsInRules(userBlock, rules)].sort()).toEqual([
+      "check_ins",
+      "savedRoutes",
+      "trainingPlans-v2",
+    ]);
   });
 
   it("only exports the caller's records: every query filters by the caller", () => {
@@ -206,6 +231,11 @@ describe("decideUserDataExport", () => {
     expect(
       decideUserDataExport({ ...building, started_at_raw_ms: now - USER_DATA_EXPORT_BUILD_LEASE_MS }, now),
     ).toEqual({ action: "build" });
+    // Started by an instance whose clock runs slightly ahead.
+    expect(decideUserDataExport({ ...building, started_at_raw_ms: now + 2_000 }, now)).toEqual({
+      action: "wait",
+      retry_after_seconds: 60,
+    });
   });
 
   it("reuses a ready export for 24 hours, then builds a fresh one", () => {
@@ -351,7 +381,11 @@ describe("exportableMediaPath", () => {
   it("accepts published media paths only", () => {
     expect(exportableMediaPath("spot_pictures/abc_DEF-1.jpg")).toBe("spot_pictures/abc_DEF-1.jpg");
     expect(exportableMediaPath("profile_pictures/UID_A")).toBe("profile_pictures/UID_A");
+    // The old uploader turned a file name without a dot into the extension.
+    expect(exportableMediaPath("spot_pictures/abc.old photo")).toBe("spot_pictures/abc.old photo");
     for (const path of [
+      "spot_pictures/a\\..\\b.jpg",
+      "spot_pictures/a\nb.jpg",
       "media_intake/UID_A/upload/file.jpg",
       "moderation_holds/case/file.jpg",
       "user_data_exports/UID_B/x.zip",

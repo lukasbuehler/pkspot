@@ -105,6 +105,9 @@ const SAFETY_PIPELINE_FIELDS = [
   "scan_result",
   "review_path",
   "incident_path",
+  // Quarantine location and scanner fingerprint of the uploaded bytes.
+  "intake_path",
+  "sha256",
 ] as const;
 
 export const USER_DATA_EXPORT_SOURCES: readonly UserDataExportSource[] = [
@@ -610,8 +613,10 @@ export function decideUserDataExport(
     return {action: "build"};
   }
   if (state?.status === "building") {
+    // A negative elapsed time is a lease another instance started with a
+    // slightly later clock; it is still running.
     const elapsed = nowMs - state.started_at_raw_ms;
-    if (elapsed >= 0 && elapsed < USER_DATA_EXPORT_BUILD_LEASE_MS) {
+    if (elapsed < USER_DATA_EXPORT_BUILD_LEASE_MS) {
       const remaining = Math.ceil((USER_DATA_EXPORT_BUILD_LEASE_MS - elapsed) / 1_000);
       return {action: "wait", retry_after_seconds: Math.max(15, Math.min(60, remaining))};
     }
@@ -633,7 +638,11 @@ export function decideUserDataExport(
 /** Storage path of an approved upload, or null for anything unexpected. */
 export function exportableMediaPath(path: unknown): string | null {
   if (typeof path !== "string") return null;
-  if (!/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_.-]+)+$/u.test(path)) return null;
+  // The old uploader used whatever followed the last dot of the original file
+  // name as the extension, so a name without a dot (`old photo`) became part
+  // of the path. Later segments therefore allow any printable character
+  // except slashes and backslashes.
+  if (!/^[A-Za-z0-9_-]+(\/[^/\\\p{Cc}]+)+$/u.test(path)) return null;
   if (path.split("/").some((part) => part === "." || part === "..")) return null;
   // Exports only contain the person's own published media, never quarantine,
   // moderation holds or other exports.

@@ -113,14 +113,20 @@ interface MediaSelection {
   restricted: string[];
 }
 
+/** Identities (see `mediaIdentity`) of the person's uploads that a moderation decision holds. */
+async function heldMediaOf(uid: string): Promise<Set<string>> {
+  const holds = await db().collection(SAFETY_CASE_HOLDS).where("subject.owner_uid", "==", uid).get();
+  return heldMediaIdentities(holds.docs.map((doc) => doc.data()));
+}
+
 async function mediaArea(uid: string, source: UserDataExportSource): Promise<MediaSelection> {
-  const [reviews, holds] = await Promise.all([
+  const [reviews, held] = await Promise.all([
     db()
       .collection("media_upload_reviews")
       .where("uid", "==", uid)
       .limit(MAX_DOCUMENTS_PER_AREA + 1)
       .get(),
-    db().collection(SAFETY_CASE_HOLDS).where("subject.owner_uid", "==", uid).get(),
+    heldMediaOf(uid),
   ]);
   // Only approved uploads: anything else is in quarantine, blocked or under
   // review and may not be redistributed (see NOT_EXPORTED).
@@ -129,7 +135,6 @@ async function mediaArea(uid: string, source: UserDataExportSource): Promise<Med
     .filter((doc) => doc.data()["status"] === "approved");
   // A media hold moves the published file away but leaves the approval and
   // the archived original in place, so held uploads are skipped by identity.
-  const held = heldMediaIdentities(holds.docs.map((doc) => doc.data()));
   const paths = new Set<string>();
   const restricted = new Set<string>();
   for (const candidate of [`profile_pictures/${uid}`, ...approved.map((review) => review.data()["approved_path"])]) {
@@ -227,7 +232,14 @@ async function resolveMediaFile(
   return null;
 }
 
-async function buildExport(uid: string, exportId: string, now: Date): Promise<{storagePath: string; sizeBytes: number}> {
+interface BuiltExport {
+  storagePath: string;
+  sizeBytes: number;
+  /** Storage paths of the media files in the ZIP. */
+  includedMedia: string[];
+}
+
+async function buildExport(uid: string, exportId: string, now: Date): Promise<BuiltExport> {
   const bucket = getStorage().bucket(DEFAULT_STORAGE_BUCKET);
   const storagePath = `${STORAGE_PREFIX}/${uid}/${exportId}.zip`;
   const {areas, mediaPaths, restrictedMedia} = await collectAreas(uid);
@@ -292,7 +304,11 @@ async function buildExport(uid: string, exportId: string, now: Date): Promise<{s
     await zip.addBuffer("README.txt", exportReadme(generatedAt));
     const sizeBytes = await zip.finish();
     await uploaded;
-    return {storagePath, sizeBytes};
+    return {
+      storagePath,
+      sizeBytes,
+      includedMedia: media.filter((entry) => entry.included).map((entry) => entry.storage_path),
+    };
   } catch (error) {
     output.destroy(error instanceof Error ? error : new Error(String(error)));
     await bucket.file(storagePath).delete({ignoreNotFound: true}).catch(() => undefined);
@@ -374,19 +390,21 @@ async function accountExists(uid: string): Promise<boolean> {
 }
 
 /**
- * Writes `next` only while the state still names this build. Account
- * deletion, or another request whose lease replaced an expired one, changes
- * the state first, and then this build must not write.
+ * Writes `next`, or deletes the state when `next` is null, only while the
+ * state still names this build. Account deletion, or another request whose
+ * lease replaced an expired one, changes the state first, and then this build
+ * must not write.
  */
 async function writeIfStillBuilding(
   stateRef: admin.firestore.DocumentReference,
   exportId: string,
-  next: UserDataExportStateSchema,
+  next: UserDataExportStateSchema | null,
 ): Promise<boolean> {
   return db().runTransaction(async (transaction) => {
     const current = (await transaction.get(stateRef)).data() as UserDataExportStateSchema | undefined;
     if (current?.status !== "building" || current.export_id !== exportId) return false;
-    transaction.set(stateRef, next);
+    if (next) transaction.set(stateRef, next);
+    else transaction.delete(stateRef);
     return true;
   });
 }
@@ -433,7 +451,7 @@ export const exportMyUserData = onCall<ExportMyUserDataRequest, Promise<ExportMy
     const stateRef = db().doc(`${STATE_COLLECTION}/${uid}`);
 
     // At most two rounds: the second runs only when a recent export's file
-    // has gone missing and must be rebuilt.
+    // has gone missing, or a moderation hold started during the first build.
     let missingStoragePath: string | undefined;
     for (let round = 0; round < 2; round++) {
       const nowMs = Date.now();
@@ -469,10 +487,17 @@ export const exportMyUserData = onCall<ExportMyUserDataRequest, Promise<ExportMy
         continue;
       }
 
-      let built: {storagePath: string; sizeBytes: number};
+      let built: BuiltExport;
       try {
         built = await buildExport(uid, exportId, new Date(nowMs));
       } catch (error) {
+        // Account deletion may have run while this build held its lease, and
+        // then the Auth read in the build fails. The deleted account must not
+        // get its export state back.
+        if (!(await accountExists(uid).catch(() => true))) {
+          await writeIfStillBuilding(stateRef, exportId, null).catch(() => undefined);
+          throw new HttpsError("not-found", "This account no longer exists.");
+        }
         logger.error("User data export failed", {uid, export_id: exportId, error});
         await writeIfStillBuilding(stateRef, exportId, {
           status: "failed",
@@ -482,6 +507,24 @@ export const exportMyUserData = onCall<ExportMyUserDataRequest, Promise<ExportMy
         }).catch((stateError: unknown) =>
           logger.warn("Could not record the failed data export", {uid, error: stateError}));
         throw new HttpsError("internal", "The export could not be created. Please try again later.");
+      }
+
+      // A moderation hold that started during the build may cover a file the
+      // ZIP already contains. Such a build is discarded and, in the first
+      // round, built again without that file. A failed state does not count
+      // against the rate limit.
+      const heldNow = await heldMediaOf(uid);
+      if (built.includedMedia.some((path) => heldNow.has(mediaIdentity(path)))) {
+        await deleteExportFile(built.storagePath);
+        await writeIfStillBuilding(stateRef, exportId, {
+          status: "failed",
+          export_id: exportId,
+          started_at_raw_ms: nowMs,
+          failure: "A moderation hold started during the build.",
+        });
+        logger.info("Discarded a data export that contained newly held media", {uid, export_id: exportId});
+        missingStoragePath = undefined;
+        continue;
       }
 
       const ready: UserDataExportStateSchema = {
