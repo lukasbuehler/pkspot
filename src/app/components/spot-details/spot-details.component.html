@@ -97,6 +97,18 @@
       </div>
     </mat-card-content>
   } @else if (spot()) {
+    <ng-template #gallery>
+      <app-img-carousel
+        [imageDescription]="spot()?.name() ?? 'PK Spot'"
+        [media]="$safeNavigationMigration(spot()?.media())"
+        [processingMedia]="processingSpotMedia()"
+        [trailingPhoto]="galleryGooglePhoto()"
+        [spotId]="getSpotId()"
+        class="mb-3"
+        (mediaRemove)="mediaRemoved($event)"
+      >
+      </app-img-carousel>
+    </ng-template>
     @if (!isEditing()) {
       <mat-card-header class="pb-2 pt-0 px-3 d-flex flex-column">
         <mat-card-title class="d-flex align-items-center w-100 gap-1">
@@ -236,6 +248,11 @@
                   [weather]="weatherIconData()"
                   (pressed)="openWeatherDialog()"
                 />
+              } @else if (weatherPending()) {
+                <!-- Keeps the weather button's place. The forecast arrives
+                     after the page; without the place, the facts beside the
+                     actions would re-wrap and push the photos down. -->
+                <span class="spot-weather-slot" aria-hidden="true"></span>
               }
 
               @if (!isLocalSpot()) {
@@ -498,22 +515,10 @@
               >
             </div>
           }
-          <!-- spot media carousel  -->
-          @if (
-            (spot()?.media() && spot()!.media().length > 0) ||
-            processingSpotMedia().length > 0 ||
-            galleryGooglePhoto()
-          ) {
-            <app-img-carousel
-              [imageDescription]="spot()?.name() ?? 'PK Spot'"
-              [media]="$safeNavigationMigration(spot()?.media())"
-              [processingMedia]="processingSpotMedia()"
-              [trailingPhoto]="galleryGooglePhoto()"
-              [spotId]="getSpotId()"
-              class="mb-3"
-              (mediaRemove)="mediaRemoved($event)"
-            >
-            </app-img-carousel>
+          <!-- spot media carousel: leads the details when people added
+               photos or videos; see `hasOwnMedia` -->
+          @if (hasGallery() && hasOwnMedia()) {
+            <ng-container *ngTemplateOutlet="gallery" />
           }
           @if (failedSpotMediaUploads().length > 0) {
             <div class="media-processing-note mat-body-small mb-3" i18n>
@@ -758,6 +763,12 @@
             </p>
           }
         </div>
+
+        <!-- Without photos of its own, a Spot shows what stands in for
+             them here, beside its address; see `hasOwnMedia`. -->
+        @if (hasGallery() && !hasOwnMedia()) {
+          <ng-container *ngTemplateOutlet="gallery" />
+        }
 
         <p
           class="mat-body-small m-0 mb-2"

@@ -104,6 +104,7 @@ import { localizedPublicSpotWarning } from "./spot-public-warning";
 import { ImgCarouselComponent } from "../img-carousel/img-carousel.component";
 import type { GooglePlacePhoto } from "../google-place-preview/google-place-preview.component";
 import { googlePlacePhotoInGalleryEnabled } from "../../features/google-place-photo-feature";
+import { VisitorInteractionService } from "../../services/visitor-interaction.service";
 import { SpotRatingComponent } from "../spot-rating/spot-rating.component";
 import { MatIcon } from "@angular/material/icon";
 import { MatTooltip } from "@angular/material/tooltip";
@@ -113,6 +114,7 @@ import {
   JsonPipe,
   KeyValuePipe,
   LocationStrategy,
+  NgTemplateOutlet,
 } from "@angular/common";
 import {
   MatChipsModule,
@@ -290,6 +292,7 @@ export class AsRatingKeyPipe implements PipeTransform {
     FancyCounterComponent,
     // For change-detection-friendly stringification in animation binding
     JsonPipe,
+    NgTemplateOutlet,
     RouterLink,
     SpotProvenanceComponent,
     EventCardComponent,
@@ -406,6 +409,19 @@ export class SpotDetailsComponent
     const response = this.weatherResource.value();
     return Boolean(response?.current ?? response?.forecast?.[0]);
   });
+  /**
+   * True while the weather button may still arrive: the Spot can show weather
+   * and no forecast request has ended without one. The header keeps the
+   * button's place for that time, so the facts beside it do not re-wrap when
+   * the forecast comes in. The server always keeps it, as it cannot know.
+   */
+  readonly weatherPending = computed(() => {
+    if (!this.spotWeatherContext().available || this.weatherAvailable()) {
+      return false;
+    }
+    const status = this.weatherResource.status();
+    return status !== "resolved" && status !== "error";
+  });
   notLocalSpotOrNull = computed(() => {
     const spot = this.spot();
 
@@ -429,6 +445,29 @@ export class SpotDetailsComponent
       return "";
     }
   });
+  private readonly _visitorInteraction = inject(VisitorInteractionService);
+
+  /**
+   * Whether the Spot has photos or videos people added. The gallery then
+   * leads the details. Imagery that only stands in for them (the Street View
+   * preview, a Google place photo) arrives after the page and is shown lower
+   * down, beside the address, so the first screen never jumps when it loads.
+   */
+  readonly hasOwnMedia = computed(() => {
+    const spot = this.spot();
+    if (!spot) return false;
+    return (
+      spot.userMedia().some((media) => !media.isReported) ||
+      this.processingSpotMedia().length > 0
+    );
+  });
+  readonly hasGallery = computed(
+    () =>
+      (this.spot()?.media().length ?? 0) > 0 ||
+      this.processingSpotMedia().length > 0 ||
+      !!this.galleryGooglePhoto(),
+  );
+
   /** Photo loaded by the Google Place preview, shown at the end of the gallery. */
   private readonly _googlePlacePhoto = signal<GooglePlacePhoto | null>(null);
   readonly galleryGooglePhoto = computed(() => {
@@ -744,12 +783,18 @@ export class SpotDetailsComponent
       }
     });
 
-    // Attempt to load streetview for spots when Maps API is available.
+    // Attempt to load streetview for spots when Maps API is available. It is
+    // a paid image the server never renders, so it waits for a person to
+    // use the page; see VisitorInteractionService.
     effect(() => {
       const spot = this.spot();
       const apiLoaded = this._mapsApiService.isApiLoaded();
 
-      if (spot instanceof Spot && apiLoaded) {
+      if (
+        spot instanceof Spot &&
+        apiLoaded &&
+        this._visitorInteraction.hasInteracted()
+      ) {
         // Fire-and-forget: Spot.loadStreetview will no-op if not needed.
         void spot.loadStreetview(this._mapsApiService);
       }

@@ -55,6 +55,13 @@ mat-tab-group {
   justify-content: space-around;
 }
 
+// Same box as the weather icon button it stands in for.
+.spot-weather-slot {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
 .spot-summary {
   color: var(--mat-sys-on-surface-variant);
 }
