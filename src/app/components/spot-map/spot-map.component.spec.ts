@@ -123,3 +123,88 @@ describe("SpotMapComponent lifecycle", () => {
     expect(source).not.toContain("const requiresOrganizationReview =");
   });
 });
+
+describe("SpotMapComponent picking a Spot on the map", () => {
+  function createPickHarness() {
+    const map = {
+      setCenter: vi.fn(),
+      setCamera: vi.fn(),
+      exactZoom: () => 14.6,
+      heading: () => 0,
+    };
+    const emit = vi.fn();
+    const component = createLifecycleHarness();
+    Object.assign(component, {
+      map,
+      mapZoom: signal(14),
+      focusZoom: () => 17,
+      focusOffsetY: () => 0,
+      delegateSpotOpening: () => true,
+      _debugMapEvent: vi.fn(),
+      _mapPickedSpotKey: null,
+      _mapPickPan: null,
+    });
+    Object.defineProperty(component, "spotOpenRequested", { value: { emit } });
+    return { component, map, emit };
+  }
+
+  function spotAt(id: string, lat: number, lng: number): Spot {
+    return new Spot(
+      id as SpotId,
+      { name: { en: { text: id, provider: "user" } }, location_raw: { lat, lng }, address: null },
+      "en",
+    );
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("glides to the marker at once and keeps the zoom", () => {
+    const { component, map, emit } = createPickHarness();
+    const spot = spotAt("picked", 47.3, 8.5);
+
+    component.openSpotByWhateverMeansNecessary(spot);
+
+    // Before anything is loaded: the marker's own position is enough.
+    expect(map.setCenter).toHaveBeenCalledExactlyOnceWith({ lat: 47.3, lng: 8.5 });
+    expect(map.setCamera).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(spot);
+  });
+
+  it("does not restart the glide or zoom in when the picked Spot has loaded", () => {
+    const { component, map } = createPickHarness();
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    component.openSpotByWhateverMeansNecessary({
+      id: "picked",
+      name: "Picked",
+      location: { latitude: 47.3, longitude: 8.5 },
+    } as never);
+
+    now.mockReturnValue(1300);
+    component.focusSpot(spotAt("picked", 47.3, 8.5));
+
+    expect(map.setCenter).toHaveBeenCalledTimes(1);
+    expect(map.setCamera).not.toHaveBeenCalled();
+
+    // Asked again later, for example from the Spot panel: pan, still no zoom.
+    now.mockReturnValue(9000);
+    component.focusSpot(spotAt("picked", 47.3, 8.5));
+    expect(map.setCenter).toHaveBeenCalledTimes(2);
+    expect(map.setCamera).not.toHaveBeenCalled();
+  });
+
+  it("still zooms in to a Spot that was opened another way", () => {
+    const { component, map } = createPickHarness();
+    component.openSpotByWhateverMeansNecessary(spotAt("picked", 47.3, 8.5));
+    map.setCenter.mockClear();
+
+    component.focusSpot(spotAt("from-search", 46, 7));
+
+    expect(map.setCenter).not.toHaveBeenCalled();
+    expect(map.setCamera).toHaveBeenCalledWith(
+      { center: { lat: 46, lng: 7 }, zoom: 17 },
+      "focus-point",
+    );
+  });
+});

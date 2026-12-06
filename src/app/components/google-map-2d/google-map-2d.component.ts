@@ -443,6 +443,11 @@ export class GoogleMap2dComponent
     return this.googleMap?.googleMap?.getHeading?.() ?? 0;
   }
 
+  /** The map's zoom as drawn, fractional on vector maps; `_zoom` is its floor. */
+  exactZoom(): number {
+    return this.googleMap?.googleMap?.getZoom?.() ?? this._zoom();
+  }
+
   setCamera(
     camera: {
       center: google.maps.LatLngLiteral | google.maps.LatLng;
