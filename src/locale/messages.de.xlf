@@ -15256,10 +15256,10 @@
         <target>Google Play teilt keine Altersspanne mit PK Spot. Aktiviere „Altersspanne teilen“ für PK Spot in Google Play und prüfe dann erneut.</target>
       </segment>
     </unit>
-    <unit id="3139566041727246424">
+    <unit id="2437622226162488939">
       <segment state="initial">
-        <source> Use smoother zoom and map effects. Leave this off if the map becomes unstable. </source>
-        <target>Flüssigeren Zoom und Karteneffekte verwenden. Bei instabiler Karte ausgeschaltet lassen.</target>
+        <source> Use smoother zoom and map effects. Turn this off if the map becomes unstable. </source>
+        <target>Flüssigeren Zoom und Karteneffekte verwenden. Bei instabiler Karte ausschalten.</target>
       </segment>
     </unit>
     <unit id="3143510854025741393">

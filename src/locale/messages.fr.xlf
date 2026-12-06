@@ -15256,9 +15256,9 @@
         <target>Google Play ne partage pas de tranche d’âge avec PK Spot. Active « Partager la tranche d’âge » pour PK Spot dans Google Play, puis vérifie à nouveau.</target>
       </segment>
     </unit>
-    <unit id="3139566041727246424">
+    <unit id="2437622226162488939">
       <segment state="initial">
-        <source> Use smoother zoom and map effects. Leave this off if the map becomes unstable. </source>
+        <source> Use smoother zoom and map effects. Turn this off if the map becomes unstable. </source>
         <target>Activez un zoom plus fluide et des effets de carte. Désactivez cette option si la carte devient instable.</target>
       </segment>
     </unit>

@@ -15472,10 +15472,10 @@
         <target>Google Play deelt geen leeftijdscategorie met PK Spot. Schakel ‘Leeftijdscategorie delen’ voor PK Spot in Google Play in en controleer opnieuw.</target>
       </segment>
     </unit>
-    <unit id="3139566041727246424">
+    <unit id="2437622226162488939">
       <segment state="initial">
-        <source> Use smoother zoom and map effects. Leave this off if the map becomes unstable. </source>
-        <target>Gebruik vloeiender zoomen en kaarteffecten. Laat dit uit als de kaart instabiel wordt.</target>
+        <source> Use smoother zoom and map effects. Turn this off if the map becomes unstable. </source>
+        <target>Gebruik vloeiender zoomen en kaarteffecten. Zet dit uit als de kaart instabiel wordt.</target>
       </segment>
     </unit>
     <unit id="3143510854025741393">
