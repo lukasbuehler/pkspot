@@ -141,9 +141,11 @@ describe("SpotMapComponent picking a Spot on the map", () => {
       focusOffsetY: () => 0,
       delegateSpotOpening: () => true,
       _debugMapEvent: vi.fn(),
-      _mapPickedSpotKey: null,
+      _mapPickedSpotKey: signal<string | null>(null),
       _mapPickPan: null,
+      _pickedSpot: signal(null),
     });
+    Object.defineProperty(component, "pickedSpot", { get: () => component["_pickedSpot" as never] });
     Object.defineProperty(component, "spotOpenRequested", { value: { emit } });
     return { component, map, emit };
   }
@@ -170,6 +172,31 @@ describe("SpotMapComponent picking a Spot on the map", () => {
     expect(map.setCenter).toHaveBeenCalledExactlyOnceWith({ lat: 47.3, lng: 8.5 });
     expect(map.setCamera).not.toHaveBeenCalled();
     expect(emit).toHaveBeenCalledWith(spot);
+  });
+
+  it("marks the picked Spot as selected at once and gives that up after a while", () => {
+    vi.useFakeTimers();
+    const { component } = createPickHarness();
+    const picked = () => (component as unknown as { _pickedSpot: () => unknown })._pickedSpot();
+
+    component.openSpotByWhateverMeansNecessary({
+      id: "picked",
+      name: "Picked",
+      isIconic: true,
+      location_raw: { lat: 47.3, lng: 8.5 },
+    } as never);
+    expect(picked()).toEqual({ id: "picked", location: { lat: 47.3, lng: 8.5 }, isIconic: true });
+
+    // The panel was closed before the Spot loaded.
+    component.forgetPickedSpot();
+    expect(picked()).toBeNull();
+
+    // A pick whose Spot never arrives does not stay marked for good.
+    component.openSpotByWhateverMeansNecessary(spotAt("other", 46, 7));
+    expect(picked()).toMatchObject({ id: "other" });
+    vi.advanceTimersByTime(30_000);
+    expect(picked()).toBeNull();
+    vi.useRealTimers();
   });
 
   it("does not restart the glide or zoom in when the picked Spot has loaded", () => {

@@ -5919,6 +5919,7 @@ export class MapPageComponent
     this.showSpotEditHistory.set(false);
     this.closeChallenge(false);
     this.spotMap?.selectedSpot.set(null);
+    this.spotMap?.forgetPickedSpot();
     this.resetPanelContentToTop();
 
     if (updateUrl) {

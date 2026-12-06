@@ -133,6 +133,7 @@ interface MarkerCollisionLayoutCache {
 }
 
 interface VisibleRegularSpotMarkersCache {
+  pickedSpotId: string | null;
   checkInSpotId: string | null;
   spots: (LocalSpot | Spot)[];
   highlightedSpots: SpotPreviewData[];
@@ -143,6 +144,7 @@ interface VisibleRegularSpotMarkersCache {
 }
 
 interface VisibleHighlightedSpotPreviewsCache {
+  pickedSpotId: string | null;
   checkInSpotId: string | null;
   spots: SpotPreviewData[];
   selectedSpotId: string | null;
@@ -234,6 +236,13 @@ interface WatchedMapCanvas {
   canvas: HTMLCanvasElement;
   lostListener: (event: Event) => void;
   restoredListener: (event: Event) => void;
+}
+
+/** What the map needs to draw a Spot as selected before the Spot has loaded. */
+export interface PickedSpotMarker {
+  id: string;
+  location: google.maps.LatLngLiteral;
+  isIconic: boolean;
 }
 
 @Component({
@@ -1022,12 +1031,14 @@ export class GoogleMap2dComponent
     const selectedSpot = this.selectedSpot();
     const selectedSpotId =
       selectedSpot && "id" in selectedSpot ? selectedSpot.id : null;
+    const pickedSpotId = this.pickedSpot()?.id ?? null;
     const checkInSpotId = this.shouldShowCheckInMarker() ? this.checkInSpot()?.id ?? null : null;
 
     if (
       this._visibleHighlightedSpotPreviewsCache &&
       this._visibleHighlightedSpotPreviewsCache.spots === spots &&
       this._visibleHighlightedSpotPreviewsCache.checkInSpotId === checkInSpotId &&
+      this._visibleHighlightedSpotPreviewsCache.pickedSpotId === pickedSpotId &&
       this._visibleHighlightedSpotPreviewsCache.selectedSpotId ===
         selectedSpotId
     ) {
@@ -1035,12 +1046,18 @@ export class GoogleMap2dComponent
     }
 
     // The dedicated check-in marker replaces the normal pill for the same Spot.
-    const visibleSpots = selectedSpotId || checkInSpotId
-      ? spots.filter((spot) => spot.id !== selectedSpotId && spot.id !== checkInSpotId)
+    const visibleSpots = selectedSpotId || checkInSpotId || pickedSpotId
+      ? spots.filter(
+          (spot) =>
+            spot.id !== selectedSpotId &&
+            spot.id !== checkInSpotId &&
+            spot.id !== pickedSpotId,
+        )
       : spots;
 
     this._visibleHighlightedSpotPreviewsCache = {
       checkInSpotId,
+      pickedSpotId,
       spots,
       selectedSpotId,
       visibleSpots,
@@ -1057,6 +1074,7 @@ export class GoogleMap2dComponent
     const selectedSpot = this.selectedSpot();
     const isEditing = this.isEditing();
     const highlightedSpots = this._getVisibleHighlightedSpotPreviews();
+    const pickedSpotId = this.pickedSpot()?.id ?? null;
     const checkInSpotId = this.shouldShowCheckInMarker() ? this.checkInSpot()?.id ?? null : null;
 
     if (!shouldRenderRegularSpotMarkers) {
@@ -1071,6 +1089,7 @@ export class GoogleMap2dComponent
       this._visibleRegularSpotMarkersCache.highlightedSpots ===
         highlightedSpots &&
       this._visibleRegularSpotMarkersCache.selectedSpot === selectedSpot &&
+      this._visibleRegularSpotMarkersCache.pickedSpotId === pickedSpotId &&
       this._visibleRegularSpotMarkersCache.isEditing === isEditing &&
       this._visibleRegularSpotMarkersCache.shouldRenderRegularSpotMarkers ===
         shouldRenderRegularSpotMarkers
@@ -1082,6 +1101,7 @@ export class GoogleMap2dComponent
     const visibleSpots = spots.filter(
       (spot) =>
         !("id" in spot && spot.id === checkInSpotId) &&
+        !("id" in spot && spot.id === pickedSpotId) &&
         !this.isSelectedSpotBeingEdited(spot) &&
         !this.isSameAsSelectedSpot(spot) &&
         !this._hasHighlightedPreviewMarker(spot, highlightedSpotIds),
@@ -1092,6 +1112,7 @@ export class GoogleMap2dComponent
       spots: spots,
       highlightedSpots,
       selectedSpot,
+      pickedSpotId,
       isEditing,
       shouldRenderRegularSpotMarkers,
       visibleSpots,
@@ -1479,6 +1500,17 @@ export class GoogleMap2dComponent
   }
 
   selectedSpot = input<Spot | LocalSpot | null>(null);
+  /**
+   * A Spot the person just picked on the map and that is still loading. It
+   * shows the selected marker at once, in place of its pill or pin.
+   */
+  readonly pickedSpot = input<PickedSpotMarker | null>(null);
+  /**
+   * The selected Spot was picked on the map. Its marker takes over from the
+   * picked marker, which already stands there, so it skips its entrance: a
+   * second marker growing over the first reads as two.
+   */
+  readonly selectedSpotPickedOnMap = input(false);
   selectedSpotChallenges = input<SpotChallengePreview[]>([]);
   checkInSpot = input<Spot | SpotPreviewData | null>(null);
   readonly selectedChallenge = input<

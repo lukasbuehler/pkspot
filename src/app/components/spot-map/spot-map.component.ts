@@ -41,6 +41,7 @@ import { AuthenticationService } from "../../services/firebase/authentication.se
 import {
   GoogleMap2dComponent,
   TilesObject,
+  PickedSpotMarker,
 } from "../google-map-2d/google-map-2d.component";
 import { CommunityMapMarker } from "../map/community-dot-marker/community-dot-marker.component";
 import {
@@ -159,7 +160,22 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
    * they chose it at their zoom and zoom in themselves if they want. A Spot
    * opened any other way (link, search, list) still zooms in to be found.
    */
-  private _mapPickedSpotKey: string | null = null;
+  private readonly _mapPickedSpotKey = signal<string | null>(null);
+  /**
+   * Whether the selected Spot is the one picked on the map. Its marker then
+   * takes over from the picked marker and does not pop in a second time.
+   */
+  readonly selectedSpotPickedOnMap = computed(() => {
+    const spot = this.selectedSpot();
+    return !!spot && this._mapPickedSpotKey() === this._getSpotFocusKey(spot);
+  });
+  /**
+   * The picked Spot while it loads, for the map to draw as selected at once.
+   * It goes shortly after a Spot is selected, when the pick is given up, or
+   * after 30 s at the latest.
+   */
+  private readonly _pickedSpot = signal<PickedSpotMarker | null>(null);
+  readonly pickedSpot = this._pickedSpot.asReadonly();
   /** Where the last pan for a map pick went, and when; see `_panToSpotLocation`. */
   private _mapPickPan: { lat: number; lng: number; at: number } | null = null;
   private _lastStoredMapViewport: StoredMapViewport | null = null;
@@ -562,6 +578,12 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
             this.focusSpot(spot);
             this._lastFocusedSpotKey = currentSpotKey;
           }
+
+          // The selected marker is drawn now, without its entrance where it
+          // takes over from the picked one. Keep that one under it for a
+          // moment, so the place does not blink while the marker is created.
+          const picked = this._pickedSpot();
+          if (picked) this._dropPickedSpot(picked, 200);
 
           // AGGRESSIVE POLYGON RESET: If spot changed and we're editing, restart the editing mode
           if (
@@ -1090,12 +1112,22 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   ) {
     if (this._isDestroyed) return;
 
-    this._mapPickedSpotKey =
+    const pickedKey =
       typeof spot === "string" ? spot : this._getSpotFocusKey(spot);
+    this._mapPickedSpotKey.set(pickedKey);
     // The marker already says where the Spot is: move there now, while its
     // details load.
     const pickedLocation = this._pickedSpotLocation(spot);
-    if (pickedLocation) this._panToSpotLocation(pickedLocation);
+    if (pickedLocation) {
+      this._panToSpotLocation(pickedLocation);
+      const picked: PickedSpotMarker = {
+        id: pickedKey,
+        location: pickedLocation,
+        isIconic: typeof spot !== "string" && "isIconic" in spot && !!spot.isIconic,
+      };
+      this._pickedSpot.set(picked);
+      this._dropPickedSpot(picked, 30_000);
+    }
 
     if (this.delegateSpotOpening()) {
       this._emitWhileAlive(this.spotOpenRequested, spot);
@@ -1201,13 +1233,31 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     );
   }
 
+  /**
+   * Ends a pick when its Spot is closed: the picked marker goes, and opening
+   * the same Spot another way later zooms in again.
+   */
+  forgetPickedSpot(): void {
+    this._pickedSpot.set(null);
+    this._mapPickedSpotKey.set(null);
+  }
+
+  /** Removes this pick after a delay, unless another one has replaced it. */
+  private _dropPickedSpot(picked: PickedSpotMarker, delayMs: number): void {
+    this._schedule(() => {
+      if (this._pickedSpot() === picked) this._pickedSpot.set(null);
+    }, delayMs);
+  }
+
   /** Where a Spot picked on the map is, read from whatever the marker carried. */
   private _pickedSpotLocation(
     spot: LocalSpot | Spot | SpotPreviewData | SpotId,
   ): google.maps.LatLngLiteral | null {
-    if (typeof spot === "string" || !("location" in spot)) return null;
+    if (typeof spot === "string") return null;
     const location: unknown =
-      typeof spot.location === "function" ? spot.location() : spot.location;
+      typeof spot.location === "function"
+        ? spot.location()
+        : (spot.location ?? ("location_raw" in spot ? spot.location_raw : null));
     if (!location || typeof location !== "object") return null;
     const { lat, lng, latitude, longitude } = location as Record<string, unknown>;
     const point = { lat: Number(lat ?? latitude), lng: Number(lng ?? longitude) };
@@ -1238,8 +1288,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   }
 
   focusSpot(spot: Spot | LocalSpot) {
-    const pickedOnMap = this._mapPickedSpotKey === this._getSpotFocusKey(spot);
-    if (!pickedOnMap) this._mapPickedSpotKey = null;
+    const pickedOnMap = this._mapPickedSpotKey() === this._getSpotFocusKey(spot);
+    if (!pickedOnMap) this._mapPickedSpotKey.set(null);
     const zoom = Math.max(this.mapZoom(), this.focusZoom());
     const location = spot.location();
     if (!isFiniteLatLngLiteral(location)) {
