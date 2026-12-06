@@ -94,7 +94,7 @@ describe("AppSettingsService", () => {
     ).not.toHaveProperty("temperatureUnit");
   });
 
-  it("draws vector maps on the web unless the person turned them off", () => {
+  it("draws vector maps unless the person turned them off", () => {
     expect(createSettingsService().enableVectorMaps()).toBe(true);
     TestBed.resetTestingModule();
 

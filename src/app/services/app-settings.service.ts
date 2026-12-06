@@ -1,6 +1,5 @@
 import { Injectable, signal, effect, PLATFORM_ID, Inject } from "@angular/core";
 import { isPlatformBrowser } from "@angular/common";
-import { Capacitor } from "@capacitor/core";
 
 export type TimeFormatPreference = "automatic" | "12-hour" | "24-hour";
 /**
@@ -11,16 +10,16 @@ export type MapsAppPreference = "automatic" | "google" | "apple" | "osm";
 const MAPS_APP_PREFERENCES: readonly MapsAppPreference[] = ["automatic", "google", "apple", "osm"];
 
 /**
- * Vector maps are the default on the web. They draw into one WebGL canvas
- * instead of image tiles, and only images and text count for the Largest
- * Contentful Paint: with tiles, every map page's LCP waited for the map,
- * with a canvas it is the server-rendered content. Where WebGL is missing
- * Google falls back to tiles on its own. The native apps have no such
- * measure and keep the tiles they have been tested with.
+ * Vector maps are the default, on the web and in the apps. They draw into one
+ * WebGL canvas instead of image tiles, and only images and text count for the
+ * Largest Contentful Paint: with tiles, every map page's LCP waited for the
+ * map, with a canvas it is the server-rendered content. Where WebGL is missing
+ * Google falls back to tiles on its own.
+ *
+ * Tiles were the default from June 2026 as a possible fix for a rendering
+ * glitch in the apps. They did not fix it.
  */
-function vectorMapsByDefault(): boolean {
-  return !Capacitor.isNativePlatform();
-}
+const VECTOR_MAPS_BY_DEFAULT = true;
 
 type StoredAppSettings = {
   debugMode?: unknown;
@@ -47,7 +46,7 @@ export class AppSettingsService {
 
   // Signals for settings
   debugMode = signal<boolean>(false);
-  enableVectorMaps = signal<boolean>(vectorMapsByDefault());
+  enableVectorMaps = signal<boolean>(VECTOR_MAPS_BY_DEFAULT);
   enableMapGlassBlur = signal<boolean>(false);
   timeFormat = signal<TimeFormatPreference>("automatic");
   mapsApp = signal<MapsAppPreference>("automatic");
@@ -122,7 +121,7 @@ export class AppSettingsService {
         debugMode: this.debugMode(),
         // Saved only as a choice against the default, so that a later change
         // of the default still reaches everyone who never chose.
-        ...(vectorMaps === vectorMapsByDefault() ? {} : { vectorMaps }),
+        ...(vectorMaps === VECTOR_MAPS_BY_DEFAULT ? {} : { vectorMaps }),
         enableMapGlassBlur: this.enableMapGlassBlur(),
         timeFormat: this.timeFormat(),
         mapsApp: this.mapsApp(),
