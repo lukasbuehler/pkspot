@@ -70,9 +70,12 @@ describe("BottomSheetComponent touch gestures", () => {
   it("reserves vertical pans for the sheet until it is fully open", () => {
     // Closed: a fast flick must reach the sheet, horizontal rows still scroll.
     expect(sheet.style.touchAction).toBe("pan-x");
+    // Horizontal scrollers in the content are told the same through a class.
+    expect(sheet.classList.contains("sheet--owns-vertical-pans")).toBe(true);
     openSheet();
     // Fully open: the content scrolls natively again.
     expect(sheet.style.touchAction).toBe("");
+    expect(sheet.classList.contains("sheet--owns-vertical-pans")).toBe(false);
   });
 
   it("lets the content scroll as soon as an opening sheet nearly reaches the top", () => {
@@ -379,5 +382,178 @@ describe("BottomSheetComponent touch gestures", () => {
     const event = touch("touchmove", 510, { target: document.documentElement });
     expect(event.defaultPrevented).toBe(false);
     expect(frames.size).toBe(0);
+  });
+});
+
+describe("BottomSheetComponent half stop", () => {
+  let fixture: ComponentFixture<BottomSheetComponent>;
+  let sheet: HTMLElement;
+  let content: HTMLElement;
+  let frames: Map<number, FrameRequestCallback>;
+  let nextFrame: number;
+
+  function frame(time: number): void {
+    const callbacks = [...frames.values()];
+    frames.clear();
+    callbacks.forEach((callback) => callback(time));
+  }
+
+  /** Runs a snap animation to its end. */
+  function settle(): void {
+    frame(1);
+    frame(501);
+  }
+
+  function touch(type: string, y: number): void {
+    const point = { identifier: 1, target: content, clientX: 100, clientY: y, pageX: 100, pageY: y };
+    const event = new Event(type, { bubbles: true, cancelable: true }) as TouchEvent;
+    Object.defineProperties(event, {
+      touches: { value: type === "touchend" ? [] : [point] },
+      changedTouches: { value: [point] },
+    });
+    content.dispatchEvent(event);
+  }
+
+  /** A slow drag: the release is far later than the start, so it is no flick. */
+  function slowDrag(fromY: number, toY: number): void {
+    const now = vi.spyOn(performance, "now");
+    now.mockReturnValue(0);
+    touch("touchstart", fromY);
+    const step = fromY < toY ? 5 : -5;
+    for (let y = fromY + step; step > 0 ? y <= toY : y >= toY; y += step) touch("touchmove", y);
+    now.mockReturnValue(5000);
+    touch("touchend", toY);
+    now.mockRestore();
+    settle();
+  }
+
+  async function create(inputs: Record<string, unknown> = {}, height = 600): Promise<void> {
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(height);
+    TestBed.configureTestingModule({});
+    fixture = TestBed.createComponent(BottomSheetComponent);
+    fixture.componentRef.setInput("halfStop", true);
+    for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+    await fixture.whenStable();
+    sheet = fixture.nativeElement.querySelector(".sheet");
+    content = fixture.nativeElement.querySelector(".content");
+  }
+
+  beforeEach(() => {
+    frames = new Map();
+    nextFrame = 0;
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      frames.set(++nextFrame, callback);
+      return nextFrame;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => {
+      frames.delete(id);
+    });
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    vi.restoreAllMocks();
+  });
+
+  it("starts at the peek unless the parent asks for the half stop", async () => {
+    await create();
+    expect(sheet.style.transform).toBe("translateY(510px)");
+  });
+
+  it("starts halfway, fully revealed and not yet covering the top", async () => {
+    await create({ initialStop: "half" });
+    expect(sheet.style.transform).toBe("translateY(270px)");
+    expect(sheet.style.opacity).toBe("1");
+    expect(fixture.nativeElement.style.getPropertyValue("--sheet-open-progress")).toBe("1");
+    // Halfway the content does not scroll yet; a pull moves the sheet.
+    expect(content.style.overflowY).toBe("hidden");
+    expect(fixture.componentInstance.isOpen()).toBe(false);
+  });
+
+  it("reports the stop it moves to and how far it covers the top", async () => {
+    await create();
+    const stops: string[] = [];
+    const cover: number[] = [];
+    fixture.componentInstance.stopChange.subscribe((stop) => stops.push(stop));
+    fixture.componentInstance.coverProgressChange.subscribe((value) => cover.push(value));
+
+    fixture.componentInstance.snapTo("half");
+    settle();
+    expect(sheet.style.transform).toBe("translateY(270px)");
+    // Reaching the half stop covers nothing above it.
+    expect(cover).toEqual([]);
+
+    fixture.componentInstance.maximize();
+    settle();
+    fixture.componentInstance.minimize();
+    settle();
+    expect(stops).toEqual(["half", "open", "closed"]);
+    expect(cover.at(-1)).toBe(0);
+    expect(Math.max(...cover)).toBe(1);
+  });
+
+  it("settles a slow drag at the nearest of the three stops", async () => {
+    await create();
+    slowDrag(550, 370); // 510 → 330: nearest is the half stop at 270
+    expect(sheet.style.transform).toBe("translateY(270px)");
+    slowDrag(350, 250); // 270 → 170: still nearest to the half stop
+    expect(sheet.style.transform).toBe("translateY(270px)");
+    slowDrag(350, 200); // 270 → 120: nearest is the top
+    expect(sheet.style.transform).toBe("translateY(0px)");
+  });
+
+  it("moves one stop per flick", async () => {
+    await create();
+    const now = vi.spyOn(performance, "now");
+    const flick = (fromY: number, toY: number) => {
+      now.mockReturnValue(0);
+      touch("touchstart", fromY);
+      touch("touchmove", (fromY + toY) / 2);
+      touch("touchmove", toY);
+      now.mockReturnValue(40);
+      touch("touchend", toY);
+      settle();
+    };
+    flick(550, 500);
+    expect(sheet.style.transform).toBe("translateY(270px)");
+    flick(350, 300);
+    expect(sheet.style.transform).toBe("translateY(0px)");
+    flick(100, 150);
+    expect(sheet.style.transform).toBe("translateY(270px)");
+    flick(350, 400);
+    expect(sheet.style.transform).toBe("translateY(510px)");
+  });
+
+  it("raises a tapped peek to the half stop and leaves a half sheet alone", async () => {
+    await create();
+    content.click();
+    settle();
+    expect(sheet.style.transform).toBe("translateY(270px)");
+    content.click();
+    expect(frames.size).toBe(0);
+    expect(sheet.style.transform).toBe("translateY(270px)");
+  });
+
+  it("steps up with the handle and back to the half stop from the top", async () => {
+    await create();
+    const handle: HTMLElement = fixture.nativeElement.querySelector(".handle-region");
+    handle.click();
+    settle();
+    expect(sheet.style.transform).toBe("translateY(270px)");
+    handle.click();
+    settle();
+    expect(sheet.style.transform).toBe("translateY(0px)");
+    handle.click();
+    settle();
+    expect(sheet.style.transform).toBe("translateY(270px)");
+  });
+
+  it("has no half stop on a screen where it would sit below the peek", async () => {
+    await create({ initialStop: "half", closedHeight: 90 }, 160);
+    // The half stop of a 160px sheet would hide 72px, more than the 70px the peek hides: start closed.
+    expect(sheet.style.transform).toBe("translateY(70px)");
+    content.click();
+    settle();
+    expect(sheet.style.transform).toBe("translateY(0px)");
   });
 });

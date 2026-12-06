@@ -13,6 +13,16 @@ import {
   ViewChild,
 } from "@angular/core";
 
+/** Where the sheet rests: peeking, covering half of its area, or fully open. */
+export type BottomSheetStop = "closed" | "half" | "open";
+
+/**
+ * Share of the sheet's own height that the half stop leaves hidden. A sheet
+ * starts below a search field, so showing a little more than half of it
+ * covers half of the screen.
+ */
+export const HALF_STOP_HIDDEN_FRACTION = 0.45;
+
 @Component({
   selector: "app-bottom-sheet",
   templateUrl: "./bottom-sheet.component.html",
@@ -21,17 +31,60 @@ import {
 })
 export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   readonly isAtTopChange = output<boolean>();
-  readonly openProgressChange = output<number>(); // 0 = bottom (closed), 1 = top (open)
+  /**
+   * How far the sheet has left its peek: 0 = closed, 1 = at the first stop
+   * above it (the half stop, or fully open without one) and anywhere higher.
+   * Content that only fits a raised sheet follows this.
+   */
+  readonly openProgressChange = output<number>();
+  /**
+   * How far the sheet covers what sits above its half stop: 0 up to the half
+   * stop, 1 = fully open. Without a half stop this equals the open progress.
+   */
+  readonly coverProgressChange = output<number>();
+  /** The stop the sheet rests at or is moving to. */
+  readonly stopChange = output<BottomSheetStop>();
+  /** Height the sheet shows at its half stop, or null when it has none. */
+  readonly halfHeightChange = output<number | null>();
 
   /**
-   * Toggles the sheet state between open and closed/peek.
+   * Whether the sheet also rests halfway, like a place sheet in a maps app:
+   * map above, content below. The stop is skipped on screens so short that
+   * it would sit at or below the peek.
+   */
+  readonly halfStop = input(false);
+  /** The stop the sheet starts at. Read once, when the sheet first lays out. */
+  readonly initialStop = input<BottomSheetStop>("closed");
+
+  /**
+   * Moves the sheet one stop up; from fully open, one stop down.
    */
   public toggle() {
-    if (this.isOpen()) {
-      this.minimize();
-    } else {
-      this.maximize();
+    const sheetEl = this.bottomSheet?.nativeElement;
+    if (!sheetEl) return;
+    const half = this.getHalfOffset(sheetEl);
+    if (half === null) {
+      if (this.isOpen()) {
+        this.minimize();
+      } else {
+        this.maximize();
+      }
+      return;
     }
+    this.snapTo(this.restingStop === "closed" || this.restingStop === "open" ? "half" : "open");
+  }
+
+  /** Moves the sheet to a stop. A missing half stop falls back to closed. */
+  public snapTo(stop: BottomSheetStop) {
+    const sheetEl = this.bottomSheet?.nativeElement;
+    if (!sheetEl) return;
+    const alwaysVisible = this.getAlwaysVisible(sheetEl);
+    this.animateToPosition(
+      sheetEl,
+      this.currentOffset,
+      this.offsetForStop(stop, sheetEl),
+      alwaysVisible,
+    );
   }
 
   /**
@@ -86,6 +139,13 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         `${this.closedHeight()}px`,
       );
     });
+    // The half stop appears and disappears with its input and the peek height.
+    effect(() => {
+      this.halfStop();
+      this.closedHeight();
+      const sheetEl = this.bottomSheet?.nativeElement;
+      if (sheetEl && this.lastHalfHeight !== undefined) this.emitHalfHeight(sheetEl);
+    });
   }
 
   private readonly animationDurationMs = 500;
@@ -116,6 +176,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   private activePointerId: number | null = null;
   private activeTouchId: number | null = null;
   private lastEmittedProgressBand = -1;
+  private lastEmittedCoverBand = -1;
   private lastIsAtTop: boolean | null = null;
   // Track current offset internally to avoid reading offsetTop (layout thrashing)
   private currentOffset = 0;
@@ -135,6 +196,49 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     return Math.max(sheetEl.clientHeight - this.closedHeight(), 0);
   }
 
+  /** Offset of the half stop, or null when the sheet has none. */
+  private getHalfOffset(sheetEl: HTMLElement): number | null {
+    if (!this.halfStop()) return null;
+    const half = sheetEl.clientHeight * HALF_STOP_HIDDEN_FRACTION;
+    return half < this.getAlwaysVisible(sheetEl) ? half : null;
+  }
+
+  private offsetForStop(stop: BottomSheetStop, sheetEl: HTMLElement): number {
+    if (stop === "open") return 0;
+    const closed = this.getAlwaysVisible(sheetEl);
+    return stop === "half" ? (this.getHalfOffset(sheetEl) ?? closed) : closed;
+  }
+
+  private stopForOffset(offset: number, sheetEl: HTMLElement): BottomSheetStop {
+    if (offset <= 0) return "open";
+    return offset === this.getHalfOffset(sheetEl) ? "half" : "closed";
+  }
+
+  private restingStop: BottomSheetStop = "closed";
+  private lastHalfHeight: number | null | undefined;
+
+  private emitHalfHeight(sheetEl: HTMLElement): void {
+    const half = this.getHalfOffset(sheetEl);
+    const height = half === null ? null : sheetEl.clientHeight - half;
+    if (height === this.lastHalfHeight) return;
+    this.lastHalfHeight = height;
+    this.halfHeightChange.emit(height);
+  }
+
+  private setRestingStop(stop: BottomSheetStop): void {
+    if (this.restingStop === stop) return;
+    this.restingStop = stop;
+    this.stopChange.emit(stop);
+  }
+
+  private isGestureOrAnimationActive(): boolean {
+    return (
+      this.animationTarget !== null ||
+      this.activePointerId !== null ||
+      this.activeTouchId !== null
+    );
+  }
+
   /**
    * Recalculates the sheet's position after a layout change (e.g., auth state change affecting navbar).
    * This ensures the sheet stays properly positioned when the available space changes.
@@ -142,6 +246,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   private recalculateSheetPosition(sheetEl: HTMLElement): void {
     const newHeight = sheetEl.clientHeight;
     const newAlwaysVisible = Math.max(newHeight - this.closedHeight(), 0);
+    this.emitHalfHeight(sheetEl);
 
     // If size hasn't changed, no need to recalculate
     if (newAlwaysVisible === this.lastRecordedHeight) {
@@ -150,6 +255,17 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
 
     const oldAlwaysVisible = this.lastRecordedHeight;
     this.lastRecordedHeight = newAlwaysVisible;
+
+    // A sheet resting halfway keeps covering half of its new height.
+    if (this.restingStop === "half" && !this.isGestureOrAnimationActive()) {
+      const half = this.getHalfOffset(sheetEl);
+      if (half === null) this.setRestingStop("closed");
+      const offset = half ?? newAlwaysVisible;
+      this.currentOffset = offset;
+      sheetEl.style.transform = `translateY(${offset}px)`;
+      this.emitSheetState(offset, newAlwaysVisible);
+      return;
+    }
 
     // Calculate the offset change (difference in available space)
     const offsetDelta = newAlwaysVisible - oldAlwaysVisible;
@@ -226,23 +342,29 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     velocity: number,
     currentOffset: number,
     alwaysVisible: number,
+    halfOffset: number | null,
   ): { targetOffset: number; overflowY: "scroll" | "hidden" } {
-    const middlePoint = alwaysVisible / 2;
+    // Stops from fully open (0) down to the peek.
+    const stops =
+      halfOffset === null ? [0, alwaysVisible] : [0, halfOffset, alwaysVisible];
+    let targetOffset: number;
 
-    // Check if velocity exceeds flick threshold
     if (Math.abs(velocity) > this.flickVelocityThreshold) {
-      // Flick gesture - use velocity direction
-      // Positive velocity = dragging down = close sheet
-      // Negative velocity = dragging up = open sheet
-      return velocity > 0
-        ? { targetOffset: alwaysVisible, overflowY: "hidden" }
-        : { targetOffset: 0, overflowY: "scroll" };
+      // A flick moves to the next stop in its direction:
+      // positive velocity = down = towards the peek, negative = up.
+      targetOffset =
+        velocity > 0
+          ? (stops.find((stop) => stop > currentOffset) ?? alwaysVisible)
+          : ([...stops].reverse().find((stop) => stop < currentOffset) ?? 0);
     } else {
-      // Slow drag - snap to nearest position based on current offset
-      return currentOffset > middlePoint
-        ? { targetOffset: alwaysVisible, overflowY: "hidden" }
-        : { targetOffset: 0, overflowY: "scroll" };
+      // A slow drag settles at the nearest stop.
+      targetOffset = stops.reduce((nearest, stop) =>
+        Math.abs(stop - currentOffset) < Math.abs(nearest - currentOffset)
+          ? stop
+          : nearest,
+      );
     }
+    return { targetOffset, overflowY: targetOffset === 0 ? "scroll" : "hidden" };
   }
 
   private animateToPosition(
@@ -260,6 +382,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     const distance = targetOffset - fromOffset;
     let start = 0;
     this.animationTarget = targetOffset;
+    this.setRestingStop(this.stopForOffset(targetOffset, sheetEl));
 
     const step = (timestamp: number) => {
       if (!start) start = timestamp;
@@ -358,12 +481,19 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       const height = sheetEl.clientHeight;
       const alwaysVisibleHeight = Math.max(height - this.closedHeight(), 0);
       this.lastRecordedHeight = alwaysVisibleHeight;
-      // Initialize to closed position (offset by alwaysVisible)
-      this.currentOffset = alwaysVisibleHeight;
-      sheetEl.style.transform = `translateY(${alwaysVisibleHeight}px)`;
+      // Start at the peek, or halfway when the parent asks for it.
+      const startOffset =
+        this.initialStop() === "closed"
+          ? alwaysVisibleHeight
+          : this.offsetForStop(this.initialStop(), sheetEl);
+      this.setRestingStop(this.stopForOffset(startOffset, sheetEl));
+      this.emitHalfHeight(sheetEl);
+      this.currentOffset = startOffset;
+      sheetEl.style.transform = `translateY(${startOffset}px)`;
       // Reveal the sheet now that it's properly positioned (prevents flicker on Safari)
       sheetEl.style.opacity = "1";
-      this.emitSheetState(alwaysVisibleHeight, alwaysVisibleHeight);
+      this.syncContentOverflow();
+      this.emitSheetState(startOffset, alwaysVisibleHeight);
     });
 
     // Set up ResizeObserver to handle layout changes (e.g., when nav bar appears/disappears)
@@ -509,6 +639,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
           velocity,
           offset,
           alwaysVisible,
+          this.getHalfOffset(sheetEl),
         );
         this.contentElement!.style.overflowY = overflowY;
         this.animateToPosition(sheetEl, offset, targetOffset, alwaysVisible);
@@ -577,9 +708,12 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     // BUT: clicking on buttons/interactive elements should work without expanding
     if (this.contentElement) {
       this.addListener(this.contentElement, "click", (event) => {
-        // If closed and not dragging, check if we should open it.
+        // If closed and not dragging, check if we should open it. A sheet
+        // resting halfway already shows its content, so a tap there only
+        // reaches what was tapped.
         if (
           !this.isOpen() &&
+          this.restingStop !== "half" &&
           this.activePointerId === null &&
           this.activeTouchId === null
         ) {
@@ -595,7 +729,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
               return;
             }
           }
-          this.maximize();
+          this.snapTo(this.getHalfOffset(sheetEl) === null ? "open" : "half");
         }
       });
     }
@@ -836,6 +970,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         velocity,
         offset,
         alwaysVisible,
+        this.getHalfOffset(sheetEl),
       );
       this.contentElement!.style.overflowY = overflowY;
       this.animateToPosition(sheetEl, offset, targetOffset, alwaysVisible);
@@ -1068,10 +1203,18 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       this.isAtTopChange.emit(atTop);
     }
 
+    const sheetEl = this.bottomSheet?.nativeElement;
+    // The first stop above the peek: the half stop, or the top without one.
+    const firstStop = (sheetEl && this.getHalfOffset(sheetEl)) || 0;
     const progress =
-      alwaysVisibleHeight > 0
-        ? 1 - Math.min(Math.max(clampedTop / alwaysVisibleHeight, 0), 1)
+      alwaysVisibleHeight > firstStop
+        ? Math.min(
+            Math.max((alwaysVisibleHeight - clampedTop) / (alwaysVisibleHeight - firstStop), 0),
+            1,
+          )
         : 0;
+    const coverProgress =
+      firstStop > 0 ? 1 - Math.min(Math.max(clampedTop / firstStop, 0), 1) : progress;
 
     // Panels follow this every frame without waiting for change detection,
     // which lags behind fast flicks on slower web views (notably iOS).
@@ -1089,9 +1232,11 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     // reads touch-action when a touch starts, and touchstart then snaps the
     // nearly open sheet to the top (see finishNearlyOpen).
     const touchAction = atTop || this.animationTarget === 0 ? "" : "pan-x";
-    const sheetEl = this.bottomSheet?.nativeElement;
     if (sheetEl && sheetEl.style.touchAction !== touchAction) {
       sheetEl.style.touchAction = touchAction;
+      // Horizontal scrollers in the content are scroll containers of their
+      // own, which the sheet's touch-action does not reach; see the styles.
+      sheetEl.classList.toggle("sheet--owns-vertical-pans", touchAction !== "");
     }
 
     // Report progress only when it crosses a threshold a parent acts on.
@@ -1102,6 +1247,11 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     if (band !== this.lastEmittedProgressBand) {
       this.lastEmittedProgressBand = band;
       this.openProgressChange.emit(progress);
+    }
+    const coverBand = BottomSheetComponent.progressBand(coverProgress);
+    if (coverBand !== this.lastEmittedCoverBand) {
+      this.lastEmittedCoverBand = coverBand;
+      this.coverProgressChange.emit(coverProgress);
     }
   }
 
