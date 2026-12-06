@@ -719,7 +719,7 @@ describe("CommunityLandingPageComponent", () => {
     expect(cta).toBeDefined();
   });
 
-  it("opens the community knowledge editor from the empty-state admin CTA", () => {
+  it("opens the community knowledge editor from the empty-state admin CTA", async () => {
     isAdmin.set(true);
     fixture.componentRef.setInput("communityDataInput", {
       ...communityData,
@@ -739,9 +739,13 @@ describe("CommunityLandingPageComponent", () => {
 
     const dialog = document.body.querySelector(".community-knowledge-dialog");
     expect(dialog?.textContent).toContain("Manage community cards");
-    expect(
-      dialog?.querySelector("app-community-knowledge-editor"),
-    ).not.toBeNull();
+    // The editor loads with the first edit, in a `@defer` block.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        dialog?.querySelector("app-community-knowledge-editor"),
+      ).not.toBeNull();
+    });
     expect(dialog?.textContent).toContain("Start with one useful card");
     expect(dialog?.textContent).toContain("Danger zone");
     expect(dialog?.textContent).toContain(
@@ -775,9 +779,13 @@ describe("CommunityLandingPageComponent", () => {
 
     const dialog = document.body.querySelector(".community-knowledge-dialog");
     expect(dialog?.textContent).toContain("Share local knowledge");
-    expect(dialog?.textContent).toContain(
-      "A moderator will review your suggestion",
-    );
+    // The editor loads with the first edit, in a `@defer` block.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(dialog?.textContent).toContain(
+        "A moderator will review your suggestion",
+      );
+    });
 
     await fixture.componentInstance.saveKnowledgeCards([
       {

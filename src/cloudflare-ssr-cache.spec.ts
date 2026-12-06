@@ -1,11 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { createCloudflareRequestHandler } from "./cloudflare-request-handler";
-import { SSR_CACHE_POLICIES, SSR_CACHE_STATUS_HEADER } from "./cloudflare-ssr-cache";
+import { SSR_CACHE_POLICIES, SSR_CACHE_STATUS_HEADER, ssrCacheAudience } from "./cloudflare-ssr-cache";
 import { detectSsrLayoutHints } from "./ssr-layout-hints";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1";
 const DESKTOP = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/140.0 Safari/537.36";
+const WHATSAPP = "WhatsApp/2.23.20.0 A";
 const GOOGLEBOT = "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X) Chrome/140.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
 
 /** Like the Workers cache, every match gets its own body. */
@@ -127,19 +128,78 @@ describe("Cloudflare SSR HTML cache", () => {
     expect(await (await request("/en/u/someone")).text()).toContain("render 1");
   });
 
-  it("gives crawlers their own short-lived copy that is never served stale", async () => {
+  it("serves search crawlers the visitors' copy without rendering again", async () => {
+    const { request, render, settle } = setup();
+    await request("/en/map/spots/imax");
+    await settle();
+    const crawled = await request("/en/map/spots/imax", { "user-agent": GOOGLEBOT });
+    expect(crawled.headers.get(SSR_CACHE_STATUS_HEADER)).toBe("hit");
+    expect(await crawled.text()).toContain("render 1");
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers search crawlers from an older copy at once and refreshes it for the next crawl", async () => {
     const { request, render, advance, settle } = setup();
     const crawler = { "user-agent": GOOGLEBOT };
-    await request("/en/map/spots/imax");
     await request("/en/map/spots/imax", crawler);
     await settle();
+    advance(SSR_CACHE_POLICIES.searchCrawler.freshSeconds + 1);
+    const stale = await request("/en/map/spots/imax", crawler);
+    expect(stale.headers.get(SSR_CACHE_STATUS_HEADER)).toBe("stale");
+    expect(await stale.text()).toContain("render 1");
+    await settle();
     expect(render).toHaveBeenCalledTimes(2);
-    expect((await request("/en/map/spots/imax", crawler)).headers.get(SSR_CACHE_STATUS_HEADER)).toBe("hit");
-    advance(SSR_CACHE_POLICIES.crawler.freshSeconds + 1);
-    const expired = await request("/en/map/spots/imax", crawler);
-    expect(expired.headers.get(SSR_CACHE_STATUS_HEADER)).toBe("miss");
-    expect(await expired.text()).toContain("render 3");
+    const next = await request("/en/map/spots/imax", crawler);
+    expect(next.headers.get(SSR_CACHE_STATUS_HEADER)).toBe("hit");
+    expect(await next.text()).toContain("render 2");
+    // The page is still fresh for visitors, who share the entry.
     expect((await request("/en/map/spots/imax")).headers.get(SSR_CACHE_STATUS_HEADER)).toBe("hit");
+  });
+
+  it("renders again for a search crawler once the copy is older than a visitor would get", async () => {
+    const { request, advance, settle } = setup();
+    await request("/en/map/spots/imax");
+    await settle();
+    const { freshSeconds, staleSeconds } = SSR_CACHE_POLICIES.searchCrawler;
+    advance(freshSeconds + staleSeconds + 1);
+    const expired = await request("/en/map/spots/imax", { "user-agent": GOOGLEBOT });
+    expect(expired.headers.get(SSR_CACHE_STATUS_HEADER)).toBe("miss");
+    expect(await expired.text()).toContain("render 2");
+  });
+
+  it("never gives a link preview a stale copy, so a share right after an edit is current", async () => {
+    const { request, render, advance, settle } = setup();
+    // WhatsApp's fetcher has a desktop layout, so it shares the desktop entry.
+    const preview = { "user-agent": WHATSAPP };
+    const desktop = { "user-agent": DESKTOP };
+    await request("/en/events/summer-jam", desktop);
+    await settle();
+    expect((await request("/en/events/summer-jam", preview)).headers.get(SSR_CACHE_STATUS_HEADER)).toBe("hit");
+    advance(SSR_CACHE_POLICIES.linkPreview.freshSeconds + 1);
+    const shared = await request("/en/events/summer-jam", preview);
+    expect(shared.headers.get(SSR_CACHE_STATUS_HEADER)).toBe("miss");
+    expect(await shared.text()).toContain("render 2");
+    await settle();
+    // Its render also refreshes the page for everyone else.
+    const visitor = await request("/en/events/summer-jam", desktop);
+    expect(visitor.headers.get(SSR_CACHE_STATUS_HEADER)).toBe("hit");
+    expect(await visitor.text()).toContain("render 2");
+    expect(render).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [GOOGLEBOT, "searchCrawler"],
+    ["Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)", "searchCrawler"],
+    [WHATSAPP, "linkPreview"],
+    ["facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)", "linkPreview"],
+    ["Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)", "linkPreview"],
+    ["TelegramBot (like TwitterBot)", "linkPreview"],
+    ["Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)", "linkPreview"],
+    ["Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)", "linkPreview"],
+    [IPHONE, "visitor"],
+    [DESKTOP, "visitor"],
+  ])("reads %s as %s", (userAgent, audience) => {
+    expect(ssrCacheAudience(userAgent)).toBe(audience);
   });
 
   it("keeps mobile and desktop layouts apart but shares them across languages and regions", async () => {
