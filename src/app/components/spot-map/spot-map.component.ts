@@ -197,6 +197,11 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
    * layouts where a panel covers the lower part of the map.
    */
   readonly focusOffsetY = input(0);
+  /**
+   * What covers the edges of the map when an area is fitted into it, in px.
+   * Asked at that moment, as it depends on where a bottom sheet rests then.
+   */
+  readonly fitPadding = input<(() => google.maps.Padding | undefined) | null>(null);
 
   /** The camera centre that shows a Spot's location at its focus position. */
   private _spotFocusCenter(
@@ -1352,7 +1357,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       center: bounds.getCenter().toJSON(),
       bounds: bounds.toJSON(),
     });
-    this.map?.fitBounds(bounds);
+    this.map?.fitBounds(bounds, this.fitPadding()?.());
   }
 
   toggleMapStyle() {

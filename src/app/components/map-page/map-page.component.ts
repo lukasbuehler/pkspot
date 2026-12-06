@@ -774,6 +774,28 @@ export class MapPageComponent
     return Math.max(0, Math.round((half - sheetTop) / 2));
   });
 
+  /**
+   * What covers the map in the sheet layout: the search field and chips at
+   * the top, the sheet where it rests at the bottom. An area fitted into the
+   * map, such as a community, lands in the band between them instead of
+   * half behind the sheet. The drawer layout keeps Google's default margin.
+   */
+  readonly mapFitPadding = (): google.maps.Padding | undefined => {
+    if (!this.usesMapBottomSheet()) return undefined;
+    const host = this._hostElement.nativeElement;
+    const top = host.querySelector(".search-bar-overlay")?.getBoundingClientRect().bottom ?? 0;
+    const half = this.bottomSheetHalfHeight();
+    const bottom =
+      this.bottomSheetStop() !== "closed" && half ? half : this.bottomSheetClosedHeight();
+    const margin = 16;
+    return {
+      top: Math.max(0, top - host.getBoundingClientRect().top) + margin,
+      bottom: bottom + margin,
+      left: margin,
+      right: margin,
+    };
+  };
+
   /** The map panel follows the shell navigation decision, not a second set of breakpoints. */
   readonly mapPanelLayout = computed<MapPanelLayout>(() =>
     getMapPanelLayout({

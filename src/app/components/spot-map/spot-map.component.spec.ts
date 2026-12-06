@@ -235,3 +235,26 @@ describe("SpotMapComponent picking a Spot on the map", () => {
     );
   });
 });
+
+describe("SpotMapComponent fitting an area", () => {
+  it("keeps the area clear of what the parent says covers the map", () => {
+    const fitBounds = vi.fn();
+    const component = createLifecycleHarness();
+    const padding = { top: 128, bottom: 235, left: 16, right: 16 };
+    Object.assign(component, {
+      map: { fitBounds },
+      fitPadding: () => () => padding,
+      _debugMapEvent: vi.fn(),
+    });
+    const bounds = {
+      getCenter: () => ({ toJSON: () => ({ lat: 47.4, lng: 8.5 }) }),
+      getNorthEast: () => ({ lat: () => 47.5, lng: () => 8.6 }),
+      getSouthWest: () => ({ lat: () => 47.3, lng: () => 8.4 }),
+      toJSON: () => ({ north: 47.5, south: 47.3, east: 8.6, west: 8.4 }),
+    } as unknown as google.maps.LatLngBounds;
+
+    component.focusBounds(bounds);
+
+    expect(fitBounds).toHaveBeenCalledExactlyOnceWith(bounds, padding);
+  });
+});

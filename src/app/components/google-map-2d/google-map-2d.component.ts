@@ -3372,7 +3372,11 @@ export class GoogleMap2dComponent
     this.centerChange.emit(centerLiteral);
   }
 
-  fitBounds(bounds: google.maps.LatLngBounds) {
+  /**
+   * `padding` keeps the bounds clear of what covers the map's edges, in px;
+   * without it Google leaves its default margin on every side.
+   */
+  fitBounds(bounds: google.maps.LatLngBounds, padding?: google.maps.Padding) {
     if (!this.googleMap) return;
     const boundsDebug = bounds?.toJSON();
     if (!isFiniteLatLngBounds(bounds)) {
@@ -3386,7 +3390,7 @@ export class GoogleMap2dComponent
     });
     this._allowProgrammaticCameraJump("fit-bounds");
     this._runWhenMapViewportReady("fit-bounds", () => {
-      this.googleMap?.fitBounds(bounds);
+      this.googleMap?.fitBounds(bounds, padding);
     });
   }
 
