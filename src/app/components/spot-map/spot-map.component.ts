@@ -89,6 +89,7 @@ import {
   resolveInitialMapViewport,
   StoredMapViewport,
 } from "./spot-map-initial-viewport";
+import { cameraCenterShowingPointAbove } from "./spot-focus-offset";
 import {
   isFiniteBoundsLiteral,
   isFiniteLatLngBounds,
@@ -167,6 +168,24 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   polygons = input<PolygonSchema[]>([]);
   selectedMarker = input<google.maps.LatLngLiteral | null>(null);
   focusZoom = input<number>(17);
+  /**
+   * Screen pixels a focused Spot is placed above the middle of the map, for
+   * layouts where a panel covers the lower part of the map.
+   */
+  readonly focusOffsetY = input(0);
+
+  /** The camera centre that shows a Spot's location at its focus position. */
+  private _spotFocusCenter(
+    location: google.maps.LatLngLiteral,
+    zoom: number,
+  ): google.maps.LatLngLiteral {
+    return cameraCenterShowingPointAbove(
+      location,
+      zoom,
+      this.focusOffsetY(),
+      this.map?.heading() ?? 0,
+    );
+  }
   readonly gestureHandling = input<
     NonNullable<google.maps.MapOptions["gestureHandling"]>
   >("greedy");
@@ -738,6 +757,10 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       focusZoom: this.focusZoom(),
     });
 
+    if (viewport.source === "selected-spot") {
+      viewport.center = this._spotFocusCenter(viewport.center, viewport.zoom);
+    }
+
     this.mapZoom.set(viewport.zoom);
     this._debugMapEvent("initializeViewport", {
       source: viewport.source,
@@ -1207,7 +1230,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       location,
       zoom,
     });
-    this.focusPoint(location, zoom);
+    this.focusPoint(this._spotFocusCenter(location, zoom), zoom);
   }
 
   focusPoint(

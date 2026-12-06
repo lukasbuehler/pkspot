@@ -52,9 +52,7 @@
         [isSaving]="spotMap?.isSavingSpot() ?? false"
         [pendingVoteCount]="pendingSpotEditsCount()"
         [mapQueryParams]="activeMapQueryParams()"
-        [openProgress]="
-          usesMapBottomSheet() ? bottomSheetProgress() : 1
-        "
+        [openProgress]="panelOpenProgress()"
         (isEditingChange)="onSpotPanelEditingChange($event)"
         (spotReplaced)="onSpotPanelSpotReplaced($event)"
         (dismiss)="closeSpot()"
@@ -95,9 +93,7 @@
         @fadeInOut
         [event]="panel.event"
         [pendingEvent]="panel.pendingEvent"
-        [openProgress]="
-          usesMapBottomSheet() ? bottomSheetProgress() : 1
-        "
+        [openProgress]="panelOpenProgress()"
         [backLabel]="panelBackTarget()?.label ?? null"
         [backTypeLabel]="panelBackTarget()?.typeLabel ?? null"
         (back)="goBackToPreviousPanel()"
@@ -109,9 +105,7 @@
         class="d-block"
         [community]="panel.community"
         [pendingCommunity]="panel.pendingCommunity"
-        [openProgress]="
-          usesMapBottomSheet() ? bottomSheetProgress() : 1
-        "
+        [openProgress]="panelOpenProgress()"
         [backLabel]="panelBackTarget()?.label ?? null"
         [backTypeLabel]="panelBackTarget()?.typeLabel ?? null"
         (back)="goBackToPreviousPanel()"
@@ -142,9 +136,7 @@
         [mapZoom]="spotMap ? spotMap.mapZoom() : null"
         [areaKnown]="mapObjectsLoaded()"
         [spotListReady]="mapSpotListReady()"
-        [openProgress]="
-          usesMapBottomSheet() ? bottomSheetProgress() : 1
-        "
+        [openProgress]="panelOpenProgress()"
         [enableSpotListAnimation]="
           !usesMapBottomSheet() || bottomSheetOpen()
         "
@@ -174,6 +166,7 @@
         [isClickable]="true"
         [delegateSpotOpening]="true"
         [selectedSpot]="selectedSpot()"
+        [focusOffsetY]="spotFocusOffsetY()"
         [selectedChallenge]="selectedChallenge()"
         [selectedSpotChallenges]="selectedSpot()?.topChallenges() ?? []"
         (spotOpenRequested)="onSpotOpenRequested($event)"
@@ -298,10 +291,10 @@
   <div
     class="filter-chips-switcher"
     [class.filter-chips-switcher--covered]="
-      usesMapBottomSheet() && bottomSheetProgress() > 0.05
+      usesMapBottomSheet() && bottomSheetCoverProgress() > 0.05
     "
     [style.pointer-events]="
-      usesMapBottomSheet() && bottomSheetProgress() > 0.95
+      usesMapBottomSheet() && bottomSheetCoverProgress() > 0.95
         ? 'none'
         : null
     "
@@ -364,6 +357,7 @@
 <div
   class="map-panel-home"
   [class.map-panel-home--server]="serverPanelsVisible()"
+  [class.map-panel-home--half]="sheetSpotKey() !== null"
   [@.disabled]="serverPanelsVisible()"
 >
   <div class="map-panel-home__top">
@@ -537,8 +531,13 @@
             class="map-bottom-sheet d-flex"
             @fadeInOut
             [closedHeight]="bottomSheetClosedHeight()"
+            [halfStop]="!spotStepper()"
+            [initialStop]="sheetSpotKey() ? 'half' : 'closed'"
             (isAtTopChange)="bottomSheetOpen.set($event)"
-            (openProgressChange)="bottomSheetProgress.set($event)"
+            (openProgressChange)="onBottomSheetProgress($event)"
+            (coverProgressChange)="bottomSheetCoverProgress.set($event)"
+            (stopChange)="bottomSheetStop.set($event)"
+            (halfHeightChange)="bottomSheetHalfHeight.set($event)"
           >
             <ng-container
               *ngTemplateOutlet="movableOutlet; context: { $implicit: panelView }"

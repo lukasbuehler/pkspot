@@ -134,7 +134,11 @@ import {
   type MapPanelLayout,
 } from "../../features/navigation-layout";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
-import { BottomSheetComponent } from "../bottom-sheet/bottom-sheet.component";
+import {
+  BottomSheetComponent,
+  BottomSheetStop,
+  HALF_STOP_HIDDEN_FRACTION,
+} from "../bottom-sheet/bottom-sheet.component";
 import { StructuredDataService } from "../../services/structured-data.service";
 import { MatDialog } from "@angular/material/dialog";
 import { SpotEditLeaveService } from "../../guards/spot-edit-leave.guard";
@@ -279,7 +283,7 @@ const DENSE_MAP_PERFORMANCE_VARIANTS = new Set<DenseMapPerformanceVariant>([
   host: {
     "[class.map-with-bottom-sheet]": "usesMapBottomSheet()",
     "[class.map-with-overlay-panel]": "usesOverlayMapDrawer() && sidenavOpen()",
-    "[style.--map-sheet-closed-height.px]": "bottomSheetClosedHeight()",
+    "[style.--map-sheet-rest-height.px]": "mapSheetRestHeight()",
     "(document:keydown.escape)": "onEscapeKey($event)",
   },
   templateUrl: "./map-page.component.html",
@@ -711,7 +715,69 @@ export class MapPageComponent
 
   showAmenities = signal<boolean>(true);
   bottomSheetOpen = signal<boolean>(false);
+  /** 0 = the sheet peeks, 1 = it has reached its half stop or is higher. */
   bottomSheetProgress = signal<number>(0);
+  /** 0 = up to the half stop, 1 = fully open and covering the search field and chips. */
+  bottomSheetCoverProgress = signal<number>(0);
+  readonly bottomSheetStop = signal<BottomSheetStop>("closed");
+  /** Height the sheet shows at its half stop; null before it reports or without that stop. */
+  readonly bottomSheetHalfHeight = signal<number | null>(null);
+  private readonly _bottomSheetHasReported = signal(false);
+
+  onBottomSheetProgress(progress: number): void {
+    this._bottomSheetHasReported.set(true);
+    this.bottomSheetProgress.set(progress);
+  }
+
+  /**
+   * The Spot in the panel, or null. A Spot rests the bottom sheet at its half
+   * stop, like a place in a maps app: the map above, the Spot's first screen
+   * below. This is the view a Spot page loads with, so the server renders the
+   * panel there as well.
+   */
+  readonly sheetSpotKey = computed<string | null>(() => {
+    const panel = this.mapPanelView();
+    if (panel.kind !== "spot-details") return null;
+    if (panel.spot instanceof Spot) return panel.spot.id;
+    return panel.pendingSpot?.id ?? null;
+  });
+
+  /**
+   * How far the panels are revealed: always in a drawer, by the sheet's
+   * position in the sheet layout. Until the sheet has reported, a Spot counts
+   * as revealed, because its sheet starts at the half stop; the server and
+   * the first browser render must not collapse the header first.
+   */
+  readonly panelOpenProgress = computed(() => {
+    if (!this.usesMapBottomSheet()) return 1;
+    if (!this._bottomSheetHasReported() && this.sheetSpotKey()) return 1;
+    return this.bottomSheetProgress();
+  });
+
+  /** What the resting sheet covers at the bottom of the map: its peek or half of its area. */
+  readonly mapSheetRestHeight = computed(() => {
+    const half = this.bottomSheetHalfHeight();
+    return this.bottomSheetStop() !== "closed" && half
+      ? half
+      : this.bottomSheetClosedHeight();
+  });
+
+  /**
+   * How far above the map's centre a focused Spot is placed in the sheet
+   * layout, so it sits in the middle of the map area a half-raised sheet
+   * leaves free instead of at the sheet's edge.
+   */
+  readonly spotFocusOffsetY = computed(() => {
+    if (!this.usesMapBottomSheet() || this.spotStepper()) return 0;
+    const viewportHeight = this.responsiveService.viewportHeight();
+    if (!viewportHeight) return 0;
+    // Before the sheet reports: it starts 72px below the top of the screen.
+    const half =
+      this.bottomSheetHalfHeight() ??
+      (viewportHeight - 72) * (1 - HALF_STOP_HIDDEN_FRACTION);
+    const sheetTop = viewportHeight - half / (1 - HALF_STOP_HIDDEN_FRACTION);
+    return Math.max(0, Math.round((half - sheetTop) / 2));
+  });
 
   /** The map panel follows the shell navigation decision, not a second set of breakpoints. */
   readonly mapPanelLayout = computed<MapPanelLayout>(() =>
@@ -1459,7 +1525,7 @@ export class MapPageComponent
   visibleIslandContent = computed<MapIslandContent | null>(() => {
     if (
       this.usesMapBottomSheet() &&
-      (this.bottomSheetOpen() || this.bottomSheetProgress() > 0.05)
+      (this.bottomSheetOpen() || this.bottomSheetCoverProgress() > 0.05)
     ) {
       return null;
     }
@@ -2956,6 +3022,25 @@ export class MapPageComponent
 
       onCleanup(() => {
         pendingSub.unsubscribe();
+      });
+    });
+
+    // A newly shown Spot raises the sheet to its half stop. Closing it from
+    // there returns to the map; a fully open sheet stays open on the list.
+    // The Spot a page loads with is handled by the sheet's initial stop.
+    let previousSheetSpotKey = untracked(() => this.sheetSpotKey());
+    effect(() => {
+      const key = this.sheetSpotKey();
+      const panelKind = this.mapPanelView().kind;
+      if (key === previousSheetSpotKey) return;
+      previousSheetSpotKey = key;
+      untracked(() => {
+        if (!this.usesMapBottomSheet()) return;
+        if (key) {
+          this.bottomSheet?.snapTo("half");
+        } else if (panelKind === "objects" && this.bottomSheetStop() === "half") {
+          this.bottomSheet?.minimize();
+        }
       });
     });
 
@@ -6190,9 +6275,10 @@ export class MapPageComponent
       return false;
     }
 
-    // 2. If Bottom Sheet is open, close/minimize it
+    // 2. If Bottom Sheet is open, lower it to where it rests: halfway
+    // for a Spot, to the peek otherwise.
     if (this.bottomSheet && this.bottomSheet.isOpen()) {
-      this.bottomSheet.minimize();
+      this.bottomSheet.snapTo(this.sheetSpotKey() ? "half" : "closed");
       return true;
     }
 

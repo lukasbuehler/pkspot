@@ -438,6 +438,11 @@ export class GoogleMap2dComponent
     this.zoomChange.emit(this._zoom());
   }
 
+  /** The map's compass heading in degrees; 0 while north is up or before the map exists. */
+  heading(): number {
+    return this.googleMap?.googleMap?.getHeading?.() ?? 0;
+  }
+
   setCamera(
     camera: {
       center: google.maps.LatLngLiteral | google.maps.LatLng;
