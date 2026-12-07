@@ -373,6 +373,12 @@ async function readyResponse(
  */
 export async function deleteUserDataExports(uid: string): Promise<void> {
   const stateRef = db().doc(`${STATE_COLLECTION}/${uid}`);
+  // Every export claims this state before it writes a file. The state goes
+  // only with the files, or when a failed build gives up for an account that
+  // is already gone; the 7-day lifecycle rule covers any part it left. So
+  // without a state there is nothing to delete, and most account deletions
+  // skip Storage entirely.
+  if (!(await stateRef.get()).exists) return;
   await stateRef.set({
     status: "deleting",
     export_id: "account-deletion",
