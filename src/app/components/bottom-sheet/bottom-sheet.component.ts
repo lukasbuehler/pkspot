@@ -12,6 +12,7 @@ import {
   signal,
   ViewChild,
 } from "@angular/core";
+import { ReleaseVelocityTracker, restingOffsetAfterRelease } from "./sheet-release";
 
 /** Where the sheet rests: peeking, covering half of its area, or fully open. */
 export type BottomSheetStop = "closed" | "half" | "open";
@@ -163,8 +164,6 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   private readonly minDragDistance = 10;
   // WebKit can report fractional offsets or negative rubber-band overscroll.
   private readonly scrollEdgeTolerance = 1;
-  // Velocity threshold in pixels per millisecond for flick gestures
-  private readonly flickVelocityThreshold = 0.5;
 
   isContentAtTop = signal<boolean>(false);
 
@@ -344,7 +343,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
 
   /**
    * Determines the target position based on velocity or distance.
-   * @param velocity - Velocity in pixels per millisecond (positive = down, negative = up)
+   * @param velocity - Release velocity in pixels per millisecond (positive = down, negative = up)
    * @param currentOffset - Current top offset of the sheet
    * @param alwaysVisible - The height that remains visible when sheet is "closed"
    */
@@ -357,23 +356,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     // Stops from fully open (0) down to the peek.
     const stops =
       halfOffset === null ? [0, alwaysVisible] : [0, halfOffset, alwaysVisible];
-    let targetOffset: number;
-
-    if (Math.abs(velocity) > this.flickVelocityThreshold) {
-      // A flick moves to the next stop in its direction:
-      // positive velocity = down = towards the peek, negative = up.
-      targetOffset =
-        velocity > 0
-          ? (stops.find((stop) => stop > currentOffset) ?? alwaysVisible)
-          : ([...stops].reverse().find((stop) => stop < currentOffset) ?? 0);
-    } else {
-      // A slow drag settles at the nearest stop.
-      targetOffset = stops.reduce((nearest, stop) =>
-        Math.abs(stop - currentOffset) < Math.abs(nearest - currentOffset)
-          ? stop
-          : nearest,
-      );
-    }
+    const targetOffset = restingOffsetAfterRelease(velocity, currentOffset, stops);
     return { targetOffset, overflowY: targetOffset === 0 ? "scroll" : "hidden" };
   }
 
@@ -561,8 +544,8 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       const isHorizontalScrollTarget =
         event.target instanceof Element &&
         event.target.closest(this.horizontalScrollSelector) !== null;
-      const startTime = performance.now();
-      const startY = event.pageY;
+      const releaseVelocity = new ReleaseVelocityTracker();
+      releaseVelocity.reset(performance.now(), event.pageY);
       let hasDragged = false;
 
       // Prevent content scrolling during drag if sheet is not fully open.
@@ -572,6 +555,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         if (moveEvent.pointerId !== this.activePointerId) return;
 
         const pageY = moveEvent.pageY;
+        releaseVelocity.add(performance.now(), pageY);
 
         if (!hasDragged) {
           const deltaX = Math.abs(moveEvent.clientX - initialX);
@@ -636,13 +620,10 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
           return;
         }
 
-        // Calculate velocity based on total distance and time
-        const endTime = performance.now();
-        const endY = stopEvent.pageY;
-        const deltaTime = endTime - startTime;
-        const deltaY = endY - startY;
-        // Velocity in px/ms (positive = down, negative = up)
-        const velocity = deltaTime > 0 ? deltaY / deltaTime : 0;
+        // Velocity in px/ms (positive = down, negative = up). A cancelled
+        // gesture has no momentum.
+        const velocity =
+          stopEvent.type === "pointerup" ? releaseVelocity.velocityAt(performance.now()) : 0;
 
         const offset = this.currentOffset;
         const { targetOffset, overflowY } = this.calculateTargetOffset(
@@ -750,8 +731,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     let shiftY = 0;
     let initialX = 0;
     let initialY = 0;
-    let startTime = 0;
-    let startY = 0;
+    const releaseVelocity = new ReleaseVelocityTracker();
     let hasDragged = false;
     let isHorizontalScrollTarget = false;
     let wasScrolling = false;
@@ -800,13 +780,12 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       lastY = touch.clientY;
       initialX = touch.clientX;
       initialY = touch.clientY;
-      startTime = performance.now();
-      startY = touch.clientY;
+      lastMoveTime = performance.now();
+      releaseVelocity.reset(lastMoveTime, touch.clientY);
       dragStartY = touch.clientY;
       wasScrolling = false;
       nativeScrollCancelled = false;
       manualScrollVelocity = 0;
-      lastMoveTime = startTime;
       shiftY = touch.clientY - this.currentOffset;
       hasDragged = false;
       isHorizontalScrollTarget =
@@ -850,6 +829,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       const now = performance.now();
       const moveDuration = Math.max(now - lastMoveTime, 1);
       lastMoveTime = now;
+      releaseVelocity.add(now, pageY);
 
       if (!hasDragged) {
         if (
@@ -896,8 +876,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
               return;
             }
             dragStartY = pageY;
-            startY = pageY;
-            startTime = performance.now();
+            releaseVelocity.reset(now, pageY);
             wasScrolling = false;
           }
         }
@@ -966,14 +945,10 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         return;
       }
 
-      // Calculate velocity based on total distance and time
-      const endTime = performance.now();
-      const endY = touch.clientY;
-      const deltaTime = endTime - startTime;
-      const deltaY = endY - startY;
-      // Velocity in px/ms (positive = down, negative = up)
+      // Velocity in px/ms (positive = down, negative = up). A cancelled
+      // gesture has no momentum.
       const velocity =
-        event.type === "touchend" && deltaTime > 0 ? deltaY / deltaTime : 0;
+        event.type === "touchend" ? releaseVelocity.velocityAt(performance.now()) : 0;
 
       const offset = this.currentOffset;
       const { targetOffset, overflowY } = this.calculateTargetOffset(

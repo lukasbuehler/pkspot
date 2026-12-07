@@ -524,6 +524,51 @@ describe("BottomSheetComponent half stop", () => {
     expect(sheet.style.transform).toBe("translateY(510px)");
   });
 
+  it("lets a hard fling carry the sheet past the half stop", async () => {
+    await create();
+    const now = vi.spyOn(performance, "now");
+    /** 150 px in 60 ms: 2.5 px per ms at the release. */
+    const fling = (fromY: number, toY: number) => {
+      now.mockReturnValue(0);
+      touch("touchstart", fromY);
+      for (let step = 1; step <= 3; step++) {
+        now.mockReturnValue(step * 20);
+        touch("touchmove", fromY + ((toY - fromY) * step) / 3);
+      }
+      touch("touchend", toY);
+      settle();
+    };
+    fling(550, 400);
+    expect(sheet.style.transform).toBe("translateY(0px)");
+    fling(100, 250);
+    expect(sheet.style.transform).toBe("translateY(510px)");
+  });
+
+  it("goes by the speed at the release, not by the whole gesture", async () => {
+    await create();
+    const now = vi.spyOn(performance, "now");
+    // A slow drag of 40 px that ends in a flick: the flick decides.
+    now.mockReturnValue(0);
+    touch("touchstart", 550);
+    now.mockReturnValue(1000);
+    touch("touchmove", 510);
+    now.mockReturnValue(1020);
+    touch("touchmove", 495);
+    touch("touchend", 495);
+    settle();
+    expect(sheet.style.transform).toBe("translateY(270px)");
+
+    // A fast pull that then rests under the finger: the position decides.
+    now.mockReturnValue(2000);
+    touch("touchstart", 350);
+    now.mockReturnValue(2020);
+    touch("touchmove", 290);
+    now.mockReturnValue(2300);
+    touch("touchend", 290);
+    settle();
+    expect(sheet.style.transform).toBe("translateY(270px)");
+  });
+
   it("raises a tapped peek to the half stop and leaves a half sheet alone", async () => {
     await create();
     content.click();
