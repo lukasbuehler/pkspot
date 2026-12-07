@@ -1,0 +1,24 @@
+<div class="age-band-settings">
+  <p class="mat-body-medium m-0">
+    <span i18n="@@age_band.settings.current">Age range:</span>
+    <strong class="ms-1">{{ bandLabel() }}</strong>
+  </p>
+  @if (deletionDate(); as date) {
+    <p class="mat-body-small m-0" i18n="@@age_band.settings.held">
+      This account is suspended and will be deleted on {{ date }}. A parent
+      or guardian can contact us if this was a mistake.
+    </p>
+  } @else {
+  <p class="mat-body-small m-0" aria-live="polite">{{ gateText() }}</p>
+  <div>
+    <button matButton="outlined" type="button" (click)="openDialog()">
+      <mat-icon>edit</mat-icon>
+      @if (ageEligibility.declaration()) {
+        <span i18n="@@age_band.settings.change">Change age range</span>
+      } @else {
+        <span i18n="@@age_band.settings.add">Add age range</span>
+      }
+    </button>
+  </div>
+  }
+</div>

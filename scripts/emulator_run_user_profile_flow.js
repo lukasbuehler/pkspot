@@ -113,6 +113,16 @@ async function assertCallableRejected(operation, expectedCode) {
 
 async function main() {
   const now = admin.firestore.Timestamp.now();
+  // Written first: the profile trigger re-evaluates 18+ access from the
+  // private declared range when age_policy changes.
+  await db.doc("user_age/public-adult").set({
+    age_declaration: {
+      band: "18_plus",
+      source: "pkspot_self_declaration",
+      declared_at_raw_ms: Date.now(),
+      version: 1,
+    },
+  });
   await Promise.all([
     db.doc("users/public-adult").set({
       display_name: "Public Adult",
@@ -125,12 +135,13 @@ async function main() {
       profile_visibility: "public",
       public_profile_enabled: true,
       public_search: true,
+      adult_features: true,
       age_policy: {
         participation_state: "allowed",
         source: "android_play_age_signals",
         platform: "android",
         adult_eligibility: "verified",
-        age_range: { lower: 18 },
+        age_band: "18_plus",
         assurance: {
           signal_version: 3,
           evidence_strength: "independently_checked",
@@ -140,7 +151,6 @@ async function main() {
           approval_basis:
             "google_play:platform_age_signal:tier_c:request_bound:v1",
           limitation: "platform_account_or_device_may_be_shared",
-          age_range_source: "tier_c",
         },
       },
       creationDate: now,
@@ -158,7 +168,7 @@ async function main() {
         participation_state: "allowed",
         source: "manual",
         platform: "web",
-        age_range: { lower: 18 },
+        age_band: "18_plus",
       },
     }),
     db.doc("users/minor").set({
@@ -174,7 +184,7 @@ async function main() {
         participation_state: "allowed",
         source: "manual",
         platform: "web",
-        age_range: { lower: 13, upper: 17 },
+        age_band: "under_18",
       },
     }),
     db.doc("users/viewer").set({

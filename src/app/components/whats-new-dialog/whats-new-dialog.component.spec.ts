@@ -33,7 +33,7 @@ describe("WhatsNewDialogComponent", () => {
     const { element, close, grantConsent, fixture } = render("7", "web");
     expect(element.textContent).toContain("PK Spot 1.2 is here");
     expect(element.textContent).toContain("Become the local legend");
-    expect(element.textContent).toContain("We updated our Privacy Policy");
+    expect(element.textContent).toContain("We updated our Terms of Service and Privacy Policy");
     // No store review on the web.
     expect(element.querySelector(".whats-new__review")).toBeNull();
 
@@ -71,7 +71,7 @@ describe("WhatsNewDialogComponent", () => {
 
   it("shows only the highlights when the terms are current", () => {
     const { element } = render(null, "ios");
-    expect(element.textContent).not.toContain("We updated our Privacy Policy");
+    expect(element.textContent).not.toContain("We updated our Terms of Service and Privacy Policy");
     expect(element.textContent).toContain("Let's go");
     expect(element.querySelector<HTMLAnchorElement>(".whats-new__review a")?.href).toContain("apps.apple.com");
   });

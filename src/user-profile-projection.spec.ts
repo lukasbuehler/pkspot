@@ -9,13 +9,17 @@ import {
   publicProfileSyncAction,
 } from "../functions/src/userProfileProjection";
 
+/** A verified adult the server has opened 18+ features for. */
 const adultPolicy = {
+  adult_features: true,
   age_policy: {
-    age_range: { lower: 18, upper: 24 },
+    age_band: "18_plus",
     adult_eligibility: "verified",
     assurance: {
       status: "active",
       client_integrity: "play_integrity_request_bound",
+      approval_basis:
+        "google_play:platform_age_signal:verified:request_bound:v1",
     },
   },
 };
@@ -111,7 +115,7 @@ describe("user profile projections", () => {
     expect(
       buildPublicUserProfile({
         age_policy: {
-          age_range: { lower: 18 },
+          age_band: "18_plus",
           adult_eligibility: "not_verified",
           assurance: { evidence_strength: "self_declared" },
         },
@@ -142,7 +146,7 @@ describe("user profile projections", () => {
 
   it("keeps confirmed minors owner-only even with stale public flags", () => {
     const user = {
-      age_policy: { age_range: { lower: 13, upper: 17 } },
+      age_policy: { age_band: "under_18" },
       account_privacy: "public",
       profile_visibility: "public",
       public_profile_enabled: true,
@@ -191,5 +195,53 @@ describe("user profile projections", () => {
     expect(full).not.toHaveProperty("blocked_users");
     expect(full).not.toHaveProperty("home_spots");
     expect(full).not.toHaveProperty("age_policy");
+  });
+});
+
+describe("the server adult_features flag in profile projections", () => {
+  const flagged = (flag: boolean): Record<string, unknown> => ({
+    display_name: "Declared",
+    public_profile_enabled: true,
+    account_privacy: "public",
+    profile_visibility: "public",
+    ...(flag ? { adult_features: true } : {}),
+  });
+
+  // The projection runs in a synchronous trigger and relies on the flag:
+  // switching self-declaration off clears a self-declared flag and closes
+  // the profile in one write (onAgeSelfDeclarationSwitchWritten; see
+  // scripts/test-age-self-declaration.cjs), which unpublishes it.
+  it("publishes only while the server flag is set", () => {
+    expect(buildPublicUserProfile(flagged(true))).toMatchObject({
+      display_name: "Declared",
+      public_profile_enabled: true,
+    });
+    expect(buildFullUserProfile(flagged(true)))
+      .not.toHaveProperty("adult_features");
+    expect(buildPublicUserProfile(flagged(false))).toBeNull();
+  });
+
+  it("unpublishes once the revocation cleared the flag and closed the profile", () => {
+    expect(buildPublicUserProfile({
+      ...flagged(false),
+      account_privacy: "private",
+      profile_visibility: "followers",
+      public_profile_enabled: false,
+      public_search: false,
+    })).toBeNull();
+  });
+
+  it("keeps verified evidence without the flag private", () => {
+    expect(buildPublicUserProfile({
+      ...flagged(false),
+      age_policy: adultPolicy.age_policy,
+    })).toBeNull();
+  });
+
+  it("unpublishes when a platform says minor after the flag was set", () => {
+    expect(buildPublicUserProfile({
+      ...flagged(true),
+      age_policy: { age_band: "16_to_17" },
+    })).toBeNull();
   });
 });

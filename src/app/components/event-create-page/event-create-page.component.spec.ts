@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { EventEditPatch } from "../event-edit-form/event-edit-form.component";
 import { EventAuthoringService } from "../../services/event-authoring.service";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { EventsService } from "../../services/firebase/firestore/events.service";
 import { OrganizationsService } from "../../services/firebase/firestore/organizations.service";
@@ -35,7 +36,14 @@ describe("EventCreatePageComponent", () => {
         { provide: EventAuthoringService, useValue: authoring },
         {
           provide: AgeAssuranceService,
-          useValue: { hasVerifiedAdultEligibility: () => !admin },
+          useValue: { hasAdultFeatureEligibility: () => !admin },
+        },
+        {
+          provide: AgeEligibilityService,
+          useValue: {
+            adultActionsPaused: () => false,
+            upcomingVerificationMs: () => undefined,
+          },
         },
         { provide: EventsService, useValue: events },
         {

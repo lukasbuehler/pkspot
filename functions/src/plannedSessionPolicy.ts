@@ -1,15 +1,11 @@
-import { hasApprovedOneIdAdultPolicy } from "./externalAgeVerificationPolicy";
+import { adultFeaturesAllowed } from "./adultFeatureEligibility";
 import { HttpsError } from "firebase-functions/v2/https";
 import type { PlannedSessionInput } from "../../src/db/schemas/PlannedSessionSchema";
 import type { UserSchema } from "../../src/db/schemas/UserSchema";
 
+/** Community sessions follow the shared 18+ rule (verified or self-declared). */
 export function sessionAdult(user: UserSchema | undefined): boolean {
-  const policy = user?.age_policy;
-  if (sessionParticipation(user) && hasApprovedOneIdAdultPolicy(policy)) return true;
-  return sessionParticipation(user) && policy?.adult_eligibility === "verified" &&
-    (policy.age_range?.lower ?? -1) >= 18 && policy.assurance?.status === "active" &&
-    ["play_integrity_request_bound", "apple_app_attest_request_bound"].includes(policy.assurance.client_integrity ?? "") &&
-    !!policy.assurance.approval_basis;
+  return sessionParticipation(user) && adultFeaturesAllowed(user);
 }
 export function sessionParticipation(user: UserSchema | undefined): boolean {
   return !!user && !["contribution_restricted", "suspended"].includes(user.moderation_state?.status ?? "active") && ["allowed", "platform_signal_unavailable"].includes(user.age_policy?.participation_state ?? "allowed");

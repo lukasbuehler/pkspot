@@ -12,6 +12,8 @@
     </div>
   </header>
 
+  <app-age-upcoming-notice class="mb-3" />
+
   @if (!signedIn()) {
     <section class="status-card" role="status">
       <mat-icon>login</mat-icon>
@@ -20,12 +22,25 @@
         <p class="mat-body-medium" i18n>Community events are created by verified adult community members.</p>
       </div>
     </section>
-  } @else if (!hasVerifiedAdultEligibility()) {
+  } @else if (!hasAdultFeatureEligibility()) {
     <section class="status-card" role="status">
       <mat-icon>verified_user</mat-icon>
       <div>
-        <h2 class="mat-title-medium" i18n>Verified 18+ status required</h2>
-        <p class="mat-body-medium" i18n>Your currently active server-confirmed adult assurance is required before publishing a community event.</p>
+        <h2 class="mat-title-medium" i18n="@@community_event.adult_required">18+ features required</h2>
+        <p class="mat-body-medium">{{ adultGateText() }}</p>
+        <a matButton="text" routerLink="/settings/account" i18n="@@community_event.open_age_settings">Open age settings</a>
+        <ng-container [ngTemplateOutlet]="cancelOnly" />
+      </div>
+    </section>
+  } @else if (adultActionsPaused()) {
+    <section class="status-card" role="status">
+      <mat-icon>location_off</mat-icon>
+      <div>
+        <h2 class="mat-title-medium">{{ pausedTitle }}</h2>
+        <p class="mat-body-medium">{{ pausedText }}</p>
+        <a matButton="text" routerLink="/settings/account" i18n="@@age_pause.verify">Verify your age</a>
+        <a matButton="text" routerLink="/contact" i18n="@@age_pause.support">Contact support</a>
+        <ng-container [ngTemplateOutlet]="cancelOnly" />
       </div>
     </section>
   } @else if (!hasPublicProfile()) {
@@ -34,6 +49,7 @@
       <div>
         <h2 class="mat-title-medium" i18n>A public profile is required</h2>
         <p class="mat-body-medium" i18n>Public community events show their organizer.</p>
+        <ng-container [ngTemplateOutlet]="cancelOnly" />
       </div>
     </section>
   } @else if (loading()) {
@@ -110,3 +126,20 @@
     </form>
   }
 </main>
+
+<!-- Shown in the gates above: the organizer can still cancel their event. -->
+<ng-template #cancelOnly>
+  @if (canOnlyCancel()) {
+    <p class="mat-body-medium" i18n="@@community_event.cancel_still_possible">You can still cancel this community event.</p>
+    <button
+      matButton
+      class="cancel-community-event"
+      type="button"
+      [disabled]="cancelling()"
+      (click)="cancelEvent()"
+      i18n
+    >
+      Cancel community event
+    </button>
+  }
+</ng-template>

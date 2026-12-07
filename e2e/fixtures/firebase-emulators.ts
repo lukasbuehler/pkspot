@@ -180,6 +180,34 @@ export async function seedFirestoreDocument(
   await writeFirestoreDocument(request, path, data, settings);
 }
 
+/**
+ * Seeds a server-owned document. The emulator treats the `owner` token as an
+ * admin, so rules do not apply, the same as the Admin SDK in Functions.
+ */
+export async function seedServerFirestoreDocument(
+  request: APIRequestContext,
+  path: string,
+  data: Record<string, unknown>,
+  settings: FirebaseEmulatorBrowserSettings = defaultFirebaseEmulatorSettings,
+): Promise<void> {
+  await writeFirestoreDocument(request, path, data, settings, "owner");
+}
+
+/** A declared adult, so the age range prompt does not cover the page. */
+export async function seedDeclaredAdult(
+  request: APIRequestContext,
+  uid: string,
+): Promise<void> {
+  await seedServerFirestoreDocument(request, `user_age/${uid}`, {
+    age_declaration: {
+      band: "18_plus",
+      source: "pkspot_self_declaration",
+      declared_at_raw_ms: Date.now(),
+      version: 1,
+    },
+  });
+}
+
 export async function seedAuthenticatedFirestoreDocument(
   request: APIRequestContext,
   path: string,

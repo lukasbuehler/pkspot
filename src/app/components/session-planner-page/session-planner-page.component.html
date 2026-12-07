@@ -27,8 +27,12 @@
         @if (!editing()) {
           <mat-form-field><mat-label i18n="@@planned.audience">Who can view?</mat-label><mat-select formControlName="audience">
             <mat-option value="private" i18n="@@planned.private">Invited accounts only</mat-option>
-            @if (adult()) { <mat-option value="community" i18n="@@planned.public">Anyone with the link, discovery for verified adults</mat-option> }
+            @if (adult() && !paused()) { <mat-option value="community" i18n="@@planned.public">Anyone with the link, discovery for verified adults</mat-option> }
           </mat-select></mat-form-field>
+          @if (paused()) { <section role="status"><h2>{{ pausedTitle }}</h2><p>{{ pausedText }}</p>
+          <a mat-button routerLink="/settings/account" i18n="@@age_pause.verify">Verify your age</a>
+          <a mat-button routerLink="/contact" i18n="@@age_pause.support">Contact support</a></section> }
+          @else if (adult()) { <app-age-upcoming-notice /> }
         }
         <p i18n="@@planned.privacy">Private sessions require an invitation, even with a link. Invitations do not reveal attendance. Community session details can be shared with anyone.</p>
         <button mat-flat-button type="submit" [disabled]="saving()" i18n="@@planned.saveDetails">Save session</button>
@@ -55,6 +59,10 @@
             <mat-checkbox [checked]="reminder()" (change)="reminder.set($event.checked)" i18n="@@planned.reminder_two_hours">Remind me 2 hours before</mat-checkbox>
             @if (v.canAttendVisibly) {
               <mat-checkbox [checked]="visible()" (change)="visible.set($event.checked)" i18n="@@planned.visible">Share my attendance (with the organizer for private sessions, with verified adults for community sessions)</mat-checkbox>
+            } @else if (paused() && v.session.audience === 'community') {
+              <section role="status"><h2>{{ pausedTitle }}</h2><p>{{ pausedText }}</p>
+          <a mat-button routerLink="/settings/account" i18n="@@age_pause.verify">Verify your age</a>
+          <a mat-button routerLink="/contact" i18n="@@age_pause.support">Contact support</a></section>
             }
             <button mat-flat-button [disabled]="saving() || v.session.cancelled" (click)="save(true)" i18n="@@planned.savePlan">Save my plan</button>
             @if (v.mine?.saved) { <button mat-button [disabled]="saving()" (click)="save(false)" i18n="@@planned.remove">Remove my plan</button> }
@@ -65,7 +73,8 @@
           }
           @if (v.isOwner) {
             <section><h2 i18n="@@planned.manage">Manage session</h2>
-              @if (!v.session.cancelled) { <button mat-button (click)="edit()" i18n="@@planned.edit">Edit details</button>
+              @if (!v.session.cancelled) {
+                @if (v.session.audience !== 'community' || !paused()) { <button mat-button (click)="edit()" i18n="@@planned.edit">Edit details</button> }
                 <button mat-button (click)="confirmCancel.set(!confirmCancel())" i18n="@@planned.cancel">Cancel session</button>
                 @if (confirmCancel()) { <button mat-flat-button [disabled]="saving()" (click)="cancel()" i18n="@@planned.confirmCancel">Confirm cancellation for everyone</button> }
               }

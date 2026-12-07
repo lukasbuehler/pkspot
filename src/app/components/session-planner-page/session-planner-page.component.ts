@@ -11,6 +11,8 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { SystemDatePipe } from "../../pipes/system-date.pipe";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
+import { adultActionsPausedText, adultActionsPausedTitle } from "../age-band-dialog/age-band-copy";
 import { MetaTagService } from "../../services/meta-tag.service";
 import { PlannedSessionsService } from "../../services/planned-sessions.service";
 import { SpotPickerComponent } from "../spot-picker/spot-picker.component";
@@ -18,11 +20,12 @@ import { UserPickerComponent } from "../user-picker/user-picker.component";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import { environment } from "../../../environments/environment.default";
 import type { PlannedSessionInput, PlannedSessionView } from "../../../db/schemas/PlannedSessionSchema";
+import { AgeUpcomingNoticeComponent } from "../age-upcoming-notice/age-upcoming-notice.component";
 
 @Component({
   selector: "app-session-planner-page",
   imports: [ClipboardModule, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule,
-    MatCheckboxModule, RouterLink, SpotPickerComponent, UserPickerComponent, SystemDatePipe],
+    MatCheckboxModule, RouterLink, SpotPickerComponent, UserPickerComponent, SystemDatePipe, AgeUpcomingNoticeComponent],
   templateUrl: "./session-planner-page.component.html",
   styleUrl: "./session-planner-page.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +34,7 @@ export class SessionPlannerPageComponent {
   private readonly auth = inject(AuthenticationService);
   private readonly service = inject(PlannedSessionsService);
   private readonly age = inject(AgeAssuranceService);
+  private readonly eligibility = inject(AgeEligibilityService);
   private readonly meta = inject(MetaTagService);
   private readonly telemetry = inject(FeatureTelemetryService);
   private readonly router = inject(Router);
@@ -39,7 +43,11 @@ export class SessionPlannerPageComponent {
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   readonly enabled = environment.features.plannedSessions || !!this.service.visualFixture;
   readonly signedIn = computed(() => !!this.authState()?.uid);
-  readonly adult = computed(() => { this.authState(); return this.age.hasVerifiedAdultEligibility(); });
+  readonly adult = computed(() => { this.authState(); return this.age.hasAdultFeatureEligibility(); });
+  /** Travel pause: existing community sessions and visible attendance stay; new ones wait. */
+  readonly paused = computed(() => this.adult() && this.eligibility.adultActionsPaused());
+  readonly pausedTitle = adultActionsPausedTitle();
+  readonly pausedText = adultActionsPausedText();
   readonly id = computed(() => this.params().get("sessionId"));
   readonly listMode = this.route.snapshot.data["sessionList"] === true;
   private loadGeneration = 0;

@@ -2,7 +2,7 @@ import {createHash, randomBytes, randomUUID} from "node:crypto";
 import * as admin from "firebase-admin";
 import {defineBoolean} from "firebase-functions/params";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
-import {buildServerAgePolicy} from "./agePolicy";
+import {buildServerAgePolicy, storeAgePolicyWrite} from "./agePolicy";
 import {APPLE_AGE_APP_ID, parseAppleAgePayload, verifyAppleAgeAssertion, verifyAppleAgeAttestation} from "./appleAgeBinding";
 import {profileAccessFieldsForPrivacy} from "../../src/db/utils/profile-access";
 
@@ -89,8 +89,8 @@ export const finishAppleAgeAssurance = onCall({enforceAppCheck: true, timeoutSec
       assurance, created_at: evaluatedAt,
     });
     if (!inconclusive) {
-      tx.set(userRef, {age_policy: {...policy, assurance: {...assurance,
-        ...(policy.adult_eligibility === "verified" ? {} : {approval_basis: admin.firestore.FieldValue.delete()})}, signal_updated_at: evaluatedAt},
+      tx.set(userRef, {age_policy: storeAgePolicyWrite(policy, {...assurance,
+        ...(policy.adult_eligibility === "verified" ? {} : {approval_basis: admin.firestore.FieldValue.delete()})}, evaluatedAt),
       ...(policy.adult_eligibility === "verified" ? {} : profileAccessFieldsForPrivacy("private", false))}, {merge: true});
       const previousId = previous?.assurance?.verification_id;
       if (typeof previousId === "string") tx.set(userRef.collection("age_assurance_records").doc(previousId),

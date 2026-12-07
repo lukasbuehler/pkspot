@@ -1,4 +1,5 @@
 import { ChangeDetectorRef, signal } from "@angular/core";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute, convertToParamMap, Router } from "@angular/router";
 import { MatDialog } from "@angular/material/dialog";
@@ -41,11 +42,13 @@ describe("SettingsPageComponent", () => {
   let changePassword: ReturnType<typeof vi.fn>;
   let deleteAccount: ReturnType<typeof vi.fn>;
   let snackbarOpen: ReturnType<typeof vi.fn>;
+  let paused: ReturnType<typeof signal<boolean>>;
 
   beforeEach(() => {
     // The real service mutates and re-emits one user object, as it does when
     // Firestore returns the profile after the auth session is restored.
     user = { uid: "user-1", email: "rider@example.com" };
+    paused = signal(false);
     authState$ = new BehaviorSubject<StubUser | null>(user);
     paramMap$ = new BehaviorSubject(convertToParamMap({}));
     changePassword = vi.fn();
@@ -81,7 +84,21 @@ describe("SettingsPageComponent", () => {
         { provide: MetaTagService, useValue: { setStaticPageMetaTags: vi.fn(), setRobotsContent: vi.fn() } },
         {
           provide: AgeAssuranceService,
-          useValue: { hasVerifiedAdultEligibility: () => true },
+          useValue: { hasAdultFeatureEligibility: () => true },
+        },
+        {
+          provide: AgeEligibilityService,
+          useValue: {
+            declaration: signal(undefined),
+            upcomingVerificationMs: signal(undefined),
+            selfDeclarationEnabled: signal(false),
+            gate: signal("unavailable"),
+            consentFeaturesAllowed: signal(true),
+            deletionDueMs: signal(undefined),
+            suggestedBand: signal(undefined),
+            recordLoaded: signal(false),
+            adultActionsPaused: paused,
+          },
         },
         {
           provide: FirebaseAppCheckService,
@@ -125,6 +142,35 @@ describe("SettingsPageComponent", () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.textContent.trim()).toBe("public");
+  });
+
+  it("keeps a public profile public while paused but does not let a private one go public", async () => {
+    paused.set(true);
+    user.data = {
+      data: {
+        account_privacy: "public",
+        profile_visibility: "public",
+        public_profile_enabled: true,
+        public_search: false,
+      },
+    };
+    const fixture = TestBed.createComponent(SettingsPageComponent);
+    await fixture.whenStable();
+    const component = fixture.componentInstance;
+    expect(fixture.nativeElement.textContent.trim()).toBe("public");
+    expect(component.canSelectPublicProfile).toBe(true);
+    // Search discovery was off: turning it on is new exposure.
+    expect(component.canEnablePublicSearch).toBe(false);
+    component.setPublicSearch(true);
+    expect(component.publicSearch).toBe(false);
+    // Going private always works.
+    component.setProfilePrivacy("private");
+    expect(component.profilePrivacy).toBe("private");
+
+    user.data.data["public_profile_enabled"] = false;
+    expect(component.canSelectPublicProfile).toBe(false);
+    component.setProfilePrivacy("public");
+    expect(component.profilePrivacy).toBe("private");
   });
 
   it("stops following auth updates once settings is destroyed", async () => {

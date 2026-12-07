@@ -1,0 +1,457 @@
+import { isPlatformBrowser } from "@angular/common";
+import {
+  Injectable,
+  PLATFORM_ID,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from "@angular/core";
+import { toObservable, toSignal } from "@angular/core/rxjs-interop";
+import { App } from "@capacitor/app";
+import {
+  catchError,
+  filter,
+  firstValueFrom,
+  map,
+  of,
+  shareReplay,
+  switchMap,
+  timeout,
+} from "rxjs";
+import type {
+  DeclaredAgeBand,
+  UserAgeSchema,
+  UserSchema,
+} from "../../db/schemas/UserSchema";
+import {
+  consentAgeConfirmed,
+  hasAdultFeatureEligibility,
+  hasVerifiedAdultAgePolicy,
+  isAdultActionPause,
+  suggestedAgeBand,
+} from "../../db/utils/age-eligibility";
+import { AgeRegionSignalsService } from "./age-region-signals.service";
+import { AnalyticsService } from "./analytics.service";
+import { AuthenticationService } from "./firebase/authentication.service";
+import { FirestoreAdapterService } from "./firebase/firestore-adapter.service";
+import { FunctionsAdapterService } from "./firebase/functions-adapter.service";
+import { readDeviceAppleAgeRange } from "./device-age-range";
+import { PlatformService } from "./platform.service";
+import { isLocalScreenshotRun } from "../shared/local-screenshot-run";
+
+/** How long a refresh waits for the first `user_age` snapshot. */
+const RECORD_WAIT_MS = 10_000;
+
+interface RefreshResponse {
+  self_declaration_enabled: boolean;
+  /**
+   * Native refreshes only: when the app store country will require verified
+   * ages soon, its start date; `null` when the store was checked and nothing
+   * is coming; absent when the store country was not checked.
+   */
+  upcoming_verification?: { from_raw_ms: number } | null;
+}
+
+/** Per-device key for the advance notice date; see `upcomingVerificationMs`. */
+const UPCOMING_VERIFICATION_KEY = "pkspot.ageUpcomingVerification";
+
+function readUpcomingVerification(uid: string): number | undefined {
+  try {
+    const raw = globalThis.localStorage?.getItem(
+      `${UPCOMING_VERIFICATION_KEY}.${uid}`,
+    );
+    const value = raw ? Number(raw) : NaN;
+    return Number.isFinite(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeUpcomingVerification(uid: string, value: number | null): void {
+  try {
+    const key = `${UPCOMING_VERIFICATION_KEY}.${uid}`;
+    if (value === null) globalThis.localStorage?.removeItem(key);
+    else globalThis.localStorage?.setItem(key, String(value));
+  } catch {
+    // Storage may be blocked; the notice then lasts for this session only.
+  }
+}
+
+export type SetAgeDeclarationResult =
+  | (RefreshResponse & {
+      ok: true;
+      change: "initial" | "up" | "down" | "same";
+      declaration: { band: DeclaredAgeBand; declared_at_raw_ms: number };
+      /** Set when under 13 was declared: the account is deleted then. */
+      deletion_due_raw_ms?: number;
+    })
+  | { ok: false; reason: "cooldown"; retry_at_ms: number }
+  | { ok: false; reason: "locked" };
+
+/** The age record a local screenshot run provides for its synthetic user. */
+function screenshotAgeRecord(): UserAgeSchema | undefined {
+  if (!isLocalScreenshotRun()) return undefined;
+  return (
+    globalThis as typeof globalThis & {
+      __PKSPOT_SCREENSHOT_USER_AGE__?: UserAgeSchema;
+    }
+  ).__PKSPOT_SCREENSHOT_USER_AGE__;
+}
+
+/** Why a gated 18+ feature is unavailable, for one explanation in the UI. */
+export type AdultFeatureGate =
+  | "available"
+  /** Existing 18+ content stays; new 18+ actions wait (travel, VPN). */
+  | "paused"
+  | "no_declaration"
+  | "minor"
+  | "app_required"
+  | "region"
+  /**
+   * Residence lock: the app store country, or an age law Apple or Google
+   * reports for the account, requires verified ages: 18+ is locked.
+   */
+  | "residence"
+  | "platform"
+  | "unavailable";
+
+/**
+ * Self-declared age bands and the server's 18+ decision for the signed-in
+ * user. Functions decide and store the range and decision in the owner-only
+ * `user_age/{uid}` document; this service sends evidence, reads that
+ * document and explains it. Nothing here grants access on its own.
+ */
+@Injectable({ providedIn: "root" })
+export class AgeEligibilityService {
+  private readonly functions = inject(FunctionsAdapterService);
+  private readonly firestore = inject(FirestoreAdapterService);
+  private readonly auth = inject(AuthenticationService);
+  private readonly regionSignals = inject(AgeRegionSignalsService);
+  private readonly platform = inject(PlatformService);
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly analytics = inject(AnalyticsService);
+  private readonly browser = isPlatformBrowser(this.platformId);
+
+  /** The auth service re-emits the same object, so every emission counts. */
+  private readonly authState = toSignal(this.auth.authState$, {
+    initialValue: this.auth.authState$.value,
+    equal: () => false,
+  });
+  private readonly uid = computed(() => this.authState()?.uid ?? null);
+  readonly signedIn = computed(() => !!this.uid());
+  private readonly enabled = signal<{ uid: string; value: boolean } | null>(
+    null,
+  );
+  private refreshInFlight: { uid: string; promise: Promise<void> } | null =
+    null;
+  private signedInUid: string | null = null;
+  private resumeListener = false;
+
+  private readonly userData = computed((): UserSchema | undefined => {
+    const state = this.authState();
+    return state?.uid ? (state.data?.data ?? undefined) : undefined;
+  });
+
+  /** `user_age/{uid}` for the signed-in user; replays the latest read. */
+  private readonly ageRecord$ = toObservable(this.uid).pipe(
+      switchMap((uid) =>
+        uid && this.browser
+          ? screenshotAgeRecord()
+            ? of({ uid, data: screenshotAgeRecord() ?? null })
+            : this.firestore
+                .documentSnapshots<UserAgeSchema>(`user_age/${uid}`)
+                .pipe(
+                  map((data) => ({ uid, data })),
+                  // A failed read is unknown, not "no range": nothing is
+                  // prompted or withdrawn on it.
+                  catchError(() => of(null)),
+                )
+          : of(null),
+    ),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
+  private readonly ageRecord = toSignal(this.ageRecord$, {
+    initialValue: null,
+  });
+  private readonly record = computed((): UserAgeSchema | undefined => {
+    const record = this.ageRecord();
+    return record && record.uid === this.uid()
+      ? (record.data ?? undefined)
+      : undefined;
+  });
+  /** The signed-in user's age record has been read (it may not exist). */
+  readonly recordLoaded = computed(() => {
+    const record = this.ageRecord();
+    return !!record && record.uid === this.uid();
+  });
+  /**
+   * Set by sign-up, which asks for the range itself; stays set for the
+   * session when the person skips saving it there.
+   */
+  readonly declarationPromptPaused = signal(false);
+
+  /** Whether self-declared access is switched on server-side. */
+  readonly selfDeclarationEnabled = computed(() => {
+    const enabled = this.enabled();
+    return !!enabled && enabled.uid === this.uid() && enabled.value;
+  });
+
+  readonly declaration = computed(() => this.record()?.age_declaration);
+
+  /**
+   * Consent-based features (persistent analytics, Local Legend) need a
+   * declared 16 or older; an account without a range counts as younger.
+   */
+  readonly consentFeaturesAllowed = computed(() =>
+    consentAgeConfirmed(this.declaration()?.band),
+  );
+
+  /** Signed in and no range declared yet: the app asks for one. */
+  readonly needsDeclaration = computed(
+    () =>
+      this.browser &&
+      !!this.uid() &&
+      this.recordLoaded() &&
+      !this.declaration() &&
+      !this.declarationPromptPaused(),
+  );
+
+  /** An Apple age range is already stored for this account. */
+  readonly hasAppleAgeResult = computed(
+    () => this.userData()?.age_policy?.source === "ios_declared_age_range",
+  );
+
+  /**
+   * The range a platform age signal points to, offered for confirmation:
+   * the account's, else Apple's answer kept on this device while signed out.
+   */
+  readonly suggestedBand = computed(
+    () =>
+      suggestedAgeBand(this.userData()?.age_policy) ??
+      (this.browser && this.uid() ? readDeviceAppleAgeRange()?.band : undefined),
+  );
+
+  /** Under 13 was declared: the account is suspended until deleted. */
+  readonly deletionDueMs = computed(() => this.record()?.deletion_due_raw_ms);
+
+  /** The stored decision, used to explain a gate. */
+  readonly eligibility = computed(() => this.record()?.age_eligibility);
+
+  /** The one 18+ check for the UI; the same rule Functions apply. */
+  readonly hasAdultFeatures = computed(() =>
+    hasAdultFeatureEligibility(this.userData()),
+  );
+
+  /**
+   * New 18+ actions are paused: the IP or GPS region requires verified ages
+   * but the store country does not, which usually means travel. Existing
+   * public content stays; turning the profile public, publishing community
+   * events or sessions and newly showing attendance wait until the person
+   * verifies or is back in an allowed region. The server enforces the same.
+   */
+  readonly adultActionsPaused = computed(
+    () =>
+      this.hasAdultFeatures() &&
+      !hasVerifiedAdultAgePolicy(this.userData()?.age_policy) &&
+      isAdultActionPause(this.eligibility()),
+  );
+
+  /**
+   * The date from which the app store country requires verified ages, when
+   * that is soon and this account relies on a self-declared age. The server
+   * returns it on a native refresh and stores nothing that would reveal the
+   * country, so it is kept on this device only.
+   */
+  private readonly upcomingVerification = signal<{
+    uid: string;
+    fromMs: number;
+  } | null>(null);
+
+  readonly upcomingVerificationMs = computed((): number | undefined => {
+    const upcoming = this.upcomingVerification();
+    if (!upcoming || upcoming.uid !== this.uid()) return undefined;
+    if (!this.hasAdultFeatures()) return undefined;
+    if (hasVerifiedAdultAgePolicy(this.userData()?.age_policy)) return undefined;
+    return upcoming.fromMs > Date.now() ? upcoming.fromMs : undefined;
+  });
+
+  readonly gate = computed((): AdultFeatureGate => {
+    if (this.hasAdultFeatures()) {
+      return this.adultActionsPaused() ? "paused" : "available";
+    }
+    if (!this.userData()) return "unavailable";
+    if (!this.declaration()) return "no_declaration";
+    if (this.declaration()?.band !== "18_plus") return "minor";
+    if (!this.selfDeclarationEnabled()) return "unavailable";
+    // A lock has one explanation, whether the store country or a platform
+    // age-law signal caused it.
+    if (this.eligibility()?.adult_features === "suspended") return "residence";
+    switch (this.eligibility()?.reason) {
+      case "minor":
+        return "minor";
+      case "platform_requirement":
+        return "platform";
+      case "region_requires_verification":
+        return "region";
+      case "residence_requires_verification":
+        return "residence";
+      case "app_required":
+      case "location_signal_missing":
+        return "app_required";
+      default:
+        return this.declaration()?.band === "18_plus"
+          ? "app_required"
+          : "minor";
+    }
+  });
+
+  constructor() {
+    // The analytics opt-in is per device, so it is withdrawn wherever the
+    // stored range is under 16 or missing, including a range set elsewhere.
+    effect(() => {
+      if (
+        this.recordLoaded() &&
+        !this.consentFeaturesAllowed() &&
+        untracked(this.analytics.persistentAnalytics)
+      ) {
+        untracked(() => this.analytics.setPersistentAnalytics(false));
+      }
+    });
+  }
+
+  /**
+   * Refresh on sign-in or web session start, and on every native app
+   * resume. Profile updates re-emit the auth state; they do not refresh.
+   */
+  refreshOnSignIn(): void {
+    const uid = this.auth.user.uid ?? null;
+    if (uid === this.signedInUid) return;
+    this.signedInUid = uid;
+    if (!uid) return;
+    const stored = this.browser ? readUpcomingVerification(uid) : undefined;
+    this.upcomingVerification.set(
+      stored !== undefined ? { uid, fromMs: stored } : null,
+    );
+    void this.refresh();
+    if (this.browser && this.platform.isNative() && !this.resumeListener) {
+      this.resumeListener = true;
+      void App.addListener("appStateChange", ({ isActive }) => {
+        if (isActive) void this.refresh();
+      }).catch(() => (this.resumeListener = false));
+    }
+  }
+
+  /**
+   * Asks the server whether self-declared access is on, and only then, for a
+   * declared 18+ range, sends fresh location evidence. Concurrent calls share
+   * one request. Failures leave the stored decision.
+   * @param savedBand A range just saved, newer than the stored snapshot.
+   */
+  refresh(savedBand?: DeclaredAgeBand): Promise<void> {
+    const uid = this.auth.user.uid;
+    if (!uid || !this.browser) return Promise.resolve();
+    const inFlight = this.refreshInFlight;
+    if (inFlight?.uid === uid) {
+      // The running refresh may have read the range before this save.
+      return savedBand
+        ? inFlight.promise.then(() => this.refresh(savedBand))
+        : inFlight.promise;
+    }
+    const promise = (async () => {
+      try {
+        const probe = await this.callRefresh({});
+        this.setEnabled(uid, probe.self_declaration_enabled);
+        if (!probe.self_declaration_enabled) return;
+        // Region evidence only matters for a declared 18+ range. The range
+        // is unknown until the first snapshot of the record arrives.
+        const band = savedBand ?? (await this.storedBand(uid));
+        if (band !== "18_plus" || this.auth.user.uid !== uid) return;
+        const result = await this.callRefresh(
+          await this.regionSignals.collect(),
+        );
+        this.setEnabled(uid, result.self_declaration_enabled);
+        this.setUpcomingVerification(uid, result.upcoming_verification);
+      } catch (error) {
+        console.warn("[AgeEligibility] Refresh failed", error);
+      } finally {
+        if (this.refreshInFlight?.uid === uid) this.refreshInFlight = null;
+      }
+    })();
+    this.refreshInFlight = { uid, promise };
+    return promise;
+  }
+
+  /**
+   * The declared range once `user_age/{uid}` has been read; undefined when
+   * it has no range or the read does not arrive in time.
+   */
+  private storedBand(uid: string): Promise<DeclaredAgeBand | undefined> {
+    return firstValueFrom(
+      this.ageRecord$.pipe(
+        filter((record) => record?.uid === uid),
+        map((record) => record?.data?.age_declaration?.band),
+        timeout({ first: RECORD_WAIT_MS, with: () => of(undefined) }),
+      ),
+    );
+  }
+
+  private setEnabled(uid: string, value: boolean): void {
+    if (this.auth.user.uid === uid) this.enabled.set({ uid, value });
+  }
+
+  private setUpcomingVerification(
+    uid: string,
+    value: RefreshResponse["upcoming_verification"],
+  ): void {
+    // Absent: the store country was not checked, so the last answer stays.
+    if (value === undefined || this.auth.user.uid !== uid) return;
+    const fromMs = value?.from_raw_ms ?? null;
+    writeUpcomingVerification(uid, fromMs);
+    this.upcomingVerification.set(fromMs === null ? null : { uid, fromMs });
+  }
+
+  private callRefresh(payload: object): Promise<RefreshResponse> {
+    return this.functions.callAuthenticatedAppChecked<object, RefreshResponse>(
+      "refreshAgeEligibility",
+      payload,
+    );
+  }
+
+  /**
+   * Records a band after the person confirmed it. An upward change inside
+   * the cooldown resolves with `ok: false` and the time to try again.
+   */
+  async declare(band: DeclaredAgeBand): Promise<SetAgeDeclarationResult> {
+    const uid = this.auth.user.uid;
+    if (!uid) throw new Error("Sign in first.");
+    const result = await this.functions.callAuthenticatedAppChecked<
+      { band: DeclaredAgeBand; confirmed: true },
+      SetAgeDeclarationResult
+    >("setAgeDeclaration", { band, confirmed: true });
+    if (result.ok) {
+      this.setEnabled(uid, result.self_declaration_enabled);
+      // A new or higher band may be accepted right away with fresh signals.
+      if (result.change !== "down") void this.refresh(result.declaration.band);
+    }
+    return result;
+  }
+
+  /**
+   * Payload addition for a protected action: a self-declared adult sends a
+   * fresh signed IP region; verified adults send nothing extra.
+   */
+  async actionEvidence(): Promise<{ ipToken?: string }> {
+    const user = this.userData();
+    if (
+      !user ||
+      !this.selfDeclarationEnabled() ||
+      hasVerifiedAdultAgePolicy(user.age_policy)
+    ) {
+      return {};
+    }
+    const ipToken = await this.regionSignals.ipToken();
+    return ipToken ? { ipToken } : {};
+  }
+}

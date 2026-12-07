@@ -76,7 +76,7 @@ test('subject mismatch is rejected and failed attempts can no longer exchange to
   assert.equal(attempt.outcome, 'failed'); assert.equal(attempt.code_verifier, undefined);
 });
 test('inconclusive result preserves independent native evidence', async () => {
-  const previous = {source: 'ios_declared_age_range', adult_eligibility: 'verified', age_range: {lower: 18}, assurance: {status: 'active', client_integrity: 'apple_app_attest_request_bound', verification_id: 'native-proof'}};
+  const previous = {source: 'ios_declared_age_range', adult_eligibility: 'verified', age_band: '18_plus', assurance: {status: 'active', client_integrity: 'apple_app_attest_request_bound', verification_id: 'native-proof'}};
   await begin('native', previous); result = false;
   { const response = await callback(); const body = await response.text(); if (response.status !== 200) console.error(body); assert.equal(response.status, 200, body); }
   assert.deepEqual((await db.doc('users/native').get()).data().age_policy, previous);
