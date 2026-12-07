@@ -8,6 +8,14 @@ import {
 import { BehaviorSubject, Observable } from "rxjs";
 import { isPlatformBrowser, isPlatformServer } from "@angular/common";
 import { CURRENT_TERMS_VERSION } from "./consent-version";
+import {
+  clearEmbedConsent,
+  embeddingSiteOrigin,
+  frameStorage,
+  hasEmbedConsent,
+  isEmbeddedContext,
+  storeEmbedConsent,
+} from "../shared/embed-consent";
 
 @Injectable({
   providedIn: "root",
@@ -16,6 +24,7 @@ export class ConsentService {
   private _hasConsent: WritableSignal<boolean> = signal(false);
   private _consentGranted$ = new BehaviorSubject<boolean>(false);
   private _platformId = inject(PLATFORM_ID);
+  private _isEmbedded = false;
 
   readonly CURRENT_TERMS_VERSION = CURRENT_TERMS_VERSION;
 
@@ -43,21 +52,24 @@ export class ConsentService {
    */
   private checkConsentStatus(): void {
     if (isPlatformBrowser(this._platformId)) {
-      // Check if we're on an embedded page - if so, auto-grant consent
-      // (embedder is responsible for obtaining consent)
-      const isEmbedded =
-        window.self !== window.top ||
-        window.location.pathname.includes("/embedded/");
-
-      const acceptedVersion = localStorage.getItem("acceptedVersion");
-      const hasConsent =
-        isEmbedded || acceptedVersion === this.CURRENT_TERMS_VERSION;
+      // Embedded pages ask before they load anything: see embed-consent.ts.
+      this._isEmbedded = isEmbeddedContext(window);
+      let acceptedVersion: string | null = null;
+      try {
+        acceptedVersion = localStorage.getItem("acceptedVersion");
+      } catch {
+        // Storage can be blocked in third-party frames.
+      }
+      const termsAccepted = acceptedVersion === this.CURRENT_TERMS_VERSION;
+      const hasConsent = this._isEmbedded
+        ? hasEmbedConsent(window, frameStorage(window), termsAccepted, Date.now())
+        : termsAccepted;
 
       console.debug("ConsentService: Checking consent status", {
         acceptedVersion,
         CURRENT_TERMS_VERSION: this.CURRENT_TERMS_VERSION,
         hasConsent,
-        isEmbedded,
+        isEmbedded: this._isEmbedded,
         platform: "browser",
       });
 
@@ -79,6 +91,31 @@ export class ConsentService {
       this._hasConsent.set(false);
       this._consentGranted$.next(false);
     }
+  }
+
+  /**
+   * True in the browser on an `/embedded/` page or inside any frame. These
+   * pages never use the visitor's terms acceptance from pkspot.app, except in
+   * a frame on PK Spot's own site.
+   */
+  get isEmbedded(): boolean {
+    return this._isEmbedded;
+  }
+
+  /** The visitor chose "Load" in the embed dialog; remembered for this website only. */
+  grantEmbedConsent(): void {
+    if (isPlatformBrowser(this._platformId)) {
+      storeEmbedConsent(frameStorage(window), embeddingSiteOrigin(window), Date.now());
+    }
+    this.grantConsent();
+  }
+
+  /** Forgets the embed choice for this website. The caller reloads the frame. */
+  withdrawEmbedConsent(): void {
+    if (isPlatformBrowser(this._platformId)) {
+      clearEmbedConsent(frameStorage(window), embeddingSiteOrigin(window));
+    }
+    this.revokeConsent();
   }
 
   /**

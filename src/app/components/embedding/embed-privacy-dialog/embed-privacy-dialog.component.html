@@ -1,0 +1,34 @@
+<h2 mat-dialog-title i18n="@@embedPrivacy.title">Privacy</h2>
+<mat-dialog-content>
+  @if (loaded()) {
+  <p i18n="@@embedPrivacy.loaded">
+    This content loads Google (Maps, Firebase and reCAPTCHA) and Typesense.
+    PK Spot runs no usage statistics here.
+  </p>
+  @if (siteName) {
+  <p i18n="@@embedPrivacy.savedSite">
+    Your choice is saved in this browser for {{ siteName }} only.
+  </p>
+  }
+  } @else {
+  <p i18n="@@embedPrivacy.notLoaded">
+    Nothing from Google or Typesense has loaded. PK Spot runs no usage
+    statistics here.
+  </p>
+  }
+  <p>
+    <a [href]="privacyPolicyUrl" target="_blank" rel="noopener" i18n="@@embedPrivacy.policy"
+      >Read the PK Spot Privacy Policy</a
+    >
+  </p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close type="button" i18n="@@embedPrivacy.close">
+    Close
+  </button>
+  @if (loaded()) {
+  <button mat-flat-button type="button" (click)="stopLoading()" i18n="@@embedPrivacy.stop">
+    Stop loading external content
+  </button>
+  }
+</mat-dialog-actions>

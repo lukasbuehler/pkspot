@@ -197,12 +197,17 @@
   <div class="row my-5">
     <div class="col-md-12">
       <h3 class="mat-title-large" i18n>HTML Embed Code</h3>
-      <div class="p-3 border rounded mb-3" i18n>
-        <strong>⚠️ Important:</strong> When embedding this content on your
-        website, you are responsible for obtaining user consent for third-party
-        services (Google Maps, analytics, etc.). Ensure your site has a clear
-        consent banner or terms that users agree to before viewing embedded
-        content.
+      <div class="p-3 border rounded mb-3">
+        <p class="mb-2" i18n="@@embed.consent.note">
+          PK Spot asks your visitors before it loads maps or any third-party
+          service, so you don't need extra consent for what happens inside the
+          frame. Loading the frame still sends your visitors' IP address to
+          PK Spot. Mention the embedded PK Spot content in your privacy policy
+          and link to the PK Spot Privacy Policy.
+        </p>
+        <a routerLink="/privacy-policy" i18n="@@embed.consent.policyLink"
+          >PK Spot Privacy Policy</a
+        >
       </div>
       @if (iframeCode()) {
       <app-code-block

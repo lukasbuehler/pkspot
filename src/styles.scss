@@ -817,3 +817,20 @@ app-root.event-map-route .embedded-content {
   --safe-area-inset-bottom: 0px;
   --safe-area-inset-left: 0px;
 }
+
+// The embed "Privacy" button sits next to the open button (embed-consent.ts).
+.embedded-promo__privacy {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+// The click-to-load dialog fills the frame above the bar, also on routes
+// whose page would normally set the height.
+.embedded-shell:has(> .embedded-content > app-embed-consent-gate) {
+  min-height: 100dvh;
+}
+
+.embedded-content:has(> app-embed-consent-gate) {
+  display: flex;
+  flex-direction: column;
+}

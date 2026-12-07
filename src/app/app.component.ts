@@ -3,7 +3,9 @@ import {NativePhotoShareService} from "./media-ingestion/native-photo-share.serv
 import {NativeMapShareService} from "./services/native-map-share.service";
 import { FabMenuComponent, type FabMenuAction } from "./components/fab-menu/fab-menu.component";
 import { StoreReviewService } from "./reviews/store-review.service";
+import { EmbedConsentGateComponent } from "./components/embedding/embed-consent-gate/embed-consent-gate.component";
 import {
+  afterNextRender,
   AfterViewInit,
   ApplicationRef,
   Component,
@@ -187,6 +189,7 @@ type NavigationPerfDetails = Record<string, unknown>;
   templateUrl: "./app.component.html",
   styleUrls: ["./app.component.scss"],
   imports: [
+    EmbedConsentGateComponent,
     NavigationProgressComponent,
     WelcomePrerenderComponent,
     FabMenuComponent,
@@ -307,6 +310,9 @@ export class AppComponent implements OnInit, AfterViewInit {
     private _metaTagService: MetaTagService,
   ) {
     this.matIconRegistry.setDefaultFontSetClass("material-symbols-rounded");
+    // The server and the first client render both show the embed dialog, so
+    // hydration matches; a stored choice then swaps in the content.
+    afterNextRender(() => this._embedHydrated.set(true));
 
     this._destroyRef.onDestroy(() => {
       this._desktopNavigationLayoutObserver?.disconnect();
@@ -316,6 +322,23 @@ export class AppComponent implements OnInit, AfterViewInit {
       ) {
         window.cancelAnimationFrame(this._desktopNavigationMeasurementFrame);
       }
+    });
+  }
+
+  private readonly _embedHydrated = signal(false);
+  /** Whether an embedded page may render its content (embed-consent.ts). */
+  readonly embedContentReady = computed(
+    () => this._embedHydrated() && this._consentService.hasConsent(),
+  );
+
+  async openEmbedPrivacy(): Promise<void> {
+    const { EmbedPrivacyDialogComponent } = await import(
+      "./components/embedding/embed-privacy-dialog/embed-privacy-dialog.component"
+    );
+    this.dialog.open(EmbedPrivacyDialogComponent, {
+      maxWidth: "440px",
+      width: "calc(100vw - 32px)",
+      autoFocus: "dialog",
     });
   }
 
@@ -893,7 +916,8 @@ export class AppComponent implements OnInit, AfterViewInit {
         localStorage.getItem(WHATS_NEW_STORAGE_KEY),
       );
 
-      if (this.policyAccepted) {
+      // Embedded pages keep their own per-site choice (embed-consent.ts).
+      if (this.policyAccepted && !this._consentService.isEmbedded) {
         this._consentService.grantConsent();
       }
       if (!screen) return;

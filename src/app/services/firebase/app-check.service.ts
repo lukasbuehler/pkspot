@@ -26,6 +26,7 @@ import {
 import { environment } from "../../../environments/environment.default";
 import { AnalyticsService } from "../analytics.service";
 import { PlatformService } from "../platform.service";
+import { ConsentService } from "../consent.service";
 import { FIREBASE_APP } from "./firebase-client.providers";
 
 export interface FirebaseAppCheckSettings {
@@ -98,6 +99,7 @@ export class FirebaseAppCheckService {
     optional: true,
   });
   private readonly app = inject(FIREBASE_APP);
+  private readonly consent = inject(ConsentService);
   private initializationPromise: Promise<void> | null = null;
   private resolveFirstCheck!: () => void;
   /** Settles after the first token check, without starting one. */
@@ -161,6 +163,10 @@ export class FirebaseAppCheckService {
       this._status.set({ state: "skipped", platform: "server" });
       return;
     }
+
+    // reCAPTCHA is a Google service: an embedded page loads it only after the
+    // visitor chose to load the content.
+    if (this.consent.isEmbedded) await this.consent.waitForConsent();
 
     if (this.isStoreScreenshotRun()) {
       this._status.set({

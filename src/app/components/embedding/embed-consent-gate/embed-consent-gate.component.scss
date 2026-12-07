@@ -1,0 +1,136 @@
+:host {
+  display: block;
+  flex: 1 1 auto;
+  background: var(--mat-sys-surface-container-lowest, #0e0e11);
+}
+
+// Centred when it fits; in a short frame the page scrolls from the top
+// instead of cutting off the heading.
+.gate {
+  box-sizing: border-box;
+  display: flex;
+  min-height: 100%;
+  padding: 16px;
+}
+
+.gate__card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 18px;
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface);
+  // Returning visitors load at once after hydration; the delay keeps the
+  // dialog from flashing for them.
+  animation: gate-in 180ms ease-out 250ms both;
+}
+
+@keyframes gate-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gate__card {
+    animation-name: gate-fade;
+  }
+
+  @keyframes gate-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+.gate__header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.gate__tile {
+  display: grid;
+  flex: 0 0 40px;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.gate__heading {
+  min-width: 0;
+}
+
+.gate__eyebrow {
+  margin: 0 0 2px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+}
+
+.gate__title {
+  margin: 0;
+  font: var(--mat-sys-title-large);
+  overflow-wrap: anywhere;
+}
+
+.gate__lead,
+.gate__note {
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+}
+
+.gate__services {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+  font: var(--mat-sys-body-medium);
+
+  li {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--mat-sys-surface-container-high);
+  }
+
+  strong {
+    display: block;
+    font: var(--mat-sys-title-small);
+  }
+
+  span {
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.gate__note {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.gate__actions {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 12px;
+
+  .mat-mdc-button-base {
+    width: 100%;
+  }
+}
+
+.gate__small {
+  margin: 8px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+
+  a {
+    color: var(--mat-sys-primary);
+  }
+}

@@ -373,7 +373,11 @@
 <!-- is embedded -->
 <div class="embedded-shell">
   <div class="embedded-content">
+    @if (embedContentReady()) {
     <router-outlet></router-outlet>
+    } @else {
+    <app-embed-consent-gate />
+    }
   </div>
   <div class="embedded-promo">
     <a
@@ -393,6 +397,15 @@
         priority
       />
     </a>
+    <button
+      mat-button
+      type="button"
+      class="embedded-promo__privacy"
+      (click)="openEmbedPrivacy()"
+      i18n="@@embedded-promo-privacy"
+    >
+      Privacy
+    </button>
     @if(responsive.isNotMobile()) {
     <a
       mat-flat-button
