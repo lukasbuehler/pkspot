@@ -275,6 +275,33 @@
       } catch (error) {
         // Without storage the normal app shows its own welcome dialog.
       }
+
+      // A page that shows PK Spot inside a drawn device, such as a phone
+      // mock-up on a website, passes that device's safe area as
+      // ?safe-area=top,right,bottom,left in CSS px. The iframe has no notch or
+      // home indicator of its own, so env(safe-area-inset-*) is 0 there. Set
+      // the variables the native shells set, before first paint. Only inside
+      // a frame, so a shared link never shifts the full app.
+      try {
+        const safeArea = new URLSearchParams(location.search).get("safe-area");
+        if (safeArea && window.self !== window.top) {
+          const insets = safeArea.split(",").map(Number);
+          if (
+            insets.length === 4 &&
+            insets.every((inset) => Number.isFinite(inset) && inset >= 0 && inset <= 200)
+          ) {
+            ["top", "right", "bottom", "left"].forEach((edge, index) => {
+              document.documentElement.style.setProperty(
+                "--safe-area-inset-" + edge,
+                insets[index] + "px",
+              );
+            });
+          }
+        }
+      } catch (error) {
+        // Without the insets the page still works, just edge to edge. The embed
+      // page builds this value with withSafeAreaQuery (embed-page.helpers.ts).
+      }
     </script>
   </head>
 

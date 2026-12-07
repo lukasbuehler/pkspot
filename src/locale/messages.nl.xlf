@@ -9741,6 +9741,42 @@
         <target>Je kunt maximaal <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> landen kiezen.</target>
       </segment>
     </unit>
+    <unit id="embed.safe_area.bottom">
+      <segment state="translated">
+        <source>Bottom</source>
+        <target>Onder</target>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.hint">
+      <segment state="translated">
+        <source> Only for a page that shows the embed inside a drawn phone: the space in pixels that its notch and home indicator cover. </source>
+        <target>Alleen voor een pagina die de insluiting in een getekende telefoon toont: de ruimte in pixels die de notch en de thuisindicator bedekken.</target>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.left">
+      <segment state="translated">
+        <source>Left</source>
+        <target>Links</target>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.right">
+      <segment state="translated">
+        <source>Right</source>
+        <target>Rechts</target>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.title">
+      <segment state="translated">
+        <source>Device safe area</source>
+        <target>Veilige zone van het apparaat</target>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.top">
+      <segment state="translated">
+        <source>Top</source>
+        <target>Boven</target>
+      </segment>
+    </unit>
     <unit id="embedded-promo-powered-by">
       <segment state="initial">
         <source>Powered by</source>

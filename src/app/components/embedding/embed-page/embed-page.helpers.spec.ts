@@ -3,12 +3,16 @@ import { convertToParamMap } from "@angular/router";
 import { describe, expect, it } from "vitest";
 import {
   buildEmbedPageQueryParams,
+  clampSafeAreaInset,
   embedCreditTextForLanguage,
   eventCommunitiesAfterSelection,
+  NO_SAFE_AREA,
   normalizeEmbedLanguage,
+  parseSafeAreaInsets,
   readEmbedPageEventId,
   readEmbedPageLanguage,
   readEmbedPageType,
+  withSafeAreaQuery,
 } from "./embed-page.helpers";
 
 describe("embed page helpers", () => {
@@ -101,5 +105,41 @@ describe("embed page helpers", () => {
     expect(eventCommunitiesAfterSelection(restored, "locality:ch:zh:zuerich")).toBe(restored);
     expect(eventCommunitiesAfterSelection(restored, "country:ch")).toEqual(["country:ch"]);
     expect(eventCommunitiesAfterSelection(restored, "")).toEqual([]);
+  });
+});
+
+describe("safe-area embed parameter", () => {
+  it("reads four insets and rejects anything index.html would ignore", () => {
+    expect(parseSafeAreaInsets("59,0,34,0")).toEqual([59, 0, 34, 0]);
+    expect(parseSafeAreaInsets("59.4, 0, 34, 0")).toEqual([59, 0, 34, 0]);
+    for (const value of [null, "", "59,0,34", "59,0,34,0,0", "59,0,201,0", "-1,0,0,0", "a,0,0,0", "59,,34,0"]) {
+      expect(parseSafeAreaInsets(value)).toEqual(NO_SAFE_AREA);
+    }
+  });
+
+  it("adds safe-area only when an inset is set, after any existing query", () => {
+    expect(withSafeAreaQuery("https://pkspot.app/embedded/events", [59, 0, 34, 0])).toBe(
+      "https://pkspot.app/embedded/events?safe-area=59,0,34,0",
+    );
+    expect(withSafeAreaQuery("https://pkspot.app/embedded/map?showGeolocation=true", [59, 0, 34, 0])).toBe(
+      "https://pkspot.app/embedded/map?showGeolocation=true&safe-area=59,0,34,0",
+    );
+    expect(withSafeAreaQuery("https://pkspot.app/embedded/events", NO_SAFE_AREA)).toBe(
+      "https://pkspot.app/embedded/events",
+    );
+    expect(withSafeAreaQuery("", [59, 0, 34, 0])).toBe("");
+  });
+
+  it("clamps typed insets and keeps them in the embed page URL", () => {
+    expect(clampSafeAreaInset("300")).toBe(200);
+    expect(clampSafeAreaInset(-4)).toBe(0);
+    expect(clampSafeAreaInset("")).toBe(0);
+    expect(clampSafeAreaInset(null)).toBe(0);
+    expect(
+      buildEmbedPageQueryParams({ eventId: "", embedType: "map", language: "auto", safeArea: [59, 0, 34, 0] })["safeArea"],
+    ).toBe("59,0,34,0");
+    expect(
+      buildEmbedPageQueryParams({ eventId: "", embedType: "map", language: "auto", safeArea: NO_SAFE_AREA })["safeArea"],
+    ).toBeUndefined();
   });
 });

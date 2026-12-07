@@ -3667,6 +3667,36 @@
         <source>You can choose up to <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> countries.</source>
       </segment>
     </unit>
+    <unit id="embed.safe_area.bottom">
+      <segment>
+        <source>Bottom</source>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.hint">
+      <segment>
+        <source> Only for a page that shows the embed inside a drawn phone: the space in pixels that its notch and home indicator cover. </source>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.left">
+      <segment>
+        <source>Left</source>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.right">
+      <segment>
+        <source>Right</source>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.title">
+      <segment>
+        <source>Device safe area</source>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.top">
+      <segment>
+        <source>Top</source>
+      </segment>
+    </unit>
     <unit id="embedded-promo-powered-by">
       <segment>
         <source>Powered by</source>

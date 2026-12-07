@@ -798,3 +798,22 @@ app-root.event-map-route .embedded-content {
   font-size: 24px;
   color: var(--mat-sys-primary);
 }
+
+// An embed shown inside a drawn phone passes the phone's insets with
+// ?safe-area= (read in index.html). The embedded shell (app.component) keeps
+// its content clear of them; without the parameter the variables are unset
+// and the padding is 0.
+.embedded-shell {
+  box-sizing: border-box;
+  padding: var(--safe-area-inset-top, 0px) var(--safe-area-inset-right, 0px)
+    var(--safe-area-inset-bottom, 0px) var(--safe-area-inset-left, 0px);
+}
+
+// The shell already leaves the insets free; map controls inside must not add
+// them a second time.
+.embedded-content {
+  --safe-area-inset-top: 0px;
+  --safe-area-inset-right: 0px;
+  --safe-area-inset-bottom: 0px;
+  --safe-area-inset-left: 0px;
+}

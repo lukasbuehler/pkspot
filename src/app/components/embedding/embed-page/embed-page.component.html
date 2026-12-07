@@ -107,6 +107,29 @@
           </mat-select>
         </mat-form-field>
 
+        <fieldset class="embed-safe-area mb-3">
+          <legend class="mat-title-small" i18n="@@embed.safe_area.title">Device safe area</legend>
+          <p class="mat-body-small embed-safe-area__hint" i18n="@@embed.safe_area.hint">
+            Only for a page that shows the embed inside a drawn phone: the space in pixels that its notch and home indicator cover.
+          </p>
+          <div class="embed-safe-area__fields">
+            @for (edge of safeAreaEdges; track edge.index) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ edge.label }}</mat-label>
+              <input
+                matInput
+                type="number"
+                min="0"
+                max="200"
+                step="1"
+                [ngModel]="safeArea()[edge.index]"
+                (ngModelChange)="onSafeAreaInsetChange(edge.index, $event)"
+              />
+            </mat-form-field>
+            }
+          </div>
+        </fieldset>
+
         @switch (tab()) { @case ("map") {
         <mat-slide-toggle
           [ngModel]="showSatelliteToggle()"
