@@ -9815,8 +9815,8 @@
     </unit>
     <unit id="embedConsent.hosting">
       <segment state="translated">
-        <source> To show this box, PK Spot&apos;s hosting providers Cloudflare and Google Cloud have already received your IP address. </source>
-        <target>Om dit vak te tonen hebben de hostingproviders van PK Spot, Cloudflare en Google Cloud, je IP-adres al ontvangen.</target>
+        <source> This box itself comes from PK Spot through Cloudflare, which received your IP address to show it. More in the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;privacyPolicyUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; &gt;" dispEnd="&lt;/a &gt;">Privacy Policy</pc>. </source>
+        <target>Dit vak komt van PK Spot via Cloudflare, dat je IP-adres heeft ontvangen om het te tonen. Meer in het <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;privacyPolicyUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; &gt;" dispEnd="&lt;/a &gt;">privacybeleid</pc>.</target>
       </segment>
     </unit>
     <unit id="embedConsent.lead">
@@ -9861,28 +9861,22 @@
         <target>Openen op PK Spot</target>
       </segment>
     </unit>
-    <unit id="embedConsent.privacyPolicy">
-      <segment state="translated">
-        <source>Privacy Policy</source>
-        <target>Privacybeleid</target>
-      </segment>
-    </unit>
     <unit id="embedConsent.saved.generic">
       <segment state="translated">
-        <source>Saved in this browser for this website only. You can change it under Privacy.</source>
-        <target>Alleen voor deze website in deze browser opgeslagen. Je kunt het wijzigen onder Privacy.</target>
+        <source>If you load it, this choice is saved in this browser for this website only. You can change it any time under Privacy below.</source>
+        <target>Als je laadt, wordt deze keuze alleen voor deze website in deze browser opgeslagen. Je kunt die altijd wijzigen onderaan onder Privacy.</target>
       </segment>
     </unit>
     <unit id="embedConsent.saved.none">
       <segment state="translated">
-        <source>Your choice applies to this visit only.</source>
-        <target>Je keuze geldt alleen voor dit bezoek.</target>
+        <source>This choice applies to this visit only.</source>
+        <target>Deze keuze geldt alleen voor dit bezoek.</target>
       </segment>
     </unit>
     <unit id="embedConsent.saved.site">
       <segment state="translated">
-        <source>Saved in this browser for <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/> only. You can change it under Privacy.</source>
-        <target>Alleen voor <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/> in deze browser opgeslagen. Je kunt het wijzigen onder Privacy.</target>
+        <source>If you load it, this choice is saved in this browser for <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/> only. You can change it any time under Privacy below.</source>
+        <target>Als je laadt, wordt deze keuze alleen voor <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/> in deze browser opgeslagen. Je kunt die altijd wijzigen onderaan onder Privacy.</target>
       </segment>
     </unit>
     <unit id="embedConsent.service.google">
@@ -9893,14 +9887,14 @@
     </unit>
     <unit id="embedConsent.service.typesense">
       <segment state="translated">
-        <source>for search</source>
-        <target>voor zoeken</target>
+        <source>for search, on servers in Zurich</source>
+        <target>voor zoeken, op servers in Zürich</target>
       </segment>
     </unit>
     <unit id="embedConsent.storage">
       <segment state="translated">
-        <source> Data may be processed in the USA. PK Spot and Google store some data on your device. </source>
-        <target>Gegevens kunnen in de VS worden verwerkt. PK Spot en Google slaan enkele gegevens op je apparaat op.</target>
+        <source> Data may be processed in the USA. PK Spot and Google save only a little technical data on your device, such as this choice and a token against bots. </source>
+        <target>Gegevens kunnen in de VS worden verwerkt. PK Spot en Google slaan maar een paar technische gegevens op je apparaat op, zoals deze keuze en een token tegen bots.</target>
       </segment>
     </unit>
     <unit id="embedConsent.title.community">

@@ -9653,8 +9653,8 @@
     </unit>
     <unit id="embedConsent.hosting">
       <segment state="translated">
-        <source> To show this box, PK Spot&apos;s hosting providers Cloudflare and Google Cloud have already received your IP address. </source>
-        <target>Pour afficher ce cadre, les hébergeurs de PK Spot, Cloudflare et Google Cloud, ont déjà reçu ton adresse IP.</target>
+        <source> This box itself comes from PK Spot through Cloudflare, which received your IP address to show it. More in the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;privacyPolicyUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; &gt;" dispEnd="&lt;/a &gt;">Privacy Policy</pc>. </source>
+        <target>Ce cadre vient de PK Spot via Cloudflare, qui a reçu ton adresse IP pour l&apos;afficher. Plus d&apos;infos dans la <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;privacyPolicyUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; &gt;" dispEnd="&lt;/a &gt;">politique de confidentialité</pc>.</target>
       </segment>
     </unit>
     <unit id="embedConsent.lead">
@@ -9699,28 +9699,22 @@
         <target>Ouvrir sur PK Spot</target>
       </segment>
     </unit>
-    <unit id="embedConsent.privacyPolicy">
-      <segment state="translated">
-        <source>Privacy Policy</source>
-        <target>Politique de confidentialité</target>
-      </segment>
-    </unit>
     <unit id="embedConsent.saved.generic">
       <segment state="translated">
-        <source>Saved in this browser for this website only. You can change it under Privacy.</source>
-        <target>Enregistré dans ce navigateur pour ce site uniquement. Tu peux le modifier sous Confidentialité.</target>
+        <source>If you load it, this choice is saved in this browser for this website only. You can change it any time under Privacy below.</source>
+        <target>Si tu charges le contenu, ce choix est enregistré dans ce navigateur pour ce site uniquement. Tu peux le modifier à tout moment en bas, sous Confidentialité.</target>
       </segment>
     </unit>
     <unit id="embedConsent.saved.none">
       <segment state="translated">
-        <source>Your choice applies to this visit only.</source>
-        <target>Ton choix ne vaut que pour cette visite.</target>
+        <source>This choice applies to this visit only.</source>
+        <target>Ce choix ne vaut que pour cette visite.</target>
       </segment>
     </unit>
     <unit id="embedConsent.saved.site">
       <segment state="translated">
-        <source>Saved in this browser for <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/> only. You can change it under Privacy.</source>
-        <target>Enregistré dans ce navigateur pour <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/> uniquement. Tu peux le modifier sous Confidentialité.</target>
+        <source>If you load it, this choice is saved in this browser for <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/> only. You can change it any time under Privacy below.</source>
+        <target>Si tu charges le contenu, ce choix est enregistré dans ce navigateur pour <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/> uniquement. Tu peux le modifier à tout moment en bas, sous Confidentialité.</target>
       </segment>
     </unit>
     <unit id="embedConsent.service.google">
@@ -9731,14 +9725,14 @@
     </unit>
     <unit id="embedConsent.service.typesense">
       <segment state="translated">
-        <source>for search</source>
-        <target>pour la recherche</target>
+        <source>for search, on servers in Zurich</source>
+        <target>pour la recherche, sur des serveurs à Zurich</target>
       </segment>
     </unit>
     <unit id="embedConsent.storage">
       <segment state="translated">
-        <source> Data may be processed in the USA. PK Spot and Google store some data on your device. </source>
-        <target>Les données peuvent être traitées aux États-Unis. PK Spot et Google enregistrent certaines données sur ton appareil.</target>
+        <source> Data may be processed in the USA. PK Spot and Google save only a little technical data on your device, such as this choice and a token against bots. </source>
+        <target>Les données peuvent être traitées aux États-Unis. PK Spot et Google n&apos;enregistrent que quelques données techniques sur ton appareil, comme ce choix et un jeton contre les robots.</target>
       </segment>
     </unit>
     <unit id="embedConsent.title.community">

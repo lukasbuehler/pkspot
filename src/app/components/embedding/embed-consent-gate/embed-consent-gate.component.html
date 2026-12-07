@@ -23,12 +23,15 @@
       </li>
       <li>
         <strong>Typesense</strong>
-        <span i18n="@@embedConsent.service.typesense">for search</span>
+        <span i18n="@@embedConsent.service.typesense"
+          >for search, on servers in Zurich</span
+        >
       </li>
     </ul>
     <p class="gate__note" i18n="@@embedConsent.storage">
-      Data may be processed in the USA. PK Spot and Google store some data on
-      your device.
+      Data may be processed in the USA. PK Spot and Google save only a little
+      technical data on your device, such as this choice and a token against
+      bots.
     </p>
 
     <div class="gate__actions">
@@ -46,30 +49,30 @@
       </a>
     </div>
 
-    <p class="gate__small" i18n="@@embedConsent.hosting">
-      To show this box, PK Spot's hosting providers Cloudflare and Google Cloud
-      have already received your IP address.
-    </p>
     <p class="gate__small">
-      <a [href]="privacyPolicyUrl" target="_blank" rel="noopener" i18n="@@embedConsent.privacyPolicy"
-        >Privacy Policy</a
-      >
-      ·
       @if (!remembered()) {
       <span i18n="@@embedConsent.saved.none"
-        >Your choice applies to this visit only.</span
+        >This choice applies to this visit only.</span
       >
       } @else if (siteName(); as site) {
       <span i18n="@@embedConsent.saved.site"
-        >Saved in this browser for {{ site }} only. You can change it under
-        Privacy.</span
+        >If you load it, this choice is saved in this browser for
+        {{ site }} only. You can change it any time under Privacy
+        below.</span
       >
       } @else {
       <span i18n="@@embedConsent.saved.generic"
-        >Saved in this browser for this website only. You can change it under
-        Privacy.</span
+        >If you load it, this choice is saved in this browser for this website
+        only. You can change it any time under Privacy below.</span
       >
       }
+    </p>
+    <p class="gate__small" i18n="@@embedConsent.hosting">
+      This box itself comes from PK Spot through Cloudflare, which received
+      your IP address to show it. More in the
+      <a [href]="privacyPolicyUrl" target="_blank" rel="noopener"
+        >Privacy Policy</a
+      >.
     </p>
   </div>
 </section>
