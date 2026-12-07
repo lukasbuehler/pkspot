@@ -151,11 +151,19 @@ export function hasEmbedConsent(
   termsAccepted: boolean,
   now: number,
 ): boolean {
+  if (followsSiteConsent(win, termsAccepted)) return true;
+  return readEmbedConsent(storage, embeddingSiteOrigin(win), now);
+}
+
+/**
+ * On PK Spot's own site (an `/embedded/...` page opened directly, or the
+ * preview on the embed page), accepted terms decide, not a choice stored for
+ * the frame. Withdrawing there would be undone on the next load, so the
+ * Privacy dialog points to PK Spot's own consent instead.
+ */
+export function followsSiteConsent(win: FrameWindow, termsAccepted: boolean): boolean {
   const origin = embeddingSiteOrigin(win);
-  if (termsAccepted && origin !== null && origin === originOf(win.location.href)) {
-    return true;
-  }
-  return readEmbedConsent(storage, origin, now);
+  return termsAccepted && origin !== null && origin === originOf(win.location.href);
 }
 
 export type EmbedContentKind =

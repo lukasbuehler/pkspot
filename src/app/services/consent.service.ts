@@ -25,6 +25,7 @@ export class ConsentService {
   private _consentGranted$ = new BehaviorSubject<boolean>(false);
   private _platformId = inject(PLATFORM_ID);
   private _isEmbedded = false;
+  private _termsAccepted = false;
 
   readonly CURRENT_TERMS_VERSION = CURRENT_TERMS_VERSION;
 
@@ -61,6 +62,7 @@ export class ConsentService {
         // Storage can be blocked in third-party frames.
       }
       const termsAccepted = acceptedVersion === this.CURRENT_TERMS_VERSION;
+      this._termsAccepted = termsAccepted;
       const hasConsent = this._isEmbedded
         ? hasEmbedConsent(window, frameStorage(window), termsAccepted, Date.now())
         : termsAccepted;
@@ -100,6 +102,11 @@ export class ConsentService {
    */
   get isEmbedded(): boolean {
     return this._isEmbedded;
+  }
+
+  /** Whether the visitor accepted PK Spot's current terms in this browser. */
+  get termsAccepted(): boolean {
+    return this._termsAccepted;
   }
 
   /** The visitor chose "Load" in the embed dialog; remembered for this website only. */

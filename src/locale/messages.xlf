@@ -3867,6 +3867,11 @@
         <source> Your choice is saved in this browser for <ph id="0" equiv="INTERPOLATION" disp="{{ siteName }}"/> only. </source>
       </segment>
     </unit>
+    <unit id="embedPrivacy.siteConsent">
+      <segment>
+        <source> On PK Spot itself, this follows the terms you accepted on PK Spot. </source>
+      </segment>
+    </unit>
     <unit id="embedPrivacy.stop">
       <segment>
         <source> Stop loading external content </source>

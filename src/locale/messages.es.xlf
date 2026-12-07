@@ -9819,6 +9819,12 @@
         <target>Tu elección se guarda en este navegador solo para <ph id="0" equiv="INTERPOLATION" disp="{{ siteName }}"/>.</target>
       </segment>
     </unit>
+    <unit id="embedPrivacy.siteConsent">
+      <segment state="translated">
+        <source> On PK Spot itself, this follows the terms you accepted on PK Spot. </source>
+        <target>En el propio PK Spot, esto sigue los términos que aceptaste en PK Spot.</target>
+      </segment>
+    </unit>
     <unit id="embedPrivacy.stop">
       <segment state="translated">
         <source> Stop loading external content </source>

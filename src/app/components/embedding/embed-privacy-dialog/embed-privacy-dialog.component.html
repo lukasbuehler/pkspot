@@ -5,7 +5,11 @@
     This content loads Google (Maps, Firebase and reCAPTCHA) and Typesense.
     PK Spot runs no usage statistics here.
   </p>
-  @if (siteName) {
+  @if (viaSiteConsent) {
+  <p i18n="@@embedPrivacy.siteConsent">
+    On PK Spot itself, this follows the terms you accepted on PK Spot.
+  </p>
+  } @else if (siteName) {
   <p i18n="@@embedPrivacy.savedSite">
     Your choice is saved in this browser for {{ siteName }} only.
   </p>
@@ -26,7 +30,7 @@
   <button mat-button mat-dialog-close type="button" i18n="@@embedPrivacy.close">
     Close
   </button>
-  @if (loaded()) {
+  @if (loaded() && !viaSiteConsent) {
   <button mat-flat-button type="button" (click)="stopLoading()" i18n="@@embedPrivacy.stop">
     Stop loading external content
   </button>

@@ -7,6 +7,7 @@ import {
   embedContentRef,
   embeddingSiteName,
   embeddingSiteOrigin,
+  followsSiteConsent,
   hasEmbedConsent,
   isEmbeddedContext,
   readEmbedConsent,
@@ -92,6 +93,13 @@ describe("embed consent", () => {
     expect(hasEmbedConsent(own, null, true, now)).toBe(true);
     expect(hasEmbedConsent(other, null, true, now)).toBe(false);
     expect(hasEmbedConsent(own, null, false, now)).toBe(false);
+    // There, withdrawing a stored choice would not stop anything, so the
+    // Privacy dialog does not offer it.
+    expect(followsSiteConsent(own, true)).toBe(true);
+    expect(followsSiteConsent(other, true)).toBe(false);
+    const direct = fakeWindow({ href, framed: false });
+    expect(followsSiteConsent(direct, true)).toBe(true);
+    expect(followsSiteConsent(direct, false)).toBe(false);
   });
 
   it("describes each embed URL", () => {

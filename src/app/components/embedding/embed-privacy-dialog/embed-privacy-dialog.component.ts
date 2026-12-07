@@ -6,6 +6,7 @@ import { ConsentService } from "../../../services/consent.service";
 import {
   embeddingSiteName,
   embeddingSiteOrigin,
+  followsSiteConsent,
 } from "../../../shared/embed-consent";
 
 /**
@@ -23,6 +24,8 @@ export class EmbedPrivacyDialogComponent {
   private readonly consent = inject(ConsentService);
 
   readonly loaded = this.consent.hasConsent;
+  /** On PK Spot's own site the accepted terms decide; see followsSiteConsent. */
+  readonly viaSiteConsent = followsSiteConsent(window, this.consent.termsAccepted);
   readonly siteName = embeddingSiteName(embeddingSiteOrigin(window));
   readonly privacyPolicyUrl = `${environment.baseUrl}${
     window.location.pathname.replace(/\/embedded(\/.*)?$/, "")
