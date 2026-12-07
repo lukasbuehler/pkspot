@@ -826,3 +826,13 @@ app-root.event-map-route .embedded-content {
   --safe-area-inset-bottom: 0px;
   --safe-area-inset-left: 0px;
 }
+
+// Angular Material supplies this element as the map side panel's scroll
+// container. Keep its scrolling confined to the vertical axis so a horizontal
+// trackpad gesture cannot pan the whole panel. (Here, not in map-page, to keep
+// that stylesheet inside its size budget.)
+app-map-page .info-panel .mat-drawer-inner-container {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
