@@ -111,6 +111,7 @@ import { AgeAssuranceService } from "./services/age-assurance.service";
 import type { ContentType } from "./resolvers/content.resolver";
 import { APP_LINKS } from "./shared/app-links";
 import { buildUnembeddedUrlFromHref } from "./shared/embedded-url";
+import { loggableHref } from "./shared/loggable-href";
 import { MapPerformanceProfilerService } from "./services/map-performance-profiler.service";
 import { AppSettingsService } from "./services/app-settings.service";
 import { UiLanguageService } from "./services/ui-language.service";
@@ -1442,7 +1443,7 @@ html.pkspot-roboto-loaded body {
       this.writeNavigationPerformanceLog("info", {
         phase: event.eventPhase === Event.CAPTURING_PHASE ? "Click" : "ClickHandled",
         tagName: element.tagName.toLowerCase(),
-        href: anchor?.getAttribute("href") ?? undefined,
+        href: loggableHref(anchor?.getAttribute("href")),
         target: anchor?.getAttribute("target") ?? undefined,
         text: element.textContent?.trim().slice(0, 80) ?? "",
         path: window.location.pathname,

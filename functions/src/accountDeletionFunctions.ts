@@ -54,6 +54,18 @@ export async function deleteAccountData(userId: string): Promise<void> {
 
   console.log(`Cleaning up data for deleted user ${userId}`);
 
+  // A data export is a full copy of the account and must not outlive it. It
+  // runs first, so a failing later step cannot skip it. If it fails, the rest
+  // still runs and `users/{uid}` stays, so the sweep tries again. The 7-day
+  // lifecycle rule on `user_data_exports/` removes files a failed run leaves.
+  let exportCleanupError: unknown;
+  try {
+    const {deleteUserDataExports} = await import("./userDataExportFunctions");
+    await deleteUserDataExports(userId);
+  } catch (error) {
+    exportCleanupError = error;
+  }
+
   const {deletePlannedSessionData} = await import("./plannedSessionFunctions");
   await deletePlannedSessionData(userId);
   // Private check-ins, sessions, logs and the summaries and Spot-rank tallies
@@ -79,6 +91,10 @@ export async function deleteAccountData(userId: string): Promise<void> {
   await db.recursiveDelete(db.collection(`users/${userId}/apple_age_keys`));
   await db.doc(`age_assurance_challenges/apple-${createHash("sha256").update(userId).digest("hex")}`).delete();
 
+  if (exportCleanupError) {
+    console.error(`Could not delete data exports for deleted user ${userId}`, exportCleanupError);
+    throw exportCleanupError;
+  }
   // Last, so an interrupted cleanup is picked up again by the sweep.
   await db.doc(`users/${userId}`).delete();
 }
@@ -125,8 +141,10 @@ export const deleteAccount = onCall({timeoutSeconds: 300}, async (request) => {
  * cleanup is idempotent, so a second run after `deleteAccount` (which also
  * deletes the document) only repeats empty deletes.
  */
+// Retried on failure: with `users/{uid}` already gone, the sweep cannot find
+// this account again, and the cleanup is safe to repeat.
 export const cleanupOnUserDocumentDelete = onDocumentDeleted(
-  {document: "users/{uid}", timeoutSeconds: 300},
+  {document: "users/{uid}", timeoutSeconds: 300, retry: true},
   async (event) => {
     const uid = event.params.uid;
     try {
@@ -182,8 +200,14 @@ export async function sweepDeletedAccounts(
             throw error;
           }
         }
-        await deleteAccountData(uid);
-        deleted++;
+        // One failing account must not stop the others. It keeps its
+        // `users/{uid}` document, so the next run tries it again.
+        try {
+          await deleteAccountData(uid);
+          deleted++;
+        } catch (error) {
+          console.error(`Account data cleanup failed for ${uid}; the next sweep retries it`, error);
+        }
       }
     }
 

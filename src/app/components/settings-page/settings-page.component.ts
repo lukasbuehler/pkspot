@@ -76,12 +76,14 @@ import { LocationAccessService } from "../../services/location-access.service";
 import { LocationAccessDialogComponent } from "../location-access-dialog/location-access-dialog.component";
 
 import { LocalLegendSettingsComponent } from "../local-legend-settings/local-legend-settings.component";
+import { DataExportCardComponent } from "../data-export-card/data-export-card.component";
 import { BlockedUsersSettingsComponent } from "../blocked-users-settings/blocked-users-settings.component";
 @Component({
   selector: "app-settings-page",
   templateUrl: "./settings-page.component.html",
   styleUrls: ["./settings-page.component.scss"],
   imports: [
+    DataExportCardComponent,
     LocalLegendSettingsComponent,
     BlockedUsersSettingsComponent,
     MatButtonModule,

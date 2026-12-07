@@ -239,6 +239,7 @@ export { generateSitemapOnSchedule } from "./sitemapFunctions";
 //   onUserProfileUpdate,
 // } from "./socialCardFunctions";
 
+export { exportMyUserData, finishUserDataExportDeletions } from "./userDataExportFunctions";
 export {
   cleanupDeletedAccounts,
   cleanupOnUserDocumentDelete,
