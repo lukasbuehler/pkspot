@@ -532,6 +532,29 @@ export function omitFields(
   return paths.reduce((current, path) => omitPath(current, path.split(".")), data);
 }
 
+/**
+ * The subject of a case as the person who reported it gets it in their
+ * export. The label and summary are the reporter's own submission and keep
+ * the display name they saw. The reported account's ID and storage path were
+ * never shown to them and are removed (GDPR Art. 15(4), FADP Art. 26). That
+ * includes the `users/{uid}` path and the `User {uid}` label the server uses
+ * for a profile without a display name.
+ */
+export function reporterSafetyCaseView<T extends {subject: Record<string, unknown>; summary?: unknown}>(
+  view: T,
+): T {
+  const ownerUid = typeof view.subject["owner_uid"] === "string" ? view.subject["owner_uid"] : "";
+  // `Profile` is the label the server uses when a report has no account at all.
+  const withoutOwner = (value: unknown) =>
+    ownerUid && typeof value === "string" ?
+      value.split(`User ${ownerUid}`).join("Profile").split(ownerUid).join("another account") :
+      value;
+  const subject = omitFields(view.subject as ExportDocumentData, ["owner_uid", "storage_path"]) as Record<string, unknown>;
+  if (ownerUid && typeof subject["path"] === "string" && subject["path"].includes(ownerUid)) delete subject["path"];
+  if ("label" in subject) subject["label"] = withoutOwner(subject["label"]);
+  return {...view, subject, ...("summary" in view ? {summary: withoutOwner(view.summary)} : {})};
+}
+
 export interface ExportedDocument {
   path: string;
   id: string;
@@ -582,6 +605,20 @@ export function exportAuthUser(user: {
 export const USER_DATA_EXPORT_INTERVAL_MS = 24 * 60 * 60 * 1_000;
 /** A build that has not finished after this long is treated as failed. */
 export const USER_DATA_EXPORT_BUILD_LEASE_MS = 15 * 60 * 1_000;
+/**
+ * Account deletion removes its `deleting` marker within seconds. One that is
+ * this old means the cleanup failed part-way and has to be finished.
+ */
+export const USER_DATA_EXPORT_STALE_DELETION_MS = 24 * 60 * 60 * 1_000;
+
+/** Whether an export state is a deletion marker that a failed cleanup left behind. */
+export function isStaleExportDeletion(state: UserDataExportStateSchema | undefined, nowMs: number): boolean {
+  return (
+    state?.status === "deleting" &&
+    typeof state.started_at_raw_ms === "number" &&
+    nowMs - state.started_at_raw_ms >= USER_DATA_EXPORT_STALE_DELETION_MS
+  );
+}
 
 export type UserDataExportDecision =
   | {action: "build"}

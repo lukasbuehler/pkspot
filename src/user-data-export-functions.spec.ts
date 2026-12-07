@@ -10,16 +10,19 @@ import {
   USER_DATA_EXPORT_BUILD_LEASE_MS,
   USER_DATA_EXPORT_INTERVAL_MS,
   USER_DATA_EXPORT_SOURCES,
+  USER_DATA_EXPORT_STALE_DELETION_MS,
   ZipWriter,
   decideUserDataExport,
   exportAuthUser,
   exportDocument,
   exportableMediaPath,
   heldMediaIdentities,
+  isStaleExportDeletion,
   mediaIdentity,
   mediaZipPath,
   omitFields,
   redactSocialNotification,
+  reporterSafetyCaseView,
   storagePathFromMediaUrl,
   toExportValue,
 } from "../functions/src/userDataExport";
@@ -280,6 +283,45 @@ describe("decideUserDataExport", () => {
     // Another request already finished a newer export.
     const newer = { ...ready, export_id: "z", storage_path: "user_data_exports/UID_A/z.zip" };
     expect(decideUserDataExport(newer, now, missing)).toEqual({ action: "reuse", state: newer });
+  });
+});
+
+describe("reporterSafetyCaseView", () => {
+  it("keeps the reporter's text and removes the reported account's ID", () => {
+    const named = reporterSafetyCaseView({
+      subject: { type: "profile", owner_uid: "UID_B", path: "users/UID_B", label: "Bob Climber", storage_path: "x" },
+      summary: "Report about Bob Climber",
+      description: "Rude comments",
+    });
+    expect(named).toEqual({
+      subject: { type: "profile", label: "Bob Climber" },
+      summary: "Report about Bob Climber",
+      description: "Rude comments",
+    });
+    const unnamed = reporterSafetyCaseView({
+      subject: { type: "profile", owner_uid: "UID_B", path: "users/UID_B", label: "User UID_B" },
+      summary: "Report about User UID_B",
+    });
+    expect(unnamed).toEqual({ subject: { type: "profile", label: "Profile" }, summary: "Report about Profile" });
+    // A Spot is not a person: its path stays.
+    expect(
+      reporterSafetyCaseView({ subject: { type: "spot", path: "spots/S1", label: "Bridge" }, summary: "Report about Bridge" }),
+    ).toEqual({ subject: { type: "spot", path: "spots/S1", label: "Bridge" }, summary: "Report about Bridge" });
+  });
+});
+
+describe("isStaleExportDeletion", () => {
+  const now = Date.UTC(2026, 11, 7, 12);
+  const marker = { status: "deleting" as const, export_id: "account-deletion", started_at_raw_ms: now };
+
+  it("finishes only deletion markers older than a day", () => {
+    expect(isStaleExportDeletion(marker, now)).toBe(false);
+    expect(isStaleExportDeletion(marker, now + USER_DATA_EXPORT_STALE_DELETION_MS - 1)).toBe(false);
+    expect(isStaleExportDeletion(marker, now + USER_DATA_EXPORT_STALE_DELETION_MS)).toBe(true);
+    expect(isStaleExportDeletion(undefined, now)).toBe(false);
+    expect(
+      isStaleExportDeletion({ status: "failed", export_id: "x", started_at_raw_ms: 0 }, now),
+    ).toBe(false);
   });
 });
 

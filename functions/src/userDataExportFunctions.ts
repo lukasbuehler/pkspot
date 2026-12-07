@@ -5,6 +5,7 @@ import {FieldPath} from "firebase-admin/firestore";
 import {getStorage} from "firebase-admin/storage";
 import {logger} from "firebase-functions/v2";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
+import {onSchedule} from "firebase-functions/v2/scheduler";
 import type {SafetyCaseSchema} from "../../src/db/schemas/SafetyCaseSchema";
 import type {
   ExportMyUserDataRequest,
@@ -25,9 +26,11 @@ import {
   exportReadme,
   exportableMediaPath,
   heldMediaIdentities,
+  isStaleExportDeletion,
   mediaIdentity,
   mediaZipPath,
   omitFields,
+  reporterSafetyCaseView,
   toExportValue,
   type ExportedDocument,
   type UserDataExportSource,
@@ -95,12 +98,13 @@ async function safetyCasesArea(uid: string, source: UserDataExportSource): Promi
         caseData: caseDocument.data() as SafetyCaseSchema,
         role,
       });
-      // The submitter view names the reported account; its ID and storage
-      // path are that person's data. Type, label and path identify the case.
-      views.push(toExportValue({role, ...view, subject: omitFields(
-        view.subject as unknown as Record<string, unknown>,
-        ["owner_uid", "storage_path"],
-      )}));
+      const subjectView = {...view, subject: view.subject as unknown as Record<string, unknown>};
+      views.push(toExportValue({
+        role,
+        ...(role === "submitter" ?
+          reporterSafetyCaseView(subjectView) :
+          {...subjectView, subject: omitFields(subjectView.subject, ["owner_uid", "storage_path"])}),
+      }));
     }
   }
   return {description: source.description, documents: views, ...(truncated ? {truncated: true} : {})};
@@ -378,6 +382,31 @@ export async function deleteUserDataExports(uid: string): Promise<void> {
     .deleteFiles({prefix: `${STORAGE_PREFIX}/${uid}/`});
   await stateRef.delete();
 }
+
+/**
+ * Finishes export cleanups that account deletion left half done: when the
+ * Storage delete failed, the `deleting` marker stays, and the 7-day lifecycle
+ * rule removes only the files. Only `cleanupOnUserDelete` writes the marker,
+ * so finishing the cleanup again is safe.
+ */
+export const finishUserDataExportDeletions = onSchedule(
+  {schedule: "43 4 * * *", timeZone: "Europe/Zurich"},
+  async () => {
+    const nowMs = Date.now();
+    const markers = await db().collection(STATE_COLLECTION).where("status", "==", "deleting").limit(500).get();
+    let finished = 0;
+    for (const marker of markers.docs) {
+      if (!isStaleExportDeletion(marker.data() as UserDataExportStateSchema, nowMs)) continue;
+      try {
+        await deleteUserDataExports(marker.id);
+        finished += 1;
+      } catch (error) {
+        logger.warn("Could not finish a data export deletion", {uid: marker.id, error});
+      }
+    }
+    if (finished > 0) logger.info("Finished data export deletions", {finished});
+  },
+);
 
 async function accountExists(uid: string): Promise<boolean> {
   try {

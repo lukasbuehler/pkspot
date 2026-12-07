@@ -235,8 +235,10 @@ runWithEmulator("exportMyUserData", () => {
       category: "harassment",
       priority: "normal",
       status: "under_review",
-      subject: { type: "user", owner_uid: alice.uid, label: "Reported profile" },
-      summary: "Report by BOB",
+      // As the server writes a profile report when the profile has no
+      // display name: the label carries the reported account's ID.
+      subject: { type: "profile", owner_uid: alice.uid, path: `users/${alice.uid}`, label: `User ${alice.uid}` },
+      summary: `Report about User ${alice.uid} by BOB`,
       description: "Private details written by BOB",
       source_paths: [],
       submitter_uid: bob.uid,
@@ -354,7 +356,14 @@ runWithEmulator("exportMyUserData", () => {
         training_logs: { documents: [{ data: { note: "Training log BOB" } }] },
         age_declaration: { documents: [{ data: { age_declaration: { note: "Age BOB" } } }] },
         safety_cases: {
-          documents: [{ role: "submitter", description: "Private details written by BOB" }],
+          documents: [
+            {
+              role: "submitter",
+              description: "Private details written by BOB",
+              subject: { type: "profile", label: "Profile" },
+              summary: "Report about Profile by BOB",
+            },
+          ],
         },
       },
     });
