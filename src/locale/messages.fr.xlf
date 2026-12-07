@@ -9731,8 +9731,8 @@
     </unit>
     <unit id="embedConsent.storage">
       <segment state="translated">
-        <source> Data may be processed in the USA. PK Spot and Google save only a little technical data on your device, such as this choice and a token against bots. </source>
-        <target>Les données peuvent être traitées aux États-Unis. PK Spot et Google n&apos;enregistrent que quelques données techniques sur ton appareil, comme ce choix et un jeton contre les robots.</target>
+        <source> Data may be processed in the USA. PK Spot and Google save technical data on your device, such as this choice, map settings and a token against bots. </source>
+        <target>Les données peuvent être traitées aux États-Unis. PK Spot et Google enregistrent des données techniques sur ton appareil, comme ce choix, les réglages de la carte et un jeton contre les robots.</target>
       </segment>
     </unit>
     <unit id="embedConsent.title.community">

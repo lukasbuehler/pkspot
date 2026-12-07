@@ -3794,7 +3794,7 @@
     </unit>
     <unit id="embedConsent.storage">
       <segment>
-        <source> Data may be processed in the USA. PK Spot and Google save only a little technical data on your device, such as this choice and a token against bots. </source>
+        <source> Data may be processed in the USA. PK Spot and Google save technical data on your device, such as this choice, map settings and a token against bots. </source>
       </segment>
     </unit>
     <unit id="embedConsent.title.community">
