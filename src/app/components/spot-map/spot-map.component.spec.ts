@@ -221,6 +221,23 @@ describe("SpotMapComponent picking a Spot on the map", () => {
     expect(map.setCamera).not.toHaveBeenCalled();
   });
 
+  it("always pans when a person asks: a new pick, or Focus right after one", () => {
+    const { component, map } = createPickHarness();
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    component.openSpotByWhateverMeansNecessary(spotAt("picked", 47.3, 8.5));
+
+    // Closed, the map moved, and the same Spot picked again within a second.
+    now.mockReturnValue(1400);
+    component.openSpotByWhateverMeansNecessary(spotAt("picked", 47.3, 8.5));
+    expect(map.setCenter).toHaveBeenCalledTimes(2);
+
+    // The Focus button, pressed right after the pick.
+    now.mockReturnValue(1800);
+    component.focusSpot(spotAt("picked", 47.3, 8.5), true);
+    expect(map.setCenter).toHaveBeenCalledTimes(3);
+    expect(map.setCamera).not.toHaveBeenCalled();
+  });
+
   it("still zooms in to a Spot that was opened another way", () => {
     const { component, map } = createPickHarness();
     component.openSpotByWhateverMeansNecessary(spotAt("picked", 47.3, 8.5));

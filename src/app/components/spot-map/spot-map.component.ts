@@ -1123,7 +1123,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     // details load.
     const pickedLocation = this._pickedSpotLocation(spot);
     if (pickedLocation) {
-      this._panToSpotLocation(pickedLocation);
+      this._panToSpotLocation(pickedLocation, true);
       const picked: PickedSpotMarker = {
         id: pickedKey,
         location: pickedLocation,
@@ -1272,13 +1272,15 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
    * Glides the camera to a Spot picked on the map and keeps the zoom. The
    * pick pans at once and the loaded Spot asks again a moment later; the
    * second request is dropped while the first glide is still under way, so
-   * it does not restart.
+   * it does not restart. `asked` is for a pan a person asked for, by picking
+   * the Spot or pressing Focus: it always runs.
    */
-  private _panToSpotLocation(location: google.maps.LatLngLiteral): void {
+  private _panToSpotLocation(location: google.maps.LatLngLiteral, asked = false): void {
     if (!this.map || !isFiniteLatLngLiteral(location)) return;
     const last = this._mapPickPan;
     const now = performance.now();
     if (
+      !asked &&
       last &&
       now - last.at < 1000 &&
       Math.abs(last.lat - location.lat) < 1e-7 &&
@@ -1291,7 +1293,11 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     this.map.setCenter(this._spotFocusCenter(location, this.map.exactZoom()));
   }
 
-  focusSpot(spot: Spot | LocalSpot) {
+  /**
+   * Moves the camera to a Spot. `asked` marks a request a person made
+   * themselves (the Focus button) and not the follow-up of a selection.
+   */
+  focusSpot(spot: Spot | LocalSpot, asked = false) {
     const pickedOnMap = this._mapPickedSpotKey() === this._getSpotFocusKey(spot);
     if (!pickedOnMap) this._mapPickedSpotKey.set(null);
     const zoom = Math.max(this.mapZoom(), this.focusZoom());
@@ -1310,7 +1316,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       zoom,
     });
     if (pickedOnMap) {
-      this._panToSpotLocation(location);
+      this._panToSpotLocation(location, asked);
       return;
     }
     this.focusPoint(this._spotFocusCenter(location, zoom), zoom);

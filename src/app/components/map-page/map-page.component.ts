@@ -199,6 +199,7 @@ import { MapEventPreviewPanelComponent } from "../map/map-event-preview-panel/ma
 import { MapCommunityLandingPanelComponent } from "../map/map-community-landing-panel/map-community-landing-panel.component";
 import {
   getMapPanelView,
+  isAnnouncedSpot,
   MapPanelView,
   PanelBackTarget,
   PendingEventPanel,
@@ -562,7 +563,7 @@ export class MapPageComponent
   onSpotPanelFocus() {
     const spot = this.selectedSpot();
     if (spot) {
-      this.spotMap?.focusSpot(spot);
+      this.spotMap?.focusSpot(spot, true);
     }
   }
 
@@ -3046,11 +3047,25 @@ export class MapPageComponent
     // there returns to the map; a fully open sheet stays open on the list.
     // The Spot a page loads with is handled by the sheet's initial stop.
     let previousSheetSpotKey = untracked(() => this.sheetSpotKey());
+    let previousPendingSpot = untracked(() => this.pendingSpotPreview());
     effect(() => {
       const key = this.sheetSpotKey();
-      const panelKind = this.mapPanelView().kind;
+      const panel = this.mapPanelView();
+      const panelKind = panel.kind;
+      const announced = previousPendingSpot;
+      previousPendingSpot = this.pendingSpotPreview();
       if (key === previousSheetSpotKey) return;
       previousSheetSpotKey = key;
+      // A Spot opened by its slug is known by that slug until it has loaded.
+      // It is still the same selection then: the sheet stays where the
+      // person has put it meanwhile.
+      if (
+        panel.kind === "spot-details" &&
+        panel.spot instanceof Spot &&
+        isAnnouncedSpot(announced, panel.spot)
+      ) {
+        return;
+      }
       untracked(() => {
         if (!this.usesMapBottomSheet()) return;
         if (key) {
@@ -3059,6 +3074,13 @@ export class MapPageComponent
           this.bottomSheet?.minimize();
         }
       });
+    });
+
+    // A pick on the map ends when its Spot leaves the panel, whichever way
+    // it was closed: opened again from search or a link, the Spot zooms in.
+    effect(() => {
+      if (this.selectedSpot() || this.pendingSpotPreview()) return;
+      untracked(() => this.spotMap?.forgetPickedSpot());
     });
 
     // Open a drawer by default only when this map presentation has one.
