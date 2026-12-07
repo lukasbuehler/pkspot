@@ -157,7 +157,10 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       this.halfStop();
       this.closedHeight();
       const sheetEl = this.bottomSheet?.nativeElement;
-      if (sheetEl && this.lastHalfHeight !== undefined) this.emitHalfHeight(sheetEl);
+      if (!sheetEl || this.lastHalfHeight === undefined) return;
+      this.emitHalfHeight(sheetEl);
+      // Progress and lift are measured against the stops: report them anew.
+      this.emitSheetState(this.currentOffset, this.getAlwaysVisible(sheetEl));
     });
   }
 
@@ -274,6 +277,25 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     const oldAlwaysVisible = this.lastRecordedHeight;
     this.lastRecordedHeight = newAlwaysVisible;
 
+    // A snap under way was aimed at the stop's place in the old size: aim it
+    // at the same stop again. A finger on the sheet keeps the sheet.
+    if (
+      this.animationTarget !== null &&
+      this.activePointerId === null &&
+      this.activeTouchId === null
+    ) {
+      const target = this.offsetForStop(this.restingStop, sheetEl);
+      if (target !== this.animationTarget) {
+        this.animateToPosition(
+          sheetEl,
+          Math.min(this.currentOffset, newAlwaysVisible),
+          target,
+          newAlwaysVisible,
+        );
+        return;
+      }
+    }
+
     // A sheet resting halfway keeps covering half of its new height.
     if (this.restingStop === "half" && !this.isGestureOrAnimationActive()) {
       const half = this.getHalfOffset(sheetEl);
@@ -378,6 +400,8 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     releaseVelocity = 0,
   ): void {
     this.cancelAnimation();
+    // A new snap replaces one a finger is holding; see `pauseSnap`.
+    this.pausedSnapTarget = null;
     if (this.contentElement) {
       this.contentElement.style.overflowY =
         targetOffset === 0 ? "scroll" : "hidden";

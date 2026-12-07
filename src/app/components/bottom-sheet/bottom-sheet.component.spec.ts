@@ -708,6 +708,42 @@ describe("BottomSheetComponent half stop", () => {
     expect(lift()).toBe("");
   });
 
+  it("drops the lift when the half stop is taken away", async () => {
+    const around = document.createElement("div");
+    await create({ liftHost: around });
+    fixture.componentInstance.snapTo("half");
+    settle();
+    expect(around.style.getPropertyValue("--sheet-lift")).toBe("240px");
+
+    fixture.componentRef.setInput("halfStop", false);
+    await fixture.whenStable();
+    expect(around.style.getPropertyValue("--sheet-lift")).toBe("0px");
+  });
+
+  it("aims a snap that is under way at the half stop of a new size", async () => {
+    await create();
+    fixture.componentInstance.snapTo("half");
+    frame(1);
+    frame(101);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+    window.dispatchEvent(new Event("resize"));
+    settle();
+    // Half of a 400px sheet hides 180px, not the 270px of the 600px one.
+    expect(sheet.style.transform).toBe("translateY(180px)");
+  });
+
+  it("lets a newer snap replace one that a finger is holding", async () => {
+    await create();
+    fixture.componentInstance.snapTo("open");
+    frame(1);
+    frame(101);
+    touch("touchstart", 400);
+    fixture.componentInstance.snapTo("half");
+    touch("touchend", 400);
+    settle();
+    expect(sheet.style.transform).toBe("translateY(270px)");
+  });
+
   it("has no half stop on a screen where it would sit below the peek", async () => {
     await create({ initialStop: "half", closedHeight: 90 }, 160);
     // The half stop of a 160px sheet would hide 72px, more than the 70px the peek hides: start closed.
