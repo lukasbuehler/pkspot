@@ -779,6 +779,46 @@ describe("Street View preview of a Spot without photos", () => {
     expect(harness.host.querySelector("app-img-carousel")).toBeNull();
   });
 
+  it("removes the placeholder when the preview cannot be loaded after all", async () => {
+    const api = streetViewApi(true);
+    api.loadStreetviewForLocation.mockResolvedValue(undefined);
+    mapsApi = api;
+    const harness = await render(existingSpot(), { isEditing: false });
+    await settle(harness);
+    expect(harness.host.querySelector(".street-view-placeholder")).not.toBeNull();
+
+    await click(harness, "Street View");
+    await settle(harness);
+
+    expect(harness.host.querySelector(".street-view-placeholder")).toBeNull();
+    expect(harness.host.querySelector("app-img-carousel")).toBeNull();
+  });
+
+  it("keeps the placeholder when the lookup for the previous Spot answers late", async () => {
+    const answers = new Map<string, (found: boolean) => void>();
+    mapsApi = {
+      ...streetViewApi(true),
+      hasStreetViewPanoramaForLocation: vi.fn(
+        (_location: unknown, spotId: string) =>
+          new Promise<boolean>((resolve) => answers.set(spotId, resolve)),
+      ),
+    };
+    const harness = await render(existingSpot(), { isEditing: false });
+    harness.fixture.componentRef.setInput(
+      "spot",
+      new Spot("spot-2" as SpotId, spotData(), "en"),
+    );
+    await settle(harness);
+
+    answers.get("spot-2")?.(true);
+    await settle(harness);
+    expect(harness.host.querySelector(".street-view-placeholder")).not.toBeNull();
+
+    answers.get("spot-1")?.(true);
+    await settle(harness);
+    expect(harness.host.querySelector(".street-view-placeholder")).not.toBeNull();
+  });
+
   it("shows no placeholder for a Spot that hides Street View", async () => {
     mapsApi = streetViewApi(true);
     const harness = await render(existingSpot({ hide_streetview: true }), {

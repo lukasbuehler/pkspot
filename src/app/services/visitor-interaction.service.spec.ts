@@ -44,8 +44,14 @@ describe("VisitorInteractionService", () => {
   it("does not listen for scrolling, which scripts cause too", () => {
     TestBed.inject(VisitorInteractionService);
     expect([...listeners.keys()].sort()).toEqual(
-      ["keydown", "pointerdown", "pointermove", "touchstart", "wheel"],
+      ["click", "keydown", "pointerdown", "pointermove", "touchstart", "wheel"],
     );
+  });
+
+  it("counts a click that came without a pointer or key event, as from a screen reader", () => {
+    const service = TestBed.inject(VisitorInteractionService);
+    deliver("click");
+    expect(service.hasInteracted()).toBe(true);
   });
 
   it("stops listening after the first interaction", () => {

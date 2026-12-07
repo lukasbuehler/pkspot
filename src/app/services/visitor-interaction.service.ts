@@ -2,13 +2,18 @@ import { isPlatformBrowser } from "@angular/common";
 import { Injectable, PLATFORM_ID, inject, signal } from "@angular/core";
 import { Capacitor } from "@capacitor/core";
 
-/** Input only a person produces; scripts scroll pages too, so scrolling is left out. */
+/**
+ * Input only a person produces; scripts scroll pages too, so scrolling is left
+ * out. `click` is for assistive technology, which can activate a control
+ * without a pointer or key event.
+ */
 const INTERACTION_EVENTS = [
   "pointerdown",
   "pointermove",
   "touchstart",
   "keydown",
   "wheel",
+  "click",
 ] as const;
 
 /**

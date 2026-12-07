@@ -487,10 +487,19 @@ export class SpotDetailsComponent
     );
   });
 
-  /** For a click that is no pointer or key event, such as a screen reader's. */
+  /** The placeholder's button, for a click the interaction tracker did not see. */
   loadStreetView(): void {
     const spot = this.spot();
-    if (spot instanceof Spot) void spot.loadStreetview(this._mapsApiService);
+    if (spot instanceof Spot) void this._loadStreetView(spot);
+  }
+
+  private async _loadStreetView(spot: Spot): Promise<void> {
+    await spot.loadStreetview(this._mapsApiService);
+    // Nothing came of it, for example because consent was withdrawn since
+    // the lookup: the placeholder must not stay as a button that does nothing.
+    if (!spot.hasMedia() && this._streetViewFoundFor() === spot.id) {
+      this._streetViewFoundFor.set(null);
+    }
   }
 
   /** Photo loaded by the Google Place preview, shown at the end of the gallery. */
@@ -818,7 +827,7 @@ export class SpotDetailsComponent
 
       if (this._visitorInteraction.hasInteracted()) {
         // Fire-and-forget: Spot.loadStreetview will no-op if not needed.
-        void spot.loadStreetview(this._mapsApiService);
+        void this._loadStreetView(spot);
       } else if (
         this._mapsApiService.isStreetViewDetailEnabled() &&
         !spot.hideStreetview &&
@@ -831,7 +840,12 @@ export class SpotDetailsComponent
         void this._mapsApiService
           .hasStreetViewPanoramaForLocation(spot.location(), spotId)
           .then((found) => {
-            if (found) this._streetViewFoundFor.set(spotId);
+            // An answer for a Spot the panel has left must not replace the
+            // current Spot's.
+            const current = this.spot();
+            if (found && current instanceof Spot && current.id === spotId) {
+              this._streetViewFoundFor.set(spotId);
+            }
           });
       }
     });
