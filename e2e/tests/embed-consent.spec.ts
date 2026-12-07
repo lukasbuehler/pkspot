@@ -82,6 +82,28 @@ test("the choice is kept for that site and can be withdrawn under Privacy", asyn
   expect(external.slice(requestsAtDialog)).toEqual([]);
 });
 
+test("another site framing a regular page sees the dialog over it first", async ({ page, baseURL }) => {
+  const { frame, external } = await openFramed(page, "/de/map?safe-area=59,0,34,0", baseURL!);
+  const gate = frame.locator("app-embed-consent-gate");
+  await expect(gate.getByRole("button", { name: "Karte laden" })).toBeVisible();
+  // The page underneath stays rendered but cannot be reached until the visitor loads it.
+  await expect(frame.locator("app-nav-rail-container")).toHaveAttribute("inert", "");
+  const card = await gate.locator(".gate__card").boundingBox();
+  expect(card!.y).toBeGreaterThanOrEqual(59);
+
+  await page.waitForTimeout(3000);
+  expect(external).toEqual([]);
+
+  await gate.getByRole("button", { name: "Karte laden" }).click();
+  await expect(gate).toHaveCount(0);
+  await expect(frame.locator("app-nav-rail-container")).not.toHaveAttribute("inert", "");
+
+  // In the frame, the footer's policy link opens the Privacy dialog to withdraw.
+  await frame.locator('a[role="button"]:visible', { hasText: "Datenschutz" }).first().click();
+  await frame.getByRole("button", { name: "Externe Inhalte nicht mehr laden" }).click();
+  await expect(frame.locator("app-embed-consent-gate")).toBeVisible();
+});
+
 test("the server renders only the dialog for embedded pages", async ({ request }) => {
   const html = await (await request.get("/de/embedded/map")).text();
   expect(html).toContain("app-embed-consent-gate");

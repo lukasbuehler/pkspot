@@ -9,6 +9,7 @@ import {
   embeddingSiteOrigin,
   followsSiteConsent,
   hasEmbedConsent,
+  privacyPolicyPath,
   isEmbeddedContext,
   readEmbedConsent,
   storeEmbedConsent,
@@ -100,6 +101,18 @@ describe("embed consent", () => {
     const direct = fakeWindow({ href, framed: false });
     expect(followsSiteConsent(direct, true)).toBe(true);
     expect(followsSiteConsent(direct, false)).toBe(false);
+  });
+
+  it("describes regular pages that another site framed", () => {
+    expect(embedContentRef("/en/map", "?safe-area=59,0,34,0")).toEqual({ kind: "map", id: null, count: 0, showsMap: true });
+    expect(embedContentRef("/de", "")).toMatchObject({ kind: "map" });
+    expect(embedContentRef("/de/events/swiss-jam", "")).toEqual({ kind: "selection", id: null, count: 0, showsMap: false });
+  });
+
+  it("links the privacy policy in the page's language", () => {
+    expect(privacyPolicyPath("/de/embedded/map")).toBe("/de/privacy-policy");
+    expect(privacyPolicyPath("/en/map")).toBe("/en/privacy-policy");
+    expect(privacyPolicyPath("/embedded/events")).toBe("/privacy-policy");
   });
 
   it("describes each embed URL", () => {

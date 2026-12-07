@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
-import { MatDialogModule } from "@angular/material/dialog";
+import { MatDialog, MatDialogModule } from "@angular/material/dialog";
 import { environment } from "../../../../environments/environment.default";
 import { ConsentService } from "../../../services/consent.service";
 import {
   embeddingSiteName,
   embeddingSiteOrigin,
   followsSiteConsent,
+  privacyPolicyPath,
 } from "../../../shared/embed-consent";
 
 /**
@@ -27,12 +28,19 @@ export class EmbedPrivacyDialogComponent {
   /** On PK Spot's own site the accepted terms decide; see followsSiteConsent. */
   readonly viaSiteConsent = followsSiteConsent(window, this.consent.termsAccepted);
   readonly siteName = embeddingSiteName(embeddingSiteOrigin(window));
-  readonly privacyPolicyUrl = `${environment.baseUrl}${
-    window.location.pathname.replace(/\/embedded(\/.*)?$/, "")
-  }/privacy-policy`;
+  readonly privacyPolicyUrl = environment.baseUrl + privacyPolicyPath(window.location.pathname);
 
   stopLoading(): void {
     this.consent.withdrawEmbedConsent();
     window.location.reload();
   }
+}
+
+/** Opens the Privacy dialog of an embedded or framed page. */
+export function openEmbedPrivacyDialog(dialog: MatDialog): void {
+  dialog.open(EmbedPrivacyDialogComponent, {
+    maxWidth: "440px",
+    width: "calc(100vw - 32px)",
+    autoFocus: "dialog",
+  });
 }

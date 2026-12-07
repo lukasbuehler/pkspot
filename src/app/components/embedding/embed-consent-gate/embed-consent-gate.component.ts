@@ -24,6 +24,7 @@ import {
   embeddingSiteName,
   embeddingSiteOrigin,
   frameStorage,
+  privacyPolicyPath,
 } from "../../../shared/embed-consent";
 import { buildUnembeddedUrlFromHref } from "../../../shared/embedded-url";
 
@@ -69,7 +70,7 @@ export class EmbedConsentGateComponent {
     environment.baseUrl + this.location.pathname + this.location.search,
   );
   readonly privacyPolicyUrl = buildUnembeddedUrlFromHref(
-    environment.baseUrl + this.location.pathname.replace(/\/embedded(\/.*)?$/, "/privacy-policy"),
+    environment.baseUrl + privacyPolicyPath(this.location.pathname),
     { includeEmbedCtaUtm: false },
   );
 

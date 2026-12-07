@@ -331,15 +331,27 @@ export class AppComponent implements OnInit, AfterViewInit {
     () => this._embedHydrated() && this._consentService.hasConsent(),
   );
 
+  /**
+   * Another website framed a regular page, such as /map. The server cannot
+   * know about the frame, so the page renders and hydrates first; services
+   * still wait for consent, and the dialog then covers the page.
+   */
+  /** A regular page in a frame; its footer then links to the Privacy dialog. */
+  readonly framedPage = computed(
+    () => this._embedHydrated() && this._consentService.isEmbedded,
+  );
+  readonly framedPageGate = computed(
+    () =>
+      this._embedHydrated() &&
+      this._consentService.isEmbedded &&
+      !this._consentService.hasConsent(),
+  );
+
   async openEmbedPrivacy(): Promise<void> {
-    const { EmbedPrivacyDialogComponent } = await import(
+    const { openEmbedPrivacyDialog } = await import(
       "./components/embedding/embed-privacy-dialog/embed-privacy-dialog.component"
     );
-    this.dialog.open(EmbedPrivacyDialogComponent, {
-      maxWidth: "440px",
-      width: "calc(100vw - 32px)",
-      autoFocus: "dialog",
-    });
+    openEmbedPrivacyDialog(this.dialog);
   }
 
   userId: string = "";

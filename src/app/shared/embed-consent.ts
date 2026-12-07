@@ -189,6 +189,12 @@ export interface EmbedContentRef {
 export function embedContentRef(pathname: string, search: string): EmbedContentRef {
   const path = pathname.replace(/\/+$/, "");
   const query = new URLSearchParams(search);
+  if (!isEmbeddedPath(path)) {
+    // Another site framed a regular page. The map is the common case.
+    return /^(\/[a-z]{2}(-[A-Za-z]{2})?)?(\/map)?$/.test(path)
+      ? { kind: "map", id: null, count: 0, showsMap: true }
+      : { kind: "selection", id: null, count: 0, showsMap: false };
+  }
   const eventMap = path.match(/\/embedded\/events?\/([^/]+)\/map$/);
   if (eventMap) return { kind: "event-map", id: decodeSegment(eventMap[1]), count: 1, showsMap: true };
   const event = path.match(/\/embedded\/events?\/([^/]+)$/);
@@ -220,4 +226,10 @@ function decodeSegment(segment: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** The privacy policy in the language of `pathname`, for embedded and framed pages. */
+export function privacyPolicyPath(pathname: string): string {
+  const locale = pathname.match(/^\/([a-z]{2}(?:-[A-Za-z]{2})?)(?=\/|$)/)?.[1];
+  return locale ? `/${locale}/privacy-policy` : "/privacy-policy";
 }

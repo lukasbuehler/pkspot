@@ -834,3 +834,16 @@ app-root.event-map-route .embedded-content {
   display: flex;
   flex-direction: column;
 }
+
+// A regular page that another site framed (for example /map): the
+// click-to-load dialog covers the page, inside the insets passed with
+// ?safe-area=, until the visitor loads it (app.component).
+.framed-page-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: var(--safe-area-inset-top, 0px) var(--safe-area-inset-right, 0px)
+    var(--safe-area-inset-bottom, 0px) var(--safe-area-inset-left, 0px);
+}
