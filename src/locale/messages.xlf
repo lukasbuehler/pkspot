@@ -13165,6 +13165,11 @@
         <source> Address </source>
       </segment>
     </unit>
+    <unit id="adult_verification.app_only">
+      <segment>
+        <source>Age verification is available in the PK Spot app for Android and iPhone.</source>
+      </segment>
+    </unit>
     <unit id="spot.location.header">
       <notes>
         <note category="description">Header for the location section</note>
@@ -17087,6 +17092,11 @@
     <unit id="age_band.under_13.title">
       <segment>
         <source>PK Spot is for people aged 13 and over</source>
+      </segment>
+    </unit>
+    <unit id="age_check.play_unrecognized">
+      <segment>
+        <source>Google Play does not recognise this copy of PK Spot, so it cannot check your age here. Age checks work only in PK Spot installed from Google Play.</source>
       </segment>
     </unit>
     <unit id="age_gate.app_required">

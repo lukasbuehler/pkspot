@@ -8558,6 +8558,12 @@
         <target> Adres </target>
       </segment>
     </unit>
+    <unit id="adult_verification.app_only">
+      <segment state="translated">
+        <source>Age verification is available in the PK Spot app for Android and iPhone.</source>
+        <target>Leeftijdsverificatie is beschikbaar in de PK Spot-app voor Android en iPhone.</target>
+      </segment>
+    </unit>
     <unit id="8142225273689086841">
       <segment state="initial">
         <source>Check age range</source>
@@ -9426,6 +9432,12 @@
       <segment state="translated">
         <source>PK Spot is for people aged 13 and over</source>
         <target>PK Spot is voor mensen van 13 jaar en ouder</target>
+      </segment>
+    </unit>
+    <unit id="age_check.play_unrecognized">
+      <segment state="translated">
+        <source>Google Play does not recognise this copy of PK Spot, so it cannot check your age here. Age checks work only in PK Spot installed from Google Play.</source>
+        <target>Google Play herkent deze kopie van PK Spot niet en kan je leeftijd hier daarom niet controleren. Leeftijdscontrole werkt alleen in PK Spot uit Google Play.</target>
       </segment>
     </unit>
     <unit id="age_gate.app_required">

@@ -45,34 +45,64 @@ describe("AdultVerificationDialogComponent", () => {
     await fixture.whenStable();
   });
 
-  it("hides disabled providers and makes no OneID requests", async () => {
+  async function recreateOn(platformName: "android" | "ios" | "web") {
     fixture.destroy();
-    vi.clearAllMocks();
-    ageAssurance.isProviderEnabled.mockImplementation((...args: unknown[]) => args[0] !== "oneid");
+    native.isNative = platformName !== "web";
+    platform.isNative.mockReturnValue(platformName !== "web");
+    platform.getPlatform.mockReturnValue(platformName);
     fixture = TestBed.createComponent(AdultVerificationDialogComponent);
     await fixture.whenStable();
-    expect(fixture.componentInstance.options().map(option => option.id)).toEqual(["google_play", "apple"]);
+    fixture.detectChanges();
+  }
+  const titles = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("h3")).map((element) => element.textContent?.trim());
+
+  it("hides disabled providers and makes no OneID requests", async () => {
+    ageAssurance.isProviderEnabled.mockImplementation((...args: unknown[]) => args[0] !== "oneid");
+    await recreateOn("android");
+    vi.clearAllMocks();
+    expect(fixture.componentInstance.options().map(option => option.id)).toEqual(["google_play"]);
     await fixture.componentInstance.start("oneid");
     expect(ageAssurance.externalVerificationAvailability).not.toHaveBeenCalled();
     expect(ageAssurance.externalVerificationStatus).not.toHaveBeenCalled();
     expect(ageAssurance.beginOneIdAgeVerification).not.toHaveBeenCalled();
   });
 
-  it("keeps verification optional and presents providers in the required order", () => {
+  it("keeps verification optional and lists only the methods this device can use", async () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
     expect(text).toContain("This is optional");
     expect(text).toContain("private check-ins stay available");
-    const titles = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("h3")).map((element) => element.textContent?.trim());
-    expect(titles).toEqual(["Google Play (recommended)", "Apple age range (recommended)", "OneID"]);
+    fixture.detectChanges();
+    expect(titles()).toEqual(["OneID"]);
+    await recreateOn("android");
+    expect(titles()).toEqual(["Google Play (recommended)", "OneID"]);
+    await recreateOn("ios");
+    expect(titles()).toEqual(["Apple age range (recommended)", "OneID"]);
   });
 
-  it("delegates Android verification to the existing native recheck", async () => {
-    native.isNative = true;
-    platform.isNative.mockReturnValue(true);
-    platform.getPlatform.mockReturnValue("android");
+  it("points to the app when no method works on the web", async () => {
+    ageAssurance.isProviderEnabled.mockImplementation((...args: unknown[]) => args[0] !== "oneid");
+    await recreateOn("web");
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(titles()).toEqual([]);
+    expect(text).toContain("available in the PK Spot app");
+    expect(text).not.toContain("OneID");
+  });
+
+  it("closes after Google Play verifies", async () => {
+    await recreateOn("android");
+    ageAssurance.recheckNativeAgePolicyForCurrentUser.mockResolvedValue({status: "verified", platform: "android"});
     await fixture.componentInstance.start("google_play");
     expect(ageAssurance.recheckNativeAgePolicyForCurrentUser).toHaveBeenCalledOnce();
     expect(dialogRef.close).toHaveBeenCalledOnce();
+  });
+
+  it("stays open and explains a copy that Google Play does not recognise", async () => {
+    await recreateOn("android");
+    ageAssurance.recheckNativeAgePolicyForCurrentUser.mockResolvedValue({status: "error", platform: "android", errorCode: "PERMISSION_DENIED"});
+    await fixture.componentInstance.start("google_play");
+    fixture.detectChanges();
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain("installed from Google Play");
   });
 
   it("does not start unavailable OneID verification", async () => {

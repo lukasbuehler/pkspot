@@ -369,10 +369,12 @@ export class AgeAssuranceService {
         return this._checkState();
       }
       console.warn("[AgeAssurance] Failed to sync native age policy", error);
+      const errorStatus = (error as { status?: unknown } | null)?.status;
       const state: AgeAssuranceCheckState = {
         status: "error",
         uid,
         platform,
+        ...(typeof errorStatus === "string" ? { errorCode: errorStatus } : {}),
       };
       this._checkState.set(state);
       return state;
