@@ -1468,6 +1468,7 @@ test.describe("Route visual regression @visual", () => {
     const handle = sheet.locator(".handle-region");
     const areaTitle = sheet.locator(".area-title");
     const sectionTitles = sheet.locator(".peek-title");
+    // One tap raises the list to its half stop, where the headings are fully shown.
     await handle.click();
     await expect(areaTitle).toHaveCSS("opacity", "1");
     const expandedHeight = (await sectionTitles.first().boundingBox())!.height;
@@ -1476,7 +1477,8 @@ test.describe("Route visual regression @visual", () => {
     const y = box.y + box.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x, y + 180, { steps: 12 });
+    // Part of the way from the half stop down to the peek.
+    await page.mouse.move(x, y + 100, { steps: 12 });
     // Hold an intermediate drag position: headings must already fade and shrink,
     // rather than waiting for the old near-closed threshold to start hiding.
     await expect.poll(async () => Number(await areaTitle.evaluate(el => getComputedStyle(el).opacity)))
@@ -1510,8 +1512,18 @@ test.describe("Route visual regression @visual", () => {
     // very narrow screen makes the row scroll.
     await prepareRoute(page, { name: "sheet-chip-gesture", path: "/map", viewport: { width: 240, height: 650 } });
     const sheet = page.locator(".map-bottom-sheet .sheet");
+    const transform = () => sheet.evaluate(el => getComputedStyle(el).transform);
+    // The first tap raises the sheet to its half stop, the second opens it fully.
+    const closed = await transform();
     await sheet.locator(".handle-region").click();
-    await expect.poll(() => sheet.evaluate(el => getComputedStyle(el).transform)).toBe("matrix(1, 0, 0, 1, 0, 0)");
+    await expect.poll(transform).not.toBe(closed);
+    await expect.poll(async () => {
+      const first = await transform();
+      await page.waitForTimeout(120);
+      return first === (await transform());
+    }).toBe(true);
+    await sheet.locator(".handle-region").click();
+    await expect.poll(transform).toBe("matrix(1, 0, 0, 1, 0, 0)");
     const row = sheet.locator(".chips-scroll-area").first();
     await expect(row).toBeVisible();
     expect(await row.locator("button").first().evaluate(el => getComputedStyle(el).touchAction)).toBe("pan-x");

@@ -130,3 +130,12 @@ div.sheet > div.content {
     }
   }
 }
+
+// Until the sheet is fully open, vertical gestures belong to the sheet (see
+// emitSheetState). A browser only combines touch-action up to the nearest
+// scroll container, so a horizontal scroller in the content, such as a photo
+// row, would still hand a vertical swipe to native panning, and the sheet
+// would not follow the finger. It keeps its sideways scrolling.
+div.sheet.sheet--owns-vertical-pans > div.content ::ng-deep [data-horizontal-scroll] {
+  touch-action: pan-x !important;
+}

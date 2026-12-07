@@ -55,6 +55,13 @@ mat-tab-group {
   justify-content: space-around;
 }
 
+// Same box as the weather icon button it stands in for.
+.spot-weather-slot {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
 .spot-summary {
   color: var(--mat-sys-on-surface-variant);
 }
@@ -187,13 +194,48 @@ mat-card-header {
   vertical-align: top;
 }
 
-app-img-carousel {
+app-img-carousel,
+.street-view-placeholder {
   overflow: hidden;
   position: relative;
   display: block;
   min-height: 150px;
   max-height: 410px;
   height: 26vh;
+}
+
+// The box of the square Street View preview that replaces it.
+.street-view-placeholder {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  max-width: 100%;
+  border-radius: 20px;
+  background: var(--mat-sys-surface-container-high);
+}
+
+// A gallery that arrives after the page (see `hasOwnMedia`) opens its place
+// instead of appearing at full height in one frame.
+.spot-gallery.arrives-late {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 250ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 250ms linear;
+
+  @starting-style {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+
+  > .spot-gallery-clip {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 .flex-basis-0 {

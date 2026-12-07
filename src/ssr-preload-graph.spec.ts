@@ -83,6 +83,22 @@ describe("full modulepreload hints for SSR pages", () => {
     expect(expandModulePreloads(events, graph)).toBe(events);
   });
 
+  it("keeps Angular's own hints on a map page whose first screen has a priority image", () => {
+    // A Spot's first photo is the largest element there; more hints delay it.
+    const spot =
+      '<app-map-page><img alt="" loading="eager" fetchpriority="high" src="photo.jpg"></app-map-page>' +
+      '<link rel="modulepreload" href="map-route-D.js">';
+    expect(expandModulePreloads(spot, graph)).toBe(spot);
+
+    // The navigation's logo, its preload link and a lazy image do not count.
+    const noPhoto =
+      '<link rel="preload" as="image" href="logo.webp" fetchpriority="high">' +
+      '<app-nav-rail><img alt="" loading="eager" fetchpriority="high" src="logo.webp"></app-nav-rail>' +
+      '<app-map-page><img alt="" loading="lazy" src="photo.jpg"></app-map-page>' +
+      '<link rel="modulepreload" href="map-route-D.js">';
+    expect(expandModulePreloads(noPhoto, graph)).not.toBe(noPhoto);
+  });
+
   it("keeps all hints held back for the first-visit welcome", () => {
     const global = globalThis as Record<string, unknown>;
     global[PRELOAD_GRAPH_GLOBAL] = graph;

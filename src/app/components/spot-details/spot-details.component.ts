@@ -104,6 +104,7 @@ import { localizedPublicSpotWarning } from "./spot-public-warning";
 import { ImgCarouselComponent } from "../img-carousel/img-carousel.component";
 import type { GooglePlacePhoto } from "../google-place-preview/google-place-preview.component";
 import { googlePlacePhotoInGalleryEnabled } from "../../features/google-place-photo-feature";
+import { VisitorInteractionService } from "../../services/visitor-interaction.service";
 import { SpotRatingComponent } from "../spot-rating/spot-rating.component";
 import { MatIcon } from "@angular/material/icon";
 import { MatTooltip } from "@angular/material/tooltip";
@@ -406,6 +407,19 @@ export class SpotDetailsComponent
     const response = this.weatherResource.value();
     return Boolean(response?.current ?? response?.forecast?.[0]);
   });
+  /**
+   * True while the weather button may still arrive: the Spot can show weather
+   * and no forecast request has ended without one. The header keeps the
+   * button's place for that time, so the facts beside it do not re-wrap when
+   * the forecast comes in. The server always keeps it, as it cannot know.
+   */
+  readonly weatherPending = computed(() => {
+    if (!this.spotWeatherContext().available || this.weatherAvailable()) {
+      return false;
+    }
+    const status = this.weatherResource.status();
+    return status !== "resolved" && status !== "error";
+  });
   notLocalSpotOrNull = computed(() => {
     const spot = this.spot();
 
@@ -429,6 +443,65 @@ export class SpotDetailsComponent
       return "";
     }
   });
+  private readonly _visitorInteraction = inject(VisitorInteractionService);
+
+  /**
+   * Whether the Spot has photos or videos people added. They are part of the
+   * server-rendered page. Imagery that only stands in for them (the Street
+   * View preview, a Google place photo) is shown in the same place, but
+   * arrives after the page, so the gallery then opens its place with a short
+   * transition instead of pushing the details down at once.
+   */
+  readonly hasOwnMedia = computed(() => {
+    const spot = this.spot();
+    if (!spot) return false;
+    return (
+      spot.userMedia().some((media) => !media.isReported) ||
+      this.processingSpotMedia().length > 0
+    );
+  });
+  readonly hasGallery = computed(
+    () =>
+      (this.spot()?.media().length ?? 0) > 0 ||
+      this.processingSpotMedia().length > 0 ||
+      !!this.galleryGooglePhoto(),
+  );
+
+  /** Id of the Spot for which the free lookup found a Street View panorama. */
+  private readonly _streetViewFoundFor = signal<string | null>(null);
+
+  /**
+   * Whether a Street View preview exists that the visitor's first
+   * interaction will load. A placeholder of the preview's size then holds
+   * the gallery's place, so the details do not move when the image replaces
+   * it. The server cannot know this, so the placeholder itself appears a
+   * moment after the page.
+   */
+  readonly streetViewWaiting = computed(() => {
+    const spot = this.spot();
+    return (
+      spot instanceof Spot &&
+      !this.hasGallery() &&
+      !spot.hideStreetview &&
+      this._streetViewFoundFor() === spot.id
+    );
+  });
+
+  /** The placeholder's button, for a click the interaction tracker did not see. */
+  loadStreetView(): void {
+    const spot = this.spot();
+    if (spot instanceof Spot) void this._loadStreetView(spot);
+  }
+
+  private async _loadStreetView(spot: Spot): Promise<void> {
+    await spot.loadStreetview(this._mapsApiService);
+    // Nothing came of it, for example because consent was withdrawn since
+    // the lookup: the placeholder must not stay as a button that does nothing.
+    if (!spot.hasMedia() && this._streetViewFoundFor() === spot.id) {
+      this._streetViewFoundFor.set(null);
+    }
+  }
+
   /** Photo loaded by the Google Place preview, shown at the end of the gallery. */
   private readonly _googlePlacePhoto = signal<GooglePlacePhoto | null>(null);
   readonly galleryGooglePhoto = computed(() => {
@@ -744,14 +817,36 @@ export class SpotDetailsComponent
       }
     });
 
-    // Attempt to load streetview for spots when Maps API is available.
+    // Attempt to load streetview for spots when Maps API is available. It is
+    // a paid image the server never renders, so it waits for a person to
+    // use the page; see VisitorInteractionService.
     effect(() => {
       const spot = this.spot();
       const apiLoaded = this._mapsApiService.isApiLoaded();
+      if (!(spot instanceof Spot) || !apiLoaded) return;
 
-      if (spot instanceof Spot && apiLoaded) {
+      if (this._visitorInteraction.hasInteracted()) {
         // Fire-and-forget: Spot.loadStreetview will no-op if not needed.
-        void spot.loadStreetview(this._mapsApiService);
+        void this._loadStreetView(spot);
+      } else if (
+        this._mapsApiService.isStreetViewDetailEnabled() &&
+        !spot.hideStreetview &&
+        !spot.hasMedia()
+      ) {
+        // Whether a panorama exists is a free lookup. Asking now lets a
+        // placeholder hold the preview's place before the visitor touches
+        // the page; see `streetViewWaiting`.
+        const spotId = spot.id;
+        void this._mapsApiService
+          .hasStreetViewPanoramaForLocation(spot.location(), spotId)
+          .then((found) => {
+            // An answer for a Spot the panel has left must not replace the
+            // current Spot's.
+            const current = this.spot();
+            if (found && current instanceof Spot && current.id === spotId) {
+              this._streetViewFoundFor.set(spotId);
+            }
+          });
       }
     });
 
@@ -1658,6 +1753,7 @@ export class SpotDetailsComponent
 
   mediaRemoved(media: AnyMedia) {
     if (media instanceof ExternalImage && media.userId === "streetview") {
+      this._streetViewFoundFor.set(null);
       const spot = this.spot();
       if (spot instanceof LocalSpot) {
         spot.removeStreetView();

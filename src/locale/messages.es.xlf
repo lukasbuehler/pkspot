@@ -16084,9 +16084,9 @@
         <target>Google Play no está compartiendo un intervalo de edad con PK Spot. Activa «Compartir intervalo de edad» para PK Spot en Google Play y vuelve a comprobarlo.</target>
       </segment>
     </unit>
-    <unit id="3139566041727246424">
+    <unit id="2437622226162488939">
       <segment state="initial">
-        <source> Use smoother zoom and map effects. Leave this off if the map becomes unstable. </source>
+        <source> Use smoother zoom and map effects. Turn this off if the map becomes unstable. </source>
         <target>Usa un zoom más fluido y efectos de mapa. Desactívalo si el mapa se vuelve inestable.</target>
       </segment>
     </unit>
@@ -16158,6 +16158,12 @@
       <segment state="initial">
         <source> Spot Type </source>
         <target> Tipo de Spot </target>
+      </segment>
+    </unit>
+    <unit id="spot.details.street_view_load">
+      <segment state="initial">
+        <source>Street View</source>
+        <target>Street View</target>
       </segment>
     </unit>
     <unit id="spot.details.type_access_disclaimer">

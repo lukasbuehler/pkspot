@@ -16084,9 +16084,9 @@
         <target>Google Play non condivide una fascia d’età con PK Spot. Attiva «Condividi fascia d’età» per PK Spot in Google Play, quindi verifica di nuovo.</target>
       </segment>
     </unit>
-    <unit id="3139566041727246424">
+    <unit id="2437622226162488939">
       <segment state="initial">
-        <source> Use smoother zoom and map effects. Leave this off if the map becomes unstable. </source>
+        <source> Use smoother zoom and map effects. Turn this off if the map becomes unstable. </source>
         <target>Usa uno zoom più fluido ed effetti della mappa. Disattiva se la mappa diventa instabile.</target>
       </segment>
     </unit>
@@ -16158,6 +16158,12 @@
       <segment state="initial">
         <source> Spot Type </source>
         <target> Tipo di Spot </target>
+      </segment>
+    </unit>
+    <unit id="spot.details.street_view_load">
+      <segment state="initial">
+        <source>Street View</source>
+        <target>Street View</target>
       </segment>
     </unit>
     <unit id="spot.details.type_access_disclaimer">

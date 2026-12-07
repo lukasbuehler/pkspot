@@ -33,7 +33,7 @@ describe("OSM attribution and privacy disclosure", () => {
     );
     expect(mapStyles).toContain("bottom: var(--map-attribution-bottom) !important;");
     expect(mapPageStyles).toMatch(
-      /:host\.map-with-bottom-sheet\s*\{[\s\S]*--map-bottom-obstruction:\s*var\(--map-sheet-closed-height, 0px\)/u,
+      /:host\.map-with-bottom-sheet\s*\{[\s\S]*--map-bottom-obstruction:\s*calc\(var\(--map-sheet-closed-height, 0px\) \+ var\(--sheet-lift, 0px\)\)/u,
     );
     expect(mapPageStyles).toMatch(
       /\.map-bottom-sheet\s*\{[\s\S]*bottom:\s*0;/u,

@@ -9,10 +9,29 @@ export type TimeFormatPreference = "automatic" | "12-hour" | "24-hour";
 export type MapsAppPreference = "automatic" | "google" | "apple" | "osm";
 const MAPS_APP_PREFERENCES: readonly MapsAppPreference[] = ["automatic", "google", "apple", "osm"];
 
+/**
+ * Vector maps are the default, on the web and in the apps. They draw into one
+ * WebGL canvas instead of image tiles, and only images and text count for the
+ * Largest Contentful Paint: with tiles, every map page's LCP waited for the
+ * map, with a canvas it is the server-rendered content. Where WebGL is missing
+ * Google falls back to tiles on its own.
+ *
+ * Tiles were the default from June 2026 as a possible fix for a rendering
+ * glitch in the apps. They did not fix it.
+ */
+const VECTOR_MAPS_BY_DEFAULT = true;
+
 type StoredAppSettings = {
   debugMode?: unknown;
   mapProfileMode?: unknown;
+  /**
+   * Legacy. Every visit saved it, also for people who never opened the
+   * settings, so a stored `false` says nothing about a choice. Only `true`,
+   * which was never the default, is still read. See `vectorMaps`.
+   */
   enableVectorMaps?: unknown;
+  /** The person's own choice; absent while they follow the default. */
+  vectorMaps?: unknown;
   enableMapGlassBlur?: unknown;
   timeFormat?: unknown;
   mapsApp?: unknown;
@@ -27,7 +46,7 @@ export class AppSettingsService {
 
   // Signals for settings
   debugMode = signal<boolean>(false);
-  enableVectorMaps = signal<boolean>(false);
+  enableVectorMaps = signal<boolean>(VECTOR_MAPS_BY_DEFAULT);
   enableMapGlassBlur = signal<boolean>(false);
   timeFormat = signal<TimeFormatPreference>("automatic");
   mapsApp = signal<MapsAppPreference>("automatic");
@@ -64,8 +83,10 @@ export class AppSettingsService {
         ) {
           this.debugMode.set(true);
         }
-        if (typeof parsed.enableVectorMaps === "boolean") {
-          this.enableVectorMaps.set(parsed.enableVectorMaps);
+        if (typeof parsed.vectorMaps === "boolean") {
+          this.enableVectorMaps.set(parsed.vectorMaps);
+        } else if (parsed.enableVectorMaps === true) {
+          this.enableVectorMaps.set(true);
         }
         if (typeof parsed.enableMapGlassBlur === "boolean") {
           this.enableMapGlassBlur.set(parsed.enableMapGlassBlur);
@@ -95,9 +116,12 @@ export class AppSettingsService {
     }
 
     try {
+      const vectorMaps = this.enableVectorMaps();
       const settings = {
         debugMode: this.debugMode(),
-        enableVectorMaps: this.enableVectorMaps(),
+        // Saved only as a choice against the default, so that a later change
+        // of the default still reaches everyone who never chose.
+        ...(vectorMaps === VECTOR_MAPS_BY_DEFAULT ? {} : { vectorMaps }),
         enableMapGlassBlur: this.enableMapGlassBlur(),
         timeFormat: this.timeFormat(),
         mapsApp: this.mapsApp(),

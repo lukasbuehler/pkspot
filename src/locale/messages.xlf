@@ -1157,9 +1157,9 @@
         <source>Google Play is not sharing an age range with PK Spot. Enable “Share age range” for PK Spot in Google Play, then check again.</source>
       </segment>
     </unit>
-    <unit id="3139566041727246424">
+    <unit id="2437622226162488939">
       <segment>
-        <source> Use smoother zoom and map effects. Leave this off if the map becomes unstable. </source>
+        <source> Use smoother zoom and map effects. Turn this off if the map becomes unstable. </source>
       </segment>
     </unit>
     <unit id="3143510854025741393">
@@ -13029,6 +13029,11 @@
     <unit id="spot.details.spot_type_chip">
       <segment>
         <source> Spot Type </source>
+      </segment>
+    </unit>
+    <unit id="spot.details.street_view_load">
+      <segment>
+        <source>Street View</source>
       </segment>
     </unit>
     <unit id="spot.details.spot_access_chip">

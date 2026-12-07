@@ -7,7 +7,12 @@
   --map-overlay-panel-width: calc(
     var(--map-overlay-content-width) + var(--map-leading-safe-area, 0px)
   );
-  --map-bottom-obstruction: 0px;
+  // What the closed bottom sheet shows: a content preview above the
+  // navigation pill. Shared by the element the sheet's peek is measured from
+  // and by the server-rendered panel.
+  --map-sheet-peek: calc(
+    90px + max(var(--navigation-bottom-clearance, 0px), var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))
+  );
 }
 
 // The map must occupy the physical viewport, even if an ancestor later gains
@@ -21,7 +26,8 @@
   // The sheet and floating navigation share the physical bottom edge. Map
   // controls only clear the sheet's visible peek height, not the navigation
   // pill that floats above both layers.
-  --map-bottom-obstruction: var(--map-sheet-closed-height, 0px);
+  // Its peek plus how far it is raised, up to the half stop, frame by frame.
+  --map-bottom-obstruction: calc(var(--map-sheet-closed-height, 0px) + var(--sheet-lift, 0px));
 }
 
 app-spot-map {
@@ -45,6 +51,16 @@ app-spot-map {
   z-index: 3;
   overflow: hidden;
   pointer-events: none;
+  // Where the panel starts, in the geometry of the bottom sheet: at its
+  // peek. The percentages resolve against the panel's own height.
+  --map-panel-offset: calc(100% - var(--map-sheet-peek));
+
+  // A Spot starts at the sheet's half stop (see `sheetSpotKey` and
+  // HALF_STOP_HIDDEN_FRACTION), which is skipped on screens so short that it
+  // would sit below the peek.
+  &.map-panel-home--half {
+    --map-panel-offset: min(45%, calc(100% - var(--map-sheet-peek)));
+  }
 
   .map-panel-home__top {
     position: absolute;
@@ -70,11 +86,7 @@ app-spot-map {
     overflow: hidden;
     border-radius: 28px 28px 0 0;
     background: var(--mat-sys-surface-container-low);
-    transform: translateY(
-      calc(
-        100% - 90px - max(var(--navigation-bottom-clearance, 0px), var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))
-      )
-    );
+    transform: translateY(var(--map-panel-offset));
   }
 
   @media (min-width: 768px) and (min-height: 560px),
@@ -437,7 +449,7 @@ mat-drawer-container.sidenav-open .map-context-host {
   visibility: hidden;
   pointer-events: none;
   width: 0;
-  height: calc(90px + max(var(--navigation-bottom-clearance, 0px), var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))));
+  height: var(--map-sheet-peek);
 }
 
 :host.map-with-overlay-panel {

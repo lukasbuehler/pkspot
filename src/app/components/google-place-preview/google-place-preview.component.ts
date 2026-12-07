@@ -25,6 +25,7 @@ import { MatButtonModule } from "@angular/material/button";
 import { AnalyticsService } from "../../services/analytics.service";
 import { PlatformService } from "../../services/platform.service";
 import { NativeGooglePlacePhotoService } from "../../services/native-google-place-photo.service";
+import { VisitorInteractionService } from "../../services/visitor-interaction.service";
 
 /** The place photo this preview shows, so the Spot gallery can reuse it. */
 export interface GooglePlacePhoto {
@@ -62,6 +63,7 @@ export class GooglePlacePreviewComponent {
   private _platform = inject(PlatformService);
   private _nativePhoto = inject(NativeGooglePlacePhotoService);
   private _nativePhotoRequestId = 0;
+  private readonly _visitorInteraction = inject(VisitorInteractionService);
 
   placeId = input<string | null | undefined>(undefined);
   // Always render in standard (non-dense) layout
@@ -152,9 +154,11 @@ export class GooglePlacePreviewComponent {
   });
 
   constructor() {
+    // A paid lookup the server never renders: it waits for a person to use
+    // the page; see VisitorInteractionService.
     effect(() => {
       this.placeId();
-      if (this._maps.isApiLoaded()) {
+      if (this._maps.isApiLoaded() && this._visitorInteraction.hasInteracted()) {
         this._loadDetails();
       }
     });
