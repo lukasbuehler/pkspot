@@ -48,6 +48,8 @@ export class DataExportCardComponent {
   );
 
   readonly state = signal<DataExportState>({ kind: "idle" });
+  /** The signed download link of the ready export no longer works. */
+  readonly linkExpired = signal(false);
 
   constructor() {
     // A download link belongs to the account that asked for it. If another
@@ -59,6 +61,21 @@ export class DataExportCardComponent {
         untracked(() => this.state.set({ kind: "idle" }));
       }
       previousUid = uid;
+    });
+
+    // Swap the download for a new link when the signed link expires, so no one
+    // lands on the storage error page.
+    effect((onCleanup) => {
+      const result = this.ready();
+      untracked(() => this.linkExpired.set(false));
+      if (!result) return;
+      const remaining = Date.parse(result.url_expires_at) - Date.now();
+      if (!(remaining > 0)) {
+        untracked(() => this.linkExpired.set(true));
+        return;
+      }
+      const timer = setTimeout(() => this.linkExpired.set(true), remaining);
+      onCleanup(() => clearTimeout(timer));
     });
   }
   readonly ready = computed(() => {
@@ -76,6 +93,17 @@ export class DataExportCardComponent {
       maximumFractionDigits: 1,
     }).format(Math.max(value, 0.1));
   });
+
+  /**
+   * A timer can fire late after the device slept, so the link is checked
+   * again on click. An expired link is replaced by a new one instead.
+   */
+  download(event: Event): void {
+    const result = this.ready();
+    if (result && Date.parse(result.url_expires_at) > Date.now()) return;
+    event.preventDefault();
+    this.linkExpired.set(true);
+  }
 
   async prepare(): Promise<void> {
     if (this.state().kind === "preparing") return;

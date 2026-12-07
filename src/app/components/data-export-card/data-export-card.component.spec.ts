@@ -7,11 +7,11 @@ import { AuthenticationService } from "../../services/firebase/authentication.se
 import { UserDataExportService } from "../../services/user-data-export.service";
 import { DataExportCardComponent } from "./data-export-card.component";
 
-const ready: ExportMyUserDataResponse = {
+const ready: ExportMyUserDataResponse & { status: "ready" } = {
   status: "ready",
   export_id: "2026-11-24-abc",
   download_url: "https://storage.example/export.zip?signature=1",
-  url_expires_at: "2026-11-24T10:15:00.000Z",
+  url_expires_at: new Date(Date.now() + 60 * 60 * 1_000).toISOString(),
   created_at: "2026-11-24T10:00:00.000Z",
   next_export_available_at: "2026-11-25T10:00:00.000Z",
   size_bytes: 3.4 * 1024 * 1024,
@@ -44,11 +44,46 @@ describe("DataExportCardComponent", () => {
     fixture.detectChanges();
 
     const link = element.querySelector<HTMLAnchorElement>("a[href]")!;
-    expect(link.href).toBe(ready.status === "ready" ? ready.download_url : "");
+    expect(link.href).toBe(ready.download_url);
     expect(link.textContent).toContain("Download ZIP");
     expect(element.textContent).toContain("3.4 MB");
-    expect(element.textContent).toContain("works for 15 minutes");
+    expect(element.textContent).toContain("works for 1 hour");
     expect(button("Get a new link")).toBeDefined();
+  });
+
+  it("offers a new link instead of the download once the link expires", async () => {
+    const { fixture, element, button } = render(async () => ({
+      ...ready,
+      url_expires_at: new Date(Date.now() + 50).toISOString(),
+    }));
+    button("Prepare export")!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector("a[href]")).not.toBeNull();
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    fixture.detectChanges();
+    expect(element.querySelector("a[href]")).toBeNull();
+    expect(element.textContent).toContain("download link has expired");
+    expect(button("Get a new link")).toBeDefined();
+  });
+
+  it("does not open an expired link after the device slept past the timer", async () => {
+    const { fixture, element, button } = render(async () => ready);
+    button("Prepare export")!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse(ready.url_expires_at) + 1_000);
+    try {
+      const click = new MouseEvent("click", { cancelable: true });
+      element.querySelector<HTMLAnchorElement>("a[href]")!.dispatchEvent(click);
+      expect(click.defaultPrevented).toBe(true);
+      fixture.detectChanges();
+      expect(element.textContent).toContain("download link has expired");
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("asks the person to check again while the export is being built", async () => {

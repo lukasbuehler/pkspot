@@ -1670,10 +1670,16 @@
         <target> Votre export est encore en préparation. Veuillez réessayer dans une minute. </target>
       </segment>
     </unit>
+    <unit id="settings.dataExport.linkExpired">
+      <segment state="translated">
+        <source> The download link has expired. Get a new link to download the same export. </source>
+        <target> Le lien de téléchargement a expiré. Obtenez un nouveau lien pour télécharger le même export. </target>
+      </segment>
+    </unit>
     <unit id="settings.dataExport.newLink">
       <segment state="translated">
-        <source> Get a new link </source>
-        <target> Obtenir un nouveau lien </target>
+        <source>Get a new link</source>
+        <target>Obtenir un nouveau lien</target>
       </segment>
     </unit>
     <unit id="settings.dataExport.prepare">
@@ -1696,8 +1702,8 @@
     </unit>
     <unit id="settings.dataExport.readyHelp">
       <segment state="translated">
-        <source> The download link works for 15 minutes. You can create a new export with up-to-date data from <ph id="0" equiv="INTERPOLATION" disp="{{ result.next_export_available_at | date: &quot;medium&quot; }}"/>. </source>
-        <target> Le lien de téléchargement fonctionne pendant 15 minutes. Vous pourrez créer un nouvel export avec des données à jour à partir du <ph id="0" equiv="INTERPOLATION" disp="{{ result.next_export_available_at | date: &quot;medium&quot; }}"/>. </target>
+        <source> The download link works for 1 hour. You can create a new export with up-to-date data from <ph id="0" equiv="INTERPOLATION" disp="{{ result.next_export_available_at | date: &quot;medium&quot; }}"/>. </source>
+        <target> Le lien de téléchargement fonctionne pendant 1 heure. Vous pourrez créer un nouvel export avec des données à jour à partir du <ph id="0" equiv="INTERPOLATION" disp="{{ result.next_export_available_at | date: &quot;medium&quot; }}"/>. </target>
       </segment>
     </unit>
     <unit id="settings.dataExport.title">

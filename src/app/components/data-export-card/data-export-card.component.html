@@ -16,23 +16,37 @@
           Your export from {{ result.created_at | date: "medium" }} is ready
           ({{ sizeLabel() }}).
         </p>
-        <div class="data-export__actions">
-          <a
-            matButton="filled"
-            [href]="result.download_url"
-            target="_blank"
-            rel="noopener"
-            download
-          >
-            <mat-icon>download</mat-icon>
-            <span i18n="@@settings.dataExport.download">Download ZIP</span>
-          </a>
-          <button matButton type="button" (click)="prepare()" i18n="@@settings.dataExport.newLink">
-            Get a new link
-          </button>
-        </div>
+        @if (linkExpired()) {
+          <p class="mat-body-medium m-0" role="status" i18n="@@settings.dataExport.linkExpired">
+            The download link has expired. Get a new link to download the same
+            export.
+          </p>
+          <div class="data-export__actions">
+            <button matButton="filled" type="button" (click)="prepare()">
+              <mat-icon>link</mat-icon>
+              <span i18n="@@settings.dataExport.newLink">Get a new link</span>
+            </button>
+          </div>
+        } @else {
+          <div class="data-export__actions">
+            <a
+              matButton="filled"
+              [href]="result.download_url"
+              target="_blank"
+              rel="noopener"
+              download
+              (click)="download($event)"
+            >
+              <mat-icon>download</mat-icon>
+              <span i18n="@@settings.dataExport.download">Download ZIP</span>
+            </a>
+            <button matButton type="button" (click)="prepare()">
+              <span i18n="@@settings.dataExport.newLink">Get a new link</span>
+            </button>
+          </div>
+        }
         <p class="mat-body-small m-0 data-export__help" i18n="@@settings.dataExport.readyHelp">
-          The download link works for 15 minutes. You can create a new export
+          The download link works for 1 hour. You can create a new export
           with up-to-date data from {{ result.next_export_available_at | date: "medium" }}.
         </p>
       }

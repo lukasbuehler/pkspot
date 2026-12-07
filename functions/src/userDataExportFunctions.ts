@@ -40,7 +40,8 @@ const db = () => admin.firestore();
 const STATE_COLLECTION = "user_data_exports";
 /** Private Storage prefix. storage.rules deny all client access to it. */
 const STORAGE_PREFIX = "user_data_exports";
-const LINK_TTL_MS = 15 * 60 * 1_000;
+/** Long enough for a coffee break; the card offers a new link after it. */
+const LINK_TTL_MS = 60 * 60 * 1_000;
 /** Records per data area; a larger area is cut off and marked `truncated`. */
 const MAX_DOCUMENTS_PER_AREA = 10_000;
 /** Media caps keep the archive below the ZIP32 limit and the timeout. */
@@ -578,7 +579,13 @@ export const exportMyUserData = onCall<ExportMyUserDataRequest, Promise<ExportMy
       }
       await deleteOlderExports(uid, built.storagePath).catch((error: unknown) =>
         logger.warn("Could not delete older data exports", {uid, error}));
-      logger.info("Built user data export", {uid, export_id: exportId, size_bytes: built.sizeBytes});
+      logger.info("Built user data export", {
+        uid,
+        export_id: exportId,
+        size_bytes: built.sizeBytes,
+        media_files: built.includedMedia.length,
+        duration_ms: Date.now() - nowMs,
+      });
       return readyResponse(ready, false);
     }
     throw new HttpsError("internal", "The export could not be created. Please try again later.");

@@ -9608,9 +9608,14 @@
         <source> Your export is still being prepared. Please check again in a minute. </source>
       </segment>
     </unit>
+    <unit id="settings.dataExport.linkExpired">
+      <segment>
+        <source> The download link has expired. Get a new link to download the same export. </source>
+      </segment>
+    </unit>
     <unit id="settings.dataExport.newLink">
       <segment>
-        <source> Get a new link </source>
+        <source>Get a new link</source>
       </segment>
     </unit>
     <unit id="settings.dataExport.prepare">
@@ -9630,7 +9635,7 @@
     </unit>
     <unit id="settings.dataExport.readyHelp">
       <segment>
-        <source> The download link works for 15 minutes. You can create a new export with up-to-date data from <ph id="0" equiv="INTERPOLATION" disp="{{ result.next_export_available_at | date: &quot;medium&quot; }}"/>. </source>
+        <source> The download link works for 1 hour. You can create a new export with up-to-date data from <ph id="0" equiv="INTERPOLATION" disp="{{ result.next_export_available_at | date: &quot;medium&quot; }}"/>. </source>
       </segment>
     </unit>
     <unit id="settings.dataExport.title">

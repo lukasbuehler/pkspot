@@ -767,7 +767,7 @@ test.describe("Route visual regression @visual", () => {
           status: "ready",
           export_id: "2026-11-24-visual",
           download_url: "https://storage.example/visual-export.zip",
-          url_expires_at: "2026-11-24T12:15:00.000Z",
+          url_expires_at: "2026-11-24T13:00:00.000Z",
           created_at: "2026-11-24T12:00:00.000Z",
           next_export_available_at: "2026-11-25T12:00:00.000Z",
           size_bytes: 3_565_158,
@@ -783,6 +783,30 @@ test.describe("Route visual regression @visual", () => {
         .toHaveAttribute("href", "https://storage.example/visual-export.zip");
       expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
       await expect(card).toHaveScreenshot("data-export-ready-mobile.png");
+    });
+
+    test("offers a new link once the download link has expired", async ({page}) => {
+      await page.addInitScript(() => {
+        (window as typeof window & {__PKSPOT_SCREENSHOT_DATA_EXPORT__?: unknown}).__PKSPOT_SCREENSHOT_DATA_EXPORT__ = {
+          status: "ready",
+          export_id: "2026-11-24-visual",
+          download_url: "https://storage.example/visual-export.zip",
+          url_expires_at: "2026-11-24T11:00:00.000Z",
+          created_at: "2026-11-24T10:00:00.000Z",
+          next_export_available_at: "2026-11-25T10:00:00.000Z",
+          size_bytes: 3_565_158,
+          reused: true,
+        };
+      });
+      await prepareRoute(page, {name: "data-export-expired", path: "/settings/account", signedIn: true,
+        fixedTime: "2026-11-24T12:00:00Z", viewport: mobileViewport});
+      const card = page.locator("app-data-export-card");
+      await card.scrollIntoViewIfNeeded();
+      await card.getByRole("button", {name: "Export vorbereiten", exact: true}).click();
+      await expect(card.getByText("Der Download-Link ist abgelaufen.", {exact: false})).toBeVisible();
+      await expect(card.getByRole("link", {name: "ZIP herunterladen"})).toHaveCount(0);
+      expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await expect(card).toHaveScreenshot("data-export-expired-mobile.png");
     });
   });
 
