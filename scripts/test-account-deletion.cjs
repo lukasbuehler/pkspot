@@ -112,3 +112,35 @@ test('sweep stops at the per-run limit', async () => {
   assert.equal((await sweepDeletedAccounts(2)).deleted, 2);
   assert.equal((await sweepDeletedAccounts(2)).deleted, 1);
 });
+
+async function waitFor(check, timeoutMs = 30_000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (await check()) return true;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  return false;
+}
+
+test('deleting the user document after the Auth user cleans up the rest', async () => {
+  // Older apps, and the current app without the callable, delete the Auth
+  // user and then users/{uid}. The sweep can no longer find that account.
+  await seedAccount('old-client');
+  await auth.deleteUser('old-client');
+  await db.doc('users/old-client').delete();
+  assert.ok(
+    await waitFor(async () => !(await exists('users/friend/followers/old-client'))),
+    'the trigger did not clean up after the user document was deleted',
+  );
+  await assertCleaned('old-client');
+});
+
+test('deleting the user document of a live account cleans up nothing', async () => {
+  await seedAccount('live-doc');
+  await db.doc('users/live-doc').delete();
+  // Give the trigger time to run; it must leave the account's data alone.
+  await new Promise((resolve) => setTimeout(resolve, 5_000));
+  assert.equal(await exists('users/friend/followers/live-doc'), true);
+  assert.equal(await exists('users/live-doc/apple_age_keys/key-1'), true);
+  assert.equal(await authExists('live-doc'), true);
+});

@@ -2,19 +2,25 @@ import {createHash} from "node:crypto";
 import * as admin from "firebase-admin";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {onSchedule} from "firebase-functions/v2/scheduler";
+import {onDocumentDeleted} from "firebase-functions/v2/firestore";
 
 /**
  * Account deletion on gen 2 Functions.
  *
- * Firebase has no gen 2 trigger for Auth user deletion, so two paths replace
- * the former gen 1 `auth.user().onDelete` trigger:
+ * Firebase has no gen 2 trigger for Auth user deletion, so three paths
+ * replace the former gen 1 `auth.user().onDelete` trigger:
  *
  * - `deleteAccount`: current app builds call it after reauthentication. It
  *   deletes the Auth user and then the account's data right away.
+ * - `cleanupOnUserDocumentDelete`: older app builds, and the current app when
+ *   the callable is unavailable, delete the Auth user and then `users/{uid}`
+ *   on the client. Deleting that document removes what the sweep looks for,
+ *   while subcollections, follow edges and training data stay. This trigger
+ *   cleans up when the document is deleted and its Auth user is gone.
  * - `cleanupDeletedAccounts`: a daily sweep that finds `users/{uid}` documents
- *   whose Auth user no longer exists and deletes their data. It covers older
- *   app builds that delete the Auth user on the client, deletions in the
- *   Firebase console or Admin SDK, and callable runs whose cleanup failed.
+ *   whose Auth user no longer exists and deletes their data. It covers
+ *   deletions in the Firebase console or Admin SDK, client deletions that
+ *   stopped before removing `users/{uid}`, and cleanups that failed.
  *
  * `deleteAccountData` deletes `users/{uid}` last, so an interrupted cleanup
  * leaves the document behind and the next sweep finishes it.
@@ -112,6 +118,28 @@ export const deleteAccount = onCall({timeoutSeconds: 300}, async (request) => {
 
   return {deleted: true};
 });
+
+/**
+ * Cleans up after a client deleted its Auth user and then `users/{uid}`.
+ * A document deleted while its Auth user still exists is left alone. The
+ * cleanup is idempotent, so a second run after `deleteAccount` (which also
+ * deletes the document) only repeats empty deletes.
+ */
+export const cleanupOnUserDocumentDelete = onDocumentDeleted(
+  {document: "users/{uid}", timeoutSeconds: 300},
+  async (event) => {
+    const uid = event.params.uid;
+    try {
+      await admin.auth().getUser(uid);
+      return;
+    } catch (error) {
+      if ((error as {code?: string})?.code !== "auth/user-not-found") {
+        throw error;
+      }
+    }
+    await deleteAccountData(uid);
+  },
+);
 
 /**
  * Finds `users/{uid}` documents without an Auth user and deletes their data.
