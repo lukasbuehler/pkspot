@@ -512,7 +512,16 @@ export const exportMyUserData = onCall<ExportMyUserDataRequest, Promise<ExportMy
           .bucket(DEFAULT_STORAGE_BUCKET)
           .file(decision.state.storage_path)
           .exists();
-        if (exists) return readyResponse(decision.state, true);
+        if (exists) {
+          const response = await readyResponse(decision.state, true);
+          // Account deletion can start after the check above. Its cleanup
+          // may not have reached this file yet.
+          if (!(await accountExists(uid))) {
+            await deleteUserDataExports(uid);
+            throw new HttpsError("not-found", "This account no longer exists.");
+          }
+          return response;
+        }
         missingStoragePath = decision.state.storage_path;
         continue;
       }

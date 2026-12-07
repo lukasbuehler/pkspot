@@ -12,6 +12,7 @@ import {
   USER_DATA_EXPORT_SOURCES,
   USER_DATA_EXPORT_STALE_DELETION_MS,
   ZipWriter,
+  countPeoplePresent,
   decideUserDataExport,
   exportAuthUser,
   exportDocument,
@@ -322,6 +323,29 @@ describe("isStaleExportDeletion", () => {
     expect(
       isStaleExportDeletion({ status: "failed", export_id: "x", started_at_raw_ms: 0 }, now),
     ).toBe(false);
+  });
+});
+
+describe("countPeoplePresent", () => {
+  it("replaces the other people in a session with how many there were", () => {
+    const document = {
+      path: "users/UID_A/session_records/s1",
+      id: "s1",
+      data: {
+        spot_visits: [],
+        people_present: [
+          { uid: "UID_B", display_name: "Bea", profile_picture: "https://example.com/b.jpg" },
+          { uid: "UID_C", display_name: "Cem" },
+        ],
+      },
+    };
+    const exported = countPeoplePresent(document);
+    expect(exported.data).toEqual({ spot_visits: [], people_present_count: 2 });
+    expect(JSON.stringify(exported)).not.toContain("UID_B");
+    expect(countPeoplePresent({ ...document, data: { spot_visits: [] } })).toEqual({
+      ...document,
+      data: { spot_visits: [] },
+    });
   });
 });
 

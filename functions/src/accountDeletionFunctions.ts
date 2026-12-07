@@ -141,8 +141,10 @@ export const deleteAccount = onCall({timeoutSeconds: 300}, async (request) => {
  * cleanup is idempotent, so a second run after `deleteAccount` (which also
  * deletes the document) only repeats empty deletes.
  */
+// Retried on failure: with `users/{uid}` already gone, the sweep cannot find
+// this account again, and the cleanup is safe to repeat.
 export const cleanupOnUserDocumentDelete = onDocumentDeleted(
-  {document: "users/{uid}", timeoutSeconds: 300},
+  {document: "users/{uid}", timeoutSeconds: 300, retry: true},
   async (event) => {
     const uid = event.params.uid;
     try {
@@ -198,8 +200,14 @@ export async function sweepDeletedAccounts(
             throw error;
           }
         }
-        await deleteAccountData(uid);
-        deleted++;
+        // One failing account must not stop the others. It keeps its
+        // `users/{uid}` document, so the next run tries it again.
+        try {
+          await deleteAccountData(uid);
+          deleted++;
+        } catch (error) {
+          console.error(`Account data cleanup failed for ${uid}; the next sweep retries it`, error);
+        }
       }
     }
 

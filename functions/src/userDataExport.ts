@@ -165,6 +165,7 @@ export const USER_DATA_EXPORT_SOURCES: readonly UserDataExportSource[] = [
     kind: "collection",
     path: (uid) => `users/${uid}/session_records`,
     description: "Your training sessions, from check-ins and manual entries.",
+    transform: countPeoplePresent,
   },
   {
     area: "training_logs",
@@ -919,6 +920,19 @@ export function redactSocialNotification(document: ExportedDocument, index: numb
   const id = `redacted-${index + 1}`;
   const parent = document.path.slice(0, document.path.lastIndexOf("/"));
   return {path: `${parent}/${id}`, id, data: {...kept, redacted: true}};
+}
+
+/**
+ * The people someone added to a training session are other accounts: their
+ * IDs, names and pictures are their personal data (GDPR Art. 15(4)). The
+ * export keeps how many people were there.
+ */
+export function countPeoplePresent(document: ExportedDocument): ExportedDocument {
+  const data = document.data;
+  if (!data || typeof data !== "object") return document;
+  const {people_present: people, ...rest} = data as Record<string, unknown>;
+  if (people === undefined) return document;
+  return {...document, data: {...rest, people_present_count: Array.isArray(people) ? people.length : 0}};
 }
 
 /**
