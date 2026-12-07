@@ -19,12 +19,18 @@ const REVERSAL_MIN_PX = 4;
 
 /**
  * How far a released sheet would glide: its speed in px per ms times this
- * many ms. With 200, a normal flick (about 1 px per ms) reaches the next stop
+ * many ms. With 180, a normal flick (about 1 px per ms) reaches the next stop
  * and a hard fling carries the sheet past the half stop: on a phone from
- * about 1.7 px per ms after a short swipe, and from about 1 px per ms when
+ * about 1.9 px per ms after a short swipe, and from about 1.1 px per ms when
  * the finger has already brought the sheet most of the way to that stop.
  */
-export const FLING_PROJECTION_MS = 200;
+export const FLING_PROJECTION_MS = 180;
+
+/**
+ * A sheet glides at most this many times as far as the finger moved it, so
+ * a twitch of a few px, however fast, moves one stop and not two.
+ */
+const GLIDE_PER_TRAVEL = 6;
 
 /** Length of the snap after a slow drag, and the longest snap after a flick. */
 export const SNAP_DURATION_MS = 500;
@@ -102,7 +108,11 @@ export function restingOffsetAfterRelease(
   // from where the drag began when the sheet has moved in the flick's
   // direction, so a stop the finger has just dragged past is not skipped by
   // a gentle flick.
-  const landing = nearestStop(stops, offset + velocity * FLING_PROJECTION_MS);
+  const glide = Math.min(
+    Math.abs(velocity) * FLING_PROJECTION_MS,
+    Math.abs(offset - startOffset) * GLIDE_PER_TRAVEL,
+  );
+  const landing = nearestStop(stops, offset + Math.sign(velocity) * glide);
   if (velocity > 0) {
     const from = Math.min(offset, startOffset);
     const next = stops.find((stop) => stop > from) ?? stops[stops.length - 1];

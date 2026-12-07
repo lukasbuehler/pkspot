@@ -67,8 +67,13 @@ describe("restingOffsetAfterRelease", () => {
   });
 
   it("carries a hard fling past the half stop in both directions", () => {
-    expect(restingOffsetAfterRelease(-2, 460, stops)).toBe(0);
-    expect(restingOffsetAfterRelease(2, 50, stops)).toBe(510);
+    expect(restingOffsetAfterRelease(-2, 440, stops, 510)).toBe(0);
+    expect(restingOffsetAfterRelease(2, 70, stops, 0)).toBe(510);
+  });
+
+  it("moves a fast twitch of a few px only one stop", () => {
+    expect(restingOffsetAfterRelease(-3, 480, stops, 510)).toBe(270);
+    expect(restingOffsetAfterRelease(3, 30, stops, 0)).toBe(270);
   });
 
   it("does not skip a stop that a gentle flick has just been dragged past", () => {
@@ -84,7 +89,7 @@ describe("restingOffsetAfterRelease", () => {
 
   it("follows a flick back against the drag", () => {
     // Dragged from the peek almost to the top, then flicked down.
-    expect(restingOffsetAfterRelease(0.6, 100, stops, 510)).toBe(270);
+    expect(restingOffsetAfterRelease(0.7, 100, stops, 510)).toBe(270);
   });
 
   it("works without a half stop", () => {

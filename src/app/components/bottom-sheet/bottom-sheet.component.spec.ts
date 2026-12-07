@@ -366,13 +366,70 @@ describe("BottomSheetComponent touch gestures", () => {
     expect(sheet.style.transform).toBe(draggedPosition);
   });
 
-  it("lets a snap finish when a touch remains a tap", () => {
+  it("leaves the sheet alone when a mouse drags over scrolled content", () => {
+    openSheet();
+    content.scrollTop = 300;
+    const pointer = (type: string, y: number, target: EventTarget) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(event, {
+        pointerId: { value: 7 }, pointerType: { value: "mouse" }, button: { value: 0 },
+        clientX: { value: 100 }, clientY: { value: y }, pageX: { value: 100 }, pageY: { value: y },
+      });
+      target.dispatchEvent(event);
+    };
+    const now = vi.spyOn(performance, "now").mockReturnValue(0);
+    pointer("pointerdown", 300, content);
+    pointer("pointermove", 380, document);
+    now.mockReturnValue(40);
+    pointer("pointermove", 460, document);
+    pointer("pointerup", 460, document);
+    frame(41);
+    frame(641);
+    expect(sheet.style.transform).toBe("translateY(0px)");
+    expect(content.scrollTop).toBe(300);
+  });
+
+  it("cancels a tap that slid off the sheet onto something else", () => {
+    const outside = document.createElement("button");
+    document.body.appendChild(outside);
+    const under = vi.fn<(x: number, y: number) => Element | null>(() => outside);
+    Object.defineProperty(document, "elementFromPoint", { value: under, configurable: true });
+    touch("touchstart", 520);
+    expect(touch("touchend", 505).defaultPrevented).toBe(true);
+    under.mockReturnValue(content);
+    touch("touchstart", 520);
+    expect(touch("touchend", 522).defaultPrevented).toBe(false);
+    delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+    outside.remove();
+  });
+
+  it("takes a tap on the handle of a sheet that has all but settled", () => {
+    const handle: HTMLElement = fixture.nativeElement.querySelector(".handle-region");
+    fixture.componentInstance.maximize();
+    frame(1);
+    frame(401); // 510 px to go at the start, about 3 px left now
+    touch("touchstart", 100, { target: handle });
+    touch("touchend", 100, { target: handle });
+    handle.click();
+    frame(402);
+    frame(1002);
+    // The tap counted: the open sheet steps back down.
+    expect(sheet.style.transform).not.toBe("translateY(0px)");
+  });
+
+  it("holds a moving sheet under a finger and lets the snap finish after a tap", () => {
     fixture.componentInstance.maximize();
     frame(1);
     frame(101);
+    const caught = sheet.style.transform;
     touch("touchstart", 400);
+    frame(301);
+    expect(sheet.style.transform).toBe(caught);
     touch("touchend", 400);
+    // The click of that press is not a tap on the handle.
+    fixture.nativeElement.querySelector(".handle-region").click();
     frame(601);
+    frame(1201);
     expect(sheet.style.transform).toBe("translateY(0px)");
   });
 

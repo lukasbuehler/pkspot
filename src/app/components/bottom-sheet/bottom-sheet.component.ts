@@ -165,6 +165,8 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   private readonly firstFrameMs = 16;
   // A press that moved the sheet: the click that follows it is not a tap.
   private draggedSincePress = false;
+  // Where a snap was heading when a finger caught the moving sheet.
+  private pausedSnapTarget: number | null = null;
   // The ease-out opening looks finished well before it ends. A touch within
   // this distance of the top completes it, so the content scrolls at once.
   private readonly openSnapDistance = 48;
@@ -417,6 +419,28 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     this.animationFrameId = window.requestAnimationFrame(step);
   }
 
+  /**
+   * Holds a moving sheet still under the finger that touches it. Such a
+   * press is a catch: its click does not also count as a tap on the sheet.
+   */
+  private pauseSnap(): void {
+    if (this.animationTarget === null) return;
+    // The end of an ease-out looks finished: a press there is an ordinary
+    // press on a resting sheet, and the last few px complete on their own.
+    if (Math.abs(this.animationTarget - this.currentOffset) <= this.openSnapDistance) return;
+    this.pausedSnapTarget = this.animationTarget;
+    this.cancelAnimation();
+    this.draggedSincePress = true;
+  }
+
+  /** Lets a held sheet finish its snap when the press was not a drag. */
+  private resumePausedSnap(sheetEl: HTMLElement): void {
+    const target = this.pausedSnapTarget;
+    this.pausedSnapTarget = null;
+    if (target === null || target === this.currentOffset) return;
+    this.animateToPosition(sheetEl, this.currentOffset, target, this.getAlwaysVisible(sheetEl));
+  }
+
   private cancelAnimation(): void {
     if (this.animationFrameId !== null) {
       window.cancelAnimationFrame(this.animationFrameId);
@@ -559,7 +583,10 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       releaseVelocity.reset(performance.now(), event.pageY);
       let hasDragged = false;
       let dragStartOffset = this.currentOffset;
+      // The sheet stays put while a mouse drags over open, scrolled content.
+      let sheetMoved = false;
       this.draggedSincePress = false;
+      this.pauseSnap();
 
       // Prevent content scrolling during drag if sheet is not fully open.
       this.syncContentOverflow();
@@ -578,11 +605,13 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
             removePointerUp();
             removePointerCancel();
             this.activePointerId = null;
+            this.resumePausedSnap(sheetEl);
             return;
           }
           if (Math.abs(pageY - initialY) <= this.minDragDistance) return;
 
           this.cancelAnimation();
+          this.pausedSnapTarget = null;
           shiftY = initialY - this.currentOffset;
           dragStartOffset = this.currentOffset;
           hasDragged = true;
@@ -605,6 +634,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         }
 
         lastY = pageY;
+        sheetMoved = true;
 
         let newTop = Math.max(0, Math.min(pageY - shiftY, alwaysVisible));
         this.currentOffset = newTop;
@@ -629,9 +659,10 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
           }
         }
 
-        if (!hasDragged) {
+        if (!hasDragged || !sheetMoved) {
           this.syncContentOverflow();
           this.activePointerId = null;
+          this.resumePausedSnap(sheetEl);
           return;
         }
 
@@ -798,6 +829,8 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       if (target && !sheetEl.contains(target)) return;
 
       this.finishNearlyOpen(sheetEl);
+      this.draggedSincePress = false;
+      this.pauseSnap();
       this.activeTouchId = touch.identifier;
       originalTarget = target;
       originalTouch = touch;
@@ -814,7 +847,6 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       manualScrollVelocity = 0;
       shiftY = touch.clientY - this.currentOffset;
       hasDragged = false;
-      this.draggedSincePress = false;
       isHorizontalScrollTarget =
         target?.closest(this.horizontalScrollSelector) !== null;
       alwaysVisible = this.getAlwaysVisible(sheetEl);
@@ -834,7 +866,8 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         document.documentElement,
         "touchend",
         handleTouchEnd,
-        { passive: true },
+        // Not passive: a tap that slid off the sheet is cancelled there.
+        { passive: false },
       );
       removeTouchCancel = this.addTouchListener(
         document.documentElement,
@@ -873,6 +906,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
           this.activeTouchId = null;
           originalTarget = null;
           originalTouch = null;
+          this.resumePausedSnap(sheetEl);
           return;
         }
 
@@ -922,6 +956,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         if (Math.abs(pageY - dragStartY) <= this.minDragDistance) return;
 
         this.cancelAnimation();
+        this.pausedSnapTarget = null;
         shiftY = dragStartY - this.currentOffset;
         dragStartOffset = this.currentOffset;
         hasDragged = true;
@@ -961,6 +996,13 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       );
 
       if (!hasDragged) {
+        // The browser clicks whatever lies under the lifting finger. A tap
+        // that began on the sheet and slid a few px off its edge would press
+        // a map control there (the map's credits sit right above the sheet).
+        if (event.type === "touchend" && event.cancelable) {
+          const under = document.elementFromPoint?.(touch.clientX, touch.clientY);
+          if (under && !sheetEl.contains(under)) event.preventDefault();
+        }
         // Finish a manually scrolled gesture with a short momentum glide.
         if (nativeScrollCancelled && wasScrolling && event.type === "touchend") {
           const scroller = this.findScroller(originalTarget, sheetEl, manualScrollVelocity > 0);
@@ -970,6 +1012,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         this.activeTouchId = null;
         originalTarget = null;
         originalTouch = null;
+        this.resumePausedSnap(sheetEl);
         return;
       }
 
