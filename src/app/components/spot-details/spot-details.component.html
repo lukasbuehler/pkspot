@@ -97,18 +97,6 @@
       </div>
     </mat-card-content>
   } @else if (spot()) {
-    <ng-template #gallery>
-      <app-img-carousel
-        [imageDescription]="spot()?.name() ?? 'PK Spot'"
-        [media]="$safeNavigationMigration(spot()?.media())"
-        [processingMedia]="processingSpotMedia()"
-        [trailingPhoto]="galleryGooglePhoto()"
-        [spotId]="getSpotId()"
-        class="mb-3"
-        (mediaRemove)="mediaRemoved($event)"
-      >
-      </app-img-carousel>
-    </ng-template>
     @if (!isEditing()) {
       <mat-card-header class="pb-2 pt-0 px-3 d-flex flex-column">
         <mat-card-title class="d-flex align-items-center w-100 gap-1">
@@ -515,10 +503,42 @@
               >
             </div>
           }
-          <!-- spot media carousel: leads the details when people added
-               photos or videos; see `hasOwnMedia` -->
-          @if (hasGallery() && hasOwnMedia()) {
-            <ng-container *ngTemplateOutlet="gallery" />
+          <!-- spot media carousel. What stands in for a Spot's own photos
+               (Street View, a Google place photo) takes the same place and
+               opens it when it arrives; see `hasOwnMedia`. -->
+          @if (hasGallery() || streetViewWaiting()) {
+            <div class="spot-gallery" [class.arrives-late]="!hasOwnMedia()">
+              <div class="spot-gallery-clip">
+                @if (hasGallery()) {
+                  <app-img-carousel
+                    [imageDescription]="spot()?.name() ?? 'PK Spot'"
+                    [media]="$safeNavigationMigration(spot()?.media())"
+                    [processingMedia]="processingSpotMedia()"
+                    [trailingPhoto]="galleryGooglePhoto()"
+                    [spotId]="getSpotId()"
+                    class="mb-3"
+                    (mediaRemove)="mediaRemoved($event)"
+                  >
+                  </app-img-carousel>
+                } @else {
+                  <!-- Holds the place of the Street View preview until the
+                       visitor's first interaction loads it; see
+                       `streetViewWaiting`. -->
+                  <div class="street-view-placeholder mb-3">
+                    <button
+                      type="button"
+                      matButton="outlined"
+                      (click)="loadStreetView()"
+                    >
+                      <mat-icon>streetview</mat-icon>
+                      <span i18n="@@spot.details.street_view_load"
+                        >Street View</span
+                      >
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
           }
           @if (failedSpotMediaUploads().length > 0) {
             <div class="media-processing-note mat-body-small mb-3" i18n>
@@ -763,12 +783,6 @@
             </p>
           }
         </div>
-
-        <!-- Without photos of its own, a Spot shows what stands in for
-             them here, beside its address; see `hasOwnMedia`. -->
-        @if (hasGallery() && !hasOwnMedia()) {
-          <ng-container *ngTemplateOutlet="gallery" />
-        }
 
         <p
           class="mat-body-small m-0 mb-2"

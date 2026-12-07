@@ -15332,6 +15332,12 @@
         <target> Spot Typ </target>
       </segment>
     </unit>
+    <unit id="spot.details.street_view_load">
+      <segment state="initial">
+        <source>Street View</source>
+        <target>Street View</target>
+      </segment>
+    </unit>
     <unit id="spot.details.type_access_disclaimer">
       <segment state="initial">
         <source> Info can be outdated or wrong. Always check signs and local rules on site. </source>

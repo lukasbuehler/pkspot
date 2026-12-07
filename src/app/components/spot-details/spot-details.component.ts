@@ -114,7 +114,6 @@ import {
   JsonPipe,
   KeyValuePipe,
   LocationStrategy,
-  NgTemplateOutlet,
 } from "@angular/common";
 import {
   MatChipsModule,
@@ -292,7 +291,6 @@ export class AsRatingKeyPipe implements PipeTransform {
     FancyCounterComponent,
     // For change-detection-friendly stringification in animation binding
     JsonPipe,
-    NgTemplateOutlet,
     RouterLink,
     SpotProvenanceComponent,
     EventCardComponent,
@@ -448,10 +446,11 @@ export class SpotDetailsComponent
   private readonly _visitorInteraction = inject(VisitorInteractionService);
 
   /**
-   * Whether the Spot has photos or videos people added. The gallery then
-   * leads the details. Imagery that only stands in for them (the Street View
-   * preview, a Google place photo) arrives after the page and is shown lower
-   * down, beside the address, so the first screen never jumps when it loads.
+   * Whether the Spot has photos or videos people added. They are part of the
+   * server-rendered page. Imagery that only stands in for them (the Street
+   * View preview, a Google place photo) is shown in the same place, but
+   * arrives after the page, so the gallery then opens its place with a short
+   * transition instead of pushing the details down at once.
    */
   readonly hasOwnMedia = computed(() => {
     const spot = this.spot();
@@ -467,6 +466,32 @@ export class SpotDetailsComponent
       this.processingSpotMedia().length > 0 ||
       !!this.galleryGooglePhoto(),
   );
+
+  /** Id of the Spot for which the free lookup found a Street View panorama. */
+  private readonly _streetViewFoundFor = signal<string | null>(null);
+
+  /**
+   * Whether a Street View preview exists that the visitor's first
+   * interaction will load. A placeholder of the preview's size then holds
+   * the gallery's place, so the details do not move when the image replaces
+   * it. The server cannot know this, so the placeholder itself appears a
+   * moment after the page.
+   */
+  readonly streetViewWaiting = computed(() => {
+    const spot = this.spot();
+    return (
+      spot instanceof Spot &&
+      !this.hasGallery() &&
+      !spot.hideStreetview &&
+      this._streetViewFoundFor() === spot.id
+    );
+  });
+
+  /** For a click that is no pointer or key event, such as a screen reader's. */
+  loadStreetView(): void {
+    const spot = this.spot();
+    if (spot instanceof Spot) void spot.loadStreetview(this._mapsApiService);
+  }
 
   /** Photo loaded by the Google Place preview, shown at the end of the gallery. */
   private readonly _googlePlacePhoto = signal<GooglePlacePhoto | null>(null);
@@ -789,14 +814,25 @@ export class SpotDetailsComponent
     effect(() => {
       const spot = this.spot();
       const apiLoaded = this._mapsApiService.isApiLoaded();
+      if (!(spot instanceof Spot) || !apiLoaded) return;
 
-      if (
-        spot instanceof Spot &&
-        apiLoaded &&
-        this._visitorInteraction.hasInteracted()
-      ) {
+      if (this._visitorInteraction.hasInteracted()) {
         // Fire-and-forget: Spot.loadStreetview will no-op if not needed.
         void spot.loadStreetview(this._mapsApiService);
+      } else if (
+        this._mapsApiService.isStreetViewDetailEnabled() &&
+        !spot.hideStreetview &&
+        !spot.hasMedia()
+      ) {
+        // Whether a panorama exists is a free lookup. Asking now lets a
+        // placeholder hold the preview's place before the visitor touches
+        // the page; see `streetViewWaiting`.
+        const spotId = spot.id;
+        void this._mapsApiService
+          .hasStreetViewPanoramaForLocation(spot.location(), spotId)
+          .then((found) => {
+            if (found) this._streetViewFoundFor.set(spotId);
+          });
       }
     });
 
@@ -1703,6 +1739,7 @@ export class SpotDetailsComponent
 
   mediaRemoved(media: AnyMedia) {
     if (media instanceof ExternalImage && media.userId === "streetview") {
+      this._streetViewFoundFor.set(null);
       const spot = this.spot();
       if (spot instanceof LocalSpot) {
         spot.removeStreetView();

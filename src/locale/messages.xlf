@@ -12776,6 +12776,11 @@
         <source> Spot Type </source>
       </segment>
     </unit>
+    <unit id="spot.details.street_view_load">
+      <segment>
+        <source>Street View</source>
+      </segment>
+    </unit>
     <unit id="spot.details.spot_access_chip">
       <segment>
         <source> Spot Access </source>
