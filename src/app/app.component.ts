@@ -1724,7 +1724,9 @@ html.pkspot-roboto-loaded body {
         : $localize`:@@login.nav_label:Account`,
       ...(signedIn
         ? {
-            link: "/profile",
+            // Straight to the shareable page: /profile would render the
+            // profile, then redirect and render it again (a visible flicker).
+            link: ownUserId ? `/u/${ownUserId}` : "/profile",
             icon: "person",
             overflowPriority: 8,
             alwaysVisible: true,
