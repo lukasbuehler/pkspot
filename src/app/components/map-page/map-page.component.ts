@@ -5553,11 +5553,15 @@ export class MapPageComponent
     ) {
       const [lat, lng] = communityLanding.boundsCenter;
       if (Number.isFinite(lat) && Number.isFinite(lng)) {
-        const radiusDegrees = communityLanding.boundsRadiusM / 111_320;
+        const latRadius = communityLanding.boundsRadiusM / 111_320;
+        // A degree of longitude is shorter away from the equator, so the
+        // same distance spans more of them.
+        const lngRadius =
+          latRadius / Math.max(Math.cos((lat * Math.PI) / 180), 0.01);
         this.spotMap.focusBounds(
           new google.maps.LatLngBounds(
-            { lat: lat - radiusDegrees, lng: lng - radiusDegrees },
-            { lat: lat + radiusDegrees, lng: lng + radiusDegrees },
+            { lat: lat - latRadius, lng: lng - lngRadius },
+            { lat: lat + latRadius, lng: lng + lngRadius },
           ),
         );
         return true;
