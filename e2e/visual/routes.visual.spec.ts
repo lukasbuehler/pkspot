@@ -687,6 +687,15 @@ const routeVisualCases: RouteVisualCase[] = [
   },
   { name: "about", path: "/about", fullPage: true, maxDiffPixels: 2_000 },
   { name: "support", path: "/support", fullPage: true, maxDiffPixels: 2_000 },
+  { name: "releases", path: "/releases", fullPage: true, maxDiffPixels: 2_000 },
+  { name: "releases-alain", path: "/releases", viewport: alainMobileViewport,
+    assertAlainClearance: { axis: "block", target: ".releases-page__header h1" } },
+  { name: "release", path: "/releases/1.2", fullPage: true, maxDiffPixels: 2_000 },
+  { name: "release-alain", path: "/releases/1.2", viewport: alainMobileViewport,
+    assertAlainClearance: { axis: "block", target: ".release-page__back" } },
+  { name: "contribute", path: "/contribute", fullPage: true, maxDiffPixels: 2_000 },
+  { name: "contribute-alain", path: "/contribute", viewport: alainMobileViewport,
+    assertAlainClearance: { axis: "block", target: ".contribute-page__header app-release-hero" } },
   { name: "contact", path: "/contact", fullPage: true, maxDiffPixels: 1_000 },
   { name: "contact-alain", path: "/contact", viewport: alainMobileViewport,
     assertAlainClearance: { axis: "block", target: ".contact-page .back-link" } },
@@ -1512,6 +1521,7 @@ test.describe("Route visual regression @visual", () => {
     const handle = sheet.locator(".handle-region");
     const areaTitle = sheet.locator(".area-title");
     const sectionTitles = sheet.locator(".peek-title");
+    // One tap raises the list to its half stop, where the headings are fully shown.
     await handle.click();
     await expect(areaTitle).toHaveCSS("opacity", "1");
     const expandedHeight = (await sectionTitles.first().boundingBox())!.height;
@@ -1520,7 +1530,8 @@ test.describe("Route visual regression @visual", () => {
     const y = box.y + box.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x, y + 180, { steps: 12 });
+    // Part of the way from the half stop down to the peek.
+    await page.mouse.move(x, y + 100, { steps: 12 });
     // Hold an intermediate drag position: headings must already fade and shrink,
     // rather than waiting for the old near-closed threshold to start hiding.
     await expect.poll(async () => Number(await areaTitle.evaluate(el => getComputedStyle(el).opacity)))
@@ -1554,8 +1565,18 @@ test.describe("Route visual regression @visual", () => {
     // very narrow screen makes the row scroll.
     await prepareRoute(page, { name: "sheet-chip-gesture", path: "/map", viewport: { width: 240, height: 650 } });
     const sheet = page.locator(".map-bottom-sheet .sheet");
+    const transform = () => sheet.evaluate(el => getComputedStyle(el).transform);
+    // The first tap raises the sheet to its half stop, the second opens it fully.
+    const closed = await transform();
     await sheet.locator(".handle-region").click();
-    await expect.poll(() => sheet.evaluate(el => getComputedStyle(el).transform)).toBe("matrix(1, 0, 0, 1, 0, 0)");
+    await expect.poll(transform).not.toBe(closed);
+    await expect.poll(async () => {
+      const first = await transform();
+      await page.waitForTimeout(120);
+      return first === (await transform());
+    }).toBe(true);
+    await sheet.locator(".handle-region").click();
+    await expect.poll(transform).toBe("matrix(1, 0, 0, 1, 0, 0)");
     const row = sheet.locator(".chips-scroll-area").first();
     await expect(row).toBeVisible();
     expect(await row.locator("button").first().evaluate(el => getComputedStyle(el).touchAction)).toBe("pan-x");
@@ -1647,6 +1668,16 @@ const visualCommunityDocuments: Record<string, unknown>[] = [
   },
 ];
 
+/** Fixed open issues, so the contribute page never calls the real GitHub API. */
+const githubIssuesFixture = [
+  { number: 52, title: "Show opening hours for indoor Spots", html_url: "https://github.com/lukasbuehler/pkspot/issues/52",
+    comments: 4, labels: [{ name: "enhancement" }] },
+  { number: 51, title: "Nav button icons jiggle in Safari on hover", html_url: "https://github.com/lukasbuehler/pkspot/issues/51",
+    comments: 0, labels: [{ name: "enhancement" }, { name: "good first issue" }] },
+  { number: 49, title: "Map search loses focus after pasting a link", html_url: "https://github.com/lukasbuehler/pkspot/issues/49",
+    comments: 1, labels: [{ name: "bug" }] },
+];
+
 /**
  * Hides fixed, floating UI (bottom navigation, legal bar, page action
  * buttons) for a long screenshot, where it would land in an arbitrary place
@@ -1665,6 +1696,8 @@ async function hideFloatingUi(page: Page): Promise<() => Promise<void>> {
 async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
   await page.setViewportSize(route.viewport ?? desktopViewport);
   blockedProductionRequests.set(page, await guardProductionWrites(page));
+  await page.route("https://api.github.com/repos/lukasbuehler/pkspot/issues?**", (request) =>
+    request.fulfill({ contentType: "application/json", body: JSON.stringify(githubIssuesFixture) }));
   if (route.trainFixture) {
     // Keep locality labels deterministic and never geocode real locations in visual tests.
     await page.route("https://maps.googleapis.com/maps/api/js?**", route => route.fulfill({

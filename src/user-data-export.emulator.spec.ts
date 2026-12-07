@@ -380,7 +380,10 @@ runWithEmulator("exportMyUserData", () => {
     const prefix = `user_data_exports/${client.uid}/`;
     expect((await bucket().getFiles({ prefix }))[0]).toHaveLength(1);
 
+    // Like an older app or the callable fallback: the Auth user goes first,
+    // then `users/{uid}`, which starts the gen 2 cleanup.
     await admin.auth(adminSdk()).deleteUser(client.uid);
+    await db().doc(`users/${client.uid}`).delete();
     const deadline = Date.now() + 60_000;
     while (Date.now() < deadline) {
       const [files] = await bucket().getFiles({ prefix });

@@ -16,25 +16,31 @@
   @let panel = mapPanelView();
   @switch (panel.kind) {
     @case ("spot-stepper") {
-      <app-spot-stepper
-        @fadeInOut
-        [spot]="panel.draft"
-        [savedSpot]="panel.saved"
-        [isSaving]="spotMap?.isSavingSpot() ?? false"
-        [saveFailures]="spotStepperSaveFailures()"
-        (save)="onSpotStepperSave($event)"
-        (discard)="onSpotStepperDiscard()"
-        (phaseChange)="onSpotStepperPhaseChange($event)"
-        (addOutline)="onSpotStepperAddOutline()"
-        (mapPeekHeight)="onSpotStepperPeekHeight($event)"
-        (done)="onSpotStepperDone()"
-      ></app-spot-stepper>
+      <!-- Only needed once someone adds a Spot; see _warmUpDeferredPanels(). -->
+      @defer (on immediate) {
+        <app-spot-stepper
+          @fadeInOut
+          [spot]="panel.draft"
+          [savedSpot]="panel.saved"
+          [isSaving]="spotMap?.isSavingSpot() ?? false"
+          [saveFailures]="spotStepperSaveFailures()"
+          (save)="onSpotStepperSave($event)"
+          (discard)="onSpotStepperDiscard()"
+          (phaseChange)="onSpotStepperPhaseChange($event)"
+          (addOutline)="onSpotStepperAddOutline()"
+          (mapPeekHeight)="onSpotStepperPeekHeight($event)"
+          (done)="onSpotStepperDone()"
+        ></app-spot-stepper>
+      }
     }
     @case ("poi") {
-      <app-poi-detail
-        [poi]="panel.poi"
-        (dismiss)="closeSpot()"
-      ></app-poi-detail>
+      <!-- Only needed after a tap on a Google place; see _warmUpDeferredPanels(). -->
+      @defer (on immediate) {
+        <app-poi-detail
+          [poi]="panel.poi"
+          (dismiss)="closeSpot()"
+        ></app-poi-detail>
+      }
     }
     @case ("spot-details") {
       <app-map-spot-details-panel
@@ -46,9 +52,7 @@
         [isSaving]="spotMap?.isSavingSpot() ?? false"
         [pendingVoteCount]="pendingSpotEditsCount()"
         [mapQueryParams]="activeMapQueryParams()"
-        [openProgress]="
-          usesMapBottomSheet() ? bottomSheetProgress() : 1
-        "
+        [openProgress]="panelOpenProgress()"
         (isEditingChange)="onSpotPanelEditingChange($event)"
         (spotReplaced)="onSpotPanelSpotReplaced($event)"
         (dismiss)="closeSpot()"
@@ -72,23 +76,24 @@
       ></app-map-spot-challenges-panel>
     }
     @case ("spot-edits") {
-      <app-map-spot-edits-panel
-        @slideInOut
-        [spotName]="panel.spotName"
-        [spotSlugOrId]="selectedSpotIdOrSlug()"
-        [spotId]="selectedSpotIdForEdits()"
-        [spotEdits]="spotEdits()"
-        [mapQueryParams]="activeMapQueryParams()"
-      ></app-map-spot-edits-panel>
+      <!-- Only needed on the edit history; see _warmUpDeferredPanels(). -->
+      @defer (on immediate) {
+        <app-map-spot-edits-panel
+          @slideInOut
+          [spotName]="panel.spotName"
+          [spotSlugOrId]="selectedSpotIdOrSlug()"
+          [spotId]="selectedSpotIdForEdits()"
+          [spotEdits]="spotEdits()"
+          [mapQueryParams]="activeMapQueryParams()"
+        ></app-map-spot-edits-panel>
+      }
     }
     @case ("event-preview") {
       <app-map-event-preview-panel
         @fadeInOut
         [event]="panel.event"
         [pendingEvent]="panel.pendingEvent"
-        [openProgress]="
-          usesMapBottomSheet() ? bottomSheetProgress() : 1
-        "
+        [openProgress]="panelOpenProgress()"
         [backLabel]="panelBackTarget()?.label ?? null"
         [backTypeLabel]="panelBackTarget()?.typeLabel ?? null"
         (back)="goBackToPreviousPanel()"
@@ -100,9 +105,7 @@
         class="d-block"
         [community]="panel.community"
         [pendingCommunity]="panel.pendingCommunity"
-        [openProgress]="
-          usesMapBottomSheet() ? bottomSheetProgress() : 1
-        "
+        [openProgress]="panelOpenProgress()"
         [backLabel]="panelBackTarget()?.label ?? null"
         [backTypeLabel]="panelBackTarget()?.typeLabel ?? null"
         (back)="goBackToPreviousPanel()"
@@ -133,9 +136,7 @@
         [mapZoom]="spotMap ? spotMap.mapZoom() : null"
         [areaKnown]="mapObjectsLoaded()"
         [spotListReady]="mapSpotListReady()"
-        [openProgress]="
-          usesMapBottomSheet() ? bottomSheetProgress() : 1
-        "
+        [openProgress]="panelOpenProgress()"
         [enableSpotListAnimation]="
           !usesMapBottomSheet() || bottomSheetOpen()
         "
@@ -150,9 +151,13 @@
 </ng-template>
 
 <ng-template #mapContent>
-  <!-- The spot map, defer loading to make sure it is not loaded on the server. -->
+  <!--
+    The spot map, deferred so it is not loaded on the server. It loads at once
+    rather than "on idle": the browser is busy starting the app, and waiting
+    for an idle moment would hold back the first map tiles.
+  -->
   @if (mapsService.isApiLoaded()) {
-    @defer {
+    @defer (on immediate) {
       <app-spot-map
         [allowLocationSelection]="true"
         @fadeInOut
@@ -161,6 +166,8 @@
         [isClickable]="true"
         [delegateSpotOpening]="true"
         [selectedSpot]="selectedSpot()"
+        [focusOffsetY]="spotFocusOffsetY()"
+        [fitPadding]="mapFitPadding"
         [selectedChallenge]="selectedChallenge()"
         [selectedSpotChallenges]="selectedSpot()?.topChallenges() ?? []"
         (spotOpenRequested)="onSpotOpenRequested($event)"
@@ -176,7 +183,6 @@
         (filterBoundsChange)="onFilterBoundsChange($event)"
         (viewportBoundsChange)="onViewportBoundsChange($event)"
         (visibleViewportChange)="onVisibleViewportChange($event)"
-        [bottomSheetOffset]="usesMapBottomSheet()"
         [isDebug]="appSettings.debugMode()"
         [showSpots]="showMapSpots()"
         [showVisibleSpotPins]="showVisibleSpotPins()"
@@ -285,10 +291,10 @@
   <div
     class="filter-chips-switcher"
     [class.filter-chips-switcher--covered]="
-      usesMapBottomSheet() && bottomSheetProgress() > 0.05
+      usesMapBottomSheet() && bottomSheetCoverProgress() > 0.05
     "
     [style.pointer-events]="
-      usesMapBottomSheet() && bottomSheetProgress() > 0.95
+      usesMapBottomSheet() && bottomSheetCoverProgress() > 0.95
         ? 'none'
         : null
     "
@@ -351,6 +357,7 @@
 <div
   class="map-panel-home"
   [class.map-panel-home--server]="serverPanelsVisible()"
+  [class.map-panel-home--half]="sheetSpotKey() !== null"
   [@.disabled]="serverPanelsVisible()"
 >
   <div class="map-panel-home__top">
@@ -524,8 +531,14 @@
             class="map-bottom-sheet d-flex"
             @fadeInOut
             [closedHeight]="bottomSheetClosedHeight()"
+            [halfStop]="!spotStepper()"
+            [initialStop]="sheetSpotKey() ? 'half' : 'closed'"
+            [liftHost]="sheetLiftHost"
             (isAtTopChange)="bottomSheetOpen.set($event)"
-            (openProgressChange)="bottomSheetProgress.set($event)"
+            (openProgressChange)="onBottomSheetProgress($event)"
+            (coverProgressChange)="bottomSheetCoverProgress.set($event)"
+            (stopChange)="bottomSheetStop.set($event)"
+            (halfHeightChange)="bottomSheetHalfHeight.set($event)"
           >
             <ng-container
               *ngTemplateOutlet="movableOutlet; context: { $implicit: panelView }"

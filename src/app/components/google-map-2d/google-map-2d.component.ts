@@ -104,6 +104,7 @@ import {
 } from "../../shared/map-coordinate-utils";
 
 import { calculateViewportTiles } from "./viewport-tiles";
+import { thinSpotPresenceDots } from "./spot-presence-thinning";
 
 interface SpotPreviewAreaOverlay {
   id: string;
@@ -117,7 +118,6 @@ const SPOT_AREA_MIN_ZOOM = 14;
 const DEFAULT_SPOT_AREA_RADIUS_M = 10;
 const EVENT_MARKER_COLLISION_SIZE_PX = 48;
 /** Above the highest Spot marker priority (999), see `getSpotPriority`. */
-const EVENT_OVER_SPOT_COLLISION_PRIORITY = 1000;
 const COMMUNITY_FULL_MARKER_COLLISION_SIZE_PX = 44;
 const COMMUNITY_DOT_COLLISION_SIZE_PX = 24;
 const POINT_MARKER_DOT_COLLISION_SIZE_PX = 28;
@@ -133,6 +133,7 @@ interface MarkerCollisionLayoutCache {
 }
 
 interface VisibleRegularSpotMarkersCache {
+  pickedSpotId: string | null;
   checkInSpotId: string | null;
   spots: (LocalSpot | Spot)[];
   highlightedSpots: SpotPreviewData[];
@@ -143,6 +144,7 @@ interface VisibleRegularSpotMarkersCache {
 }
 
 interface VisibleHighlightedSpotPreviewsCache {
+  pickedSpotId: string | null;
   checkInSpotId: string | null;
   spots: SpotPreviewData[];
   selectedSpotId: string | null;
@@ -170,6 +172,7 @@ export interface SpotPresenceDot {
 }
 
 interface SpotPresenceDotsCache {
+  zoom: number;
   presence: SpotPreviewData[];
   previews: SpotPreviewData[];
   regularSpots: (LocalSpot | Spot)[];
@@ -236,6 +239,13 @@ interface WatchedMapCanvas {
   restoredListener: (event: Event) => void;
 }
 
+/** What the map needs to draw a Spot as selected before the Spot has loaded. */
+export interface PickedSpotMarker {
+  id: string;
+  location: google.maps.LatLngLiteral;
+  isIconic: boolean;
+}
+
 @Component({
   selector: "app-google-map-2d",
   templateUrl: "./google-map-2d.component.html",
@@ -269,9 +279,6 @@ interface WatchedMapCanvas {
       ]),
     ]),
   ],
-  host: {
-    "[class.with-bottom-offset]": "bottomSheetOffset()",
-  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoogleMap2dComponent
@@ -436,6 +443,16 @@ export class GoogleMap2dComponent
   setZoom(newZoom: number) {
     this._applyZoom(newZoom);
     this.zoomChange.emit(this._zoom());
+  }
+
+  /** The map's compass heading in degrees; 0 while north is up or before the map exists. */
+  heading(): number {
+    return this.googleMap?.googleMap?.getHeading?.() ?? 0;
+  }
+
+  /** The map's zoom as drawn, fractional on vector maps; `_zoom` is its floor. */
+  exactZoom(): number {
+    return this.googleMap?.googleMap?.getZoom?.() ?? this._zoom();
   }
 
   setCamera(
@@ -859,9 +876,11 @@ export class GoogleMap2dComponent
     const previews = this._getVisibleHighlightedSpotPreviews();
     const regularSpots = this._getVisibleRegularSpotMarkers();
     const layout = this._getMarkerCollisionLayout();
+    const zoom = Math.round(this._getMarkerCollisionZoom());
     const cached = this._spotPresenceDotsCache;
     if (
-      cached?.presence === presence &&
+      cached?.zoom === zoom &&
+      cached.presence === presence &&
       cached.previews === previews &&
       cached.regularSpots === regularSpots &&
       cached.layout === layout
@@ -904,8 +923,10 @@ export class GoogleMap2dComponent
       });
     }
 
-    const result = [...dots.values()];
-    this._spotPresenceDotsCache = { presence, previews, regularSpots, layout, dots: result };
+    // Dots of pills that lost the collision come first, then the presence
+    // points in rating order, so thinning keeps the best Spot per square.
+    const result = thinSpotPresenceDots([...dots.values()], zoom);
+    this._spotPresenceDotsCache = { zoom, presence, previews, regularSpots, layout, dots: result };
     return result;
   }
 
@@ -1012,12 +1033,14 @@ export class GoogleMap2dComponent
     const selectedSpot = this.selectedSpot();
     const selectedSpotId =
       selectedSpot && "id" in selectedSpot ? selectedSpot.id : null;
+    const pickedSpotId = this.pickedSpot()?.id ?? null;
     const checkInSpotId = this.shouldShowCheckInMarker() ? this.checkInSpot()?.id ?? null : null;
 
     if (
       this._visibleHighlightedSpotPreviewsCache &&
       this._visibleHighlightedSpotPreviewsCache.spots === spots &&
       this._visibleHighlightedSpotPreviewsCache.checkInSpotId === checkInSpotId &&
+      this._visibleHighlightedSpotPreviewsCache.pickedSpotId === pickedSpotId &&
       this._visibleHighlightedSpotPreviewsCache.selectedSpotId ===
         selectedSpotId
     ) {
@@ -1025,12 +1048,18 @@ export class GoogleMap2dComponent
     }
 
     // The dedicated check-in marker replaces the normal pill for the same Spot.
-    const visibleSpots = selectedSpotId || checkInSpotId
-      ? spots.filter((spot) => spot.id !== selectedSpotId && spot.id !== checkInSpotId)
+    const visibleSpots = selectedSpotId || checkInSpotId || pickedSpotId
+      ? spots.filter(
+          (spot) =>
+            spot.id !== selectedSpotId &&
+            spot.id !== checkInSpotId &&
+            spot.id !== pickedSpotId,
+        )
       : spots;
 
     this._visibleHighlightedSpotPreviewsCache = {
       checkInSpotId,
+      pickedSpotId,
       spots,
       selectedSpotId,
       visibleSpots,
@@ -1047,6 +1076,7 @@ export class GoogleMap2dComponent
     const selectedSpot = this.selectedSpot();
     const isEditing = this.isEditing();
     const highlightedSpots = this._getVisibleHighlightedSpotPreviews();
+    const pickedSpotId = this.pickedSpot()?.id ?? null;
     const checkInSpotId = this.shouldShowCheckInMarker() ? this.checkInSpot()?.id ?? null : null;
 
     if (!shouldRenderRegularSpotMarkers) {
@@ -1061,6 +1091,7 @@ export class GoogleMap2dComponent
       this._visibleRegularSpotMarkersCache.highlightedSpots ===
         highlightedSpots &&
       this._visibleRegularSpotMarkersCache.selectedSpot === selectedSpot &&
+      this._visibleRegularSpotMarkersCache.pickedSpotId === pickedSpotId &&
       this._visibleRegularSpotMarkersCache.isEditing === isEditing &&
       this._visibleRegularSpotMarkersCache.shouldRenderRegularSpotMarkers ===
         shouldRenderRegularSpotMarkers
@@ -1072,6 +1103,7 @@ export class GoogleMap2dComponent
     const visibleSpots = spots.filter(
       (spot) =>
         !("id" in spot && spot.id === checkInSpotId) &&
+        !("id" in spot && spot.id === pickedSpotId) &&
         !this.isSelectedSpotBeingEdited(spot) &&
         !this.isSameAsSelectedSpot(spot) &&
         !this._hasHighlightedPreviewMarker(spot, highlightedSpotIds),
@@ -1082,6 +1114,7 @@ export class GoogleMap2dComponent
       spots: spots,
       highlightedSpots,
       selectedSpot,
+      pickedSpotId,
       isEditing,
       shouldRenderRegularSpotMarkers,
       visibleSpots,
@@ -1227,9 +1260,9 @@ export class GoogleMap2dComponent
           id: marker.id,
           kind: "event",
           location: marker.location,
-          // Events outrank every Spot pill (Spot priorities stop at 999): a
-          // pill that loses keeps its presence dot, a hidden event is gone.
-          priority: EVENT_OVER_SPOT_COLLISION_PRIORITY + getMapMarkerPriority(marker),
+          // Event priorities share the Spot scale and rise above every Spot
+          // (999) by the start; see getMapEventMarkerPriority.
+          priority: getMapMarkerPriority(marker),
           widthPx: EVENT_MARKER_COLLISION_SIZE_PX,
           heightPx: EVENT_MARKER_COLLISION_SIZE_PX,
           anchor: "center",
@@ -1469,6 +1502,17 @@ export class GoogleMap2dComponent
   }
 
   selectedSpot = input<Spot | LocalSpot | null>(null);
+  /**
+   * A Spot the person just picked on the map and that is still loading. It
+   * shows the selected marker at once, in place of its pill or pin.
+   */
+  readonly pickedSpot = input<PickedSpotMarker | null>(null);
+  /**
+   * The selected Spot was picked on the map. Its marker takes over from the
+   * picked marker, which already stands there, so it skips its entrance: a
+   * second marker growing over the first reads as two.
+   */
+  readonly selectedSpotPickedOnMap = input(false);
   selectedSpotChallenges = input<SpotChallengePreview[]>([]);
   checkInSpot = input<Spot | SpotPreviewData | null>(null);
   readonly selectedChallenge = input<
@@ -1490,11 +1534,6 @@ export class GoogleMap2dComponent
   readonly fitToBounds = input<google.maps.LatLngBoundsLiteral | null>(null);
   readonly fitBoundsPadding = input<number | google.maps.Padding>(40);
   readonly minZoom = input<number | null>(null);
-  /**
-   * Whether to apply a bottom offset (via CSS) to the Google Maps logo/copyright.
-   * Useful when a bottom sheet is overlaying the map on mobile.
-  */
-  readonly bottomSheetOffset = input<boolean>(false);
   /**
    * Credits the independent OpenStreetMap amenity layer without obscuring
    * Google Maps' own required attribution.
@@ -3330,7 +3369,11 @@ export class GoogleMap2dComponent
     this.centerChange.emit(centerLiteral);
   }
 
-  fitBounds(bounds: google.maps.LatLngBounds) {
+  /**
+   * `padding` keeps the bounds clear of what covers the map's edges, in px;
+   * without it Google leaves its default margin on every side.
+   */
+  fitBounds(bounds: google.maps.LatLngBounds, padding?: google.maps.Padding) {
     if (!this.googleMap) return;
     const boundsDebug = bounds?.toJSON();
     if (!isFiniteLatLngBounds(bounds)) {
@@ -3344,7 +3387,7 @@ export class GoogleMap2dComponent
     });
     this._allowProgrammaticCameraJump("fit-bounds");
     this._runWhenMapViewportReady("fit-bounds", () => {
-      this.googleMap?.fitBounds(bounds);
+      this.googleMap?.fitBounds(bounds, padding);
     });
   }
 

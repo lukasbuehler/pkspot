@@ -13,45 +13,75 @@ export interface MapIslandEventRank {
   normalizedCenterDistance: number;
 }
 
-const EVENT_MARKER_PRIORITY_BASE = 250;
-const EVENT_RECENCY_MAX_BOOST = 125;
-const EVENT_PROMO_ACTIVE_BOOST = 175;
-const EVENT_ORGANIZATION_BOOST = 35;
-const EVENT_VENUE_BOOST = 50;
-const EVENT_ACTIVE_VENUE_BOOST = 50;
-const EVENT_RECENCY_WINDOW_DAYS = 90;
-const EVENT_MARKER_PRIORITY_CLAMP = 999;
+/*
+ * Event marker priority shares the Spot scale (Spots: 0–999, see
+ * getSpotPriority), so the map can compare the two when markers overlap.
+ *
+ * Every event follows one logistic curve over the days until its start:
+ *
+ *   priority = 120 + 980 / (1 + e^((d - lead) / (lead / 3)))
+ *
+ * `lead` is how many days ahead an event matters: 14, +3 with an
+ * organization, +3 with a venue Spot, +30 while its promotion is active
+ * (phased in over the promotion's first week). These extras move the curve
+ * earlier instead of adding points, so they also count for little far away
+ * and fully close to the start. Because midpoint and width scale together,
+ * every event reaches 120 + 980 × 0.953 = 1054 at its start, above the Spot
+ * maximum of 999, and approaches 1100 while live.
+ *
+ *   days until start      8 mo  58  45  30  21   14    7  start
+ *   bare (lead 14)         120 120 121 151 299  610  921  1054
+ *   org + venue (20)       120 123 143 299 573  817  978  1054
+ *   + active promo (50)    120 495 683 873 954  999 1031  1054
+ *
+ * An event 8 months away loses to almost every Spot; a promoted one climbs
+ * from the start of its promotion.
+ */
+const EVENT_PRIORITY_FLOOR = 120;
+const EVENT_PRIORITY_RANGE = 980;
+const EVENT_BASE_LEAD_DAYS = 14;
+const EVENT_ORGANIZATION_LEAD_DAYS = 3;
+const EVENT_VENUE_LEAD_DAYS = 3;
+const EVENT_PROMO_LEAD_DAYS = 30;
+const EVENT_PROMO_PHASE_IN_DAYS = 7;
+/** Midpoint divided by width; fixes the value at the start at 0.953. */
+const EVENT_LEAD_TO_WIDTH = 3;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Days ahead of its start at which an event is halfway up its curve. */
+export function getEventLeadDays(event: PkEvent, now: Date = new Date()): number {
+  let lead = EVENT_BASE_LEAD_DAYS;
+  if (event.hasOrganization) lead += EVENT_ORGANIZATION_LEAD_DAYS;
+  if (event.hasVenueSpot) lead += EVENT_VENUE_LEAD_DAYS;
+  if (event.isPromotable(now)) {
+    const promoStart = event.promoStartsAt ?? event.start;
+    const daysPromoted = (now.getTime() - promoStart.getTime()) / ONE_DAY_MS;
+    lead +=
+      EVENT_PROMO_LEAD_DAYS *
+      Math.min(1, Math.max(0, daysPromoted / EVENT_PROMO_PHASE_IN_DAYS));
+  }
+  return lead;
+}
+
+/** 0 far ahead, 0.953 at the start, towards 1 while the event runs. */
+export function getEventTimeliness(
+  daysUntilStart: number,
+  leadDays: number,
+): number {
+  const width = leadDays / EVENT_LEAD_TO_WIDTH;
+  return 1 / (1 + Math.exp((daysUntilStart - leadDays) / width));
+}
 
 export function getMapEventMarkerPriority(
   event: PkEvent,
   now: Date = new Date(),
 ): number {
-  const live = event.isLive(now);
-  const activePromotion = event.isPromotable(now);
   const daysUntilStart = (event.start.getTime() - now.getTime()) / ONE_DAY_MS;
-  const recencyProgress = live
-    ? 1
-    : Math.max(
-        0,
-        Math.min(
-          1,
-          (EVENT_RECENCY_WINDOW_DAYS - daysUntilStart) /
-            EVENT_RECENCY_WINDOW_DAYS,
-        ),
-      );
-  const score =
-    EVENT_MARKER_PRIORITY_BASE +
-    recencyProgress * EVENT_RECENCY_MAX_BOOST +
-    (activePromotion ? EVENT_PROMO_ACTIVE_BOOST : 0) +
-    (event.hasOrganization ? EVENT_ORGANIZATION_BOOST : 0) +
-    (event.hasVenueSpot ? EVENT_VENUE_BOOST : 0) +
-    (live && event.hasVenueSpot ? EVENT_ACTIVE_VENUE_BOOST : 0);
-
-  return Math.max(
-    0,
-    Math.min(EVENT_MARKER_PRIORITY_CLAMP, Math.round(score)),
+  const timeliness = getEventTimeliness(
+    daysUntilStart,
+    getEventLeadDays(event, now),
   );
+  return Math.round(EVENT_PRIORITY_FLOOR + EVENT_PRIORITY_RANGE * timeliness);
 }
 
 export function rankMapPanelEvents(

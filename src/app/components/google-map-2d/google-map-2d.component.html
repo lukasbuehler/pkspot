@@ -182,6 +182,27 @@
         <map-advanced-marker [position]="location" [content]="locationPin" [zIndex]="10000" />
       }
     }
+    <!-- A Spot picked on the map shows as selected at once, while it loads.
+         The loaded Spot draws the same marker on top before this one goes. -->
+    @if (pickedSpot(); as picked) {
+      <map-advanced-marker
+        id="pickedSpotMarker"
+        [position]="picked.location"
+        [content]="pickedSpotMarkerNode.elementRef.nativeElement"
+        [zIndex]="59999"
+        [options]="{
+          gmpDraggable: false,
+        }"
+      ></map-advanced-marker>
+      <app-marker
+        #pickedSpotMarkerNode
+        class="fade-in"
+        id="pickedSpotMarkerNode"
+        [icons]="[picked.isIconic ? 'stars' : 'fiber_manual_record']"
+        [isIconic]="picked.isIconic"
+      >
+      </app-marker>
+    }
     <!-- selected spot marker -->
     @if (selectedSpot()) {
       @if (selectedChallenge(); as selectedChallenge) {
@@ -283,7 +304,7 @@
         }
         <app-marker
           #selectedSpotMarkerNode
-          class="fade-in"
+          [class.fade-in]="!selectedSpotPickedOnMap()"
           id="selectedSpotMarkerNode"
           [icons]="[selectedSpot()!.isIconic ? 'stars' : 'fiber_manual_record']"
           [isIconic]="selectedSpot()!.isIconic"

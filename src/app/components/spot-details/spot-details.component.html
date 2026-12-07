@@ -236,6 +236,11 @@
                   [weather]="weatherIconData()"
                   (pressed)="openWeatherDialog()"
                 />
+              } @else if (weatherPending()) {
+                <!-- Keeps the weather button's place. The forecast arrives
+                     after the page; without the place, the facts beside the
+                     actions would re-wrap and push the photos down. -->
+                <span class="spot-weather-slot" aria-hidden="true"></span>
               }
 
               @if (!isLocalSpot()) {
@@ -498,22 +503,42 @@
               >
             </div>
           }
-          <!-- spot media carousel  -->
-          @if (
-            (spot()?.media() && spot()!.media().length > 0) ||
-            processingSpotMedia().length > 0 ||
-            galleryGooglePhoto()
-          ) {
-            <app-img-carousel
-              [imageDescription]="spot()?.name() ?? 'PK Spot'"
-              [media]="$safeNavigationMigration(spot()?.media())"
-              [processingMedia]="processingSpotMedia()"
-              [trailingPhoto]="galleryGooglePhoto()"
-              [spotId]="getSpotId()"
-              class="mb-3"
-              (mediaRemove)="mediaRemoved($event)"
-            >
-            </app-img-carousel>
+          <!-- spot media carousel. What stands in for a Spot's own photos
+               (Street View, a Google place photo) takes the same place and
+               opens it when it arrives; see `hasOwnMedia`. -->
+          @if (hasGallery() || streetViewWaiting()) {
+            <div class="spot-gallery" [class.arrives-late]="!hasOwnMedia()">
+              <div class="spot-gallery-clip">
+                @if (hasGallery()) {
+                  <app-img-carousel
+                    [imageDescription]="spot()?.name() ?? 'PK Spot'"
+                    [media]="$safeNavigationMigration(spot()?.media())"
+                    [processingMedia]="processingSpotMedia()"
+                    [trailingPhoto]="galleryGooglePhoto()"
+                    [spotId]="getSpotId()"
+                    class="mb-3"
+                    (mediaRemove)="mediaRemoved($event)"
+                  >
+                  </app-img-carousel>
+                } @else {
+                  <!-- Holds the place of the Street View preview until the
+                       visitor's first interaction loads it; see
+                       `streetViewWaiting`. -->
+                  <div class="street-view-placeholder mb-3">
+                    <button
+                      type="button"
+                      matButton="outlined"
+                      (click)="loadStreetView()"
+                    >
+                      <mat-icon>streetview</mat-icon>
+                      <span i18n="@@spot.details.street_view_load"
+                        >Street View</span
+                      >
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
           }
           @if (failedSpotMediaUploads().length > 0) {
             <div class="media-processing-note mat-body-small mb-3" i18n>
@@ -1053,16 +1078,25 @@
 
         <app-spot-provenance [spot]="spot()"></app-spot-provenance>
       } @else {
-        <app-spot-editor
-          [spot]="spot()!"
-          [editable]="editable()"
-          [isSaving]="isSaving()"
-          (save)="onEditorSave($event)"
-          (discard)="onEditorDiscard()"
-          (addBounds)="addBoundsClick.emit()"
-          (addMedia)="openMediaUploadDialog()"
-          (organizationsSaved)="isEditing.set(false)"
-        />
+        <!-- The editor loads with the first edit, not with every Spot page. -->
+        @defer (on immediate) {
+          <app-spot-editor
+            [spot]="spot()!"
+            [editable]="editable()"
+            [isSaving]="isSaving()"
+            (save)="onEditorSave($event)"
+            (discard)="onEditorDiscard()"
+            (addBounds)="addBoundsClick.emit()"
+            (addMedia)="openMediaUploadDialog()"
+            (organizationsSaved)="isEditing.set(false)"
+          />
+        } @error {
+          <!-- Without this, a failed chunk load leaves an empty card and no way out of editing. -->
+          <p i18n="@@spot.editor.load_failed">The editor could not load. Check your connection and try again.</p>
+          <button mat-stroked-button type="button" (click)="onEditorDiscard()" i18n="@@spot.editor.close">
+            Close editor
+          </button>
+        }
       }
     </mat-card-content>
   }

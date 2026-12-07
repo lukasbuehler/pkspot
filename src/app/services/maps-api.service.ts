@@ -85,6 +85,13 @@ export function getGooglePlaceFields(
 
 const EARLY_MAPS_SCRIPT_ID = "pkspot-early-maps-api";
 
+/**
+ * The host of the styled raster tiles. The map asks for its first tiles only
+ * once the app has started and Google has answered a viewport request, and a
+ * new connection then costs three more round trips before the first byte.
+ */
+const MAP_TILE_ORIGIN = "https://mapsresources-pa.googleapis.com";
+
 function getGoogleMapsApiUrl(): string {
   const mapIdParam = environment.mapId ? `&map_ids=${environment.mapId}` : "";
   return (
@@ -100,6 +107,9 @@ function getGoogleMapsApiUrl(): string {
  * the browser knows whether this visitor has consented, so the check lives in
  * the script. reCAPTCHA stays out: it is three times larger, slowed hydration
  * more than it sped up tiles, and returning visitors reuse a stored token.
+ *
+ * It also opens the connection to the tile host, behind the same consent
+ * check, so the first tiles do not wait for it.
  */
 export function getEarlyMapStartScript(): string {
   return (
@@ -107,7 +117,9 @@ export function getEarlyMapStartScript(): string {
     `window.mapsCallback=function(){window.pkspotMapsReady=true};` +
     `var s=document.createElement("script");s.id=${JSON.stringify(EARLY_MAPS_SCRIPT_ID)};` +
     `s.src=${JSON.stringify(getGoogleMapsApiUrl())};s.async=true;s.onerror=function(){s.remove()};` +
-    `document.head.appendChild(s)}}catch(e){}`
+    `document.head.appendChild(s);` +
+    `var l=document.createElement("link");l.rel="preconnect";l.href=${JSON.stringify(MAP_TILE_ORIGIN)};` +
+    `document.head.appendChild(l)}}catch(e){}`
   );
 }
 

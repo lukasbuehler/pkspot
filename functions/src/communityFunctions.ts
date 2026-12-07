@@ -306,22 +306,23 @@ const areValuesEqual = (left: unknown, right: unknown): boolean =>
   JSON.stringify(normalizeComparableValue(left)) ===
   JSON.stringify(normalizeComparableValue(right));
 
-const stripGeneratedPageFields = (
-  page: Partial<CommunityPageSchema> | undefined | null
-): Partial<CommunityPageSchema> | null => {
-  if (!page) return null;
-  const { generatedAt: _generatedAt, ...rest } = page;
-  return rest;
-};
-
+/**
+ * Pages are written with `{ merge: true }`, so only the fields the new page
+ * carries can change. Every page write starts four triggers (page patch,
+ * Typesense, share card, place names), and a full rebuild touches every page,
+ * so a page whose fields are the same apart from `generatedAt` is left alone.
+ */
 const shouldWriteCommunityPage = (
   existingPage: CommunityPageSchema | undefined,
   nextPage: CommunityPageSchema
-): boolean =>
-  !areValuesEqual(
-    stripGeneratedPageFields(existingPage),
-    stripGeneratedPageFields(nextPage)
+): boolean => {
+  if (!existingPage) return true;
+  const existing = existingPage as unknown as Record<string, unknown>;
+  return Object.entries(nextPage).some(
+    ([field, value]) =>
+      field !== "generatedAt" && !areValuesEqual(existing[field], value)
   );
+};
 
 const didAnyFieldChange = <T extends Record<string, unknown>>(
   beforeData: T | null,
@@ -2301,6 +2302,12 @@ const rebuildAllCommunityPagesForDb = async (
     }));
   const activeMerges = await getActiveCommunityMerges(db);
   const communities = collectGeneratedCommunities(spots, activeMerges);
+  const existingPages = await db.collection(COMMUNITY_PAGES_COLLECTION).get();
+  const existingPagesByKey = new Map(
+    existingPages.docs.map((page) => [page.id, page.data() as CommunityPageSchema])
+  );
+  // Every generated page, written or already current. Pages missing from this
+  // set are deactivated or redirected below.
   const writtenKeys = new Set<string>();
   const writtenCountryKeys = new Set<string>();
 
@@ -2318,14 +2325,20 @@ const rebuildAllCommunityPagesForDb = async (
       continue;
     }
 
-    await pageRef.set(pageDoc, { merge: true });
+    if (
+      shouldWriteCommunityPage(
+        existingPagesByKey.get(candidate.communityKey),
+        pageDoc
+      )
+    ) {
+      await pageRef.set(pageDoc, { merge: true });
+    }
     writtenKeys.add(candidate.communityKey);
     if (candidate.scope === "country") {
       writtenCountryKeys.add(candidate.communityKey);
     }
   }
 
-  const existingPages = await db.collection(COMMUNITY_PAGES_COLLECTION).get();
   for (const page of existingPages.docs) {
     if (page.id.startsWith("run-")) {
       continue;
@@ -2333,24 +2346,41 @@ const rebuildAllCommunityPagesForDb = async (
     if (!writtenKeys.has(page.id)) {
       const activeMerge = activeMerges.get(page.id);
       if (activeMerge) {
-        await page.ref.set(
-          {
-            published: false,
-            redirect_to_community_key: activeMerge.target_community_key,
-            redirect_to_path: buildCommunityLandingPath(
-              buildCommunitySlugCandidates(
-                buildCommunityCandidateFromMergeTarget(activeMerge)
-              )[0] || activeMerge.target_display_name
-            ),
-            merge_into: {
-              target_community_key: activeMerge.target_community_key,
-              info_cards: activeMerge.info_cards,
-              status: "active",
-              applied_at: FieldValue.serverTimestamp(),
+        const redirect = {
+          published: false,
+          redirect_to_community_key: activeMerge.target_community_key,
+          redirect_to_path: buildCommunityLandingPath(
+            buildCommunitySlugCandidates(
+              buildCommunityCandidateFromMergeTarget(activeMerge)
+            )[0] || activeMerge.target_display_name
+          ),
+        };
+        const current = page.data() as CommunityPageSchema;
+        // Already redirected to the same place: rewriting would only move
+        // `applied_at` and start the page triggers again.
+        const alreadyApplied =
+          current.published === redirect.published &&
+          current.redirect_to_community_key ===
+            redirect.redirect_to_community_key &&
+          current.redirect_to_path === redirect.redirect_to_path &&
+          current.merge_into?.status === "active" &&
+          current.merge_into?.target_community_key ===
+            activeMerge.target_community_key &&
+          areValuesEqual(current.merge_into?.info_cards, activeMerge.info_cards);
+        if (!alreadyApplied) {
+          await page.ref.set(
+            {
+              ...redirect,
+              merge_into: {
+                target_community_key: activeMerge.target_community_key,
+                info_cards: activeMerge.info_cards,
+                status: "active",
+                applied_at: FieldValue.serverTimestamp(),
+              },
             },
-          },
-          { merge: true }
-        );
+            { merge: true }
+          );
+        }
         continue;
       }
       await deactivateCommunityPage(page.ref);

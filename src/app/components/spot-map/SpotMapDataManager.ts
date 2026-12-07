@@ -951,6 +951,7 @@ export class SpotMapDataManager {
           segment.east,
           segment.west,
           perSegment,
+          visibleTilesObj.zoom,
         ),
       ),
     )

@@ -696,13 +696,16 @@
       </div>
 
       <div class="community-knowledge-dialog-content">
-        <app-community-knowledge-editor
-          [cards]="knowledgeEditorCards()"
-          [saving]="isSavingKnowledge()"
-          [publishesImmediately]="canEditKnowledge()"
-          (save)="saveKnowledgeCards($event)"
-          (cancel)="cancelKnowledgeEdit()"
-        ></app-community-knowledge-editor>
+        <!-- The editor loads with the first edit, not with every community page. -->
+        @defer (on immediate) {
+          <app-community-knowledge-editor
+            [cards]="knowledgeEditorCards()"
+            [saving]="isSavingKnowledge()"
+            [publishesImmediately]="canEditKnowledge()"
+            (save)="saveKnowledgeCards($event)"
+            (cancel)="cancelKnowledgeEdit()"
+          ></app-community-knowledge-editor>
+        }
 
         @if (communityData(); as dialogData) {
           @if (canEditKnowledge()) {

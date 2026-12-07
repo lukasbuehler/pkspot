@@ -52,17 +52,22 @@ import {
 } from "../../../../db/schemas/EventSchema";
 import {
   buildEmbedPageQueryParams,
+  clampSafeAreaInset,
   defaultEmbedType as defaultEmbedTypeValue,
   embedCreditTextForLanguage,
   eventCommunitiesAfterSelection,
   EmbedLanguage,
   EmbedType,
+  NO_SAFE_AREA,
   normalizeEmbedLanguage,
+  parseSafeAreaInsets,
   readEmbedPageEventId,
   readEmbedPageLanguage,
   readEmbedPageType,
+  SafeAreaInsets,
   SupportedEmbedLanguage,
   supportedEmbedLanguageCodes,
+  withSafeAreaQuery,
 } from "./embed-page.helpers";
 
 @Component({
@@ -154,6 +159,14 @@ export class EmbedPageComponent {
   communityId = signal("");
   communitySlug = signal("");
   showSelectionMap = signal(true);
+  /** Device insets for embeds shown inside a drawn phone; 0 everywhere by default. */
+  safeArea = signal<SafeAreaInsets>(NO_SAFE_AREA);
+  readonly safeAreaEdges = [
+    { index: 0, label: $localize`:@@embed.safe_area.top:Top` },
+    { index: 1, label: $localize`:@@embed.safe_area.right:Right` },
+    { index: 2, label: $localize`:@@embed.safe_area.bottom:Bottom` },
+    { index: 3, label: $localize`:@@embed.safe_area.left:Left` },
+  ] as const;
 
   tab = signal<EmbedType>(this.defaultEmbedType);
 
@@ -187,7 +200,12 @@ export class EmbedPageComponent {
     return { iframeTitle: $localize`PK Spot embedded content`, interactiveLabel: this.embedTypeName[this.tab()], dataByLabel: $localize`Data by` };
   });
 
-  unsafeIframeUrl = computed<string>(() => {
+  /** The embed URL with the device insets, as the iframe and the code load it. */
+  unsafeIframeUrl = computed<string>(() =>
+    withSafeAreaQuery(this._contentUrl(), this.safeArea()),
+  );
+
+  private readonly _contentUrl = computed<string>(() => {
     const baseUrl = `${this.baseHref}`;
     const tab = this.tab();
     const language = this.embedLanguage();
@@ -244,7 +262,8 @@ export class EmbedPageComponent {
   });
 
   publicContentUrl = computed<string>(() => {
-    const url = this.unsafeIframeUrl();
+    // The insets only matter inside a frame, so the public link leaves them out.
+    const url = this._contentUrl();
     if (!url) return "";
     return buildUnembeddedUrlFromHref(url, { includeEmbedCtaUtm: false });
   });
@@ -290,6 +309,7 @@ export class EmbedPageComponent {
         spotIds: this.spotIds(), communityId: this.communityId(), communitySlug: this.communitySlug(), showMap: this.showSelectionMap(),
         eventFilters: this.eventFilters(),
         showSubscribe: this.showSubscribeButton(),
+        safeArea: this.safeArea(),
       });
 
       if (this._queryParamsMatch(queryParams)) {
@@ -308,6 +328,12 @@ export class EmbedPageComponent {
         void this._loadEvents();
       });
     }
+  }
+
+  onSafeAreaInsetChange(index: number, value: unknown): void {
+    const next = [...this.safeArea()] as [number, number, number, number];
+    next[index] = clampSafeAreaInset(value);
+    this.safeArea.set(next);
   }
 
   onEmbedTypeChange(value: string | null): void {
@@ -465,6 +491,7 @@ export class EmbedPageComponent {
     this.showSelectionMap.set(paramMap.get("showMap") !== "false");
     this.eventFilters.set(readEventCalendarFilters((key) => paramMap.getAll(key)));
     this.showSubscribeButton.set(paramMap.get("showSubscribe") !== "false");
+    this.safeArea.set(parseSafeAreaInsets(paramMap.get("safeArea")));
     const language = readEmbedPageLanguage(paramMap);
     this.embedLanguage.set(language ?? "auto");
 

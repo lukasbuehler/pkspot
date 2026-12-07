@@ -387,8 +387,8 @@ export async function deleteUserDataExports(uid: string): Promise<void> {
 /**
  * Finishes export cleanups that account deletion left half done: when the
  * Storage delete failed, the `deleting` marker stays, and the 7-day lifecycle
- * rule removes only the files. Only `cleanupOnUserDelete` writes the marker,
- * so finishing the cleanup again is safe.
+ * rule removes only the files. Only account deletion (`deleteAccountData`)
+ * writes the marker, so finishing the cleanup again is safe.
  */
 export const finishUserDataExportDeletions = onSchedule(
   {schedule: "43 4 * * *", timeZone: "Europe/Zurich"},

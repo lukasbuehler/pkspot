@@ -117,6 +117,20 @@ html.map-glass-blur-enabled .event-map-marker {
   border-color: var(--mat-sys-secondary);
 }
 
+// Without a logo, use the Spot pin colours inverted (light fill, dark icon and
+// border) so an event square does not read as one more Spot.
+.event-map-marker-icon-only {
+  background-color: var(--mat-sys-primary);
+  border-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-primary-container);
+
+  &.event-map-marker-live {
+    background-color: var(--mat-sys-secondary);
+    border-color: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-secondary-container);
+  }
+}
+
 .event-map-marker-logo {
   height: 100%;
   object-fit: contain;

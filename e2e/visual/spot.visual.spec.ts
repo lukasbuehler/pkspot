@@ -66,6 +66,13 @@ async function openSpotFixture(
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     ));
   }
+  // The fixture opens its sheet once the browser has taken over the
+  // server-rendered page. The text above is already in that HTML, so wait
+  // for the sheet itself: measured while still rising, it is cut off-place.
+  await expect(page.locator("app-bottom-sheet .sheet")).toHaveAttribute(
+    "style",
+    /translateY\(0px\)/u,
+  );
   await page.waitForTimeout(700);
 }
 

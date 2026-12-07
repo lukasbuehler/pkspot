@@ -38,10 +38,9 @@ import {
 } from "./services/application-error-handler.service";
 import { MapPerformanceProfilerService } from "./services/map-performance-profiler.service";
 import { DateTimeFormatService } from "./services/date-time-format.service";
+import { VisitorInteractionService } from "./services/visitor-interaction.service";
 import { provideFirebaseClient } from "./services/firebase/firebase-client.providers";
 
-import { MatDatepickerIntl } from "@angular/material/datepicker";
-import { LocalizedDatepickerIntl } from "./localization/material-datepicker-intl";
 export const appConfig: ApplicationConfig = {
   providers: [
     provideFirebaseClient(),
@@ -49,6 +48,11 @@ export const appConfig: ApplicationConfig = {
       inject(MapPerformanceProfilerService).ensureInstalled();
     }),
     provideAppInitializer(() => inject(DateTimeFormatService).initialize()),
+    // Listens from the start: created only by the first Spot panel, it
+    // would miss the tap that opened that panel from the map.
+    provideAppInitializer(() => {
+      inject(VisitorInteractionService);
+    }),
     provideRouter(
       routes,
       withInMemoryScrolling({
@@ -58,7 +62,6 @@ export const appConfig: ApplicationConfig = {
       withNavigationErrorHandler(rememberFailedNavigationTarget),
     ),
     BrowserModule,
-    { provide: MatDatepickerIntl, useClass: LocalizedDatepickerIntl },
     {
       provide: MAT_DIALOG_DEFAULT_OPTIONS,
       useValue: {

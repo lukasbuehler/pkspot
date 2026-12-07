@@ -80,6 +80,21 @@ export function getMapSpotSearchLimit(viewportZoom: number | undefined): number 
   return 250;
 }
 
+/**
+ * The indexed tile level (even, z2–z16) that groups presence points into
+ * squares of 16 or 32 screen pixels at this map zoom, or undefined from map
+ * zoom 14, where a z16 tile is 64 px or more and Spots are sparse enough to
+ * load ungrouped.
+ */
+export function getSpotPresenceGroupTileZoom(
+  mapZoom: number | undefined,
+): number | undefined {
+  if (typeof mapZoom !== "number" || !Number.isFinite(mapZoom)) return undefined;
+  const zoom = Math.max(0, Math.floor(mapZoom));
+  if (zoom >= 14) return undefined;
+  return Math.max(2, (zoom + 4) & ~1);
+}
+
 @Injectable({
   providedIn: "root",
 })
@@ -881,9 +896,11 @@ export class SearchService {
   }
 
   /**
-   * Lightweight Spot points for the map's presence dots: every Spot in the
-   * bounds, without the tile grouping that spreads the rating pills out, and
-   * with only the fields a dot needs. Top-rated Spots come first when capped.
+   * Lightweight points for the presence dots: only the fields a dot needs,
+   * best-rated first. Zoomed out, the points are grouped by indexed map tile
+   * so each square of 16–32 screen pixels yields its best Spot. Without that,
+   * the cap filled up with the Spots of a few dense cities and whole regions
+   * with Spots showed no dot at all.
    */
   public async searchSpotPresenceInRawBounds(
     north: number,
@@ -891,12 +908,21 @@ export class SearchService {
     east: number,
     west: number,
     maxSpots: number,
+    mapZoom?: number,
   ): Promise<SpotPreviewData[]> {
     const polygon = [north, east, south, east, south, west, north, west]
       .map((num) => SearchService._formatGeoFilterCoordinate(num))
       .join(", ");
     const MAX_PER_PAGE = 250;
     const perPage = Math.min(MAX_PER_PAGE, Math.max(1, maxSpots));
+    const groupZoom = getSpotPresenceGroupTileZoom(mapZoom);
+    const grouping =
+      groupZoom === undefined
+        ? {}
+        : {
+            group_by: `tile_coordinates.z${groupZoom}.x,tile_coordinates.z${groupZoom}.y`,
+            group_limit: 1,
+          };
     const previews: SpotPreviewData[] = [];
     for (let page = 1; previews.length < maxSpots; page++) {
       const result = await this.client
@@ -910,12 +936,17 @@ export class SearchService {
             include_fields: "id,name,slug,location",
             per_page: perPage,
             page,
+            ...grouping,
           },
           {},
         );
       const hits = SearchService._flattenTypesenseHits(result);
       previews.push(...hits.map((hit) => this.getSpotPreviewFromHit(hit)));
-      const found = SearchService._readFound(result) || 0;
+      // A grouped result counts groups at the top level, one hit per group.
+      const found =
+        groupZoom === undefined
+          ? SearchService._readFound(result) || 0
+          : SearchService._readTopLevelFound(result);
       if (hits.length < perPage || page * perPage >= found) break;
     }
     return previews.slice(0, maxSpots);

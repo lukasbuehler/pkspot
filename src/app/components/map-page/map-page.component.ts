@@ -134,7 +134,11 @@ import {
   type MapPanelLayout,
 } from "../../features/navigation-layout";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
-import { BottomSheetComponent } from "../bottom-sheet/bottom-sheet.component";
+import {
+  BottomSheetComponent,
+  BottomSheetStop,
+  HALF_STOP_HIDDEN_FRACTION,
+} from "../bottom-sheet/bottom-sheet.component";
 import { StructuredDataService } from "../../services/structured-data.service";
 import { MatDialog } from "@angular/material/dialog";
 import { SpotEditLeaveService } from "../../guards/spot-edit-leave.guard";
@@ -195,6 +199,7 @@ import { MapEventPreviewPanelComponent } from "../map/map-event-preview-panel/ma
 import { MapCommunityLandingPanelComponent } from "../map/map-community-landing-panel/map-community-landing-panel.component";
 import {
   getMapPanelView,
+  isAnnouncedSpot,
   MapPanelView,
   PanelBackTarget,
   PendingEventPanel,
@@ -445,6 +450,44 @@ export class MapPageComponent
   showSpotEditHistory: WritableSignal<boolean> = signal(false);
   private _routeChallengeId: string | null = null;
 
+  /**
+   * The stepper, place and edit-history panels are `@defer`red in the
+   * template, so their code does not hold back the first map tiles. Fetch it
+   * once those tiles are drawn, so that opening one of the panels later does
+   * not wait for the network.
+   */
+  private _warmUpDeferredPanels(destroyRef: DestroyRef): void {
+    // Leaving the map before this runs must not start downloads that compete
+    // with the next page.
+    let destroyed = false;
+    let idleId: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    destroyRef.onDestroy(() => {
+      destroyed = true;
+      if (idleId !== undefined) cancelIdleCallback(idleId);
+      clearTimeout(timer);
+    });
+    void this.mapsService.firstTilesLoaded.then(() => {
+      if (destroyed) return;
+      const load = () => {
+        if (destroyed) return;
+        for (const panel of [
+          () => import("../spot-stepper/spot-stepper.component"),
+          () => import("../poi-detail/poi-detail.component"),
+          () => import("../map/map-spot-edits-panel/map-spot-edits-panel.component"),
+        ]) {
+          // Offline or mid-deploy: the panel loads again when it is opened.
+          panel().catch(() => undefined);
+        }
+      };
+      if (typeof requestIdleCallback === "function") {
+        idleId = requestIdleCallback(load, { timeout: 5000 });
+      } else {
+        timer = setTimeout(load, 2000);
+      }
+    });
+  }
+
   mapPanelView = computed<MapPanelView>(() =>
     getMapPanelView({
       spotStepper: this.spotStepper(),
@@ -532,7 +575,7 @@ export class MapPageComponent
   onSpotPanelFocus() {
     const spot = this.selectedSpot();
     if (spot) {
-      this.spotMap?.focusSpot(spot);
+      this.spotMap?.focusSpot(spot, true);
     }
   }
 
@@ -685,7 +728,86 @@ export class MapPageComponent
 
   showAmenities = signal<boolean>(true);
   bottomSheetOpen = signal<boolean>(false);
+  /** 0 = the sheet peeks, 1 = it has reached its half stop or is higher. */
   bottomSheetProgress = signal<number>(0);
+  /** 0 = up to the half stop, 1 = fully open and covering the search field and chips. */
+  bottomSheetCoverProgress = signal<number>(0);
+  readonly bottomSheetStop = signal<BottomSheetStop>("closed");
+  /** Height the sheet shows at its half stop; null before it reports or without that stop. */
+  readonly bottomSheetHalfHeight = signal<number | null>(null);
+  private readonly _bottomSheetHasReported = signal(false);
+
+  onBottomSheetProgress(progress: number): void {
+    this._bottomSheetHasReported.set(true);
+    this.bottomSheetProgress.set(progress);
+  }
+
+  /**
+   * The Spot in the panel, or null. A Spot rests the bottom sheet at its half
+   * stop, like a place in a maps app: the map above, the Spot's first screen
+   * below. This is the view a Spot page loads with, so the server renders the
+   * panel there as well.
+   */
+  readonly sheetSpotKey = computed<string | null>(() => {
+    const panel = this.mapPanelView();
+    if (panel.kind !== "spot-details") return null;
+    if (panel.spot instanceof Spot) return panel.spot.id;
+    return panel.pendingSpot?.id ?? null;
+  });
+
+  /**
+   * How far the panels are revealed: always in a drawer, by the sheet's
+   * position in the sheet layout. Until the sheet has reported, a Spot counts
+   * as revealed, because its sheet starts at the half stop; the server and
+   * the first browser render must not collapse the header first.
+   */
+  readonly panelOpenProgress = computed(() => {
+    if (!this.usesMapBottomSheet()) return 1;
+    if (!this._bottomSheetHasReported() && this.sheetSpotKey()) return 1;
+    return this.bottomSheetProgress();
+  });
+
+  /** The sheet writes its lift here each frame; see `liftHost` on the sheet. */
+  readonly sheetLiftHost = this._hostElement.nativeElement;
+
+  /**
+   * How far above the map's centre a focused Spot is placed in the sheet
+   * layout, so it sits in the middle of the map area a half-raised sheet
+   * leaves free instead of at the sheet's edge.
+   */
+  readonly spotFocusOffsetY = computed(() => {
+    if (!this.usesMapBottomSheet() || this.spotStepper()) return 0;
+    const viewportHeight = this.responsiveService.viewportHeight();
+    if (!viewportHeight) return 0;
+    // Before the sheet reports: it starts 72px below the top of the screen.
+    const half =
+      this.bottomSheetHalfHeight() ??
+      (viewportHeight - 72) * (1 - HALF_STOP_HIDDEN_FRACTION);
+    const sheetTop = viewportHeight - half / (1 - HALF_STOP_HIDDEN_FRACTION);
+    return Math.max(0, Math.round((half - sheetTop) / 2));
+  });
+
+  /**
+   * What covers the map in the sheet layout: the search field and chips at
+   * the top, the sheet where it rests at the bottom. An area fitted into the
+   * map, such as a community, lands in the band between them instead of
+   * half behind the sheet. The drawer layout keeps Google's default margin.
+   */
+  readonly mapFitPadding = (): google.maps.Padding | undefined => {
+    if (!this.usesMapBottomSheet()) return undefined;
+    const host = this._hostElement.nativeElement;
+    const top = host.querySelector(".search-bar-overlay")?.getBoundingClientRect().bottom ?? 0;
+    const half = this.bottomSheetHalfHeight();
+    const bottom =
+      this.bottomSheetStop() !== "closed" && half ? half : this.bottomSheetClosedHeight();
+    const margin = 16;
+    return {
+      top: Math.max(0, top - host.getBoundingClientRect().top) + margin,
+      bottom: bottom + margin,
+      left: margin,
+      right: margin,
+    };
+  };
 
   /** The map panel follows the shell navigation decision, not a second set of breakpoints. */
   readonly mapPanelLayout = computed<MapPanelLayout>(() =>
@@ -1433,7 +1555,7 @@ export class MapPageComponent
   visibleIslandContent = computed<MapIslandContent | null>(() => {
     if (
       this.usesMapBottomSheet() &&
-      (this.bottomSheetOpen() || this.bottomSheetProgress() > 0.05)
+      (this.bottomSheetOpen() || this.bottomSheetCoverProgress() > 0.05)
     ) {
       return null;
     }
@@ -2456,6 +2578,7 @@ export class MapPageComponent
     }
 
     if (isPlatformBrowser(this.platformId)) {
+      this._warmUpDeferredPanels(inject(DestroyRef));
       const denseMapPerformanceMode =
         !environment.production &&
         localStorage.getItem("pkspotDenseMapPerformance") === "1";
@@ -2930,6 +3053,46 @@ export class MapPageComponent
       onCleanup(() => {
         pendingSub.unsubscribe();
       });
+    });
+
+    // A newly shown Spot raises the sheet to its half stop. Closing it from
+    // there returns to the map; a fully open sheet stays open on the list.
+    // The Spot a page loads with is handled by the sheet's initial stop.
+    let previousSheetSpotKey = untracked(() => this.sheetSpotKey());
+    let previousPendingSpot = untracked(() => this.pendingSpotPreview());
+    effect(() => {
+      const key = this.sheetSpotKey();
+      const panel = this.mapPanelView();
+      const panelKind = panel.kind;
+      const announced = previousPendingSpot;
+      previousPendingSpot = this.pendingSpotPreview();
+      if (key === previousSheetSpotKey) return;
+      previousSheetSpotKey = key;
+      // A Spot opened by its slug is known by that slug until it has loaded.
+      // It is still the same selection then: the sheet stays where the
+      // person has put it meanwhile.
+      if (
+        panel.kind === "spot-details" &&
+        panel.spot instanceof Spot &&
+        isAnnouncedSpot(announced, panel.spot)
+      ) {
+        return;
+      }
+      untracked(() => {
+        if (!this.usesMapBottomSheet()) return;
+        if (key) {
+          this.bottomSheet?.snapTo("half");
+        } else if (panelKind === "objects" && this.bottomSheetStop() === "half") {
+          this.bottomSheet?.minimize();
+        }
+      });
+    });
+
+    // A pick on the map ends when its Spot leaves the panel, whichever way
+    // it was closed: opened again from search or a link, the Spot zooms in.
+    effect(() => {
+      if (this.selectedSpot() || this.pendingSpotPreview()) return;
+      untracked(() => this.spotMap?.forgetPickedSpot());
     });
 
     // Open a drawer by default only when this map presentation has one.
@@ -3456,6 +3619,10 @@ export class MapPageComponent
       if (resolvedSpot && this.selectedSpot() !== resolvedSpot) {
         this.selectSpot(resolvedSpot, false);
       } else if (this.selectedSpotIdOrSlug() !== spotIdOrSlug) {
+        // This Spot is the one wanted from now on. Without the new version,
+        // an earlier Spot that finished loading while this one's slug was
+        // still being resolved took the panel back for a moment.
+        const requestVersion = ++this._spotLoadRequestVersion;
         this._openPendingSpotPanel(
           pendingPreview ?? {
             id: spotIdOrSlug,
@@ -3465,6 +3632,8 @@ export class MapPageComponent
         );
         try {
           const spotId = await this._getSpotIdFromSlugOrId(spotIdOrSlug);
+          // Something newer was opened or the Spot was closed meanwhile.
+          if (requestVersion !== this._spotLoadRequestVersion) return;
           if (!spotId) {
             this.pendingSpotPreview.set(null);
             return;
@@ -5418,11 +5587,15 @@ export class MapPageComponent
     ) {
       const [lat, lng] = communityLanding.boundsCenter;
       if (Number.isFinite(lat) && Number.isFinite(lng)) {
-        const radiusDegrees = communityLanding.boundsRadiusM / 111_320;
+        const latRadius = communityLanding.boundsRadiusM / 111_320;
+        // A degree of longitude is shorter away from the equator, so the
+        // same distance spans more of them.
+        const lngRadius =
+          latRadius / Math.max(Math.cos((lat * Math.PI) / 180), 0.01);
         this.spotMap.focusBounds(
           new google.maps.LatLngBounds(
-            { lat: lat - radiusDegrees, lng: lng - radiusDegrees },
-            { lat: lat + radiusDegrees, lng: lng + radiusDegrees },
+            { lat: lat - latRadius, lng: lng - lngRadius },
+            { lat: lat + latRadius, lng: lng + lngRadius },
           ),
         );
         return true;
@@ -5806,6 +5979,7 @@ export class MapPageComponent
     this.showSpotEditHistory.set(false);
     this.closeChallenge(false);
     this.spotMap?.selectedSpot.set(null);
+    this.spotMap?.forgetPickedSpot();
     this.resetPanelContentToTop();
 
     if (updateUrl) {
@@ -6163,9 +6337,10 @@ export class MapPageComponent
       return false;
     }
 
-    // 2. If Bottom Sheet is open, close/minimize it
+    // 2. If Bottom Sheet is open, lower it to where it rests: halfway
+    // for a Spot, to the peek otherwise.
     if (this.bottomSheet && this.bottomSheet.isOpen()) {
-      this.bottomSheet.minimize();
+      this.bottomSheet.snapTo(this.sheetSpotKey() ? "half" : "closed");
       return true;
     }
 

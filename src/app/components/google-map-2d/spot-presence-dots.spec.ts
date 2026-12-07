@@ -12,7 +12,7 @@ describe("Spot presence dots", () => {
     location: () => ({ lat: 5, lng: 6 }),
   };
 
-  function map(options: { showAll?: boolean; presence?: unknown[] } = {}) {
+  function map(options: { showAll?: boolean; presence?: unknown[]; zoom?: number } = {}) {
     const layout = { hiddenSpotIds: new Set(["spot:b", "spot:c"]) };
     // The real getters return cached arrays, so the fakes keep theirs stable.
     const previews = [shown, hidden];
@@ -24,6 +24,7 @@ describe("Spot presence dots", () => {
       _getVisibleHighlightedSpotPreviews: () => previews,
       _getVisibleRegularSpotMarkers: () => regularSpots,
       _getMarkerCollisionLayout: () => layout,
+      _getMarkerCollisionZoom: () => options.zoom ?? 12,
       _getSpotPreviewCollisionId: (spot: { id: string }) => `spot:${spot.id}`,
       _getSpotModelCollisionId: (spot: { id: string }) => `spot:${spot.id}`,
       _spotPresenceDotsCache: null,
@@ -51,6 +52,21 @@ describe("Spot presence dots", () => {
   it("returns the same array while nothing changed", () => {
     const target = map();
     expect(dots(target)).toBe(dots(target));
+  });
+
+  it("keeps one dot per screen square, preferring the dot listed first", () => {
+    const near = { id: "e", name: "Next door", location: { latitude: 3.00001, longitude: 4.00001 } };
+    expect(dots(map({ presence: [near] })).map((dot) => dot.id)).toEqual(["spot:b", "spot:c"]);
+    expect(dots(map({ presence: [near], zoom: 22 })).map((dot) => dot.id)).toEqual(["spot:b", "spot:c", "spot:e"]);
+  });
+
+  it("recomputes the dots when the zoom level changes", () => {
+    let zoom = 12;
+    const target = map();
+    (target as Record<string, unknown>)["_getMarkerCollisionZoom"] = () => zoom;
+    const first = dots(target);
+    zoom = 13;
+    expect(dots(target)).not.toBe(first);
   });
 
   it("shows no dots when every pin is shown anyway", () => {
