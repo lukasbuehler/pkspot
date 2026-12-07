@@ -16670,6 +16670,18 @@
         <target>Voorkeurs Spot URL selecteren</target>
       </segment>
     </unit>
+    <unit id="spot.editor.close">
+      <segment state="translated">
+        <source> Close editor </source>
+        <target>Editor sluiten</target>
+      </segment>
+    </unit>
+    <unit id="spot.editor.load_failed">
+      <segment state="translated">
+        <source>The editor could not load. Check your connection and try again.</source>
+        <target>De editor kon niet laden. Controleer je verbinding en probeer het opnieuw.</target>
+      </segment>
+    </unit>
     <unit id="spot.edit.url.add_custom">
       <segment state="initial">
         <source>Add custom spot URL</source>

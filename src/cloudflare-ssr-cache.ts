@@ -50,7 +50,7 @@ const STORED_SECONDS = Math.max(
 );
 
 const LINK_PREVIEW_USER_AGENT =
-  /facebookexternalhit|facebookcatalog|meta-externalagent|whatsapp|telegram|discord|slack|skypeuripreview|embedly|iframely|pinterest|vkshare|twitterbot|linkedinbot|google-inspectiontool/i;
+  /facebookexternalhit|facebookcatalog|meta-externalagent|whatsapp|telegram|discord|slack|skypeuripreview|embedly|iframely|pinterest|vkshare|twitterbot|linkedinbot|redditbot|mattermost|google-inspectiontool/i;
 const SEARCH_CRAWLER_USER_AGENT = /bot\b|bot\/|crawl|spider|slurp|googleother/i;
 
 /** Link previews win: several preview bots also carry "bot" in their name. */

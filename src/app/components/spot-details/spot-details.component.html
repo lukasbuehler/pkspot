@@ -1065,6 +1065,12 @@
             (addMedia)="openMediaUploadDialog()"
             (organizationsSaved)="isEditing.set(false)"
           />
+        } @error {
+          <!-- Without this, a failed chunk load leaves an empty card and no way out of editing. -->
+          <p i18n="@@spot.editor.load_failed">The editor could not load. Check your connection and try again.</p>
+          <button mat-stroked-button type="button" (click)="onEditorDiscard()" i18n="@@spot.editor.close">
+            Close editor
+          </button>
         }
       }
     </mat-card-content>

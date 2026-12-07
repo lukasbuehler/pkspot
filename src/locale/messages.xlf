@@ -14632,6 +14632,16 @@
         <source>Select preffered spot URL</source>
       </segment>
     </unit>
+    <unit id="spot.editor.close">
+      <segment>
+        <source> Close editor </source>
+      </segment>
+    </unit>
+    <unit id="spot.editor.load_failed">
+      <segment>
+        <source>The editor could not load. Check your connection and try again.</source>
+      </segment>
+    </unit>
     <unit id="spot.edit.url.add_custom">
       <segment>
         <source>Add custom spot URL</source>

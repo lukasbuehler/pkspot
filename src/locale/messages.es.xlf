@@ -16454,6 +16454,18 @@
         <target>Seleccionar URL del Spot preferida</target>
       </segment>
     </unit>
+    <unit id="spot.editor.close">
+      <segment state="translated">
+        <source> Close editor </source>
+        <target>Cerrar editor</target>
+      </segment>
+    </unit>
+    <unit id="spot.editor.load_failed">
+      <segment state="translated">
+        <source>The editor could not load. Check your connection and try again.</source>
+        <target>No se pudo cargar el editor. Comprueba tu conexión e inténtalo de nuevo.</target>
+      </segment>
+    </unit>
     <unit id="spot.edit.url.add_custom">
       <segment state="initial">
         <source>Add custom spot URL</source>

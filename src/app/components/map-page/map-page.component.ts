@@ -451,9 +451,21 @@ export class MapPageComponent
    * once those tiles are drawn, so that opening one of the panels later does
    * not wait for the network.
    */
-  private _warmUpDeferredPanels(): void {
+  private _warmUpDeferredPanels(destroyRef: DestroyRef): void {
+    // Leaving the map before this runs must not start downloads that compete
+    // with the next page.
+    let destroyed = false;
+    let idleId: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    destroyRef.onDestroy(() => {
+      destroyed = true;
+      if (idleId !== undefined) cancelIdleCallback(idleId);
+      clearTimeout(timer);
+    });
     void this.mapsService.firstTilesLoaded.then(() => {
+      if (destroyed) return;
       const load = () => {
+        if (destroyed) return;
         for (const panel of [
           () => import("../spot-stepper/spot-stepper.component"),
           () => import("../poi-detail/poi-detail.component"),
@@ -464,9 +476,9 @@ export class MapPageComponent
         }
       };
       if (typeof requestIdleCallback === "function") {
-        requestIdleCallback(load, { timeout: 5000 });
+        idleId = requestIdleCallback(load, { timeout: 5000 });
       } else {
-        setTimeout(load, 2000);
+        timer = setTimeout(load, 2000);
       }
     });
   }
@@ -2482,7 +2494,7 @@ export class MapPageComponent
     }
 
     if (isPlatformBrowser(this.platformId)) {
-      this._warmUpDeferredPanels();
+      this._warmUpDeferredPanels(inject(DestroyRef));
       const denseMapPerformanceMode =
         !environment.production &&
         localStorage.getItem("pkspotDenseMapPerformance") === "1";

@@ -193,6 +193,8 @@ describe("Cloudflare SSR HTML cache", () => {
     [WHATSAPP, "linkPreview"],
     ["facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)", "linkPreview"],
     ["Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)", "linkPreview"],
+    ["Mattermost-Bot/1.1", "linkPreview"],
+    ["Mozilla/5.0 (compatible; redditbot/1.0; +http://www.reddit.com/feedback)", "linkPreview"],
     ["TelegramBot (like TwitterBot)", "linkPreview"],
     ["Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)", "linkPreview"],
     ["Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)", "linkPreview"],
