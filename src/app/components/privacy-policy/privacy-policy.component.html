@@ -239,13 +239,15 @@
           <strong>Search</strong>
         </td>
         <td style="border: 1px solid #ddd; padding: 8px">
-          Typesense Cloud (Typesense, Inc.), cluster in Zurich, reached through
-          Cloudflare
+          Typesense Cloud (Typesense, Inc., USA), search cluster in Zurich,
+          reached through Cloudflare
         </td>
         <td style="border: 1px solid #ddd; padding: 8px">
-          To answer search queries for Spots, events and communities, and to
-          find nearby Spots on the map. The search service receives the search
-          request.
+          When you search for Spots or events, your search request is sent to
+          our Typesense search cluster in Zurich. Typesense processes it on our
+          behalf and keeps technical access logs (time, IP address and
+          requested path, without your search terms) for up to 90 days.
+          Typesense may access data from the USA for support and operations.
         </td>
       </tr>
       <tr>
@@ -253,7 +255,7 @@
           <strong>Optional device location and check-ins</strong>
         </td>
         <td style="border: 1px solid #ddd; padding: 8px">
-          PK Spot, Firebase, and Typesense
+          PK Spot, Firebase, and Typesense Cloud
         </td>
         <td style="border: 1px solid #ddd; padding: 8px">
           Device location is off by default and may be enabled persistently or
@@ -409,9 +411,12 @@
 
   <h2>6. International Data Transfers</h2>
   <p>
-    Our service providers (PostHog, Google) may process data outside of
-    Switzerland, the EEA, or the United Kingdom. PostHog is configured to use
-    servers in the EU (eu.i.posthog.com). Where personal data is transferred
+    Our service providers (PostHog, Google, Typesense) may process data
+    outside of Switzerland, the EEA, or the United Kingdom. PostHog is
+    configured to use servers in the EU (eu.i.posthog.com). Our search cluster
+    at Typesense, Inc. (USA) is located in Zurich; transfers to Typesense rely
+    on the EU standard contractual clauses, with the UK Addendum and the
+    adaptations required by the Swiss FADP. Where personal data is transferred
     internationally, we use a lawful transfer mechanism applicable to the
     transfer, such as an adequacy decision or regulation, the Swiss-U.S. Data
     Privacy Framework or UK Extension to the EU-U.S. Data Privacy Framework
