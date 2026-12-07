@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ReleaseVelocityTracker, restingOffsetAfterRelease } from "./sheet-release";
+import {
+  ReleaseVelocityTracker,
+  restingOffsetAfterRelease,
+  snapEasing,
+} from "./sheet-release";
 
 describe("ReleaseVelocityTracker", () => {
   it("measures the speed over the last movement only", () => {
@@ -17,6 +21,25 @@ describe("ReleaseVelocityTracker", () => {
     tracker.add(20, 400);
     expect(tracker.velocityAt(30)).toBeLessThan(-3);
     expect(tracker.velocityAt(200)).toBe(0);
+  });
+
+  it("measures from the turning point when the finger reverses", () => {
+    const tracker = new ReleaseVelocityTracker();
+    tracker.reset(0, 500);
+    tracker.add(20, 440);
+    tracker.add(40, 380);
+    tracker.add(60, 320); // 180 px up
+    tracker.add(80, 352); // then 32 px down
+    expect(tracker.velocityAt(80)).toBeCloseTo(1.6);
+  });
+
+  it("ignores the small backward twitch of a lifting finger", () => {
+    const tracker = new ReleaseVelocityTracker();
+    tracker.reset(0, 500);
+    tracker.add(20, 440);
+    tracker.add(40, 380);
+    tracker.add(50, 382);
+    expect(tracker.velocityAt(50)).toBeCloseTo(-2.36);
   });
 
   it("forgets earlier movement when it is reset", () => {
@@ -48,8 +71,45 @@ describe("restingOffsetAfterRelease", () => {
     expect(restingOffsetAfterRelease(2, 50, stops)).toBe(510);
   });
 
+  it("does not skip a stop that a gentle flick has just been dragged past", () => {
+    // Dragged up from the peek, released 1 px before and 1 px after the half stop.
+    expect(restingOffsetAfterRelease(-0.6, 271, stops, 510)).toBe(270);
+    expect(restingOffsetAfterRelease(-0.6, 269, stops, 510)).toBe(270);
+    // The same from the top downwards.
+    expect(restingOffsetAfterRelease(0.55, 269, stops, 0)).toBe(270);
+    expect(restingOffsetAfterRelease(0.55, 271, stops, 0)).toBe(270);
+    // A flick from the half stop itself still leaves it.
+    expect(restingOffsetAfterRelease(-0.6, 250, stops, 270)).toBe(0);
+  });
+
+  it("follows a flick back against the drag", () => {
+    // Dragged from the peek almost to the top, then flicked down.
+    expect(restingOffsetAfterRelease(0.6, 100, stops, 510)).toBe(270);
+  });
+
   it("works without a half stop", () => {
     expect(restingOffsetAfterRelease(-0.6, 500, [0, 510])).toBe(0);
     expect(restingOffsetAfterRelease(3, 500, [0, 510])).toBe(510);
+  });
+});
+
+describe("snapEasing", () => {
+  it("keeps the standard snap after a slow drag or a flick away from the stop", () => {
+    expect(snapEasing(0, -200)).toEqual({ durationMs: 500, power: 3 });
+    expect(snapEasing(0.3, 200)).toEqual({ durationMs: 500, power: 3 });
+    expect(snapEasing(1, -200)).toEqual({ durationMs: 500, power: 3 });
+  });
+
+  it("starts at the release speed", () => {
+    const startSpeed = (velocity: number, distance: number) => {
+      const { durationMs, power } = snapEasing(velocity, distance);
+      return (power * Math.abs(distance)) / durationMs;
+    };
+    expect(startSpeed(-0.9, -140)).toBeCloseTo(0.9);
+    expect(startSpeed(1.5, 300)).toBeCloseTo(1.5);
+    // A long way at a moderate speed: as close as a 500 ms snap allows.
+    expect(snapEasing(-0.8, -340)).toEqual({ durationMs: 500, power: 2 });
+    // A very fast flick over a short way is not cut shorter than 200 ms.
+    expect(snapEasing(4, 100)).toEqual({ durationMs: 200, power: 3 });
   });
 });

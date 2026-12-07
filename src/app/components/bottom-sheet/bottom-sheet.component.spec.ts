@@ -569,6 +569,41 @@ describe("BottomSheetComponent half stop", () => {
     expect(sheet.style.transform).toBe("translateY(270px)");
   });
 
+  it("shows the content from its start again when the sheet leaves the top", async () => {
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(1200);
+    await create({ initialStop: "open" });
+    content.scrollTop = 300;
+    fixture.componentInstance.snapTo("closed");
+    settle();
+    expect(sheet.style.transform).toBe("translateY(510px)");
+    expect(content.scrollTop).toBe(0);
+  });
+
+  it("does not count the click that ends a mouse drag as a tap on the handle", async () => {
+    await create();
+    const handle: HTMLElement = fixture.nativeElement.querySelector(".handle-region");
+    const pointer = (type: string, y: number, target: EventTarget) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(event, {
+        pointerId: { value: 7 }, pointerType: { value: "mouse" }, button: { value: 0 },
+        clientX: { value: 100 }, clientY: { value: y }, pageX: { value: 100 }, pageY: { value: y },
+      });
+      target.dispatchEvent(event);
+    };
+    const now = vi.spyOn(performance, "now").mockReturnValue(0);
+    pointer("pointerdown", 520, handle);
+    pointer("pointermove", 400, document);
+    now.mockReturnValue(5000);
+    pointer("pointerup", 400, document);
+    handle.click();
+    settle();
+    // 510 → 390: the half stop at 270 is nearest, and the click adds nothing.
+    expect(sheet.style.transform).toBe("translateY(270px)");
+    handle.click();
+    settle();
+    expect(sheet.style.transform).toBe("translateY(0px)");
+  });
+
   it("raises a tapped peek to the half stop and leaves a half sheet alone", async () => {
     await create();
     content.click();
