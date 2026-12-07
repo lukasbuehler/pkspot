@@ -682,6 +682,15 @@ app-root.event-map-route .embedded-content {
   color: var(--mat-sys-on-surface-variant);
 }
 
+// A Material button's 48px touch target hangs 6px below and above the 36px
+// button. When a button ends the dialog content, that made the content
+// scroll by 6px and show the fade and divider below with nothing more to see.
+// The padding gives the touch target room inside the content.
+.mat-mdc-dialog-container.mat-mdc-dialog-container-with-actions
+  .mat-mdc-dialog-content {
+  padding-bottom: 6px;
+}
+
 // Scroll fades: dialog content fades out at an edge only while there is more
 // to scroll that way, so a cut-off option reads as "scroll for more" instead
 // of a layout bug. Driven by the content's own scroll position; browsers
