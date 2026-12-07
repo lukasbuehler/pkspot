@@ -9833,6 +9833,11 @@
         <source>You have not blocked anyone.</source>
       </segment>
     </unit>
+    <unit id="settings.blocked_users.open">
+      <segment>
+        <source>Show blocked users (<ph id="0" equiv="INTERPOLATION" disp="{{ blockedCount() }}"/>)</source>
+      </segment>
+    </unit>
     <unit id="settings.blocked_users.title">
       <segment>
         <source>Blocked users</source>

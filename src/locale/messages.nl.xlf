@@ -1724,6 +1724,12 @@
         <target>Je hebt niemand geblokkeerd.</target>
       </segment>
     </unit>
+    <unit id="settings.blocked_users.open">
+      <segment state="translated">
+        <source>Show blocked users (<ph id="0" equiv="INTERPOLATION" disp="{{ blockedCount() }}"/>)</source>
+        <target>Geblokkeerde gebruikers bekijken (<ph id="0" equiv="INTERPOLATION" disp="{{ blockedCount() }}"/>)</target>
+      </segment>
+    </unit>
     <unit id="settings.blocked_users.title">
       <segment state="translated">
         <source>Blocked users</source>

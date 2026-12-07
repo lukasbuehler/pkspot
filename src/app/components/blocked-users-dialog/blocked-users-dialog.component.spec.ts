@@ -6,9 +6,9 @@ import { BehaviorSubject, Subject, of } from "rxjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { UsersService } from "../../services/firebase/firestore/users.service";
-import { BlockedUsersSettingsComponent } from "./blocked-users-settings.component";
+import { BlockedUsersDialogComponent } from "./blocked-users-dialog.component";
 
-describe("BlockedUsersSettingsComponent", () => {
+describe("BlockedUsersDialogComponent", () => {
   const userData = { blocked_users: ["blocked-a", "blocked-b"] };
   const authUser = { uid: "me", data: { data: userData } };
   const unblockUser = vi.fn();
@@ -23,7 +23,7 @@ describe("BlockedUsersSettingsComponent", () => {
     );
     dialogOpen.mockReset().mockReturnValue({ afterClosed: () => of(true) });
     TestBed.configureTestingModule({
-      imports: [BlockedUsersSettingsComponent],
+      imports: [BlockedUsersDialogComponent],
       providers: [
         provideRouter([]),
         {
@@ -38,7 +38,7 @@ describe("BlockedUsersSettingsComponent", () => {
   });
 
   async function render() {
-    const fixture = TestBed.createComponent(BlockedUsersSettingsComponent);
+    const fixture = TestBed.createComponent(BlockedUsersDialogComponent);
     await fixture.whenStable();
     fixture.detectChanges();
     return fixture;
