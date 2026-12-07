@@ -149,8 +149,7 @@ Typesense collections used by search and map discovery
 
 All v2 Functions inherit `region: europe-west1` and `maxInstances: 10` from
 [`functions/src/index.ts`](functions/src/index.ts), unless a Function declares
-different options. `cleanupOnUserDelete` is the remaining first-generation Auth
-trigger. Storage handlers declare the production bucket and their own memory,
+different options. Every Function is second generation. Storage handlers declare the production bucket and their own memory,
 CPU, timeout, and instance limits.
 
 ## 3. Source-of-truth and projection catalog
@@ -1188,7 +1187,9 @@ Source modules: [`spotReportFunctions.ts`](functions/src/spotReportFunctions.ts)
 | `getUserProfile` | public callable | `1..4 R` depending on viewer/audience. |
 | `backfillPublicUserProfiles` | admin callable | Reads all users and all existing projections; apply writes desired profiles, deletes stale, writes state. |
 | `activateUserProfilePrivacyCutover` | admin callable | Reads projection state and writes cutover state after exact confirmation. |
-| `cleanupOnUserDelete` | Auth user delete | Reads deleted user's `following` and `followers`; deletes every reciprocal edge, then deletes `users/{uid}`: `(F_following + F_followers) R + same number D + 1 user D`. It does not delete the deleted user's own remaining subcollections. The current batch implementation is only safe below 450 edges per direction and must be fixed before relying on larger-account cleanup. |
+| `deleteAccount` | authenticated callable, sign-in within 5 minutes | Deletes the caller's Auth user, then their data: planned sessions, training data, external age limit, reciprocal follow edges (`(F_following + F_followers) R + same number D`, in batches of 450), App Attest keys and challenge, and `users/{uid}` last. A failed cleanup is left to the sweep. |
+| `cleanupOnUserDocumentDelete` | `users/{uid}` deleted | Looks the uid up in Auth (`0` R/W when it still exists) and otherwise runs the same cleanup as `deleteAccount`. Covers older apps and the callable fallback, which delete the Auth user and then `users/{uid}` on the client, so the daily sweep can no longer find them. |
+| `cleanupDeletedAccounts` | daily schedule | Pages through `users` document IDs (`N` R), looks them up in Auth in batches of 100, and runs the same cleanup for at most 100 users without an Auth record per run. Covers console and Admin SDK deletions, client deletions that stopped before removing `users/{uid}`, and interrupted cleanups. |
 | `onCheckInCreate` | create legacy user check-in | Private-data `arrayUnion` plus a permanent server-only legacy-Spot marker. |
 | `syncVisitedSpotsCountOnPrivateDataWrite` | write private data | One public user counter write. |
 | `updateAgePolicy` | legacy authenticated callable | Reads/writes legacy age policy for old clients. |
@@ -1209,7 +1210,7 @@ Source modules: [`spotReportFunctions.ts`](functions/src/spotReportFunctions.ts)
 
 Source modules: [`userSignupFunctions.ts`](functions/src/userSignupFunctions.ts),
 [`userProfileFunctions.ts`](functions/src/userProfileFunctions.ts),
-[`authFunctions.ts`](functions/src/authFunctions.ts),
+[`accountDeletionFunctions.ts`](functions/src/accountDeletionFunctions.ts),
 [`userFunctions.ts`](functions/src/userFunctions.ts),
 [`ageAssuranceFunctions.ts`](functions/src/ageAssuranceFunctions.ts), and
 [`fixFunctions.ts`](functions/src/fixFunctions.ts).
