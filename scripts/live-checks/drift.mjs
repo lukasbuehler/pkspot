@@ -44,6 +44,16 @@ const WORKER_PAIRS = [
 
 // Differences that are known and on a checklist. Each needs a reason, and
 // should be removed once the checklist item is done.
+// Deployed Functions that left the repo but must keep running, for example
+// because released app builds still rely on them.
+const EXPECTED_EXTRA_FUNCTIONS = [
+  {
+    name: "cleanupOnUserDelete",
+    reason:
+      "old app builds rely on it; delete only after cleanupOnUserDocumentDelete and cleanupDeletedAccounts are live (docs/deployment/backend.md)",
+  },
+];
+
 const EXPECTED_SECRET_DIFFERENCES = [
   {
     worker: "pkspot-web-staging",
@@ -295,10 +305,17 @@ async function checkFunctions(project) {
     );
   }
   if (diff.failed.length) report("drift", "Functions", `${diff.failed.length} are not active`, diff.failed);
-  if (diff.extra.length) {
-    report("warn", "Functions", `${diff.extra.length} deployed Functions are not in the repo`, [
-      ...diff.extra,
-      "they keep running and costing until deleted: npx firebase functions:delete <name>",
+  // Released app builds may still depend on a Function the repo dropped, so a
+  // Function outside the repo is never "safe to delete" by itself.
+  const keptOnPurpose = new Map(EXPECTED_EXTRA_FUNCTIONS.map((entry) => [entry.name, entry.reason]));
+  for (const name of diff.extra.filter((fn) => keptOnPurpose.has(fn))) {
+    report("expected", "Functions", `${name} is deployed but not in the repo: ${keptOnPurpose.get(name)}`);
+  }
+  const unexplained = diff.extra.filter((fn) => !keptOnPurpose.has(fn));
+  if (unexplained.length) {
+    report("warn", "Functions", `${unexplained.length} deployed Functions are not in the repo`, [
+      ...unexplained,
+      "check whether released app builds still call them before deleting; if they must stay, add them to EXPECTED_EXTRA_FUNCTIONS",
     ]);
   }
 
