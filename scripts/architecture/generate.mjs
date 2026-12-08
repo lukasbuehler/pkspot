@@ -15,9 +15,10 @@
  * - Capacitor plugins in android/ and ios/: SDKs and the routes they call.
  * - Collection names from firestore.rules.
  *
- * Usage: node scripts/architecture/generate.mjs [topic ...] [--out <dir>]
- * Writes <topic>.mmd (Mermaid), <topic>.html and model.json; the default
- * output directory is docs/architecture (git-ignored).
+ * Usage: node scripts/architecture/generate.mjs [topic ...] [--html] [--check]
+ * Writes architecture/<topic>.md (Mermaid, rendered by GitHub) and an index.
+ * --html also writes zoomable pages and model.json to docs/architecture
+ * (git-ignored); --check only compares and fails when a file is stale.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -37,15 +38,17 @@ const AGE =
 // Proof of age from a platform or provider, not the self-declared range.
 const VERIFICATION =
   /AgeAssurance|age-assurance|ageAssurance|age_assurance|AppleAge|appleAge|ExternalAgeVerification|externalAgeVerification|external_age|oneId|OneId|playIntegrity|PlayIntegrity|AdultVerification|adult-verification|[uU]pdateAgePolicy|^agePolicy|age-check/;
+const ACCOUNT_DATA =
+  /[Dd]elet\w*[Aa]ccount|[Aa]ccount[-_]?[Dd]elet|DeletedAccount|cleanupOnUser|ExportDeletion|[Ee]xport\w*UserData|UserDataExport|userDataExport|user_data_export|DataExport|data-export/;
+const MEDIA_MODERATION =
+  /SpotMediaSubmission|MediaUpload|media_upload|media-upload|[Pp]rocess(Image|Video)Upload|MediaIntake|[mM]ediaReview|ModerationMedia|moderation-media|markMediaUpload|MediaModeration|[cC]sam|CSAM|media-safety|OrphanedMedia/;
+const REPORTS =
+  /[Ss]ubmit\w*Report|[Ww]ithdraw\w*Report|[Rr]esolve\w*Report|listMyReports|Own\w*Report|MediaReport|media-report|media_report|SpotReport|spot-report|UserReport|user-report|user_report|ReporterReports|ModerationReports|ReportStaffEmail|reportStaffEmail|reportIdentity|reportLifecycle|report_rate|ReportNotification|^reports$|\/reports$/;
+const SAFETY_CASES =
+  /[Ss]afetyCase|safety-case|safety_case|SafetyIncident|safety-incident|safety_incident|ReportOutcome|report-outcome|report_outcome|ModerationAction|moderation_action|ModerationCase|moderation-case/;
 const GEO = /geo[-_]?region|GeoRegion|geo[-_]?token|GeoToken|GEO_TOKEN|region[-_]?signal|RegionSignal/;
 
 const TOPICS = {
-  age: {
-    title: "Age assurance and eligibility",
-    description:
-      "Self-declared age ranges, platform age signals, verification providers, the region signals and the 18+ gate.",
-    match: AGE,
-  },
   "age-app": {
     title: "Age assurance: app side",
     description:
@@ -65,6 +68,32 @@ const TOPICS = {
     description:
       "How someone proves they are an adult: Google Play, Apple and OneID, from the dialog to the stored result.",
     match: VERIFICATION,
+  },
+  "account-data": {
+    title: "Account deletion and data export",
+    description:
+      "What happens when someone deletes their account or asks for a copy of their data: every collection, file and service each step touches.",
+    match: ACCOUNT_DATA,
+  },
+  "media-moderation": {
+    title: "Media upload and moderation",
+    description:
+      "From a photo or video upload through processing, the intake folder and automatic checks to review, publication and clean-up.",
+    match: MEDIA_MODERATION,
+  },
+  reports: {
+    title: "Reports",
+    description:
+      "How people report Spots, media and other people, how reports are rate-limited and stored, and who is told. Reports become safety cases, shown in safety-cases.",
+    match: REPORTS,
+    byFile: true,
+  },
+  "safety-cases": {
+    title: "Safety cases",
+    description:
+      "How reports, moderation actions and incidents become safety cases, and where messages, decisions, appeals and outcomes are stored.",
+    match: SAFETY_CASES,
+    byFile: true,
   },
   geo: {
     title: "Geo region token",
@@ -105,9 +134,12 @@ const HOSTS = {
   "controller.myoneid.co.uk": "OneID",
   "controller.sandbox.myoneid.co.uk": "OneID (sandbox)",
   "api.resend.com": "Resend email",
+  "vision.googleapis.com": "Google Cloud Vision (SafeSearch)",
 };
 /** Our own hosts and store links are not outside services. */
-const IGNORED_HOSTS = /(^|\.)pkspot\.app$|^play\.google\.com$|^apps\.apple\.com$|^www\.w3\.org$|^schema\.org$/;
+// Firebase Storage hosts appear only when the code parses download URLs.
+const IGNORED_HOSTS =
+  /(^|\.)pkspot\.app$|^play\.google\.com$|^apps\.apple\.com$|^www\.w3\.org$|^schema\.org$|^(firebase)?storage\.googleapis\.com$/;
 
 const CALLABLE_METHODS = {
   call: "auth",
@@ -138,7 +170,9 @@ const SKIP_DIRS = new Set(["node_modules", "lib", "dist", "build", ".angular", "
 
 function listFiles(dir, ext, out = []) {
   if (!fs.existsSync(dir)) return out;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+  // Sorted, so the output is the same on every machine.
+  const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
+  for (const entry of entries) {
     if (SKIP_DIRS.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) listFiles(full, ext, out);
@@ -286,6 +320,22 @@ function ruleCollections() {
 }
 const COLLECTIONS = ruleCollections();
 
+/** Top-level Cloud Storage folders, from storage.rules. */
+function storageFolders() {
+  const rules = fs.readFileSync(path.join(ROOT, "storage.rules"), "utf8");
+  return new Set([...rules.matchAll(/match\s+\/([a-z][a-z0-9_]*)\//g)].map((match) => match[1]).filter((name) => name !== "b"));
+}
+const STORAGE_FOLDERS = storageFolders();
+const STORAGE_CALL = /^(file|getFiles|deleteFiles|ref|uploadFile|deleteFile|uploadBytes\w*|deleteObject)$/;
+
+/** "profile_pictures/X/a.jpg" → "profile_pictures"; null when not a path. */
+function storageFolder(text, single) {
+  if (!text || /\s|:\/\//.test(text)) return null;
+  const segments = text.replace(/^\//, "").split("/");
+  if (!STORAGE_FOLDERS.has(segments[0])) return null;
+  return segments.length > 1 || single ? segments[0] : null;
+}
+
 /** "users/X/private_data/age" → "users/private_data"; null when not a path. */
 function firestorePath(text, single) {
   if (!text || /\s|^\/|:\/\//.test(text)) return null;
@@ -304,9 +354,17 @@ const literalText = (node) => {
 };
 
 const FIRESTORE_CALL = /^(collection|collectionGroup|doc|(get|set|update|delete|add)(Document|Collection)\w*|\w*Snapshot\w*)$/;
-const READS = new Set(["get", "getAll", "onSnapshot", "listDocuments", "count", "stream", "getDoc", "getDocs", "getCountFromServer"]);
-const WRITES = new Set(["set", "update", "create", "delete", "add", "recursiveDelete", "setDoc", "updateDoc", "deleteDoc", "addDoc"]);
-const CHAIN = new Set(["where", "orderBy", "limit", "limitToLast", "doc", "collection", "select", "startAfter", "startAt", "endBefore", "endAt", "offset", "withConverter"]);
+const READS = new Set([
+  "get", "getAll", "onSnapshot", "listDocuments", "count", "stream", "getDoc", "getDocs", "getCountFromServer",
+  "download", "exists", "getSignedUrl", "getMetadata", "createReadStream", "getFiles", "getDownloadURL",
+]);
+const WRITES = new Set([
+  "set", "update", "create", "delete", "add", "recursiveDelete", "setDoc", "updateDoc", "deleteDoc", "addDoc",
+  "save", "move", "copy", "createWriteStream", "makePublic", "setMetadata", "deleteFiles", "uploadFile",
+  "deleteFile", "uploadBytes", "uploadBytesResumable", "deleteObject",
+]);
+const CHAIN = new Set(["where", "orderBy", "limit", "limitToLast", "doc", "collection", "select", "startAfter", "startAt", "endBefore", "endAt", "offset", "withConverter", "file", "bucket"]);
+const AUTH_ADMIN = /^(deleteUser|deleteUsers|revokeRefreshTokens|updateUser|createUser|setCustomUserClaims|createCustomToken|getUser|getUserByEmail)$/;
 
 function adapterOp(name) {
   if (/Snapshot|Listener|^get/.test(name)) return "read";
@@ -418,6 +476,9 @@ function collectFacts(file, start, { workerFile = false } = {}) {
         }
         if (name === "registerPlugin" && firstText) add(`plugin:${firstText}`, { type: "plugin", name: firstText, at: where(node) });
         if (name === "defineSecret" && firstText) add(`secret:${firstText}`, { type: "secret", name: firstText, store: "Secret Manager", at: where(node) });
+        if (AUTH_ADMIN.test(name) && ts.isPropertyAccessExpression(node.expression) && /auth/i.test(node.expression.expression.getText())) {
+          add("ext:Firebase Authentication", { type: "ext", name: "Firebase Authentication", at: where(node) });
+        }
       }
       if (inWorker && ts.isPropertyAccessExpression(node)) {
         const name = node.name.text;
@@ -436,6 +497,15 @@ function collectFacts(file, start, { workerFile = false } = {}) {
           const adapter = viaCall ? adapterOp(calleeName(call)) : null;
           if (adapter) ops.add(adapter);
           add(`col:${collection}`, { type: "collection", name: collection, ops, at: where(node) });
+        }
+        const storageCall = call && STORAGE_CALL.test(calleeName(call));
+        const prefixProperty = node.parent && ts.isPropertyAssignment(node.parent) && node.parent.name.getText() === "prefix";
+        const folder = storageFolder(text, Boolean(storageCall || prefixProperty));
+        if (folder && !collection) {
+          const ops = storageCall ? opsFrom(call) : new Set();
+          if (storageCall && WRITES.has(calleeName(call))) ops.add("write");
+          if (prefixProperty) for (const op of opsFrom(node.parent.parent)) ops.add(op);
+          add(`storage:${folder}`, { type: "storage", name: folder, ops, at: where(node) });
         }
         const route = text.match(/^(?:https:\/\/(?:[a-z]+\.)?pkspot\.app)?(\/api\/[a-z0-9-]+)$/);
         if (route) add(`route:${route[1]}`, { type: "route", name: route[1], at: where(node) });
@@ -477,6 +547,7 @@ function factNodeId(fact) {
     case "secret": return `secret:${fact.name}`;
     case "collection": return `col:${fact.name}`;
     case "route": return `route:${fact.name}`;
+    case "storage": return `storage:${fact.name}`;
     case "ext": return `ext:${fact.name}`;
     case "lib": return `lib:${fact.name}`;
     case "shared": return `shared:${fact.name}`;
@@ -507,6 +578,10 @@ function linkFacts(from, facts) {
         break;
       case "collection":
         addNode(to, "collection", fact.name);
+        addEdge(from, to, "data", { ops: fact.ops, at: fact.at });
+        break;
+      case "storage":
+        addNode(to, "storage", `${fact.name}/`);
         addEdge(from, to, "data", { ops: fact.ops, at: fact.at });
         break;
       case "route":
@@ -578,6 +653,10 @@ for (const name of deployed) {
       addNode(`col:${collection}`, "collection", collection);
       addEdge(`col:${collection}`, id, "trigger", { label: calleeName(init).replace(/^onDocument/, "").toLowerCase(), at: where(init) });
     }
+  }
+  if (trigger === "storage") {
+    addNode("storage:*", "storage", "any upload (default bucket)");
+    addEdge("storage:*", id, "trigger", { label: "finalized", at: where(init) });
   }
   linkFacts(id, collectFacts(resolved.file, init));
 }
@@ -667,7 +746,7 @@ nativePlugins(
 
 // ---------------------------------------------------------------- topics
 
-const KIND_ORDER = ["component", "service", "plugin", "route", "function", "lib", "shared", "collection", "secret", "ext"];
+const KIND_ORDER = ["component", "service", "plugin", "route", "function", "lib", "shared", "collection", "storage", "secret", "ext"];
 
 function selectTopic(topic) {
   const matches = (node) => topic.match.test(node.label) || (node.file && topic.match.test(path.basename(node.file)));
@@ -689,8 +768,12 @@ function selectTopic(topic) {
     if (!matched.has(edge.from)) continue;
     const target = nodes.get(edge.to);
     if (!target) continue;
-    if (["function", "plugin", "route", "collection", "secret", "ext"].includes(target.kind)) keep.add(edge.to);
+    if (["function", "plugin", "route", "collection", "storage", "secret", "ext"].includes(target.kind)) keep.add(edge.to);
     if (target.kind === "shared" && matches(target)) keep.add(edge.to);
+  }
+  // Triggers that start the topic's functions.
+  for (const edge of edges.values()) {
+    if (edge.kind === "trigger" && matched.has(edge.to)) keep.add(edge.from);
   }
   const core = new Set([...matched, ...reach]);
   const selectedEdges = [...edges.values()].filter(
@@ -723,10 +806,51 @@ function selectTopic(topic) {
       selectedNodes.push(nodes.get(group.target));
     }
   }
-  return {
+  const selection = {
     nodes: selectedNodes,
     edges: selectedEdges.filter((edge) => shown(edge.from) && shown(edge.to)),
     groups: [...groups.values()],
+  };
+  return topic.byFile ? collapseFunctionsByFile(selection) : selection;
+}
+
+/**
+ * One box per Functions file, naming the functions in it. Large flows stay
+ * readable because a file's twenty lines to `users` become one.
+ */
+function collapseFunctionsByFile(selection) {
+  const boxOf = new Map();
+  const boxes = new Map();
+  for (const node of selection.nodes) {
+    if (node.kind !== "function" || !node.file) continue;
+    const id = `file:${node.file}`;
+    boxOf.set(node.id, id);
+    const box = boxes.get(id) ?? { id, kind: "function", label: path.basename(node.file, ".ts"), file: node.file, members: [] };
+    box.members.push(node);
+    boxes.set(id, box);
+  }
+  for (const box of boxes.values()) nodes.set(box.id, box);
+  // A helper file that also holds functions is the same box.
+  for (const node of selection.nodes) {
+    if (node.kind === "lib" && boxes.has(`file:${node.file}`)) boxOf.set(node.id, `file:${node.file}`);
+  }
+  const mapped = (id) => boxOf.get(id) ?? id;
+  const merged = new Map();
+  for (const edge of selection.edges) {
+    const from = mapped(edge.from);
+    const to = mapped(edge.to);
+    if (from === to) continue;
+    const key = `${from}->${to}->${edge.kind}`;
+    const target = merged.get(key) ?? { from, to, kind: edge.kind, labels: new Set(), ops: new Set(), at: [] };
+    for (const label of edge.labels) target.labels.add(label);
+    for (const op of edge.ops) target.ops.add(op);
+    for (const at of edge.at) if (target.at.length < 4 && !target.at.includes(at)) target.at.push(at);
+    merged.set(key, target);
+  }
+  return {
+    nodes: [...selection.nodes.filter((node) => !boxOf.has(node.id)), ...boxes.values()],
+    edges: [...merged.values()],
+    groups: selection.groups.map((group) => ({ ...group, target: mapped(group.target) })),
   };
 }
 
@@ -741,6 +865,12 @@ const TRIGGER_MARK = { callable: "", http: "HTTP", schedule: "schedule", firesto
 function nodeLabel(node) {
   switch (node.kind) {
     case "function": {
+      if (node.members) {
+        const names = node.members
+          .map((member) => member.label + (member.trigger && member.trigger !== "callable" ? ` (${TRIGGER_MARK[member.trigger]})` : ""))
+          .sort();
+        return `${node.label}.ts<br/><small>${names.join("<br/>")}</small>`;
+      }
       const notes = [TRIGGER_MARK[node.trigger] ?? "", node.appCheck ? "App Check" : ""].filter(Boolean).join(" · ");
       return notes ? `${node.label}<br/><small>${notes}</small>` : node.label;
     }
@@ -754,7 +884,7 @@ function nodeLabel(node) {
 }
 const SHAPES = {
   component: ["[", "]"], service: ["(", ")"], plugin: ["[/", "/]"], route: ["[\\", "\\]"],
-  function: ["[[", "]]"], lib: ["[[", "]]"], shared: ["[", "]"], collection: ["[(", ")]"],
+  function: ["[[", "]]"], lib: ["[[", "]]"], shared: ["[", "]"], collection: ["[(", ")]"], storage: ["[(", ")]"],
   secret: ["{{", "}}"], ext: [">", "]"], group: ["[", "]"],
 };
 const LAYERS = [
@@ -764,6 +894,7 @@ const LAYERS = [
   ["shared", "Shared code (src/db)", ["shared"]],
   ["functions", "Cloud Functions", ["function", "lib"]],
   ["firestore", "Firestore", ["collection"]],
+  ["storage", "Cloud Storage", ["storage"]],
   ["secrets", "Secrets", ["secret"]],
   ["outside", "Outside services", ["ext"]],
 ];
@@ -813,6 +944,11 @@ function toMermaid(selection) {
     if (layerId === "functions") {
       const byFile = new Map();
       for (const node of members) {
+        if (node.members) {
+          const [open, close] = SHAPES.function;
+          lines.push(`    ${mermaidId(node.id)}${open}"${escapeLabel(nodeLabel(node)).replace(/#lt;(\/?(br\/|small))#gt;/g, "<$1>")}"${close}:::function`);
+          continue;
+        }
         const file = node.kind === "lib" ? node.file : node.file ?? "functions";
         const key = path.basename(file ?? "functions", ".ts");
         if (!byFile.has(key)) byFile.set(key, []);
@@ -837,9 +973,12 @@ function toMermaid(selection) {
     }
     lines.push("  end");
   }
-  const sorted = [...selection.edges].sort((a, b) => KIND_ORDER.indexOf(nodes.get(a.from)?.kind) - KIND_ORDER.indexOf(nodes.get(b.from)?.kind));
+  const rank = (edge) => KIND_ORDER.indexOf(nodes.get(edge.from)?.kind);
+  const sorted = [...selection.edges].sort(
+    (a, b) => rank(a) - rank(b) || (a.from < b.from ? -1 : a.from > b.from ? 1 : 0) || (a.to < b.to ? -1 : a.to > b.to ? 1 : 0) || (a.kind < b.kind ? -1 : 1),
+  );
   for (const edge of sorted) lines.push("  " + edgeLine(edge));
-  for (const group of selection.groups) lines.push(`  ${mermaidId(group.id)} -.-> ${mermaidId(group.target)}`);
+  for (const group of [...selection.groups].sort((a, b) => (a.id < b.id ? -1 : 1))) lines.push(`  ${mermaidId(group.id)} -.-> ${mermaidId(group.target)}`);
   return lines.join("\n");
 }
 
@@ -903,7 +1042,7 @@ button { font: inherit; padding: 4px 12px; border-radius: 8px; border: 1px solid
 <div class="controls"><button data-zoom="1.25">Zoom in</button><button data-zoom="0.8">Zoom out</button><button data-zoom="reset">Fit width</button></div>
 <div class="diagram" id="diagram"></div>
 <div class="legend">
-<span>▭ UI component</span><span>◖◗ app service</span><span>▱ native plugin</span><span>⏢ Worker route</span><span>⫼ Cloud Function</span><span>⛁ Firestore collection</span><span>⬡ secret</span><span>⊳ outside service</span>
+<span>▭ UI component</span><span>◖◗ app service</span><span>▱ native plugin</span><span>⏢ Worker route</span><span>⫼ Cloud Function</span><span>⛁ Firestore collection or Storage folder</span><span>⬡ secret</span><span>⊳ outside service</span>
 <span>━ calls a Cloud Function</span><span>─ reads, writes, fetches</span><span>┄ uses, triggered by</span>
 </div>
 <details><summary>Where each line comes from (${selection.edges.length})</summary>
@@ -921,8 +1060,8 @@ const theme = () => {
   return forced ? forced === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
 };
 const CLASSES = {
-  light: { component:"#e8f0fe,#4a6fa5", service:"#dfe9f9,#3c5f96", plugin:"#e6f4ea,#3f7d4f", route:"#fff4dc,#a77a19", function:"#fdeee4,#b0603a", lib:"#f7e9e1,#9a6a52", shared:"#f1e8fb,#7b52ab", collection:"#f3f2ef,#6b6b66", secret:"#fde8ec,#b23a54", ext:"#ececec,#555555", group:"#f6f6f4,#8a8a84" },
-  dark: { component:"#1f2c40,#7d9fd6", service:"#1c2a3f,#6f93cf", plugin:"#1c3324,#79b789", route:"#3a2f15,#d9a947", function:"#3d261a,#e0916b", lib:"#33261f,#c89a82", shared:"#2d2240,#ad8ad8", collection:"#2a2a27,#a3a29c", secret:"#3d1c25,#e07a91", ext:"#2b2b2b,#b5b5b5", group:"#232321,#8a8a84" },
+  light: { component:"#e8f0fe,#4a6fa5", service:"#dfe9f9,#3c5f96", plugin:"#e6f4ea,#3f7d4f", route:"#fff4dc,#a77a19", function:"#fdeee4,#b0603a", lib:"#f7e9e1,#9a6a52", shared:"#f1e8fb,#7b52ab", collection:"#f3f2ef,#6b6b66", storage:"#eef3f1,#5b7d70", secret:"#fde8ec,#b23a54", ext:"#ececec,#555555", group:"#f6f6f4,#8a8a84" },
+  dark: { component:"#1f2c40,#7d9fd6", service:"#1c2a3f,#6f93cf", plugin:"#1c3324,#79b789", route:"#3a2f15,#d9a947", function:"#3d261a,#e0916b", lib:"#33261f,#c89a82", shared:"#2d2240,#ad8ad8", collection:"#2a2a27,#a3a29c", storage:"#223029,#8fb5a5", secret:"#3d1c25,#e07a91", ext:"#2b2b2b,#b5b5b5", group:"#232321,#8a8a84" },
 };
 let scale = "fit";
 async function render() {
@@ -958,29 +1097,158 @@ render();
 `;
 }
 
-const args = process.argv.slice(2);
-const outIndex = args.indexOf("--out");
-const outDir = path.resolve(ROOT, outIndex >= 0 ? args[outIndex + 1] : "docs/architecture");
-const wanted = args.filter((arg, i) => !arg.startsWith("--") && !(outIndex >= 0 && i === outIndex + 1));
-const topicKeys = wanted.length ? wanted : Object.keys(TOPICS);
-fs.mkdirSync(outDir, { recursive: true });
+// ---------------------------------------------------------------- markdown
 
-const serialise = (value) => (value instanceof Set ? [...value] : value);
-fs.writeFileSync(
-  path.join(outDir, "model.json"),
-  JSON.stringify({ commit: commit(), nodes: [...nodes.values()], edges: [...edges.values()] }, (_, value) => serialise(value), 2),
-);
+const LIGHT_CLASSES = {
+  component: "#e8f0fe,#4a6fa5", service: "#dfe9f9,#3c5f96", plugin: "#e6f4ea,#3f7d4f", route: "#fff4dc,#a77a19",
+  function: "#fdeee4,#b0603a", lib: "#f7e9e1,#9a6a52", shared: "#f1e8fb,#7b52ab", collection: "#f3f2ef,#6b6b66",
+  storage: "#eef3f1,#5b7d70", secret: "#fde8ec,#b23a54", ext: "#ececec,#555555", group: "#f6f6f4,#8a8a84",
+};
+const classDefs = () =>
+  Object.entries(LIGHT_CLASSES)
+    .map(([name, colors]) => {
+      const [fill, stroke] = colors.split(",");
+      return `  classDef ${name} fill:${fill},stroke:${stroke},color:#1d1d1b${name === "group" ? ",stroke-dasharray:4 3" : ""}`;
+    })
+    .join("\n");
+
+const GENERATED = "<!-- Generated by `npm run architecture` (scripts/architecture/generate.mjs). Do not edit by hand. -->";
+const LEGEND = [
+  "| Shape | Meaning |",
+  "| --- | --- |",
+  "| Rectangle | UI component |",
+  "| Rounded | App service |",
+  "| Parallelogram | Native plugin (Android, iOS) |",
+  "| Trapezoid | Route on the Cloudflare front Worker |",
+  "| Double-edged box | Cloud Function, with its trigger |",
+  "| Cylinder | Firestore collection or Cloud Storage folder |",
+  "| Hexagon | Secret |",
+  "| Flag | Outside service or SDK |",
+  "| Dashed box | Other callers, grouped |",
+  "",
+  "Thick lines call a Cloud Function, solid lines read, write or fetch, dotted lines use something or start a function.",
+].join("\n");
+
+function toMarkdown(key, topic, mermaid, selection) {
+  // Files only, no line numbers: the page changes when the links change,
+  // not on every edit to a file it mentions.
+  const rows = evidenceRows(selection).map((row) => {
+    const files = [...new Set(row.at.map((at) => at.replace(/:\d+$/, "")))];
+    return `| ${row.from} | ${row.kind} | ${row.to} | ${files.map((file) => `\`${file}\``).join("<br>")} |`;
+  });
+  return [
+    GENERATED,
+    "",
+    `# ${topic.title}`,
+    "",
+    topic.description,
+    "",
+    "[All diagrams and the legend](README.md)",
+    "",
+    "```mermaid",
+    "---",
+    "config:",
+    "  layout: elk",
+    "---",
+    mermaid,
+    classDefs(),
+    "```",
+    "",
+    "<details>",
+    `<summary>Where each line comes from (${rows.length})</summary>`,
+    "",
+    "| From | Relation | To | Found in |",
+    "| --- | --- | --- | --- |",
+    ...rows,
+    "",
+    "</details>",
+    "",
+  ].join("\n");
+}
+
+function readme() {
+  return [
+    GENERATED,
+    "",
+    "# Architecture diagrams",
+    "",
+    "These diagrams are drawn from the code by `scripts/architecture/generate.mjs`, not by hand. It reads the Angular services and components, the Cloud Functions in `functions/src` and everything they call, the Cloudflare front Worker, the Android and iOS plugins, `firestore.rules` and `storage.rules`. Each diagram lists the files every line was found in.",
+    "",
+    "Run `npm run architecture` after changing Cloud Functions, callable calls, Firestore or Storage paths, secrets or native plugins. CI runs `npm run architecture:check` and fails when a diagram is out of date. `npm run architecture -- --html` also writes zoomable pages with dark mode to `docs/architecture/`.",
+    "",
+    "The generator reads the code without running it, so it shows what connects to what, not in which order, and it misses names built at run time.",
+    "",
+    "| Diagram | Shows |",
+    "| --- | --- |",
+    ...Object.entries(TOPICS).map(([key, topic]) => `| [${topic.title}](${key}.md) | ${topic.description} |`),
+    "",
+    "## Legend",
+    "",
+    LEGEND,
+    "",
+  ].join("\n");
+}
+
+// ---------------------------------------------------------------- output
+
+const args = process.argv.slice(2);
+const check = args.includes("--check");
+const html = args.includes("--html");
+const wanted = args.filter((arg) => !arg.startsWith("--"));
+for (const key of wanted) {
+  if (!TOPICS[key]) {
+    console.error(`Unknown topic "${key}". Known: ${Object.keys(TOPICS).join(", ")}`);
+    process.exit(1);
+  }
+}
+const topicKeys = wanted.length ? wanted : Object.keys(TOPICS);
+const trackedDir = path.join(ROOT, "architecture");
+const htmlDir = path.join(ROOT, "docs", "architecture");
+
+const expected = new Map();
+if (!wanted.length) expected.set(path.join(trackedDir, "README.md"), readme());
+const summaries = [];
 for (const key of topicKeys) {
   const topic = TOPICS[key];
-  if (!topic) {
-    console.error(`Unknown topic "${key}". Known: ${Object.keys(TOPICS).join(", ")}`);
-    process.exitCode = 1;
-    continue;
-  }
   const selection = selectTopic(topic);
   const mermaid = toMermaid(selection);
-  fs.writeFileSync(path.join(outDir, `${key}.mmd`), mermaid + "\n");
-  fs.writeFileSync(path.join(outDir, `${key}.html`), toHtml(key, topic, mermaid, selection));
-  console.log(`${key}: ${selection.nodes.length} nodes, ${selection.edges.length} edges, ${selection.groups.length} groups → ${rel(path.join(outDir, key + ".html"))}`);
+  expected.set(path.join(trackedDir, `${key}.md`), toMarkdown(key, topic, mermaid, selection));
+  summaries.push(`${key}: ${selection.nodes.length} nodes, ${selection.edges.length} lines`);
+  if (html && !check) {
+    fs.mkdirSync(htmlDir, { recursive: true });
+    fs.writeFileSync(path.join(htmlDir, `${key}.html`), toHtml(key, topic, mermaid, selection));
+  }
 }
-console.log(`model: ${nodes.size} nodes, ${edges.size} edges → ${rel(path.join(outDir, "model.json"))}`);
+
+if (check) {
+  const stale = [...expected].filter(([file, content]) => !fs.existsSync(file) || fs.readFileSync(file, "utf8") !== content).map(([file]) => rel(file));
+  const known = new Set([...expected.keys()].map((file) => path.basename(file)));
+  const orphaned = wanted.length || !fs.existsSync(trackedDir)
+    ? []
+    : fs.readdirSync(trackedDir).filter((name) => name.endsWith(".md") && !known.has(name)).map((name) => `architecture/${name}`);
+  if (stale.length || orphaned.length) {
+    for (const file of stale) console.error(`Out of date: ${file}`);
+    for (const file of orphaned) console.error(`No longer generated: ${file}`);
+    console.error("Run `npm run architecture` and commit the result.");
+    process.exit(1);
+  }
+  console.log(`Architecture diagrams are up to date (${expected.size} files).`);
+} else {
+  fs.mkdirSync(trackedDir, { recursive: true });
+  if (!wanted.length) {
+    const known = new Set([...expected.keys()].map((file) => path.basename(file)));
+    for (const name of fs.readdirSync(trackedDir)) {
+      if (name.endsWith(".md") && !known.has(name)) fs.rmSync(path.join(trackedDir, name));
+    }
+  }
+  for (const [file, content] of expected) fs.writeFileSync(file, content);
+  if (html) {
+    const serialise = (value) => (value instanceof Set ? [...value] : value);
+    fs.writeFileSync(
+      path.join(htmlDir, "model.json"),
+      JSON.stringify({ commit: commit(), nodes: [...nodes.values()], edges: [...edges.values()] }, (_, value) => serialise(value), 2),
+    );
+  }
+  for (const summary of summaries) console.log(summary);
+  console.log(`Wrote ${expected.size} files to architecture/${html ? " and HTML to docs/architecture/" : ""}.`);
+}
