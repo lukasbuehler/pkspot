@@ -11,14 +11,21 @@ import {
 } from "@angular/core";
 import {isPlatformBrowser} from "@angular/common";
 import { MatButtonModule } from "@angular/material/button";
+import { MatIconModule } from "@angular/material/icon";
 import { LocalSpot, Spot } from "../../../db/models/Spot";
 import { PublicImportProvenance } from "../../../db/schemas/ImportSchema";
 import { ImportsService } from "../../services/firebase/firestore/imports.service";
 import { AnalyticsService } from "../../services/analytics.service";
+import type { SpotSourcePost } from "../../../db/schemas/SpotSourcePost";
+
+interface SourcePostLink {
+  url: string;
+  label: string;
+}
 
 @Component({
   selector: "app-spot-provenance",
-  imports: [MatButtonModule],
+  imports: [MatButtonModule, MatIconModule],
   templateUrl: "./spot-provenance.component.html",
   styleUrl: "./spot-provenance.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -124,12 +131,50 @@ export class SpotProvenanceComponent {
     return !!sourceUrl && sourceUrl !== viewerUrl;
   });
 
+  private _sourcePosts = computed<SpotSourcePost[]>(
+    () => this.spot()?.sourcePosts?.() ?? []
+  );
+
+  /** Posts by the import source: shown with the credit, as tonal buttons. */
+  importSourcePosts = computed<SourcePostLink[]>(() => {
+    const posts = this._sourcePosts().filter(
+      (post) => post.role === "import_source"
+    );
+    return posts.map((post, index) => ({
+      url: post.url,
+      label:
+        posts.length > 1
+          ? $localize`:Numbered link to one of several Instagram posts by the Spot's import source@@spot_provenance.instagram_post_numbered:Instagram post ${index + 1}:number:`
+          : post.kind === "reel"
+            ? $localize`:Link to the Instagram reel by the Spot's import source@@spot_provenance.view_instagram_reel:View reel on Instagram`
+            : $localize`:Link to the Instagram post by the Spot's import source@@spot_provenance.view_instagram_post:View post on Instagram`,
+    }));
+  });
+
+  /** Other posts about the Spot: a quieter list below the source. */
+  relatedPosts = computed<SourcePostLink[]>(() =>
+    this._sourcePosts()
+      .filter((post) => post.role === "related")
+      .map((post, index) => ({
+        url: post.url,
+        label: post.account
+          ? `@${post.account}`
+          : $localize`:Numbered link to an Instagram post about the Spot@@spot_provenance.related_post_numbered:Post ${index + 1}:number:`,
+      }))
+  );
+
   instagramUrl = computed(() =>
     this._safeExternalUrl(this._importProvenance()?.instagram_url)
   );
 
   trackSourceLinkClick(
-    linkType: "import_viewer" | "source" | "instagram" | "license",
+    linkType:
+      | "import_viewer"
+      | "source"
+      | "instagram"
+      | "license"
+      | "source_post"
+      | "related_post",
     url: string | null | undefined
   ): void {
     const spot = this.spot();

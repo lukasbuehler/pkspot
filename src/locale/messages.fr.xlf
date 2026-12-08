@@ -14075,6 +14075,12 @@
         <target>Photo</target>
       </segment>
     </unit>
+    <unit id="img_carousel.photo_source">
+      <segment state="translated">
+        <source>Photo source</source>
+        <target>Source de la photo</target>
+      </segment>
+    </unit>
     <unit id="img_carousel.report_photo">
       <segment state="translated">
         <source>Report photo</source>
@@ -18856,6 +18862,51 @@
       <segment state="translated">
         <source>Remove spot</source>
         <target>Retirer le Spot</target>
+      </segment>
+    </unit>
+    <unit id="spot_provenance.instagram_post_numbered">
+      <notes>
+        <note category="description">Numbered link to one of several Instagram posts by the Spot&apos;s import source</note>
+      </notes>
+      <segment state="translated">
+        <source>Instagram post <ph id="0" equiv="number" disp="index + 1"/></source>
+        <target>Publication Instagram <ph id="0" equiv="number" disp="index + 1"/></target>
+      </segment>
+    </unit>
+    <unit id="spot_provenance.related_post_numbered">
+      <notes>
+        <note category="description">Numbered link to an Instagram post about the Spot</note>
+      </notes>
+      <segment state="translated">
+        <source>Post <ph id="0" equiv="number" disp="index + 1"/></source>
+        <target>Publication <ph id="0" equiv="number" disp="index + 1"/></target>
+      </segment>
+    </unit>
+    <unit id="spot_provenance.related_posts_title">
+      <notes>
+        <note category="description">Heading above links to Instagram posts about the Spot</note>
+      </notes>
+      <segment state="translated">
+        <source> On Instagram </source>
+        <target> Sur Instagram </target>
+      </segment>
+    </unit>
+    <unit id="spot_provenance.view_instagram_post">
+      <notes>
+        <note category="description">Link to the Instagram post by the Spot&apos;s import source</note>
+      </notes>
+      <segment state="translated">
+        <source>View post on Instagram</source>
+        <target>Voir la publication sur Instagram</target>
+      </segment>
+    </unit>
+    <unit id="spot_provenance.view_instagram_reel">
+      <notes>
+        <note category="description">Link to the Instagram reel by the Spot&apos;s import source</note>
+      </notes>
+      <segment state="translated">
+        <source>View reel on Instagram</source>
+        <target>Voir le reel sur Instagram</target>
       </segment>
     </unit>
     <unit id="spot_report.edit_note">

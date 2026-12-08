@@ -722,6 +722,7 @@ export class SpotEditsService extends ConsentAwareService {
       "report_count",
       "latest_report_at",
       "public_import_provenance",
+      "source_posts",
     ].filter((field) => !allowedProtectedFields.has(field));
     return cleanDataForFirestore(
       spotData,

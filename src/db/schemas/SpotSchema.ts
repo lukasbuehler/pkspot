@@ -12,6 +12,7 @@ import { OrganizationReferenceSchema } from "./OrganizationSchema";
 import type { EventCardPreviewSchema } from "./EventSchema";
 import { PublicSpotNotice } from "./SpotPublicNotice";
 import type { PublicImportProvenance } from "./PublicImportProvenance";
+import type { SpotSourcePostSchema } from "./SpotSourcePost";
 
 export type SpotId = string & { __brand: "SpotId" };
 export type SpotSlug = string & { __brand: "SpotSlug" };
@@ -174,6 +175,8 @@ export interface SpotSchema {
    * contains the public-only import attribution.
    */
   public_import_provenance?: PublicImportProvenance | null;
+  /** Admin-written links to social media posts about this Spot. */
+  source_posts?: SpotSourcePostSchema[];
   community_rebuild_deferred?: boolean;
 
   // Typesense helper fields

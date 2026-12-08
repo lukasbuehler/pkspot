@@ -29,7 +29,7 @@ import {
   ExternalVideo,
   AnyMedia,
 } from "./Media";
-import { MediaSchema } from "../schemas/Media";
+import { parseSpotSourcePosts, type SpotSourcePost } from "../schemas/SpotSourcePost";
 import {
   makeAnyMediaFromMediaSchema,
   parseFirestoreGeoPoint,
@@ -149,6 +149,9 @@ export class LocalSpot {
   readonly publicImportProvenance: Signal<
     SpotSchema["public_import_provenance"]
   >;
+  private _sourcePostsRaw: WritableSignal<SpotSchema["source_posts"]>;
+  /** Validated display entries; see parseSpotSourcePosts. */
+  readonly sourcePosts: Signal<SpotSourcePost[]>;
 
   amenities: WritableSignal<AmenitiesMap>;
   amenitiesArray: Signal<{ name?: string; icon?: string }[]>;
@@ -220,6 +223,10 @@ export class LocalSpot {
     this.source = signal<string | undefined>(data.source ?? undefined);
     this._publicImportProvenance = signal(data.public_import_provenance);
     this.publicImportProvenance = this._publicImportProvenance.asReadonly();
+    this._sourcePostsRaw = signal(data.source_posts);
+    this.sourcePosts = computed(() =>
+      parseSpotSourcePosts(this._sourcePostsRaw())
+    );
 
     this.descriptions = signal(
       data.description ? makeLocaleMapFromObject(data.description) : undefined
@@ -501,6 +508,7 @@ export class LocalSpot {
     this.hideStreetview = data.hide_streetview ?? false;
     this.source.set(data.source ?? undefined);
     this._publicImportProvenance.set(data.public_import_provenance);
+    this._sourcePostsRaw.set(data.source_posts);
     // Do not mutate _streetview here; it is derived separately
 
     const legacyReportState = data as SpotSchema & {
@@ -587,26 +595,10 @@ export class LocalSpot {
    */
   public data(): SpotSchema {
     const location = this.location();
-    const mediaSchema: SpotSchema["media"] = this.userMedia().map(
-      (mediaObj) => {
-        const isInStorage = mediaObj instanceof StorageMedia;
-        const obj: MediaSchema = {
-          src: isInStorage ? mediaObj.baseSrc : mediaObj.src,
-          type: mediaObj.type,
-          uid: mediaObj.userId,
-          origin: mediaObj.origin,
-          isInStorage: isInStorage,
-          isReported: mediaObj.isReported,
-        };
-
-        Object.keys(obj).forEach((key) => {
-          if (obj[key as keyof MediaSchema] === undefined) {
-            delete obj[key as keyof MediaSchema];
-          }
-        });
-
-        return obj;
-      }
+    // getData() keeps the credit fields (attribution, source page, credit
+    // line). Dropping them here made every photo edit erase the credits.
+    const mediaSchema: SpotSchema["media"] = this.userMedia().map((mediaObj) =>
+      mediaObj.getData()
     );
 
     const data: SpotSchema = {
@@ -638,6 +630,7 @@ export class LocalSpot {
       bounds: this._makeBoundsFromPaths(this.paths() ?? []),
       hide_streetview: this.hideStreetview,
       public_import_provenance: this.publicImportProvenance(),
+      source_posts: this._sourcePostsRaw(),
     };
 
     // delete all the fields from the object that are undefined

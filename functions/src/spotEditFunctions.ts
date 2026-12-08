@@ -85,6 +85,34 @@ interface SpotMediaReference {
   isInStorage?: boolean;
 }
 
+const STORED_MEDIA_CREDIT_FIELDS = [
+  "attribution",
+  "source_page_url",
+  "attribution_text",
+] as const;
+
+/**
+ * Credits on stored media come from imports and admin tooling. A Spot edit may
+ * reorder or remove an item, but it keeps that item's stored credit. Older
+ * clients sent media without these fields, which erased the credits.
+ */
+export function keepStoredMediaCredits(
+  next: SpotMediaReference[],
+  current: SpotMediaReference[],
+): SpotMediaReference[] {
+  const stored = new Map(current.map((item) => [item.src, item]));
+  return next.map((item) => {
+    const previous = stored.get(item.src) as Record<string, unknown> | undefined;
+    if (!previous) return item;
+    const merged: Record<string, unknown> = { ...item };
+    for (const field of STORED_MEDIA_CREDIT_FIELDS) {
+      if (previous[field] === undefined) delete merged[field];
+      else merged[field] = previous[field];
+    }
+    return merged as unknown as SpotMediaReference;
+  });
+}
+
 interface Coordinate {
   latitude: number;
   longitude: number;
@@ -131,6 +159,7 @@ const PROTECTED_SPOT_EDIT_FIELDS = new Set([
   "reportReason",
   "report_reason",
   "public_import_provenance",
+  "source_posts",
   "latest_report_at",
   "thumbnail_medium_url",
   "thumbnail_small_url",
@@ -632,7 +661,7 @@ async function applyUpdateEditToSpot(
           const nextSources = new Set(media.map((item: SpotMediaReference) => item.src));
           removedMedia = currentMedia.filter((item) => !nextSources.has(item.src) && item.isInStorage);
 
-          updateData.media = media;
+          updateData.media = keepStoredMediaCredits(media, currentMedia);
         } else {
           // Legacy/Default behavior: Append only
           if (spotSnapshot.exists) {

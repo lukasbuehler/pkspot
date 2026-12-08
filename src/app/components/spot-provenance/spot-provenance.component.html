@@ -5,6 +5,19 @@
 
   @if(importedAttributionText()) {
   <p class="m-0 mt-2 mat-body-medium">{{ importedAttributionText() }}</p>
+  } @if(importSourcePosts().length) {
+  <div class="d-flex flex-wrap gap-2 mt-2">
+    @for(post of importSourcePosts(); track post.url) {
+    <a
+      matButton="tonal"
+      [href]="post.url"
+      target="_blank"
+      rel="noopener noreferrer"
+      (click)="trackSourceLinkClick('source_post', post.url)"
+      ><mat-icon>open_in_new</mat-icon>{{ post.label }}</a
+    >
+    }
+  </div>
   } @if(importViewerUrl() || showSourceUrlButton() || instagramUrl()) {
   <div class="d-flex flex-wrap gap-2 mt-2">
     @if(importViewerUrl()) {
@@ -40,6 +53,29 @@
     }
   </div>
   }
+</div>
+}
+
+@if(relatedPosts().length) {
+<div class="mb-4">
+  <h4
+    class="mat-title-medium"
+    i18n="Heading above links to Instagram posts about the Spot@@spot_provenance.related_posts_title"
+  >
+    On Instagram
+  </h4>
+  <div class="d-flex flex-wrap gap-1">
+    @for(post of relatedPosts(); track post.url) {
+    <a
+      matButton
+      [href]="post.url"
+      target="_blank"
+      rel="noopener noreferrer"
+      (click)="trackSourceLinkClick('related_post', post.url)"
+      >{{ post.label }}</a
+    >
+    }
+  </div>
 </div>
 }
 

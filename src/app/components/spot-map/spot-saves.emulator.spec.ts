@@ -289,6 +289,79 @@ runWithEmulator("Spot editor saves (emulator)", () => {
     expect(stored["amenities"]).toMatchObject({ outdoor: true, lighting: true });
   }, timeoutMs);
 
+  // -- Credited media and source posts ---------------------------------------
+
+  const CREDITED_PHOTO = {
+    src: "https://firebasestorage.googleapis.com/v0/b/demo-pkspot.appspot.com/o/spot_pictures%2Fcredited-photo.jpg?alt=media",
+    type: "image",
+    isInStorage: true,
+    origin: "other",
+    source_page_url: "https://www.instagram.com/p/CREDIT123/",
+    attribution_text: "Photo by Example (@example). Used with permission.",
+    attribution: { title: "Instagram post by @example", author: "Example (@example)" },
+  };
+  const PLAIN_PHOTO = {
+    src: "https://example.test/plain-photo.jpg",
+    type: "image",
+    isInStorage: false,
+    origin: "user",
+  };
+  const SOURCE_POSTS = [
+    { platform: "instagram", url: "https://www.instagram.com/p/CREDIT123/", role: "import_source", import_id: "import-1" },
+  ];
+
+  async function openCreditedSpot(): Promise<{ spot: Spot; unedited: Spot }> {
+    const ref = adminDb().collection("spots").doc();
+    await ref.set({ ...storedSpotData(), media: [CREDITED_PHOTO, PLAIN_PHOTO], source_posts: SOURCE_POSTS });
+    const spot = new Spot(ref.id, toClientSchema((await ref.get()).data()!), "en");
+    return { spot, unedited: spot.clone() };
+  }
+
+  it("keeps photo credits when a photo is removed in the editor", async () => {
+    const { spot, unedited } = await openCreditedSpot();
+    spot.userMedia.set(spot.userMedia().filter((media) => media.baseSrc === CREDITED_PHOTO.src));
+
+    const payload = await editPayload(spot, unedited);
+    expect(payload).not.toHaveProperty("source_posts");
+    // The editor has always written isReported; the credit fields are new.
+    expect(payload["media"]).toEqual([{ ...CREDITED_PHOTO, isReported: false }]);
+
+    const { spot: second, unedited: secondUnedited } = await openCreditedSpot();
+    second.userMedia.set(second.userMedia().filter((media) => media.baseSrc === CREDITED_PHOTO.src));
+    const stored = await saveAndWait(second, secondUnedited);
+    expect(stored["media"]).toEqual([{ ...CREDITED_PHOTO, isReported: false }]);
+    expect(stored["source_posts"]).toEqual(SOURCE_POSTS);
+  }, timeoutMs);
+
+  it("keeps stored credits when an older client overwrites media without them", async () => {
+    const { spot } = await openCreditedSpot();
+    const ref = adminDb().collection(`spots/${spot.id}/edits`).doc();
+    // Older app builds sent media without the credit fields.
+    await ref.set({
+      type: "UPDATE",
+      modification_type: "OVERWRITE",
+      timestamp: admin.firestore.Timestamp.now(),
+      timestamp_raw_ms: Date.now(),
+      user: { uid, display_name: "Spot Editor" },
+      data: {
+        media: [
+          { src: CREDITED_PHOTO.src, type: "image", isInStorage: true, origin: "other",
+            attribution_text: "Changed by a client" },
+        ],
+        source_posts: [],
+      },
+    });
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      const status = (await ref.get()).get("processing_status");
+      if (typeof status === "string" && status !== "PENDING") break;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    const stored = (await adminDb().doc(`spots/${spot.id}`).get()).data()!;
+    expect(stored["media"]).toEqual([CREDITED_PHOTO]);
+    expect(stored["source_posts"]).toEqual(SOURCE_POSTS);
+  }, timeoutMs);
+
   // -- New Spots from the stepper -------------------------------------------
 
   /** A fresh draft as the map creates it when someone starts adding a Spot. */

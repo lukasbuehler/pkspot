@@ -3,7 +3,7 @@ import { MatDialog } from "@angular/material/dialog";
 import { MAT_DIALOG_DATA, MatDialogRef } from "@angular/material/dialog";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY } from "rxjs";
-import { ExternalImage, ExternalVideo } from "../../../db/models/Media";
+import { ExternalImage, ExternalVideo, StorageImage } from "../../../db/models/Media";
 import { StorageService } from "../../services/firebase/storage.service";
 import { MapsApiService } from "../../services/maps-api.service";
 import {
@@ -107,6 +107,29 @@ describe("ImgCarouselComponent", () => {
     expect(
       element.querySelector<HTMLButtonElement>(".video-mute-button"),
     ).not.toBeNull();
+  });
+
+  it("credits an imported hosted photo instead of calling it external media", () => {
+    const fixture = createFixture();
+    const photo = new StorageImage(
+      "https://firebasestorage.googleapis.com/v0/b/demo.appspot.com/o/spot_pictures%2Fimported.png?alt=media",
+      "uploader",
+      { title: "Scotland Parkour Map" },
+      "other",
+      false,
+      false,
+      "https://www.google.com/maps/d/viewer?mid=example",
+      "Photo from Scotland Parkour Map. Used with permission.",
+    );
+    fixture.componentRef.setInput("media", [photo]);
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      ".media-credit-link",
+    );
+    expect(link?.href).toBe("https://www.google.com/maps/d/viewer?mid=example");
+    expect(link?.textContent).toContain("Scotland Parkour Map");
+    expect(fixture.nativeElement.textContent).not.toContain("External media");
   });
 
   it("gates external media until the user allows it", () => {
