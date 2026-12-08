@@ -789,6 +789,18 @@
               </div>
             </div>
 
+            @if (appUpdate.updateAvailable()) {
+              <div class="d-flex align-items-center gap-3 flex-wrap">
+                <p class="mat-body-medium m-0 flex-grow-1" i18n="@@settings.about.update_available">
+                  A new version of PK Spot is available.
+                </p>
+                <button mat-flat-button (click)="appUpdate.update()">
+                  <mat-icon>download</mat-icon>
+                  <span i18n="@@app_update.update_action">Update</span>
+                </button>
+              </div>
+            }
+
             <div
               class="app-check-status"
               [class.app-check-status-ready]="appCheckStatus().state === 'ready'"

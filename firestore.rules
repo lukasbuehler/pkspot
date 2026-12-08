@@ -2139,6 +2139,14 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Update policy per app platform (`android`, `ios`): latest, recommended
+    // and minimum supported build numbers. Public so apps can check before
+    // sign-in; staff-edited.
+    match /app_versions/{platform} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Declared age range, 18+ decision and last IP region. Functions write it.
     match /user_age/{userId} {
       allow read: if request.auth.uid != null

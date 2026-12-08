@@ -110,6 +110,8 @@ import { KeyboardService } from "./services/keyboard.service";
 import { AgeAssuranceService } from "./services/age-assurance.service";
 import { AgeEligibilityService } from "./services/age-eligibility.service";
 import { AgeDeclarationPromptService } from "./services/age-declaration-prompt.service";
+import { AppUpdateService } from "./services/app-update.service";
+import { AppUpdateRequiredComponent } from "./components/app-update-required/app-update-required.component";
 import type { ContentType } from "./resolvers/content.resolver";
 import { APP_LINKS } from "./shared/app-links";
 import { buildUnembeddedUrlFromHref } from "./shared/embedded-url";
@@ -191,6 +193,7 @@ type NavigationPerfDetails = Record<string, unknown>;
   styleUrls: ["./app.component.scss"],
   imports: [
     NavigationProgressComponent,
+    AppUpdateRequiredComponent,
     WelcomePrerenderComponent,
     FabMenuComponent,
     MatProgressSpinnerModule,
@@ -275,6 +278,8 @@ export class AppComponent implements OnInit, AfterViewInit {
   private _ageEligibility = inject(AgeEligibilityService);
   /** Asks for a missing age range once per sign-in. */
   private readonly _agePrompt = inject(AgeDeclarationPromptService);
+  /** Native builds only: newer-version notice and the minimum supported build. */
+  readonly appUpdate = inject(AppUpdateService);
   private _appSettings = inject(AppSettingsService);
   private _mapProfiler = inject(MapPerformanceProfilerService);
   private _appCheckFailureWarning = inject(AppCheckFailureWarningService);
@@ -445,6 +450,7 @@ export class AppComponent implements OnInit, AfterViewInit {
     this._mapProfiler.ensureInstalled();
     void this._injector.get(NativeMapShareService).initialize();
     void this._injector.get(NativePhotoShareService).initialize().catch(() => console.warn("Photo sharing initialization failed"));
+    this.appUpdate.start();
     this.installNavigationPerformanceLogging();
 
     this.router.events

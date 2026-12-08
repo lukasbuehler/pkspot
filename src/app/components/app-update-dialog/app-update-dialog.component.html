@@ -1,0 +1,14 @@
+<h2 mat-dialog-title i18n="@@app_update.recommended_title">Update PK Spot</h2>
+<mat-dialog-content>
+  <div class="d-flex gap-3 align-items-start">
+    <mat-icon class="flex-shrink-0" aria-hidden="true">download</mat-icon>
+    <p class="m-0" i18n="@@app_update.recommended_body">
+      A new version of PK Spot fixes important problems. Update when you can to
+      keep everything working.
+    </p>
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button [mat-dialog-close]="false" i18n="@@app_update.later">Later</button>
+  <button mat-flat-button [mat-dialog-close]="true" i18n="@@app_update.update_action">Update</button>
+</mat-dialog-actions>
