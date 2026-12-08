@@ -38,7 +38,14 @@ export function createPresenceDotLayer<T>(map: google.maps.Map): PresenceDotLaye
     private dots: readonly PresenceDot<T>[] = [];
     // Web Mercator world coordinates (0..1) of `dots`, computed once per set.
     private world: Float64Array = new Float64Array(0);
-    private drawn: { x: number; y: number; r: number; dot: PresenceDot<T> }[] = [];
+    // The dots as last painted, for hit-testing: `drawnIndex[k]` is the index
+    // in `drawnDots` of the dot painted at (`drawnX[k]`, `drawnY[k]`). Kept
+    // apart from `dots`, which may already be newer than the canvas.
+    private drawnDots: readonly PresenceDot<T>[] = [];
+    private drawnIndex: number[] = [];
+    private drawnX: number[] = [];
+    private drawnY: number[] = [];
+    private pendingFrame: number | null = null;
 
     override onAdd(): void {
       const canvas = document.createElement("canvas");
@@ -55,9 +62,14 @@ export function createPresenceDotLayer<T>(map: google.maps.Map): PresenceDotLaye
     }
 
     override onRemove(): void {
+      if (this.pendingFrame !== null) cancelAnimationFrame(this.pendingFrame);
+      this.pendingFrame = null;
       this.canvas?.remove();
       this.canvas = null;
-      this.drawn = [];
+      this.drawnDots = [];
+      this.drawnIndex = [];
+      this.drawnX = [];
+      this.drawnY = [];
     }
 
     setDots(dots: readonly PresenceDot<T>[]): void {
@@ -70,10 +82,21 @@ export function createPresenceDotLayer<T>(map: google.maps.Map): PresenceDotLaye
         world[i * 2 + 1] = y;
       });
       this.world = world;
-      this.draw();
+      // The dots change on many change-detection passes during a pan, while
+      // Google also calls draw() for every camera frame. Drawing once per
+      // frame at most keeps that from repeating the whole canvas.
+      this.pendingFrame ??= requestAnimationFrame(() => {
+        this.pendingFrame = null;
+        this.draw();
+      });
     }
 
     override draw(): void {
+      // A camera frame paints the latest dots too.
+      if (this.pendingFrame !== null) {
+        cancelAnimationFrame(this.pendingFrame);
+        this.pendingFrame = null;
+      }
       const canvas = this.canvas;
       const projection = this.getProjection();
       const mapDiv = map.getDiv();
@@ -86,8 +109,7 @@ export function createPresenceDotLayer<T>(map: google.maps.Map): PresenceDotLaye
       const center = map.getCenter();
       const centerDiv = center && projection.fromLatLngToDivPixel(center);
       const centerContainer = center && projection.fromLatLngToContainerPixel(center);
-      if (!centerDiv || !centerContainer) return;
-      const origin = { x: centerDiv.x - centerContainer.x, y: centerDiv.y - centerContainer.y };
+      if (!center || !centerDiv || !centerContainer) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 3);
       const pixelWidth = Math.round(width * dpr);
       const pixelHeight = Math.round(height * dpr);
@@ -97,39 +119,59 @@ export function createPresenceDotLayer<T>(map: google.maps.Map): PresenceDotLaye
         canvas.style.width = `${width}px`;
         canvas.style.height = `${height}px`;
       }
-      canvas.style.transform = `translate(${origin.x}px, ${origin.y}px)`;
+      canvas.style.transform = `translate(${centerDiv.x - centerContainer.x}px, ${centerDiv.y - centerContainer.y}px)`;
 
       const context = canvas.getContext("2d");
       if (!context) return;
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       context.clearRect(0, 0, width, height);
       context.globalAlpha = DOT_OPACITY;
-      this.drawn = [];
-      const toContainer = this.worldToContainer(projection, center);
+      const drawnIndex: number[] = [];
+      const drawnX: number[] = [];
+      const drawnY: number[] = [];
+      const affine = this.worldToContainer(projection, center);
       const world = this.world;
+      const dots = this.dots;
       // Grouped by style, so the fill colour changes only a few times a frame.
-      const byStyle = new Map<PresenceDotStyle, { x: number; y: number }[]>();
-      this.dots.forEach((dot, i) => {
-        const point = toContainer
-          ? toContainer(world[i * 2], world[i * 2 + 1])
-          : projection.fromLatLngToContainerPixel(
-              new google.maps.LatLng(dot.location.lat, dot.location.lng),
-            );
-        if (!point) return;
-        const r = dot.style.size / 2;
-        if (point.x < -r || point.y < -r || point.x > width + r || point.y > height + r) {
-          return;
+      // Indices into drawnX/drawnY, per style.
+      const byStyle = new Map<PresenceDotStyle, number[]>();
+      for (let i = 0; i < dots.length; i++) {
+        const dot = dots[i];
+        let x: number;
+        let y: number;
+        if (affine) {
+          // Take the copy of the world nearest the center.
+          let dx = world[i * 2] - affine.cx;
+          dx -= Math.round(dx);
+          const dy = world[i * 2 + 1] - affine.cy;
+          x = affine.x0 + dx * affine.ax + dy * affine.bx;
+          y = affine.y0 + dx * affine.ay + dy * affine.by;
+        } else {
+          const point = projection.fromLatLngToContainerPixel(
+            new google.maps.LatLng(dot.location.lat, dot.location.lng),
+          );
+          if (!point) continue;
+          x = point.x;
+          y = point.y;
         }
-        let points = byStyle.get(dot.style);
-        if (!points) byStyle.set(dot.style, (points = []));
-        points.push(point);
-        this.drawn.push({ x: point.x, y: point.y, r, dot });
-      });
-      for (const [style, points] of byStyle) {
-        const r = style.size / 2;
-        fillCircles(context, points, r, style.border);
-        fillCircles(context, points, Math.max(r - 1, 0), style.fill);
+        const r = dot.style.size / 2;
+        if (x < -r || y < -r || x > width + r || y > height + r) continue;
+        let group = byStyle.get(dot.style);
+        if (!group) byStyle.set(dot.style, (group = []));
+        group.push(drawnX.length);
+        drawnIndex.push(i);
+        drawnX.push(x);
+        drawnY.push(y);
       }
+      for (const [style, group] of byStyle) {
+        const r = style.size / 2;
+        fillCircles(context, group, drawnX, drawnY, r, style.border);
+        fillCircles(context, group, drawnX, drawnY, Math.max(r - 1, 0), style.fill);
+      }
+      this.drawnDots = dots;
+      this.drawnIndex = drawnIndex;
+      this.drawnX = drawnX;
+      this.drawnY = drawnY;
     }
 
     /**
@@ -144,7 +186,7 @@ export function createPresenceDotLayer<T>(map: google.maps.Map): PresenceDotLaye
     private worldToContainer(
       projection: google.maps.MapCanvasProjection,
       center: google.maps.LatLng,
-    ): ((x: number, y: number) => { x: number; y: number }) | null {
+    ): WorldToContainer | null {
       if (map.getTilt()) return null;
       const [cx, cy] = toWorld(center.lat(), center.lng());
       // About 100 px at the current zoom, so rounding stays small.
@@ -153,16 +195,15 @@ export function createPresenceDotLayer<T>(map: google.maps.Map): PresenceDotLaye
       const p1 = projection.fromLatLngToContainerPixel(fromWorld(cx + step, cy));
       const p2 = projection.fromLatLngToContainerPixel(fromWorld(cx, cy + step));
       if (!p0 || !p1 || !p2) return null;
-      const ax = (p1.x - p0.x) / step;
-      const ay = (p1.y - p0.y) / step;
-      const bx = (p2.x - p0.x) / step;
-      const by = (p2.y - p0.y) / step;
-      return (x, y) => {
-        // Take the copy of the world nearest the center.
-        let dx = x - cx;
-        dx -= Math.round(dx);
-        const dy = y - cy;
-        return { x: p0.x + dx * ax + dy * bx, y: p0.y + dx * ay + dy * by };
+      return {
+        cx,
+        cy,
+        x0: p0.x,
+        y0: p0.y,
+        ax: (p1.x - p0.x) / step,
+        ay: (p1.y - p0.y) / step,
+        bx: (p2.x - p0.x) / step,
+        by: (p2.y - p0.y) / step,
       };
     }
 
@@ -176,10 +217,11 @@ export function createPresenceDotLayer<T>(map: google.maps.Map): PresenceDotLaye
       let best: PresenceDot<T> | null = null;
       let bestDistance = Infinity;
       // Later dots are drawn on top; prefer them on a tie.
-      for (let i = this.drawn.length - 1; i >= 0; i--) {
-        const { x, y, r, dot } = this.drawn[i];
-        const distance = Math.hypot(point.x - x, point.y - y);
-        if (distance <= r + TAP_SLOP_PX && distance < bestDistance) {
+      for (let k = this.drawnIndex.length - 1; k >= 0; k--) {
+        const dot = this.drawnDots[this.drawnIndex[k]];
+        if (!dot) continue;
+        const distance = Math.hypot(point.x - this.drawnX[k], point.y - this.drawnY[k]);
+        if (distance <= dot.style.size / 2 + TAP_SLOP_PX && distance < bestDistance) {
           best = dot;
           bestDistance = distance;
         }
@@ -192,9 +234,23 @@ export function createPresenceDotLayer<T>(map: google.maps.Map): PresenceDotLaye
   return layer;
 }
 
+/** Affine map from world coordinates (0..1) to container pixels. */
+interface WorldToContainer {
+  cx: number;
+  cy: number;
+  x0: number;
+  y0: number;
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+}
+
 function fillCircles(
   context: CanvasRenderingContext2D,
-  points: readonly { x: number; y: number }[],
+  group: readonly number[],
+  xs: readonly number[],
+  ys: readonly number[],
   r: number,
   color: string,
 ): void {
@@ -202,9 +258,9 @@ function fillCircles(
   // One path per circle. Skia draws a lone circle as a fast oval; one path
   // holding every circle went through general path rendering and doubled
   // GPU jank during pans on a Pixel 8 Pro.
-  for (const { x, y } of points) {
+  for (const k of group) {
     context.beginPath();
-    context.arc(x, y, r, 0, Math.PI * 2);
+    context.arc(xs[k], ys[k], r, 0, Math.PI * 2);
     context.fill();
   }
 }

@@ -120,6 +120,11 @@ interface SpotPreviewAreaOverlay {
 }
 
 const SPOT_AREA_MIN_ZOOM = 14;
+// Shared empty results. The marker caches compare arrays by identity, and a
+// fresh `[]` on every call rebuilt the whole collision layout (and with it
+// every presence dot) on each change-detection pass of a pan.
+const NO_REGULAR_SPOTS: (LocalSpot | Spot)[] = [];
+const NO_PRESENCE_DOTS: SpotPresenceDot[] = [];
 const DEFAULT_SPOT_AREA_RADIUS_M = 10;
 const EVENT_MARKER_COLLISION_SIZE_PX = 48;
 /** Above the highest Spot marker priority (999), see `getSpotPriority`. */
@@ -961,7 +966,7 @@ export class GoogleMap2dComponent
    * whose pill lost the collision and the lightweight presence points.
    */
   getSpotPresenceDots(): SpotPresenceDot[] {
-    if (this.showAllHighlightedSpotPins()) return [];
+    if (this.showAllHighlightedSpotPins()) return NO_PRESENCE_DOTS;
     const presence = this.spotPresence();
     const previews = this._getVisibleHighlightedSpotPreviews();
     const regularSpots = this._getVisibleRegularSpotMarkers();
@@ -1170,7 +1175,7 @@ export class GoogleMap2dComponent
     const checkInSpotId = this.shouldShowCheckInMarker() ? this.checkInSpot()?.id ?? null : null;
 
     if (!shouldRenderRegularSpotMarkers) {
-      return [];
+      return NO_REGULAR_SPOTS;
     }
 
     const spots = this.spots();

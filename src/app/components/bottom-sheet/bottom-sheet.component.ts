@@ -1233,6 +1233,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     this.cancelAnimation();
     this.lastLiftHost?.style.removeProperty("--sheet-lift");
     for (const target of this.liftTargetsInUse ?? []) target.style.removeProperty("--sheet-lift");
+    this.releaseProgressTargets();
     this.cancelScrollInertia();
     this.destroyListeners.forEach((fn) => fn());
     this.destroyListeners = [];
@@ -1328,15 +1329,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
 
     // Panels follow this every frame without waiting for change detection,
     // which lags behind fast flicks on slower web views (notably iOS).
-    // Between the half stop and the top it stays 1: skip unchanged writes,
-    // each of which restyles the whole sheet.
-    if (progress !== this.lastOpenProgress) {
-      this.lastOpenProgress = progress;
-      (this.hostEl.nativeElement as HTMLElement).style.setProperty(
-        "--sheet-open-progress",
-        String(progress),
-      );
-    }
+    this.writeOpenProgress(progress);
 
     const lift = firstStop > 0 ? alwaysVisibleHeight - Math.max(clampedTop, firstStop) : 0;
     this.writeLift(lift);
@@ -1374,6 +1367,46 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   }
 
   private lastOpenProgress: number | null = null;
+  private progressTargetsInUse: readonly HTMLElement[] | null = null;
+  private lastTargetProgress: number | null = null;
+
+  /**
+   * Writes --sheet-open-progress: to the elements that read it (marked
+   * `data-sheet-progress`) while the sheet moves, to the host once it rests.
+   *
+   * The property is inherited, so a write on the host restyles all of the
+   * sheet's content, several hundred elements with the Spot list open. That
+   * was the largest cost of an overview sheet drag on Android.
+   */
+  private writeOpenProgress(progress: number): void {
+    const host = this.hostEl.nativeElement as HTMLElement;
+    if (this.isGestureOrAnimationActive()) {
+      this.progressTargetsInUse ??= Array.from(
+        host.querySelectorAll<HTMLElement>("[data-sheet-progress]"),
+      );
+      if (progress === this.lastTargetProgress) return;
+      this.lastTargetProgress = progress;
+      for (const target of this.progressTargetsInUse) {
+        target.style.setProperty("--sheet-open-progress", String(progress));
+      }
+      return;
+    }
+    // Between the half stop and the top it stays 1: skip unchanged writes.
+    if (progress !== this.lastOpenProgress) {
+      this.lastOpenProgress = progress;
+      host.style.setProperty("--sheet-open-progress", String(progress));
+    }
+    this.releaseProgressTargets();
+  }
+
+  private releaseProgressTargets(): void {
+    if (!this.progressTargetsInUse) return;
+    for (const target of this.progressTargetsInUse) {
+      target.style.removeProperty("--sheet-open-progress");
+    }
+    this.progressTargetsInUse = null;
+    this.lastTargetProgress = null;
+  }
   private liftTargetsInUse: readonly HTMLElement[] | null = null;
   private lastTargetLift: number | null = null;
 

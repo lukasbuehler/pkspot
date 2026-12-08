@@ -779,7 +779,7 @@ export class MapPageComponent
     const host = this._hostElement.nativeElement as HTMLElement;
     const targets = [
       ...host.querySelectorAll<HTMLElement>(
-        "app-map-floating-controls, .osm-attribution, div.gm-logo",
+        "app-map-floating-controls, .osm-attribution, div.gm-logo, .dropped-location-actions",
       ),
     ];
     // Google's credit rows, as matched in google-map-2d.component.scss.

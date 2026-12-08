@@ -1,3 +1,4 @@
+import { serverOpenProgress } from "../bottom-sheet/server-open-progress";
 import { SpotEditLeaveService } from "../../guards/spot-edit-leave.guard";
 import { CommunityLinksComponent } from "../community-links/community-links.component";
 import { getSpotCommunityCandidates } from "../../../scripts/CommunityHelpers";
@@ -299,7 +300,7 @@ export class AsRatingKeyPipe implements PipeTransform {
     SpotEditorComponent,
   ],
   host: {
-    "[style.--open-progress]": "openProgressStyle",
+    "[style.--open-progress]": "openProgressHostStyle()",
     "[@grow]": "grow",
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -329,14 +330,6 @@ export class SpotDetailsComponent
   private readonly _platformId = inject(PLATFORM_ID);
   private readonly _consentService = inject(ConsentService);
   private readonly _weatherService = inject(WeatherService);
-
-  /**
-   * Sets the --open-progress CSS custom property on the host element.
-   * This controls the visibility of collapsible header info sections.
-   */
-  get openProgressStyle(): number {
-    return this.openProgress();
-  }
 
   spot = model<Spot | LocalSpot | null>(null);
   readonly spotWeatherContext = computed(() =>
@@ -595,6 +588,8 @@ export class SpotDetailsComponent
    * On desktop sidebar this should always be 1.
    */
   openProgress = input<number>(1);
+  /** See serverOpenProgress. */
+  readonly openProgressHostStyle = serverOpenProgress(() => this.openProgress());
   pendingVoteCount = input<number>(0);
   mapQueryParams = input<Record<string, string> | null>(null);
 

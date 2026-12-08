@@ -1,6 +1,7 @@
-// The bottom sheet writes --sheet-lift to the credit rows themselves while it
-// moves (see sheetLiftTargets on the map page), so they compute these again
-// with their own lift instead of inheriting the map's values.
+// The bottom sheet writes --sheet-lift to the credit rows and the dropped
+// location card themselves while it moves (see sheetLiftTargets on the map
+// page), so they compute these again with their own lift instead of
+// inheriting the map's values.
 @mixin attribution-insets {
   --map-bottom-obstruction: calc(var(--map-sheet-rest-obstruction, 0px) + var(--sheet-lift, 0px));
   --map-attribution-bottom: calc(
@@ -23,6 +24,7 @@
 }
 
 .osm-attribution,
+.dropped-location-actions,
 :host ::ng-deep div:has(> .gm-style-cc):not(.gmnoprint),
 :host ::ng-deep div.gm-logo {
   @include attribution-insets;
@@ -83,9 +85,11 @@
   opacity: 0;
   transform: scale(0.7) translateZ(0);
   transform-origin: center;
-  animation: geolocationPulse 2.4s cubic-bezier(0.2, 0, 0, 1) infinite;
+  // A few pulses when the location appears, not forever: an endless
+  // animation made Blink tick styles and commit a frame on every vsync, also
+  // while nothing else moved, which cost about 20 fps in Android sheet drags.
+  animation: geolocationPulse 2.4s cubic-bezier(0.2, 0, 0, 1) 3;
   pointer-events: none;
-  will-change: opacity, transform;
 }
 
 @keyframes geolocationPulse {
