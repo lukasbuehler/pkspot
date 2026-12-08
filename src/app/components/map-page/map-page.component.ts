@@ -767,8 +767,30 @@ export class MapPageComponent
     return this.bottomSheetProgress();
   });
 
-  /** The sheet writes its lift here each frame; see `liftHost` on the sheet. */
+  /** The sheet writes its lift here at rest; see `liftHost` on the sheet. */
   readonly sheetLiftHost = this._hostElement.nativeElement;
+
+  /**
+   * What rides with the moving sheet: the map controls and the map credits.
+   * The sheet writes its lift to these alone while it moves, so a drag does
+   * not restyle the whole map on every frame.
+   */
+  readonly sheetLiftTargets = (): readonly HTMLElement[] => {
+    const host = this._hostElement.nativeElement as HTMLElement;
+    const targets = [
+      ...host.querySelectorAll<HTMLElement>(
+        "app-map-floating-controls, .osm-attribution, div.gm-logo",
+      ),
+    ];
+    // Google's credit rows, as matched in google-map-2d.component.scss.
+    for (const credit of host.querySelectorAll(".gm-style-cc")) {
+      const row = credit.parentElement;
+      if (row && !row.classList.contains("gmnoprint") && !targets.includes(row)) {
+        targets.push(row);
+      }
+    }
+    return targets;
+  };
 
   /**
    * How far above the map's centre a focused Spot is placed in the sheet

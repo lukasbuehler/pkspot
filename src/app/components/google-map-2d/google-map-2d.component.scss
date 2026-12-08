@@ -1,10 +1,10 @@
-:host {
-  display: block;
-  height: 100%;
-  position: relative;
-  width: 100%;
+// The bottom sheet writes --sheet-lift to the credit rows themselves while it
+// moves (see sheetLiftTargets on the map page), so they compute these again
+// with their own lift instead of inheriting the map's values.
+@mixin attribution-insets {
+  --map-bottom-obstruction: calc(var(--map-sheet-rest-obstruction, 0px) + var(--sheet-lift, 0px));
   --map-attribution-bottom: calc(
-    max(var(--map-bottom-obstruction, 0px), var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))
+    max(var(--map-bottom-obstruction), var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))
   );
   // Logo corner clearance is measured from the physical edge. A safe inset
   // or raised sheet already provides clearance; do not add another full inset.
@@ -12,6 +12,20 @@
   // Match the right edge of the map mini FABs at every viewport size.
   --map-attribution-right: calc(20px + var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
   --map-attribution-left: max(8px, var(--map-attribution-leading-inset, var(--map-leading-safe-area, 0px)), calc(var(--map-attribution-corner-inset) - var(--map-leading-safe-area, 0px)));
+}
+
+:host {
+  display: block;
+  height: 100%;
+  position: relative;
+  width: 100%;
+  @include attribution-insets;
+}
+
+.osm-attribution,
+:host ::ng-deep div:has(> .gm-style-cc):not(.gmnoprint),
+:host ::ng-deep div.gm-logo {
+  @include attribution-insets;
 }
 
 .osm-attribution {

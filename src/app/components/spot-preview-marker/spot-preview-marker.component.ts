@@ -7,6 +7,7 @@ import {
   signal,
 } from "@angular/core";
 import { MapAdvancedMarker } from "@angular/google-maps";
+import { MapHitTargetMarkerDirective } from "../../directives/map-hit-target-marker.directive";
 import { MarkerComponent } from "../marker/marker.component";
 import { SpotPreviewCardComponent } from "../spot-preview-card/spot-preview-card.component";
 import { LocalSpot, Spot } from "../../../db/models/Spot";
@@ -23,7 +24,7 @@ import { getSpotMarkerPriority } from "../map/markers/spot-marker-priority";
 
 @Component({
   selector: "app-spot-preview-marker",
-  imports: [MapAdvancedMarker, MarkerComponent, SpotPreviewCardComponent],
+  imports: [MapHitTargetMarkerDirective, MapAdvancedMarker, MarkerComponent, SpotPreviewCardComponent],
   template: `
     @if (position()) {
       <div
@@ -83,6 +84,7 @@ import { getSpotMarkerPriority } from "../map/markers/spot-marker-priority";
       </div>
 
       <map-advanced-marker
+        appMapHitTarget
         [title]="spotName()"
         [position]="position()!"
         [content]="markerShell"

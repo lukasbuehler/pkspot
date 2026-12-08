@@ -68,6 +68,14 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
    * covers them. Stays 0px without a half stop.
    */
   readonly liftHost = input<HTMLElement | null>(null);
+  /**
+   * The elements that read `--sheet-lift`, inside the lift host. While a
+   * finger or a snap moves the sheet, the lift is written to these instead of
+   * the host: a custom property on the host restyles everything below it (the
+   * whole map) on every frame. The host receives the value when the sheet
+   * comes to rest. Asked for once per gesture or snap.
+   */
+  readonly liftTargets = input<(() => readonly HTMLElement[]) | null>(null);
 
   /**
    * Moves the sheet one stop up; from fully open, one stop down.
@@ -75,6 +83,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   public toggle() {
     const sheetEl = this.bottomSheet?.nativeElement;
     if (!sheetEl) return;
+    this.measureSheet(sheetEl);
     const half = this.getHalfOffset(sheetEl);
     if (half === null) {
       if (this.isOpen()) {
@@ -91,6 +100,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   public snapTo(stop: BottomSheetStop) {
     const sheetEl = this.bottomSheet?.nativeElement;
     if (!sheetEl) return;
+    this.measureSheet(sheetEl);
     const alwaysVisible = this.getAlwaysVisible(sheetEl);
     this.animateToPosition(
       sheetEl,
@@ -105,6 +115,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
    */
   public maximize() {
     if (!this.bottomSheet?.nativeElement) return;
+    this.measureSheet(this.bottomSheet.nativeElement);
     this.animateToPosition(
       this.bottomSheet.nativeElement,
       this.currentOffset,
@@ -118,6 +129,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
    */
   public minimize() {
     if (!this.bottomSheet?.nativeElement) return;
+    this.measureSheet(this.bottomSheet.nativeElement);
     const alwaysVisible = this.getAlwaysVisible(this.bottomSheet.nativeElement);
     this.animateToPosition(
       this.bottomSheet.nativeElement,
@@ -213,14 +225,29 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
 
   // ─── Shared drag helpers ───────────────────────────────────────────
 
+  // The sheet's height, read after layout changes and when a gesture or a
+  // snap starts. Frames in between use this copy: reading clientHeight right
+  // after writing the transform and the CSS variables forces a synchronous
+  // restyle and layout on every frame.
+  private sheetHeight: number | null = null;
+
+  private measureSheet(sheetEl: HTMLElement): number {
+    this.sheetHeight = sheetEl.clientHeight;
+    return this.sheetHeight;
+  }
+
+  private heightOf(sheetEl: HTMLElement): number {
+    return this.sheetHeight ?? this.measureSheet(sheetEl);
+  }
+
   private getAlwaysVisible(sheetEl: HTMLElement): number {
-    return Math.max(sheetEl.clientHeight - this.closedHeight(), 0);
+    return Math.max(this.heightOf(sheetEl) - this.closedHeight(), 0);
   }
 
   /** Offset of the half stop, or null when the sheet has none. */
   private getHalfOffset(sheetEl: HTMLElement): number | null {
     if (!this.halfStop()) return null;
-    const half = sheetEl.clientHeight * HALF_STOP_HIDDEN_FRACTION;
+    const half = this.heightOf(sheetEl) * HALF_STOP_HIDDEN_FRACTION;
     return half < this.getAlwaysVisible(sheetEl) ? half : null;
   }
 
@@ -240,7 +267,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
 
   private emitHalfHeight(sheetEl: HTMLElement): void {
     const half = this.getHalfOffset(sheetEl);
-    const height = half === null ? null : sheetEl.clientHeight - half;
+    const height = half === null ? null : this.heightOf(sheetEl) - half;
     if (height === this.lastHalfHeight) return;
     this.lastHalfHeight = height;
     this.halfHeightChange.emit(height);
@@ -265,7 +292,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
    * This ensures the sheet stays properly positioned when the available space changes.
    */
   private recalculateSheetPosition(sheetEl: HTMLElement): void {
-    const newHeight = sheetEl.clientHeight;
+    const newHeight = this.measureSheet(sheetEl);
     const newAlwaysVisible = Math.max(newHeight - this.closedHeight(), 0);
     this.emitHalfHeight(sheetEl);
 
@@ -530,7 +557,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     // Defer height calculation to next microtask to ensure layout is fully computed
     // This prevents the sheet from starting 10px too high due to incomplete measurements at init
     Promise.resolve().then(() => {
-      const height = sheetEl.clientHeight;
+      const height = this.measureSheet(sheetEl);
       const alwaysVisibleHeight = Math.max(height - this.closedHeight(), 0);
       this.lastRecordedHeight = alwaysVisibleHeight;
       // Start at the peek, or halfway when the parent asks for it.
@@ -572,13 +599,17 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     // Google Maps subtree; observing descendants here would turn internal map
     // style/class churn into repeated sheet layout reads.
     if (typeof MutationObserver !== "undefined" && sheetEl.parentElement) {
-      this.mutationObserver = new MutationObserver(() => {
+      this.mutationObserver = new MutationObserver((records) => {
+        // The sheet writes --sheet-open-progress on this host on every frame
+        // of a drag; only other changes can move the layout.
+        if (records.every((record) => BottomSheetComponent.isOwnProgressWrite(record))) return;
         this.scheduleSheetPositionRecalculation(sheetEl);
       });
       this.mutationObserver.observe(sheetEl.parentElement, {
         childList: true,
         attributes: true,
         attributeFilter: ["class", "style"],
+        attributeOldValue: true,
       });
     }
 
@@ -590,6 +621,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       this.activePointerId = event.pointerId;
 
       let lastY = event.pageY;
+      this.measureSheet(sheetEl);
       const alwaysVisible = this.getAlwaysVisible(sheetEl);
       let hasPointerCapture = false;
       const isScrollableUp = this.checkScrollableUp(
@@ -873,6 +905,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       hasDragged = false;
       isHorizontalScrollTarget =
         target?.closest(this.horizontalScrollSelector) !== null;
+      this.measureSheet(sheetEl);
       alwaysVisible = this.getAlwaysVisible(sheetEl);
 
       // Prevent content scrolling during drag if sheet is not fully open.
@@ -1199,6 +1232,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.cancelAnimation();
     this.lastLiftHost?.style.removeProperty("--sheet-lift");
+    for (const target of this.liftTargetsInUse ?? []) target.style.removeProperty("--sheet-lift");
     this.cancelScrollInertia();
     this.destroyListeners.forEach((fn) => fn());
     this.destroyListeners = [];
@@ -1299,13 +1333,8 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       String(progress),
     );
 
-    const liftHost = this.liftHost();
     const lift = firstStop > 0 ? alwaysVisibleHeight - Math.max(clampedTop, firstStop) : 0;
-    if (liftHost && (lift !== this.lastLift || liftHost !== this.lastLiftHost)) {
-      this.lastLift = lift;
-      this.lastLiftHost = liftHost;
-      liftHost.style.setProperty("--sheet-lift", `${lift}px`);
-    }
+    this.writeLift(lift);
 
     // Until the sheet is fully open, vertical gestures belong to the sheet.
     // Content links and buttons allow pan-y for scrolling the open sheet;
@@ -1337,6 +1366,49 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       this.lastEmittedCoverBand = coverBand;
       this.coverProgressChange.emit(coverProgress);
     }
+  }
+
+  private liftTargetsInUse: readonly HTMLElement[] | null = null;
+  private lastTargetLift: number | null = null;
+
+  /**
+   * Writes --sheet-lift: to the lift targets while the sheet moves, to the
+   * lift host once it rests (and the targets inherit it again).
+   */
+  private writeLift(lift: number): void {
+    const liftHost = this.liftHost();
+    if (!liftHost) return;
+    const targetsOf = this.liftTargets();
+    if (targetsOf && this.isGestureOrAnimationActive()) {
+      this.liftTargetsInUse ??= targetsOf();
+      if (lift === this.lastTargetLift) return;
+      this.lastTargetLift = lift;
+      for (const target of this.liftTargetsInUse) {
+        target.style.setProperty("--sheet-lift", `${lift}px`);
+      }
+      return;
+    }
+    if (lift !== this.lastLift || liftHost !== this.lastLiftHost) {
+      this.lastLift = lift;
+      this.lastLiftHost = liftHost;
+      liftHost.style.setProperty("--sheet-lift", `${lift}px`);
+    }
+    if (this.liftTargetsInUse) {
+      for (const target of this.liftTargetsInUse) target.style.removeProperty("--sheet-lift");
+      this.liftTargetsInUse = null;
+      this.lastTargetLift = null;
+    }
+  }
+
+  private static readonly progressDeclaration = /--sheet-open-progress:\s*[^;]*;?\s*/g;
+
+  /** A style change on the host that only touched --sheet-open-progress. */
+  private static isOwnProgressWrite(record: MutationRecord): boolean {
+    if (record.type !== "attributes" || record.attributeName !== "style") return false;
+    const target = record.target as Element;
+    const strip = (style: string | null) =>
+      (style ?? "").replace(BottomSheetComponent.progressDeclaration, "").trim();
+    return strip(record.oldValue) === strip(target.getAttribute("style"));
   }
 
   /** Closed, peeking, collapsing headers (< 0.1), mostly open, nearly and fully open. */

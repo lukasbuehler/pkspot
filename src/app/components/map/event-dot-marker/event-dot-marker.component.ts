@@ -8,6 +8,7 @@ import {
   signal,
 } from "@angular/core";
 import { MapAdvancedMarker } from "@angular/google-maps";
+import { MapHitTargetMarkerDirective } from "../../../directives/map-hit-target-marker.directive";
 import { MatIconModule } from "@angular/material/icon";
 import {
   buildMapMarkerOptions,
@@ -23,7 +24,7 @@ import type { SeriesDocument } from "../../../services/firebase/firestore/series
  */
 @Component({
   selector: "app-event-dot-marker",
-  imports: [NativeMarkerClickDirective,EventCardComponent, MapAdvancedMarker, MatIconModule],
+  imports: [MapHitTargetMarkerDirective, NativeMarkerClickDirective,EventCardComponent, MapAdvancedMarker, MatIconModule],
   templateUrl: "./event-dot-marker.component.html",
   styleUrl: "./event-dot-marker.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

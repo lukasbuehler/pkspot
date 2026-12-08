@@ -7,6 +7,7 @@ import {
   output,
 } from "@angular/core";
 import { MapAdvancedMarker } from "@angular/google-maps";
+import { MapHitTargetMarkerDirective } from "../../../directives/map-hit-target-marker.directive";
 import { COMMUNITY_DOT_SIZE_PX } from "./community-map-rendering";
 
 /**
@@ -38,7 +39,7 @@ export interface CommunityMapMarker {
 
 @Component({
   selector: "app-community-dot-marker",
-  imports: [NativeMarkerClickDirective,MapAdvancedMarker],
+  imports: [MapHitTargetMarkerDirective, NativeMarkerClickDirective,MapAdvancedMarker],
   templateUrl: "./community-dot-marker.component.html",
   styleUrl: "./community-dot-marker.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

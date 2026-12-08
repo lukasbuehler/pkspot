@@ -2522,11 +2522,24 @@ export class GoogleMap2dComponent
     };
   }
 
+  // Theme colours change only with the colour scheme. Reading them is a
+  // getComputedStyle call, which forces a style update in the middle of a
+  // frame; circle options are rebuilt on every frame of a zoom animation.
+  private readonly _cssColorCache = new Map<string, string>();
+
   private _getCssColorAsHex(cssVarName: string, fallback: string): string {
     if (typeof window === "undefined") {
       return fallback;
     }
+    const key = `${this.resolvedDarkMode()}|${cssVarName}|${fallback}`;
+    const cached = this._cssColorCache.get(key);
+    if (cached !== undefined) return cached;
+    const color = this._readCssColorAsHex(cssVarName, fallback);
+    this._cssColorCache.set(key, color);
+    return color;
+  }
 
+  private _readCssColorAsHex(cssVarName: string, fallback: string): string {
     const value = getComputedStyle(document.documentElement)
       .getPropertyValue(cssVarName)
       .trim();
@@ -2614,8 +2627,17 @@ export class GoogleMap2dComponent
     }
 
     this._registerMapCanvasContextListeners(mapDiv);
-    this._mapCanvasObserver = new MutationObserver(() => {
-      this._registerMapCanvasContextListeners(mapDiv);
+    // Google adds and removes marker and tile nodes all through a pan; only
+    // an added canvas needs listeners.
+    this._mapCanvasObserver = new MutationObserver((records) => {
+      const addsCanvas = records.some((record) =>
+        Array.from(record.addedNodes).some(
+          (node) =>
+            node instanceof HTMLCanvasElement ||
+            (node instanceof Element && node.querySelector("canvas") !== null),
+        ),
+      );
+      if (addsCanvas) this._registerMapCanvasContextListeners(mapDiv);
     });
     this._mapCanvasObserver.observe(mapDiv, {
       childList: true,

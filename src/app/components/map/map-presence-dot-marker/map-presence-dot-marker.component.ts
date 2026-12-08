@@ -6,6 +6,7 @@ import {
   output,
 } from "@angular/core";
 import { MapAdvancedMarker } from "@angular/google-maps";
+import { MapHitTargetMarkerDirective } from "../../../directives/map-hit-target-marker.directive";
 
 /**
  * A low-emphasis map presence marker used when a richer marker would collide.
@@ -14,7 +15,7 @@ import { MapAdvancedMarker } from "@angular/google-maps";
  */
 @Component({
   selector: "app-map-presence-dot-marker",
-  imports: [MapAdvancedMarker],
+  imports: [MapHitTargetMarkerDirective, MapAdvancedMarker],
   template: `
     <div
       #dot
@@ -27,6 +28,7 @@ import { MapAdvancedMarker } from "@angular/google-maps";
     ></div>
 
     <map-advanced-marker
+      appMapHitTarget
       [position]="position()"
       [content]="dot"
       [title]="label()"

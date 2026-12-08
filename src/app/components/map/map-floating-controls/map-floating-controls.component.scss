@@ -2,7 +2,10 @@
   display: contents;
   // Leave space for both attribution rows above the physical safe edge.
   --map-control-bottom: calc(
-    max(var(--map-bottom-obstruction, 0px), var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))) + 40px
+    max(
+      calc(var(--map-sheet-rest-obstruction, 0px) + var(--sheet-lift, 0px)),
+      var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+    ) + 40px
   );
 }
 
