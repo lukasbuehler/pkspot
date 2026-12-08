@@ -133,6 +133,11 @@ const COMMUNITY_FULL_MARKER_COLLISION_SIZE_PX = 44;
 const COMMUNITY_DOT_COLLISION_SIZE_PX = 24;
 const POINT_MARKER_DOT_COLLISION_SIZE_PX = 28;
 const POINT_MARKER_FULL_COLLISION_SIZE_PX = 48;
+// The selected, picked and check-in pins (`.pin-marker`, icon only) sit above
+// every pill. They claim their room in the collision layout and always win,
+// so pills under them collapse into presence dots instead of hiding behind.
+const FOCUS_PIN_COLLISION_WIDTH_PX = 48;
+const FOCUS_PIN_COLLISION_HEIGHT_PX = 56;
 const MAP_PROFILE_FULL_SNAPSHOT_INTERVAL_MS = 1_000;
 
 interface MarkerCollisionLayoutCache {
@@ -140,6 +145,7 @@ interface MarkerCollisionLayoutCache {
   pointMarkers: MapPointMarker[];
   regularSpots: (LocalSpot | Spot)[];
   zoom: number;
+  focusPinsKey: string;
   layout: MapMarkerCollisionLayout;
 }
 
@@ -1237,12 +1243,17 @@ export class GoogleMap2dComponent
     const zoom = this._getMarkerCollisionZoom();
 
     const pointMarkers = this.pointMarkers();
+    const focusPins = this._getFocusPinLocations();
+    const focusPinsKey = focusPins
+      .map((location) => `${location.lat},${location.lng}`)
+      .join("|");
     if (
       this._markerCollisionLayoutCache &&
       this._markerCollisionLayoutCache.highlightedSpots === highlightedSpots &&
       this._markerCollisionLayoutCache.regularSpots === regularSpots &&
       this._markerCollisionLayoutCache.pointMarkers === pointMarkers &&
-      this._markerCollisionLayoutCache.zoom === zoom
+      this._markerCollisionLayoutCache.zoom === zoom &&
+      this._markerCollisionLayoutCache.focusPinsKey === focusPinsKey
     ) {
       return this._markerCollisionLayoutCache.layout;
     }
@@ -1254,7 +1265,19 @@ export class GoogleMap2dComponent
       this._getSpotPreviewCollisionCandidates(highlightedSpots, zoom);
     const regularSpotCandidates =
       this._getSpotModelCollisionCandidates(regularSpots, zoom);
+    const focusPinCandidates = focusPins.map(
+      (location, index): MapMarkerCollisionCandidate => ({
+        id: `focus-pin:${index}`,
+        kind: "spot",
+        location,
+        priority: Number.MAX_SAFE_INTEGER,
+        widthPx: FOCUS_PIN_COLLISION_WIDTH_PX,
+        heightPx: FOCUS_PIN_COLLISION_HEIGHT_PX,
+        anchor: "bottom-center",
+      }),
+    );
     const candidates = [
+      ...focusPinCandidates,
       ...eventCandidates,
       ...communityCandidates,
       ...pointCandidates,
@@ -1271,6 +1294,7 @@ export class GoogleMap2dComponent
       pointMarkers: pointMarkers,
       regularSpots,
       zoom,
+      focusPinsKey,
       layout,
     };
     this._recordCollisionProfile({
@@ -1482,6 +1506,20 @@ export class GoogleMap2dComponent
         anchor: "bottom-center",
       }),
     );
+  }
+
+  /** Where the selected, picked and check-in pins stand, if shown. */
+  private _getFocusPinLocations(): google.maps.LatLngLiteral[] {
+    const locations: google.maps.LatLngLiteral[] = [];
+    const selectedLocation = this.selectedSpot()?.location();
+    if (selectedLocation) locations.push(selectedLocation);
+    const picked = this.pickedSpot();
+    if (picked?.location) locations.push(picked.location);
+    if (this.shouldShowCheckInMarker()) {
+      const checkInLocation = this.getCheckInSpotLocation();
+      if (checkInLocation) locations.push(checkInLocation);
+    }
+    return locations;
   }
 
   private _getMarkerCollisionZoom(): number {
