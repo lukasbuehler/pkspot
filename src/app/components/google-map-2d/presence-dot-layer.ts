@@ -36,7 +36,8 @@ export function createPresenceDotLayer<T>(map: google.maps.Map): PresenceDotLaye
   class Layer extends google.maps.OverlayView implements PresenceDotLayer<T> {
     private canvas: HTMLCanvasElement | null = null;
     private dots: readonly PresenceDot<T>[] = [];
-    // Container pixels of the dots as last drawn, for hit-testing.
+    // Web Mercator world coordinates (0..1) of `dots`, computed once per set.
+    private world: Float64Array = new Float64Array(0);
     private drawn: { x: number; y: number; r: number; dot: PresenceDot<T> }[] = [];
 
     override onAdd(): void {
@@ -62,6 +63,13 @@ export function createPresenceDotLayer<T>(map: google.maps.Map): PresenceDotLaye
     setDots(dots: readonly PresenceDot<T>[]): void {
       if (dots === this.dots) return;
       this.dots = dots;
+      const world = new Float64Array(dots.length * 2);
+      dots.forEach((dot, i) => {
+        const [x, y] = toWorld(dot.location.lat, dot.location.lng);
+        world[i * 2] = x;
+        world[i * 2 + 1] = y;
+      });
+      this.world = world;
       this.draw();
     }
 
@@ -97,25 +105,65 @@ export function createPresenceDotLayer<T>(map: google.maps.Map): PresenceDotLaye
       context.clearRect(0, 0, width, height);
       context.globalAlpha = DOT_OPACITY;
       this.drawn = [];
-      for (const dot of this.dots) {
-        const point = projection.fromLatLngToContainerPixel(
-          new google.maps.LatLng(dot.location.lat, dot.location.lng),
-        );
-        if (!point) continue;
+      const toContainer = this.worldToContainer(projection, center);
+      const world = this.world;
+      // Grouped by style, so the fill colour changes only a few times a frame.
+      const byStyle = new Map<PresenceDotStyle, { x: number; y: number }[]>();
+      this.dots.forEach((dot, i) => {
+        const point = toContainer
+          ? toContainer(world[i * 2], world[i * 2 + 1])
+          : projection.fromLatLngToContainerPixel(
+              new google.maps.LatLng(dot.location.lat, dot.location.lng),
+            );
+        if (!point) return;
         const r = dot.style.size / 2;
         if (point.x < -r || point.y < -r || point.x > width + r || point.y > height + r) {
-          continue;
+          return;
         }
-        context.beginPath();
-        context.arc(point.x, point.y, r, 0, Math.PI * 2);
-        context.fillStyle = dot.style.border;
-        context.fill();
-        context.beginPath();
-        context.arc(point.x, point.y, Math.max(r - 1, 0), 0, Math.PI * 2);
-        context.fillStyle = dot.style.fill;
-        context.fill();
+        let points = byStyle.get(dot.style);
+        if (!points) byStyle.set(dot.style, (points = []));
+        points.push(point);
         this.drawn.push({ x: point.x, y: point.y, r, dot });
+      });
+      for (const [style, points] of byStyle) {
+        const r = style.size / 2;
+        fillCircles(context, points, r, style.border);
+        fillCircles(context, points, Math.max(r - 1, 0), style.fill);
       }
+    }
+
+    /**
+     * World to container pixels for this frame, as one affine map.
+     *
+     * `draw()` runs on every camera frame of a pan, and one
+     * `fromLatLngToContainerPixel` call per dot was most of its cost. Three
+     * calls near the center give the scale and rotation; the rest is
+     * arithmetic. A tilted camera is a perspective view that no affine map
+     * matches, so it falls back to projecting each dot.
+     */
+    private worldToContainer(
+      projection: google.maps.MapCanvasProjection,
+      center: google.maps.LatLng,
+    ): ((x: number, y: number) => { x: number; y: number }) | null {
+      if (map.getTilt()) return null;
+      const [cx, cy] = toWorld(center.lat(), center.lng());
+      // About 100 px at the current zoom, so rounding stays small.
+      const step = 100 / (256 * 2 ** (map.getZoom() ?? 0));
+      const p0 = projection.fromLatLngToContainerPixel(center);
+      const p1 = projection.fromLatLngToContainerPixel(fromWorld(cx + step, cy));
+      const p2 = projection.fromLatLngToContainerPixel(fromWorld(cx, cy + step));
+      if (!p0 || !p1 || !p2) return null;
+      const ax = (p1.x - p0.x) / step;
+      const ay = (p1.y - p0.y) / step;
+      const bx = (p2.x - p0.x) / step;
+      const by = (p2.y - p0.y) / step;
+      return (x, y) => {
+        // Take the copy of the world nearest the center.
+        let dx = x - cx;
+        dx -= Math.round(dx);
+        const dy = y - cy;
+        return { x: p0.x + dx * ax + dy * bx, y: p0.y + dx * ay + dy * by };
+      };
     }
 
     dotAt(latLng: google.maps.LatLng | google.maps.LatLngLiteral): PresenceDot<T> | null {
@@ -142,6 +190,34 @@ export function createPresenceDotLayer<T>(map: google.maps.Map): PresenceDotLaye
   const layer = new Layer();
   layer.setMap(map);
   return layer;
+}
+
+function fillCircles(
+  context: CanvasRenderingContext2D,
+  points: readonly { x: number; y: number }[],
+  r: number,
+  color: string,
+): void {
+  context.fillStyle = color;
+  // One path per circle. Skia draws a lone circle as a fast oval; one path
+  // holding every circle went through general path rendering and doubled
+  // GPU jank during pans on a Pixel 8 Pro.
+  for (const { x, y } of points) {
+    context.beginPath();
+    context.arc(x, y, r, 0, Math.PI * 2);
+    context.fill();
+  }
+}
+
+/** Web Mercator world coordinates, both in 0..1. */
+export function toWorld(lat: number, lng: number): [number, number] {
+  const sin = Math.min(Math.max(Math.sin((lat * Math.PI) / 180), -0.9999), 0.9999);
+  return [(lng + 180) / 360, 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)];
+}
+
+function fromWorld(x: number, y: number): google.maps.LatLng {
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+  return new google.maps.LatLng(lat, x * 360 - 180, true);
 }
 
 export interface PresenceDotLayer<T> {
