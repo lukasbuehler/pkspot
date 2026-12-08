@@ -1328,10 +1328,15 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
 
     // Panels follow this every frame without waiting for change detection,
     // which lags behind fast flicks on slower web views (notably iOS).
-    (this.hostEl.nativeElement as HTMLElement).style.setProperty(
-      "--sheet-open-progress",
-      String(progress),
-    );
+    // Between the half stop and the top it stays 1: skip unchanged writes,
+    // each of which restyles the whole sheet.
+    if (progress !== this.lastOpenProgress) {
+      this.lastOpenProgress = progress;
+      (this.hostEl.nativeElement as HTMLElement).style.setProperty(
+        "--sheet-open-progress",
+        String(progress),
+      );
+    }
 
     const lift = firstStop > 0 ? alwaysVisibleHeight - Math.max(clampedTop, firstStop) : 0;
     this.writeLift(lift);
@@ -1368,6 +1373,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  private lastOpenProgress: number | null = null;
   private liftTargetsInUse: readonly HTMLElement[] | null = null;
   private lastTargetLift: number | null = null;
 
