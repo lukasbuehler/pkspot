@@ -94,6 +94,12 @@ body {
   --app-card-outline-width: 1px;
   --app-card-outline-color: var(--mat-sys-outline-variant);
   --app-card-radius: 18px;
+  // Minimum column width for card grids. Two columns on every phone in
+  // portrait (a 393 pt iPhone with 16 px gutters has 361 px, too little for
+  // two 180 px columns), 180 px columns once there is room for more, and one
+  // column only below about 280 px. The 50% is resolved against the grid that
+  // uses it; `- 8px` leaves room for a gap of up to 16 px.
+  --app-card-column-min: clamp(min(100%, 136px), calc(50% - 8px), 180px);
   --app-card-background: var(--mat-sys-surface-container-low);
   // Status notices (load errors, blocked permissions) sit on the neutral card
   // surface. Their role colour is limited to the icon tile so a failure stays
@@ -435,10 +441,14 @@ body:has(#alainMenuButton) {
 
 // Material Snackbar — respect safe areas (notch / home indicator) and
 // lift above the keyboard when one is visible.
-.mat-mdc-snack-bar-container {
-  margin-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+// Material injects its own `margin: 8px` with the snack bar component, after
+// this file, so the rule needs the overlay container for higher specificity.
+// On iOS the bottom safe area also includes the native tab bar
+// (AppViewController publishes it), so snackbars sit above that bar too.
+.cdk-overlay-container .mat-mdc-snack-bar-container {
+  margin-top: calc(8px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
   margin-bottom: calc(
-    var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) +
+    8px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) +
       var(--keyboard-offset, 0px)
   );
 }
