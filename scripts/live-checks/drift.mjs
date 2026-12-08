@@ -44,6 +44,15 @@ const WORKER_PAIRS = [
 
 // Differences that are known and on a checklist. Each needs a reason, and
 // should be removed once the checklist item is done.
+// Functions in the repo that are deliberately not deployed yet. Each needs a
+// reason; remove the entry once it is deployed.
+const EXPECTED_UNDEPLOYED_FUNCTIONS = [
+  {
+    name: "mintCloudflareSsrAppCheckToken",
+    reason: "SSR App Check: deploy after the broker secret is replaced (docs/deployment/infrastructure.md)",
+  },
+];
+
 // Deployed Functions that left the repo but must keep running, for example
 // because released app builds still rely on them.
 const EXPECTED_EXTRA_FUNCTIONS = [
@@ -279,13 +288,18 @@ async function checkFunctions(project) {
   const oldestDeploy = live.reduce((min, fn) => (fn.updateTime < min ? fn.updateTime : min), new Date().toISOString());
   const diff = diffFunctions([...exports.keys()], live, functionLastChanges(graph, oldestDeploy));
 
-  if (diff.missing.length) {
-    report("drift", "Functions", `${diff.missing.length} in the repo are not deployed`, [
-      ...diff.missing,
-      `deploy: npx firebase deploy --only ${diff.missing.map((name) => `functions:${name}`).join(",")}`,
+  const waiting = new Map(EXPECTED_UNDEPLOYED_FUNCTIONS.map((entry) => [entry.name, entry.reason]));
+  for (const name of diff.missing.filter((fn) => waiting.has(fn))) {
+    report("expected", "Functions", `${name} is not deployed: ${waiting.get(name)}`);
+  }
+  const missing = diff.missing.filter((fn) => !waiting.has(fn));
+  if (missing.length) {
+    report("drift", "Functions", `${missing.length} in the repo are not deployed`, [
+      ...missing,
+      `deploy: npx firebase deploy --only ${missing.map((name) => `functions:${name}`).join(",")}`,
     ]);
   } else {
-    report("ok", "Functions", `all ${exports.size} are deployed`);
+    report("ok", "Functions", `all ${exports.size - waiting.size} expected are deployed`);
   }
   if (diff.stale.length) {
     // Grouped by the changed file: one shared schema often touches dozens.
