@@ -18,6 +18,29 @@ export interface ReleaseHighlight {
  * translations carry over.
  */
 export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly ReleaseHighlight[]>> = {
+  "1.3": [
+    {
+      icon: "add_location_alt",
+      tone: "primary",
+      title: $localize`:@@release.1_3.stepper.title:Add Spots step by step`,
+      body: $localize`:@@release.1_3.stepper.body:A guide walks you through a new Spot, with optional photos and a rating.`,
+    },
+    {
+      icon: "calendar_month",
+      title: $localize`:@@release.1_3.calendar.title:Event calendars`,
+      body: $localize`:@@release.1_3.calendar.body:Subscribe to the events in your country in your calendar app.`,
+    },
+    {
+      icon: "map",
+      title: $localize`:@@release.1_3.map.title:A faster map`,
+      body: $localize`:@@release.1_3.map.body:Tap a Spot and it opens halfway, with its pin in view.`,
+    },
+    {
+      icon: "workspace_premium",
+      title: $localize`:@@release.1_2_3.badges.title:Sticker badges`,
+      body: $localize`:@@release.1_2_3.badges.body:Tap a badge to see its levels and your progress.`,
+    },
+  ],
   "1.2.3": [
     {
       icon: "event",

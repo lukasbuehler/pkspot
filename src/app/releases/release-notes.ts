@@ -67,6 +67,49 @@ export interface Release {
 /** Newest first. */
 export const RELEASES: readonly Release[] = [
   {
+    version: "1.3",
+    name: "December Update",
+    date: "2026-12-15",
+    hero: {
+      icons: [
+        { icon: "calendar_month" },
+        { icon: "map" },
+        { icon: "workspace_premium" },
+        { icon: "download" },
+        { icon: "notifications_active" },
+        { icon: "verified" },
+      ],
+      centerpiece: { icon: "add_location_alt" },
+    },
+    notes: [
+      "Add a Spot step by step: a guide with optional photos and a rating that points out toilets and drinking water nearby",
+      "A new Spot that starts its town's community gets a celebration",
+      "Event calendars by country: subscribe in Google, Apple or Outlook Calendar, or embed one on your website",
+      "Every event belongs to its local community",
+      "Tap a Spot and the sheet opens halfway while the map glides to its pin",
+      "A faster map: vector maps by default and fewer, clearer Spot dots when zoomed out",
+      "Download all your data from Settings",
+      "Every account has an age range for the new age laws; we never ask for your birthday",
+      "Event reminders 1 day and 2 hours before",
+      "Push notifications in Spanish, French, Italian and Dutch",
+      "Blocked users in Settings, where you can unblock them",
+      "Street View shows again where a Spot has no photos",
+      "Release notes in the app and a How to help page",
+      {
+        text: "New in the apps from the 1.2.2 and 1.2.3 web updates:",
+        items: [
+          "Sticker badges: tap one to see its levels and your progress",
+          "Event pages show who hosts the event, with a verified mark for approved organizations",
+          "Shared links show a preview image on WhatsApp",
+          "Photo locations are removed before upload",
+          "Community links on Spot and event pages, and communities that cover nearby suburbs",
+          "Activity dots on Spots are back on the map",
+        ],
+      },
+      "Fixes for profiles, follow requests, search, check-ins and share cards",
+    ],
+  },
+  {
     version: "1.2.3",
     date: "2026-11-28",
     platforms: ["web"],

@@ -7649,6 +7649,42 @@
         <target>Anteprime su WhatsApp</target>
       </segment>
     </unit>
+    <unit id="release.1_3.calendar.body">
+      <segment state="translated">
+        <source>Subscribe to the events in your country in your calendar app.</source>
+        <target>Iscriviti agli eventi del tuo paese nella tua app calendario.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.calendar.title">
+      <segment state="translated">
+        <source>Event calendars</source>
+        <target>Calendari degli eventi</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.map.body">
+      <segment state="translated">
+        <source>Tap a Spot and it opens halfway, with its pin in view.</source>
+        <target>Tocca uno Spot e si apre a metà, con il suo segnaposto in vista.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.map.title">
+      <segment state="translated">
+        <source>A faster map</source>
+        <target>Una mappa più veloce</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.stepper.body">
+      <segment state="translated">
+        <source>A guide walks you through a new Spot, with optional photos and a rating.</source>
+        <target>Una guida ti accompagna nella creazione di un nuovo Spot, con foto e valutazione facoltative.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.stepper.title">
+      <segment state="translated">
+        <source>Add Spots step by step</source>
+        <target>Aggiungi Spot passo dopo passo</target>
+      </segment>
+    </unit>
     <unit id="release.allChanges">
       <segment state="translated">
         <source>All changes</source>
@@ -8936,6 +8972,12 @@
         <target> Abbiamo aggiornato i Termini di servizio e l’Informativa sulla privacy. Ora ogni account ha una fascia d’età; non chiediamo mai la tua data di nascita. I profili pubblici e gli eventi della community sono per persone dai 18 anni in su. Local Legend e la memorizzazione del tuo dispositivo per le statistiche sono per persone dai 16 anni in su, e ora diciamo chiaramente che entrambi si basano sul tuo consenso. </target>
       </segment>
     </unit>
+    <unit id="whatsNew.releaseTitle">
+      <segment state="translated">
+        <source>Welcome back! PK Spot <ph id="0" equiv="INTERPOLATION" disp="{{ releaseVersion }}"/> is here</source>
+        <target>Bentornato! È arrivato PK Spot <ph id="0" equiv="INTERPOLATION" disp="{{ releaseVersion }}"/></target>
+      </segment>
+    </unit>
     <unit id="whatsNew.review">
       <segment state="translated">
         <source>Enjoying PK Spot? A review helps a lot, and feedback is always welcome.</source>
@@ -8958,12 +9000,6 @@
       <segment state="translated">
         <source>Welcome back! We updated our terms</source>
         <target>Bentornato! Abbiamo aggiornato i nostri termini</target>
-      </segment>
-    </unit>
-    <unit id="whatsNew.title">
-      <segment state="translated">
-        <source>Welcome back! PK Spot 1.2 is here</source>
-        <target>Bentornato! È arrivato PK Spot 1.2</target>
       </segment>
     </unit>
     <unit id="whatsNew.train.body">

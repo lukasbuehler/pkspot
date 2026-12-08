@@ -31,8 +31,8 @@ describe("WhatsNewDialogComponent", () => {
 
   it("asks returning users to agree to the updated terms and records the release", () => {
     const { element, close, grantConsent, fixture } = render("7", "web");
-    expect(element.textContent).toContain("PK Spot 1.2 is here");
-    expect(element.textContent).toContain("Become the local legend");
+    expect(element.textContent).toContain(`PK Spot ${WHATS_NEW_RELEASE} is here`);
+    expect(element.textContent).toContain("Add Spots step by step");
     expect(element.textContent).toContain("We updated our Terms of Service and Privacy Policy");
     // No store review on the web.
     expect(element.querySelector(".whats-new__review")).toBeNull();

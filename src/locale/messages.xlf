@@ -13715,6 +13715,36 @@
         <source>Previews on WhatsApp</source>
       </segment>
     </unit>
+    <unit id="release.1_3.calendar.body">
+      <segment>
+        <source>Subscribe to the events in your country in your calendar app.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3.calendar.title">
+      <segment>
+        <source>Event calendars</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3.map.body">
+      <segment>
+        <source>Tap a Spot and it opens halfway, with its pin in view.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3.map.title">
+      <segment>
+        <source>A faster map</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3.stepper.body">
+      <segment>
+        <source>A guide walks you through a new Spot, with optional photos and a rating.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3.stepper.title">
+      <segment>
+        <source>Add Spots step by step</source>
+      </segment>
+    </unit>
     <unit id="release.allChanges">
       <segment>
         <source>All changes</source>
@@ -16399,6 +16429,11 @@
         <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
       </segment>
     </unit>
+    <unit id="whatsNew.releaseTitle">
+      <segment>
+        <source>Welcome back! PK Spot <ph id="0" equiv="INTERPOLATION" disp="{{ releaseVersion }}"/> is here</source>
+      </segment>
+    </unit>
     <unit id="whatsNew.review">
       <segment>
         <source>Enjoying PK Spot? A review helps a lot, and feedback is always welcome.</source>
@@ -16417,11 +16452,6 @@
     <unit id="whatsNew.termsTitle">
       <segment>
         <source>Welcome back! We updated our terms</source>
-      </segment>
-    </unit>
-    <unit id="whatsNew.title">
-      <segment>
-        <source>Welcome back! PK Spot 1.2 is here</source>
       </segment>
     </unit>
     <unit id="whatsNew.train.body">

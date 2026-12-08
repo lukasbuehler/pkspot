@@ -7811,6 +7811,42 @@
         <target>Voorbeelden op WhatsApp</target>
       </segment>
     </unit>
+    <unit id="release.1_3.calendar.body">
+      <segment state="translated">
+        <source>Subscribe to the events in your country in your calendar app.</source>
+        <target>Abonneer je op de evenementen in jouw land in je agenda-app.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.calendar.title">
+      <segment state="translated">
+        <source>Event calendars</source>
+        <target>Evenementenkalenders</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.map.body">
+      <segment state="translated">
+        <source>Tap a Spot and it opens halfway, with its pin in view.</source>
+        <target>Tik op een Spot en hij opent half, met zijn pin in beeld.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.map.title">
+      <segment state="translated">
+        <source>A faster map</source>
+        <target>Een snellere kaart</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.stepper.body">
+      <segment state="translated">
+        <source>A guide walks you through a new Spot, with optional photos and a rating.</source>
+        <target>Een gids helpt je bij een nieuwe Spot, met optionele foto’s en een beoordeling.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.stepper.title">
+      <segment state="translated">
+        <source>Add Spots step by step</source>
+        <target>Spots stap voor stap toevoegen</target>
+      </segment>
+    </unit>
     <unit id="release.allChanges">
       <segment state="translated">
         <source>All changes</source>
@@ -9098,6 +9134,12 @@
         <target> We hebben onze gebruiksvoorwaarden en ons privacybeleid bijgewerkt. Elk account heeft nu een leeftijdsgroep; we vragen nooit naar je geboortedatum. Openbare profielen en community-evenementen zijn voor mensen van 18 jaar en ouder. Local Legend en het onthouden van je apparaat voor analyses zijn voor mensen van 16 jaar en ouder, en we zeggen nu duidelijk dat beide op je toestemming berusten. </target>
       </segment>
     </unit>
+    <unit id="whatsNew.releaseTitle">
+      <segment state="translated">
+        <source>Welcome back! PK Spot <ph id="0" equiv="INTERPOLATION" disp="{{ releaseVersion }}"/> is here</source>
+        <target>Welkom terug! PK Spot <ph id="0" equiv="INTERPOLATION" disp="{{ releaseVersion }}"/> is er</target>
+      </segment>
+    </unit>
     <unit id="whatsNew.review">
       <segment state="translated">
         <source>Enjoying PK Spot? A review helps a lot, and feedback is always welcome.</source>
@@ -9120,12 +9162,6 @@
       <segment state="translated">
         <source>Welcome back! We updated our terms</source>
         <target>Welkom terug! We hebben onze voorwaarden bijgewerkt</target>
-      </segment>
-    </unit>
-    <unit id="whatsNew.title">
-      <segment state="translated">
-        <source>Welcome back! PK Spot 1.2 is here</source>
-        <target>Welkom terug! PK Spot 1.2 is er</target>
       </segment>
     </unit>
     <unit id="whatsNew.train.body">

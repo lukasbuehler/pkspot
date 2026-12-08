@@ -3,6 +3,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from "@angular/route
 import { BehaviorSubject } from "rxjs";
 import { describe, expect, it, vi } from "vitest";
 import { MetaTagService } from "../../services/meta-tag.service";
+import { RELEASES } from "../../releases/release-notes";
 import { ReleasePageComponent } from "./release-page.component";
 
 function render(version: string) {
@@ -52,6 +53,10 @@ describe("ReleasePageComponent", () => {
   it("marks web-only releases", () => {
     const { element } = render("1.2.3");
     expect(element.textContent).toContain("Only on Web");
+  });
+
+  it("offers no newer release on the newest one", () => {
+    const { element } = render(RELEASES[0].version);
     expect(element.querySelector(".release-page__newer")).toBeNull();
   });
 });
