@@ -34,6 +34,9 @@ const rel = (file) => path.relative(ROOT, file);
 // a word start (age-x, user_age) or as a capitalised word (setAgeDeclaration).
 const AGE =
   /(?:^|[-_/.])age(?:[-_.A-Z]|$)|Age(?=[A-Z]|$)|adult|Adult|geo[-_]?region|GeoRegion|geo[-_]?token|GEO_TOKEN|region[-_]?signal|RegionSignal/;
+// Proof of age from a platform or provider, not the self-declared range.
+const VERIFICATION =
+  /AgeAssurance|age-assurance|ageAssurance|age_assurance|AppleAge|appleAge|ExternalAgeVerification|externalAgeVerification|external_age|oneId|OneId|playIntegrity|PlayIntegrity|AdultVerification|adult-verification|[uU]pdateAgePolicy|^agePolicy|age-check/;
 const GEO = /geo[-_]?region|GeoRegion|geo[-_]?token|GeoToken|GEO_TOKEN|region[-_]?signal|RegionSignal/;
 
 const TOPICS = {
@@ -56,6 +59,12 @@ const TOPICS = {
       "What each age-related Cloud Function reads and writes, and the secrets, shared code and outside services it needs.",
     match: AGE,
     exclude: ["component", "service", "plugin", "route"],
+  },
+  "age-verification": {
+    title: "Age verification",
+    description:
+      "How someone proves they are an adult: Google Play, Apple and OneID, from the dialog to the stored result.",
+    match: VERIFICATION,
   },
   geo: {
     title: "Geo region token",
