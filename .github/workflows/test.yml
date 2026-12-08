@@ -56,6 +56,9 @@ jobs:
       - name: Check architecture diagrams are current
         run: npm run architecture:check
 
+      - name: Test the drift and smoke check helpers
+        run: npm run test:live-checks
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
