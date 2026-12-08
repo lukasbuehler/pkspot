@@ -1,3 +1,4 @@
+import { NativeMarkerClickDirective, googleHandlesMarkerClicks } from "../../directives/native-marker-click.directive";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -24,7 +25,7 @@ import { getSpotMarkerPriority } from "../map/markers/spot-marker-priority";
 
 @Component({
   selector: "app-spot-preview-marker",
-  imports: [MapHitTargetMarkerDirective, MapAdvancedMarker, MarkerComponent, SpotPreviewCardComponent],
+  imports: [MapHitTargetMarkerDirective, NativeMarkerClickDirective, MapAdvancedMarker, MarkerComponent, SpotPreviewCardComponent],
   template: `
     @if (position()) {
       <div
@@ -89,9 +90,9 @@ import { getSpotMarkerPriority } from "../map/markers/spot-marker-priority";
         [position]="position()!"
         [content]="markerShell"
         [zIndex]="computedZIndex()"
-        [gmpClickable]="true"
+        [gmpClickable]="googleMarkerClicks"
         [options]="markerOptions()"
-        (gmpClick)="onMarkerClick()"
+        (appNativeMarkerClick)="onMarkerClick()"
       />
     }
   `,
@@ -338,9 +339,12 @@ export class SpotPreviewMarkerComponent {
     return this.zIndexBase() + priority + hoverBoost;
   });
 
+  /** See googleHandlesMarkerClicks. */
+  readonly googleMarkerClicks = googleHandlesMarkerClicks();
+
   markerOptions = computed<google.maps.marker.AdvancedMarkerElementOptions>(
     () => ({
-      gmpClickable: true,
+      gmpClickable: this.googleMarkerClicks,
       collisionBehavior: this.collisionBehavior(),
       zIndex: this.computedZIndex(),
     }),

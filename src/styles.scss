@@ -534,8 +534,9 @@ app-root.has-navigation-rail { --map-leading-safe-area: 0px; }
 // Google sizes each advanced marker (and, in newer Maps versions, its content
 // container) to the marker content we pass, which includes collision padding
 // and unscaled layout space. Only the visible marker element takes taps:
-// clicks still bubble to the marker for gmp-click, and keyboard focus and
-// dragging stay on the marker element itself. Google writes an inline
+// clicks still bubble to the marker for gmp-click (with a mouse) or reach
+// NativeMarkerClickDirective (touch screens, where Google does not handle
+// marker clicks; see googleHandlesMarkerClicks). Google writes an inline
 // `pointer-events: auto` on clickable markers, hence `!important`.
 // The class comes from MapHitTargetMarkerDirective. Avoid `:has()` and
 // `[style]` selectors on gmp-advanced-marker: Google rewrites each marker's

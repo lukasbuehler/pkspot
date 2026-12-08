@@ -1,4 +1,4 @@
-import { NativeMarkerClickDirective } from "../../../directives/native-marker-click.directive";
+import { NativeMarkerClickDirective, googleHandlesMarkerClicks } from "../../../directives/native-marker-click.directive";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -48,9 +48,11 @@ export class CommunityDotMarkerComponent {
   readonly community = input.required<CommunityMapMarker>();
   readonly zIndex = input<number>(2);
   readonly markerClick = output<string>();
+  /** See googleHandlesMarkerClicks. */
+  readonly googleMarkerClicks = googleHandlesMarkerClicks();
   readonly markerOptions =
     computed<google.maps.marker.AdvancedMarkerElementOptions>(() => ({
-      gmpClickable: true,
+      gmpClickable: this.googleMarkerClicks,
       // Required: the dot sits exactly under its community pin and among Spot
       // pills. As an optional marker it joined Google's collision chain, which
       // re-resolves on every redraw and made the dots flicker. Dots are thinned

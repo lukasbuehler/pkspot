@@ -1,4 +1,4 @@
-import { NativeMarkerClickDirective } from "../../../directives/native-marker-click.directive";
+import { NativeMarkerClickDirective, googleHandlesMarkerClicks } from "../../../directives/native-marker-click.directive";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -42,6 +42,8 @@ export class EventDotMarkerComponent {
     () => this.hoverPreviewActive() && this.previewVisible(),
   );
 
+  /** See googleHandlesMarkerClicks. */
+  readonly googleMarkerClicks = googleHandlesMarkerClicks();
   readonly markerOptions =
     computed<google.maps.marker.AdvancedMarkerElementOptions>(() =>
       ({

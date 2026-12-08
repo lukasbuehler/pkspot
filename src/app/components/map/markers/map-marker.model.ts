@@ -1,3 +1,4 @@
+import { googleHandlesMarkerClicks } from "../../../directives/native-marker-click.directive";
 import type { MediaSchema } from "../../../../db/schemas/Media";
 
 export type MapMarkerColor = "primary" | "secondary" | "tertiary" | "gray";
@@ -68,7 +69,7 @@ export function buildMapMarkerOptions(
   marker: MapMarkerSchema
 ): google.maps.marker.AdvancedMarkerElementOptions {
   return {
-    gmpClickable: true,
+    gmpClickable: googleHandlesMarkerClicks(),
     collisionBehavior: getMapMarkerCollisionBehavior(marker),
     zIndex: getMapMarkerPriority(marker),
   };

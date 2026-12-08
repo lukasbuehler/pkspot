@@ -1,3 +1,4 @@
+import { isMarkerHitTargetEvent } from "../../directives/native-marker-click.directive";
 import { NativeMarkerClickDirective } from "../../directives/native-marker-click.directive";
 import { MatButtonModule } from "@angular/material/button";
 import { observeMapLongPress } from "./map-long-press";
@@ -830,6 +831,8 @@ export class GoogleMap2dComponent
    * Returns true when a dot took the tap.
    */
   onPresenceDotTap(event: google.maps.MapMouseEvent | null | undefined): boolean {
+    // A marker above an area or dot took the tap itself (touch devices).
+    if (isMarkerHitTargetEvent(event)) return true;
     const latLng = event?.latLng;
     if (!latLng) return false;
     const dot = this._presenceDotLayer?.dotAt(latLng);
@@ -880,6 +883,9 @@ export class GoogleMap2dComponent
   }
 
   onMapClick(event: google.maps.MapMouseEvent | google.maps.IconMouseEvent) {
+    // On touch devices markers handle their own taps (see
+    // googleHandlesMarkerClicks), and the tap still reaches the map.
+    if (isMarkerHitTargetEvent(event)) return;
     this.droppedLocation.set(null);
     if (!event.latLng) return;
     if (this.onPresenceDotTap(event)) return;

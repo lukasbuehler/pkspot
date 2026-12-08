@@ -1,4 +1,4 @@
-import { NativeMarkerClickDirective } from "../../../directives/native-marker-click.directive";
+import { NativeMarkerClickDirective, googleHandlesMarkerClicks } from "../../../directives/native-marker-click.directive";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -42,6 +42,8 @@ export class AdvancedMapMarkerComponent {
     () => !this.forceFullMarker() && this.zoom() <= this.dotModeThreshold()
   );
 
+  /** See googleHandlesMarkerClicks. */
+  readonly googleMarkerClicks = googleHandlesMarkerClicks();
   readonly markerOptions =
     computed<google.maps.marker.AdvancedMarkerElementOptions>(() => {
       const options = buildMapMarkerOptions(this.marker());
