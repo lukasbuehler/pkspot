@@ -17,6 +17,7 @@ The generator reads the code without running it, so it shows what connects to wh
 | [Media upload and moderation](media-moderation.md) | From a photo or video upload through processing, the intake folder and automatic checks to review, publication and clean-up. |
 | [Reports](reports.md) | How people report Spots, media and other people, how reports are rate-limited and stored, and who is told. Reports become safety cases, shown in safety-cases. |
 | [Safety cases](safety-cases.md) | How reports, moderation actions and incidents become safety cases, and where messages, decisions, appeals and outcomes are stored. |
+| [App updates](app-updates.md) | How the Android and iOS apps learn about a newer build, when they ask to update, and when they stop until they do. |
 | [Geo region token](geo.md) | Who issues, relays and checks the signed region token, and what it unlocks. |
 
 ## Legend

@@ -46,6 +46,7 @@ const REPORTS =
   /[Ss]ubmit\w*Report|[Ww]ithdraw\w*Report|[Rr]esolve\w*Report|listMyReports|Own\w*Report|MediaReport|media-report|media_report|SpotReport|spot-report|UserReport|user-report|user_report|ReporterReports|ModerationReports|ReportStaffEmail|reportStaffEmail|reportIdentity|reportLifecycle|report_rate|ReportNotification|^reports$|\/reports$/;
 const SAFETY_CASES =
   /[Ss]afetyCase|safety-case|safety_case|SafetyIncident|safety-incident|safety_incident|ReportOutcome|report-outcome|report_outcome|ModerationAction|moderation_action|ModerationCase|moderation-case/;
+const APP_UPDATES = /AppUpdate|app-update|app_versions/;
 const GEO = /geo[-_]?region|GeoRegion|geo[-_]?token|GeoToken|GEO_TOKEN|region[-_]?signal|RegionSignal/;
 
 const TOPICS = {
@@ -95,6 +96,12 @@ const TOPICS = {
     match: SAFETY_CASES,
     byFile: true,
   },
+  "app-updates": {
+    title: "App updates",
+    description:
+      "How the Android and iOS apps learn about a newer build, when they ask to update, and when they stop until they do.",
+    match: APP_UPDATES,
+  },
   geo: {
     title: "Geo region token",
     description:
@@ -112,6 +119,7 @@ const TOPICS = {
 const NATIVE_SDKS = [
   [/com\.google\.android\.play\.agesignals/, "Google Play Age Signals"],
   [/com\.google\.android\.play\.core\.integrity/, "Google Play Integrity"],
+  [/com\.google\.android\.play\.core\.appupdate/, "Google Play in-app updates"],
   [/com\.android\.billingclient/, "Google Play Billing (store country)"],
   [/^import DeclaredAgeRange/m, "Apple Declared Age Range"],
   [/DCAppAttestService/, "Apple App Attest"],
@@ -135,11 +143,14 @@ const HOSTS = {
   "controller.sandbox.myoneid.co.uk": "OneID (sandbox)",
   "api.resend.com": "Resend email",
   "vision.googleapis.com": "Google Cloud Vision (SafeSearch)",
+  "apps.apple.com": "App Store",
+  "play.google.com": "Google Play Store",
 };
 /** Our own hosts and store links are not outside services. */
 // Firebase Storage hosts appear only when the code parses download URLs.
+// Store links stay: they show where an app sends people to update.
 const IGNORED_HOSTS =
-  /(^|\.)pkspot\.app$|^play\.google\.com$|^apps\.apple\.com$|^www\.w3\.org$|^schema\.org$|^(firebase)?storage\.googleapis\.com$/;
+  /(^|\.)pkspot\.app$|^www\.w3\.org$|^schema\.org$|^(firebase)?storage\.googleapis\.com$/;
 
 const CALLABLE_METHODS = {
   call: "auth",
