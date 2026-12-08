@@ -8,7 +8,10 @@ import {
   readEventCalendarFilters,
 } from "./event-calendar-filters";
 import { eventCalendarFeedName } from "./event-calendar-feed-name";
-import { eventCalendarSubscribeLinks } from "./event-calendar-subscribe";
+import {
+  eventCalendarFeedBaseUrl,
+  eventCalendarSubscribeLinks,
+} from "./event-calendar-subscribe";
 
 const read = (query: string) => {
   const params = new URLSearchParams(query);
@@ -119,5 +122,21 @@ describe("event calendar filters", () => {
     expect(new URL(links.outlookUrl).searchParams.get("name")).toBe(
       "PK Spot events · Switzerland",
     );
+  });
+
+  it("subscribes to the feed of the web host that served the page", () => {
+    const fallback = "https://pkspot.app";
+    const page = (origin: string) => {
+      const url = new URL(origin);
+      return { protocol: url.protocol, hostname: url.hostname, origin: url.origin };
+    };
+    expect(eventCalendarFeedBaseUrl(fallback, page("https://test.pkspot.app"))).toBe(
+      "https://test.pkspot.app",
+    );
+    expect(eventCalendarFeedBaseUrl(fallback, page("https://pkspot.app"))).toBe(fallback);
+    // Native shells, dev servers and server renders cannot be fetched by a calendar service.
+    expect(eventCalendarFeedBaseUrl(fallback, page("https://localhost"))).toBe(fallback);
+    expect(eventCalendarFeedBaseUrl(fallback, page("capacitor://localhost"))).toBe(fallback);
+    expect(eventCalendarFeedBaseUrl(fallback, page("http://localhost:4200"))).toBe(fallback);
   });
 });

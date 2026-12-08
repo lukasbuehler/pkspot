@@ -23,7 +23,10 @@ import {
 } from "../../../shared/event-calendar-filters";
 import { EVENT_REGION_LABELS } from "../../../../db/schemas/EventGeography";
 import { eventCalendarFeedName } from "../../../shared/event-calendar-feed-name";
-import { eventCalendarSubscribeLinks } from "../../../shared/event-calendar-subscribe";
+import {
+  eventCalendarFeedBaseUrl,
+  eventCalendarSubscribeLinks,
+} from "../../../shared/event-calendar-subscribe";
 import { EventDiscoveryListComponent } from "../../events-page/event-discovery-list.component";
 import {
   EventCalendarSubscribeDialogComponent,
@@ -160,7 +163,7 @@ export class EmbeddedEventsPageComponent {
     >(EventCalendarSubscribeDialogComponent, {
       data: {
         links: eventCalendarSubscribeLinks(
-          environment.baseUrl || "https://pkspot.app",
+          eventCalendarFeedBaseUrl(environment.baseUrl || "https://pkspot.app"),
           filters,
           eventCalendarFeedName(filters, language, communityNames),
           language,
