@@ -26,19 +26,25 @@ export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly ReleaseHighlig
       body: $localize`:@@release.1_3.stepper.body:A guide walks you through a new Spot, with optional photos and a rating.`,
     },
     {
+      icon: "verified_user",
+      tone: "tertiary",
+      title: $localize`:@@release.1_3.age.title:Age verification`,
+      body: $localize`:@@release.1_3.age.body:New laws ask apps for your age range. We never ask for your birthday, and you can see or change it in Settings.`,
+    },
+    {
       icon: "calendar_month",
       title: $localize`:@@release.1_3.calendar.title:Event calendars`,
       body: $localize`:@@release.1_3.calendar.body:Subscribe to the events in your country in your calendar app.`,
     },
     {
+      icon: "verified",
+      title: $localize`:@@release.1_2_3.organizers.title:Who hosts the event`,
+      body: $localize`:@@release.1_2_3.organizers.body:Event pages show the organizer, with a verified mark for approved organizations.`,
+    },
+    {
       icon: "map",
       title: $localize`:@@release.1_3.map.title:A faster map`,
       body: $localize`:@@release.1_3.map.body:Tap a Spot and it opens halfway, with its pin in view.`,
-    },
-    {
-      icon: "workspace_premium",
-      title: $localize`:@@release.1_2_3.badges.title:Sticker badges`,
-      body: $localize`:@@release.1_2_3.badges.body:Tap a badge to see its levels and your progress.`,
     },
   ],
   "1.2.3": [

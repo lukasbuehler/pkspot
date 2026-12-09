@@ -13,9 +13,10 @@ export type ReleasePlatform = "web" | "ios" | "android";
 
 /**
  * Colour role of an icon. Green (`live`) is only for live presence such as
- * check-ins; `gold` is the local-legend rank colour.
+ * check-ins; `gold` is the local-legend rank colour; `tertiary` sets apart a
+ * change people should notice that is not a feature, such as age verification.
  */
-export type ReleaseIconTone = "primary" | "live" | "gold";
+export type ReleaseIconTone = "primary" | "live" | "gold" | "tertiary";
 
 export interface ReleaseIcon {
   /** A Material Symbols name that is in `src/assets/fonts/icons_list.txt`. */
@@ -74,7 +75,7 @@ export const RELEASES: readonly Release[] = [
       icons: [
         { icon: "calendar_month" },
         { icon: "map" },
-        { icon: "workspace_premium" },
+        { icon: "verified_user", tone: "tertiary" },
         { icon: "download" },
         { icon: "notifications_active" },
         { icon: "verified" },

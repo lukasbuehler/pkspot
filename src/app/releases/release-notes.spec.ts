@@ -36,14 +36,14 @@ describe("release notes", () => {
     for (const release of RELEASES) expect(RELEASE_HIGHLIGHTS[release.version].length).toBeGreaterThan(0);
   });
 
-  it("draws each highlight's icon from what its banner shows, in the same live or gold colour", () => {
+  it("draws each highlight's icon from what its banner shows, in the same live, gold or tertiary colour", () => {
     const mismatches = RELEASES.flatMap((release) => {
       const banner = [...visibleHeroIcons(release), release.hero.centerpiece];
       return RELEASE_HIGHLIGHTS[release.version]
         .filter((highlight) => {
           const match = banner.find((item) => item.icon === highlight.icon);
           if (!match) return true;
-          const special = (tone: string | undefined) => (tone === "live" || tone === "gold" ? tone : undefined);
+          const special = (tone: string | undefined) => (tone === "live" || tone === "gold" || tone === "tertiary" ? tone : undefined);
           return special(match.tone) !== special(highlight.tone);
         })
         .map((highlight) => `${release.version}: ${highlight.icon}`);

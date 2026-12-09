@@ -34,6 +34,11 @@
       background: var(--mat-sys-primary-container);
     }
 
+    &.is-tertiary {
+      color: var(--mat-sys-on-tertiary-container);
+      background: var(--mat-sys-tertiary-container);
+    }
+
     // Green marks live presence, which is what a check-in is.
     &.is-live {
       color: var(--mat-sys-on-secondary-container);

@@ -7859,6 +7859,18 @@
         <target>Voorbeelden op WhatsApp</target>
       </segment>
     </unit>
+    <unit id="release.1_3.age.body">
+      <segment state="translated">
+        <source>New laws ask apps for your age range. We never ask for your birthday, and you can see or change it in Settings.</source>
+        <target>Nieuwe wetten vragen apps om je leeftijdsgroep. We vragen nooit naar je geboortedatum, en je kunt deze bekijken of wijzigen in Instellingen.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.age.title">
+      <segment state="translated">
+        <source>Age verification</source>
+        <target>Leeftijdsverificatie</target>
+      </segment>
+    </unit>
     <unit id="release.1_3.calendar.body">
       <segment state="translated">
         <source>Subscribe to the events in your country in your calendar app.</source>

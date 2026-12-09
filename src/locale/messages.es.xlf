@@ -7697,6 +7697,18 @@
         <target>Vistas previas en WhatsApp</target>
       </segment>
     </unit>
+    <unit id="release.1_3.age.body">
+      <segment state="translated">
+        <source>New laws ask apps for your age range. We never ask for your birthday, and you can see or change it in Settings.</source>
+        <target>Nuevas leyes piden a las apps tu franja de edad. Nunca te pedimos tu fecha de nacimiento, y puedes verla o cambiarla en Ajustes.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.age.title">
+      <segment state="translated">
+        <source>Age verification</source>
+        <target>Verificación de edad</target>
+      </segment>
+    </unit>
     <unit id="release.1_3.calendar.body">
       <segment state="translated">
         <source>Subscribe to the events in your country in your calendar app.</source>

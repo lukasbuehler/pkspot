@@ -13755,6 +13755,16 @@
         <source>Previews on WhatsApp</source>
       </segment>
     </unit>
+    <unit id="release.1_3.age.body">
+      <segment>
+        <source>New laws ask apps for your age range. We never ask for your birthday, and you can see or change it in Settings.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3.age.title">
+      <segment>
+        <source>Age verification</source>
+      </segment>
+    </unit>
     <unit id="release.1_3.calendar.body">
       <segment>
         <source>Subscribe to the events in your country in your calendar app.</source>
