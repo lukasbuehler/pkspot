@@ -1572,6 +1572,17 @@ async function testAgeSelfDeclarationGuards(anon, owner, adminUser) {
       status: "self_declaration_allowed",
     })
   );
+
+  await adminDb.doc("app_versions/android").set({ latest_build: 22, minimum_build: 21 });
+  await assertAllowed("anyone reads the app update policy", () =>
+    getDoc(doc(anon.db, "app_versions/android"))
+  );
+  await assertDenied("users cannot change the app update policy", () =>
+    setDoc(doc(owner.db, "app_versions/android"), { minimum_build: 999 })
+  );
+  await assertAllowed("staff set the app update policy", () =>
+    setDoc(doc(adminUser.db, "app_versions/ios"), { latest_build: 22 })
+  );
 }
 
 async function testUserProfilePrivacyCutover(

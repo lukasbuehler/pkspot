@@ -54,6 +54,7 @@ import { UiLanguageService } from "../../services/ui-language.service";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
 import { ContributionStatusNoteComponent } from "../contribution-status-note/contribution-status-note.component";
 import { version } from "../../../../package.json";
+import { AppUpdateService } from "../../services/app-update.service";
 import { Capacitor } from "@capacitor/core";
 import { APP_LINKS } from "../../shared/app-links";
 import crew from "../../../assets/data/crew.json";
@@ -120,6 +121,8 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
 
   readonly mapProfiler = injectFeatureTelemetry(MapPerformanceProfilerService);
   readonly appVersion = version;
+  /** Native apps: offers the update when the store has a newer build. */
+  readonly appUpdate = injectFeatureTelemetry(AppUpdateService);
   readonly externalMedia = injectFeatureTelemetry(ExternalMediaPreferencesService);
   /** Device opt-in to analytics that remember this device; off by default. */
   readonly persistentAnalytics = injectFeatureTelemetry(AnalyticsService).persistentAnalytics;

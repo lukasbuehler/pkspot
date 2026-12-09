@@ -3436,6 +3436,41 @@
         <source>Get PK Spot</source>
       </segment>
     </unit>
+    <unit id="app_update.available_notice">
+      <segment>
+        <source>A new version of PK Spot is available.</source>
+      </segment>
+    </unit>
+    <unit id="app_update.later">
+      <segment>
+        <source>Later</source>
+      </segment>
+    </unit>
+    <unit id="app_update.recommended_body">
+      <segment>
+        <source> A new version of PK Spot fixes important problems. Update when you can to keep everything working. </source>
+      </segment>
+    </unit>
+    <unit id="app_update.recommended_title">
+      <segment>
+        <source>Update PK Spot</source>
+      </segment>
+    </unit>
+    <unit id="app_update.required_body">
+      <segment>
+        <source> This version of PK Spot is no longer supported. Update to the latest version to keep using the app. </source>
+      </segment>
+    </unit>
+    <unit id="app_update.required_title">
+      <segment>
+        <source> Update PK Spot to continue </source>
+      </segment>
+    </unit>
+    <unit id="app_update.update_action">
+      <segment>
+        <source>Update</source>
+      </segment>
+    </unit>
     <unit id="amenity.changing_room">
       <segment>
         <source>Changing Room</source>
@@ -10242,6 +10277,11 @@
     <unit id="settings.about.read_full_about">
       <segment>
         <source>Read Full About Page</source>
+      </segment>
+    </unit>
+    <unit id="settings.about.update_available">
+      <segment>
+        <source> A new version of PK Spot is available. </source>
       </segment>
     </unit>
     <unit id="settings.about.version_label">

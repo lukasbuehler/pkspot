@@ -1514,6 +1514,12 @@
         <target>Ganze Über-uns-Seite lesen</target>
       </segment>
     </unit>
+    <unit id="settings.about.update_available">
+      <segment state="translated">
+        <source> A new version of PK Spot is available. </source>
+        <target>Eine neue Version von PK Spot ist verfügbar.</target>
+      </segment>
+    </unit>
     <unit id="settings.about.version_label">
       <segment state="initial">
         <source>Version</source>
@@ -5567,6 +5573,48 @@
       <segment state="translated">
         <source>Get PK Spot</source>
         <target>PK Spot herunterladen</target>
+      </segment>
+    </unit>
+    <unit id="app_update.available_notice">
+      <segment state="translated">
+        <source>A new version of PK Spot is available.</source>
+        <target>Eine neue Version von PK Spot ist verfügbar.</target>
+      </segment>
+    </unit>
+    <unit id="app_update.later">
+      <segment state="translated">
+        <source>Later</source>
+        <target>Später</target>
+      </segment>
+    </unit>
+    <unit id="app_update.recommended_body">
+      <segment state="translated">
+        <source> A new version of PK Spot fixes important problems. Update when you can to keep everything working. </source>
+        <target>Eine neue Version von PK Spot behebt wichtige Probleme. Aktualisiere, sobald du kannst, damit alles weiter funktioniert.</target>
+      </segment>
+    </unit>
+    <unit id="app_update.recommended_title">
+      <segment state="translated">
+        <source>Update PK Spot</source>
+        <target>PK Spot aktualisieren</target>
+      </segment>
+    </unit>
+    <unit id="app_update.required_body">
+      <segment state="translated">
+        <source> This version of PK Spot is no longer supported. Update to the latest version to keep using the app. </source>
+        <target>Diese Version von PK Spot wird nicht mehr unterstützt. Aktualisiere auf die neueste Version, um die App weiter zu nutzen.</target>
+      </segment>
+    </unit>
+    <unit id="app_update.required_title">
+      <segment state="translated">
+        <source> Update PK Spot to continue </source>
+        <target>Aktualisiere PK Spot, um weiterzumachen</target>
+      </segment>
+    </unit>
+    <unit id="app_update.update_action">
+      <segment state="translated">
+        <source>Update</source>
+        <target>Aktualisieren</target>
       </segment>
     </unit>
     <unit id="auth.email.label">
