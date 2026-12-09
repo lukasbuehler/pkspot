@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { isBot } from "../../scripts/BrowserAgents";
 import { recordWelcomeAcceptance, WHATS_NEW_RELEASE, WHATS_NEW_STORAGE_KEY } from "../services/whats-new";
-import { shouldShowEarlyWelcome, withoutLocalePrefix } from "./welcome-policy";
+import { isEmbeddedPath, shouldShowEarlyWelcome, withoutLocalePrefix } from "./welcome-policy";
 
 const visitor = {
   pathname: "/en/map", acceptedVersion: null,
@@ -44,4 +44,15 @@ describe("early welcome policy", () => {
     expect(setItem.mock.calls).toEqual([["acceptedVersion", "7"], [WHATS_NEW_STORAGE_KEY, WHATS_NEW_RELEASE]]);
   });
 
+});
+
+describe("isEmbeddedPath", () => {
+  it("sees embedded pages with or without the locale prefix", () => {
+    expect(isEmbeddedPath("/embedded/map")).toBe(true);
+    expect(isEmbeddedPath("/de/embedded/map")).toBe(true);
+    expect(isEmbeddedPath("/embedded/events?x=1")).toBe(true);
+    expect(isEmbeddedPath("/de/map")).toBe(false);
+    expect(isEmbeddedPath("/map")).toBe(false);
+    expect(isEmbeddedPath("/")).toBe(false);
+  });
 });

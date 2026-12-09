@@ -55,7 +55,7 @@ import { StorageService } from "./services/firebase/storage.service";
 import { ResponsiveService } from "./services/responsive.service";
 import { environment } from "../environments/environment.default";
 import { isBot } from "../scripts/Helpers";
-import { isAcceptanceFreePath, withoutLocalePrefix } from "./startup/welcome-policy";
+import { isAcceptanceFreePath, isEmbeddedPath, withoutLocalePrefix } from "./startup/welcome-policy";
 import { EARLY_WELCOME_CONTEXT } from "./startup/welcome-acceptance";
 import { WELCOME_DIALOG_OPTIONS } from "./startup/welcome-dialog-options";
 import {
@@ -845,7 +845,7 @@ export class AppComponent implements OnInit, AfterViewInit {
   }
 
   private setEmbeddedStateFromUrl(url: string) {
-    this.isEmbedded.set(url.split("/")[1] === "embedded");
+    this.isEmbedded.set(isEmbeddedPath(url));
   }
 
   private maybeOpenInitialWelcomeDialog(): void {

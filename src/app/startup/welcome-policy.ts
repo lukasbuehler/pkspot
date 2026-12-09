@@ -11,6 +11,15 @@ export function withoutLocalePrefix(pathname: string): string {
   return segments.join("/") || "/";
 }
 
+/**
+ * Whether a path is an embedded page. Accepts both the router URL and
+ * window.location.pathname, which still carries the locale (/de/embedded/map);
+ * reading "de" as the first segment made hydration drop the embedded shell.
+ */
+export function isEmbeddedPath(pathname: string): boolean {
+  return withoutLocalePrefix(pathname.split(/[?#]/)[0]).split("/")[1] === "embedded";
+}
+
 export function isAcceptanceFreePath(pathname: string): boolean {
   const path = withoutLocalePrefix(pathname);
   return ACCEPTANCE_FREE_PREFIXES.some(prefix => path === prefix || path.startsWith(`${prefix}/`));
