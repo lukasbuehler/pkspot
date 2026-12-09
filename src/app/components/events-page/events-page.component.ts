@@ -101,7 +101,10 @@ import {
   mergeEventCountryFacets,
   parseEventCountryCodes,
 } from "../../shared/event-calendar-filters";
-import { eventCalendarSubscribeLinks } from "../../shared/event-calendar-subscribe";
+import {
+  eventCalendarFeedBaseUrl,
+  eventCalendarSubscribeLinks,
+} from "../../shared/event-calendar-subscribe";
 import { eventCalendarFeedName } from "../../shared/event-calendar-feed-name";
 import {
   deriveEventCountryCode,
@@ -212,7 +215,7 @@ export class EventsPageComponent {
   readonly isAdmin = computed(() => this._auth.isAdmin());
   readonly isSignedIn = computed(() => !!this._authState()?.uid);
   readonly canAuthorCommunity = computed(
-    () => this.isSignedIn() && this._ageAssurance.hasVerifiedAdultEligibility(),
+    () => this.isSignedIn() && this._ageAssurance.hasAdultFeatureEligibility(),
   );
   readonly managedFormalOrganizationCount = signal(0);
   readonly canAuthorFormal = computed(
@@ -902,7 +905,7 @@ export class EventsPageComponent {
     >(EventCalendarSubscribeDialogComponent, {
       data: {
         links: eventCalendarSubscribeLinks(
-          environment.baseUrl || "https://pkspot.app",
+          eventCalendarFeedBaseUrl(environment.baseUrl || "https://pkspot.app"),
           filters,
           eventCalendarFeedName(filters, language, communityNames),
           language,

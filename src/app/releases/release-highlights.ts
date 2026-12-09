@@ -1,5 +1,25 @@
 import { ReleaseIconTone } from "./release-notes";
 
+/**
+ * Translated release names, the title of every release. The English text
+ * matches `name` in `release-notes.ts`; the README uses that one.
+ */
+export const RELEASE_NAMES: Readonly<Record<string, string>> = {
+  "1.3": $localize`:@@release.1_3.name:December Update`,
+  "1.2.3": $localize`:@@release.1_2_3.name:Event Hosts & Communities`,
+  "1.2.2": $localize`:@@release.1_2_2.name:Faster & More Private`,
+  "1.2.1": $localize`:@@release.1_2_1.name:Training Polish & Bug Fixes`,
+  "1.2": $localize`:@@release.1_2.name:Training Update`,
+  "1.1.5": $localize`:@@release.1_1_5.name:Reliability & Bug Fixes`,
+  "1.1.4": $localize`:@@release.1_1_4.name:Notifications & Weather`,
+  "1.1.3": $localize`:@@release.1_1_3.name:Profiles & Community Submissions`,
+  "1.1.2": $localize`:@@release.1_1_2.name:Events & Communities`,
+  "1.1.1": $localize`:@@release.1_1_1.name:Communities & More`,
+  "1.0.11": $localize`:@@release.1_0_11.name:Saved & Visited Spots`,
+  "1.0.9": $localize`:@@release.1_0_9.name:Satellite Map`,
+  "1.0.8": $localize`:@@release.1_0_8.name:Smoother Map`,
+};
+
 /** A translated headline feature of a release, shown with a tonal icon tile. */
 export interface ReleaseHighlight {
   /** One of the release's banner icons, so the card and its banner match. */
@@ -18,6 +38,30 @@ export interface ReleaseHighlight {
  * translations carry over.
  */
 export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly ReleaseHighlight[]>> = {
+  "1.3": [
+    {
+      icon: "add_location_alt",
+      tone: "primary",
+      title: $localize`:@@release.1_3.stepper.title:Add Spots step by step`,
+      body: $localize`:@@release.1_3.stepper.body:A guide walks you through a new Spot, with optional photos and a rating.`,
+    },
+    {
+      icon: "verified_user",
+      tone: "tertiary",
+      title: $localize`:@@release.1_3.age.title:Age verification`,
+      body: $localize`:@@release.1_3.age.body:Only needed where the law asks for it or for 18+ features. Everything else is open to everyone, and we never ask for your birthday.`,
+    },
+    {
+      icon: "calendar_month",
+      title: $localize`:@@release.1_3.calendar.title:Event calendars`,
+      body: $localize`:@@release.1_3.calendar.body:Subscribe to the events in your country in your calendar app.`,
+    },
+    {
+      icon: "map",
+      title: $localize`:@@release.1_3.map.title:A faster map`,
+      body: $localize`:@@release.1_3.map.body:Tap a Spot and it opens halfway, with its pin in view.`,
+    },
+  ],
   "1.2.3": [
     {
       icon: "event",

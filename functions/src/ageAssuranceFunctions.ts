@@ -6,6 +6,7 @@ import {
   ageAssuranceRequestHash,
   buildServerAgePolicy,
   sanitizeNativeAgeSignal,
+  storeAgePolicyWrite,
 } from "./agePolicy";
 import {decodeAndVerifyPlayIntegrityToken} from "./playIntegrity";
 import {profileAccessFieldsForPrivacy} from "../../src/db/utils/profile-access";
@@ -246,11 +247,11 @@ export const updateAgePolicyV3 = onCall(
       transaction.set(
         userRef,
         {
-          age_policy: {
-            ...policy,
-            assurance: assuranceForUser,
-            signal_updated_at: evaluatedAt,
-          },
+          age_policy: storeAgePolicyWrite(
+            policy,
+            assuranceForUser,
+            evaluatedAt
+          ),
           ...(policy.adult_eligibility === "verified" ?
             {} :
             {
@@ -265,7 +266,6 @@ export const updateAgePolicyV3 = onCall(
         status: "active",
         outcome: policy.adult_eligibility,
         age_band: policy.age_band,
-        age_range: policy.age_range ?? null,
         participation_state: policy.participation_state,
         assurance,
         source: policy.source,

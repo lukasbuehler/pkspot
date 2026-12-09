@@ -15,6 +15,23 @@ export interface EventCalendarSubscribeLinks {
   outlookUrl: string;
 }
 
+/**
+ * Base URL for subscribe links. The feed is served by the web host that
+ * rendered the page, so staging hands out staging feeds and a link works
+ * before the feature reaches production. Native apps (`https://localhost`,
+ * `capacitor://localhost`), local dev servers and server renders fall back to
+ * the public site, because a calendar service cannot fetch from them.
+ */
+export function eventCalendarFeedBaseUrl(
+  fallback: string,
+  pageLocation: Pick<Location, "protocol" | "hostname" | "origin"> | undefined =
+    typeof location === "undefined" ? undefined : location,
+): string {
+  if (!pageLocation || pageLocation.protocol !== "https:") return fallback;
+  if (pageLocation.hostname === "localhost") return fallback;
+  return pageLocation.origin;
+}
+
 export function eventCalendarFeedUrl(
   baseUrl: string,
   filters: EventCalendarFilters,

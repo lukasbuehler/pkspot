@@ -29,6 +29,45 @@
       manage your account and display your content.
     </li>
     <li>
+      <strong>Your age range:</strong> Every account has an age range (under
+      13, 13 to 15, 16 or 17, or 18 or older). We ask for it when you create
+      an account, or when you next open PK Spot if you have not given one. We
+      do not ask for or store your date of birth. We store the range and when
+      you chose it, and use it to decide which features are available to you,
+      for example a public profile and community events for people aged 18 or
+      older. If Apple or Google shares an age range for your app store
+      account, we show it to you to confirm, and we always use the lower of
+      the two. From Apple or Google we keep only which of these age ranges
+      their answer points to (or "under 18" if it is less precise), whether
+      it matches the range you confirmed, and when we checked. We do not keep
+      the store's answer itself. An internal record of each check keeps the
+      same limited information so we can show how a decision was made.
+      Where Apple requires it for an update like this one, the iPhone app
+      asks Apple to get a parent's approval, and we keep only whether it was
+      approved.
+      Where Apple tells us that age laws apply to you, the app asks
+      Apple for your age range when you open it, after explaining why. If you
+      are not signed in, Apple's answer stays on your device and is not sent
+      to us.
+    </li>
+    <li>
+      <strong>Region checks for 18+ features:</strong> Some laws require
+      verified ages in certain countries or US states. If your age range is 18
+      or older, we check your approximate region when you open the app and
+      before you publish a community event or session, to decide whether a
+      self-declared age is enough where you are. We do not run these checks
+      for other age ranges. We use the country and region of your IP address, your app
+      store country, any age-law notice from Apple or Google, and, only if you
+      already allowed location access, your location rounded to about 1 km.
+      We store only the region of your IP address and the outcome. The app
+      store country and your location are used for that check and not
+      stored. If your app store country, or an age-law notice from Apple or
+      Google, shows that a verified age is required where you live, 18+
+      features stay off until you verify your age. If only your current
+      region requires one (for example while travelling), what you already
+      shared stays as it is and only new 18+ actions wait.
+    </li>
+    <li>
       <strong>When you upload media:</strong> Uploaded images and videos may be
       processed by automated safety systems and trusted service providers before
       publication. This helps us detect prohibited content, prevent abuse, and
@@ -107,6 +146,18 @@
     <li>
       <strong>Performance of a Contract:</strong> To provide the services you
       request when you create an account (Art. 6(1)(b) EU GDPR and UK GDPR).
+    </li>
+    <li>
+      <strong>Legitimate Interests for age ranges and region checks:</strong>
+      We use your age range, age signals from Apple or Google, and the region
+      checks described in section 2 on the basis of our legitimate interests
+      in protecting minors and in offering 18+ features only where the law
+      allows a self-declared age (Art. 6(1)(f) EU GDPR and UK GDPR). We
+      limit this to what the decision needs: region checks run only for an
+      age range of 18 or older, we keep only the country or US state of the
+      last check (never a history), and only you and our administrators can
+      see it. You can object at any time by contacting us; 18+ features then
+      stay off.
     </li>
     <li>
       <strong>Legitimate Interests:</strong> To ensure the security and
@@ -193,6 +244,34 @@
           We use <strong>`localStorage`</strong> in your browser—not a cookie—to
           remember that you have accepted our terms, so we don't show you the
           welcome message on every visit.
+        </td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          <strong>Sign-up age block</strong>
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">PK Spot (us)</td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          If someone answers "under 13" when creating an account, we keep only
+          the time of that answer in <strong>`localStorage`</strong> for 24
+          hours, so the sign-up stays blocked on that device. It contains no
+          identifier, is never sent to us, and is strictly necessary to apply
+          our minimum age.
+        </td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          <strong>Apple age range on this device</strong>
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">PK Spot (us)</td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          In the iPhone app, where Apple tells us that age laws apply and you
+          are not signed in, we keep Apple's answer in
+          <strong>`localStorage`</strong>: your age range, or that you did not
+          share it, and when Apple was asked. It is never sent to us. We use it
+          so we don't ask again on every launch, to keep sign-up blocked under
+          13, and to suggest your age range when you sign in. It is
+          strictly necessary to comply with app store age laws.
         </td>
       </tr>
       <tr>
@@ -468,9 +547,26 @@
     </li>
   </ul>
   <p>
+    You can download a copy of your personal data yourself, which covers the
+    rights of access and data portability for most requests. Sign in and open
+    <strong>Settings → Account → Export your data</strong>. The export is a ZIP
+    file that contains your data in JSON, a structured, machine-readable format,
+    and the photos and videos you uploaded that passed review. Uploads that are
+    held for a moderation decision are left out, and with a very large number
+    of photos and videos, some may not fit into one file. You can create one
+    new export every 24 hours. The download link works for 1 hour, and we
+    delete export files after 7 days. The export also works while your account
+    is suspended. It leaves out other people's account data and internal
+    moderation notes that the law allows us to withhold; the file lists what it
+    leaves out and why. Texts you wrote, such as Spot reviews, are included as
+    you wrote them, even where they mention other people. If an area holds more
+    records than one export can include, the file marks it as incomplete; contact
+    us for a full copy.
+  </p>
+  <p>
     These rights may be subject to legal conditions and exceptions. To exercise
-    them, please contact us at the email address provided on our Impressum page.
-    We may need to verify your identity before completing a request.
+    them otherwise, or if you cannot sign in, please contact us at the email
+    address provided on our Impressum page. We may need to verify your identity before completing a request.
   </p>
   <p>
     <strong
@@ -482,13 +578,26 @@
 
   <h2>8. Children and Minors</h2>
   <p>
-    PK Spot is not directed to children under 13. If you are under 13, or are
-    not old enough to consent to online services under the laws that apply to
-    you, you may use PK Spot only with consent from a parent or legal guardian.
-    In the United Kingdom, a child must be at least 13 to provide their own
-    consent to consent-based processing for an online service. Where we rely on
-    consent for a child under 13, we require authorization from a person with
-    parental responsibility and take reasonable steps to verify it.
+    PK Spot is for people aged 13 and over. You cannot create an account if
+    you are under 13. If an existing account says it belongs to someone under
+    13, we suspend it at once: it becomes private, and it can no longer
+    check in, post or use 18+ or consent-based features. We delete it
+    automatically 30 days later. Until then you can delete it yourself in
+    Settings, and a parent or guardian can contact us for a copy of the data
+    or to correct a mistake. If we learn in another way that an account
+    belongs to a child under 13, we delete it.
+  </p>
+  <p>
+    If you are 13 or older but not old enough to agree to the Terms of Service
+    on your own under the laws that apply to you, you need consent from a
+    parent or legal guardian. Some features are only for people aged 18 or
+    older. Optional processing that is based on your consent, namely letting
+    analytics remember your device and Local Legend, is only offered if your
+    age range is 16 or older. Until you give an age range, we treat your
+    account as younger than 16. If you change your age range to 13 to 15, we
+    turn these off, and we take you out of Local Legend and delete its data,
+    including your past ranks. An age signal from Apple or Google can also
+    restrict features: we always use the lower age.
   </p>
 
   <h2>9. Right to Lodge a Complaint</h2>

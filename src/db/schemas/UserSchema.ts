@@ -53,6 +53,11 @@ export type PkSpotAgeBand =
   | "13_to_15"
   | "16_to_17"
   | "18_plus"
+  /**
+   * A platform range that only places the person under 18 (for example
+   * 13–17). Treated as the most restrictive minor band, never as 16–17.
+   */
+  | "under_18"
   | "mixed_or_custom";
 
 export type AgeAssuranceConfidence =
@@ -75,8 +80,125 @@ export type AgeAssuranceMethodCategory =
   | "email_estimation"
   | "unknown";
 
+/**
+ * Age bands a person can declare. Under 13 blocks sign-up; an existing
+ * account that declares it is frozen and deleted after a grace period.
+ */
+export type DeclaredAgeBand = "under_13" | "13_to_15" | "16_to_17" | "18_plus";
+
+/**
+ * Server-owned self-declared age band. No birth date is collected. A
+ * declaration is never relabelled as verified; see `age_eligibility`.
+ */
+export interface UserAgeDeclarationSchema {
+  band: DeclaredAgeBand;
+  source: "pkspot_self_declaration";
+  declared_at?: Timestamp | Date;
+  declared_at_raw_ms: number;
+  version: 1;
+  /**
+   * The range matches the one Apple or Google reported, so the person
+   * confirmed the store's range. Kept instead of the store's own data.
+   */
+  matches_store?: true;
+}
+
+/**
+ * `user_age/{uid}`: the self-declared range and the 18+ decision. Owner and
+ * admins read it; only Functions write it.
+ */
+export interface UserAgeSchema {
+  age_declaration?: UserAgeDeclarationSchema;
+  age_eligibility?: UserAgeEligibilitySchema;
+  /** Set when the account declared under 13: it is deleted at this time. */
+  deletion_due_raw_ms?: number;
+  // There is deliberately no store country here. Google Play Billing asks
+  // apps not to cache or store it (Apple's storefront is treated the same):
+  // it is used only during the native evaluation that receives it, and only
+  // the decision (`age_eligibility`, whose `signals.store` keeps the state,
+  // never the country) is stored.
+}
+
+/** State of one location signal at the last evaluation. */
+export type AgeLocationSignalState = "clear" | "restricted" | "missing";
+
+/** Why 18+ features are or are not available; stable codes for UI copy. */
+export type AgeEligibilityReason =
+  | "verified_adult"
+  | "self_declared_adult"
+  | "minor"
+  /**
+   * Apple or Google reports an age law for this account. With an
+   * established self-declaration this is a residence lock (`suspended`).
+   */
+  | "platform_requirement"
+  /** IP or GPS region restricted: new 18+ actions are paused. */
+  | "region_requires_verification"
+  /**
+   * Residence lock: the app store country requires verified ages, or a lock
+   * an earlier native refresh decided is kept.
+   */
+  | "residence_requires_verification"
+  | "location_signal_missing"
+  | "app_required"
+  | "no_declaration";
+
+/**
+ * Server-owned decision for every 18+ feature (public profile, community
+ * events). It has no time-based expiry: it changes when a signal, the
+ * declaration, a platform signal or the `age_regions` restrict list changes.
+ */
+export interface UserAgeEligibilitySchema {
+  /**
+   * `paused`: a self-declared adult whose IP or GPS region is restricted but
+   * whose store country is not (usually travel). Existing public content
+   * stays and `users/{uid}.adult_features` stays set; only new 18+ actions
+   * are refused until the person verifies or is back in an allowed region.
+   * `suspended`: residence lock. The store country is restricted or Apple
+   * or Google reports an age law for the account, so the self-declaration
+   * does not count where the person lives: the flag is cleared, the profile
+   * goes private and public community events are unlisted, as when the
+   * release switch is turned off. Only a native refresh that sees the store
+   * country clear (and no platform signal), or verified evidence, lifts it.
+   */
+  adult_features: "allowed" | "paused" | "suspended" | "not_allowed";
+  basis: "verified" | "self_declared" | "none";
+  reason: AgeEligibilityReason;
+  /** True once a native evaluation accepted the self-declaration. */
+  self_declaration_established: boolean;
+  /**
+   * Set on a pause that only a clean native refresh can lift: one caused by
+   * GPS, which the web cannot see. An IP-only check never clears it.
+   */
+  requires_app_refresh?: boolean;
+  /** Region from the last server-observed IP; kept when a check has none. */
+  region?: { country: string; subdivision?: string };
+  signals: {
+    ip: AgeLocationSignalState;
+    /**
+     * State of the store country the last native refresh saw; web and
+     * action checks carry it forward. The country itself is never stored.
+     */
+    store?: AgeLocationSignalState;
+    gps?: AgeLocationSignalState;
+    platform_requirement: boolean;
+  };
+  policy_version: number;
+  evaluated_at?: Timestamp | Date;
+  evaluated_at_raw_ms: number;
+}
+
 export interface UserAgePolicySchema {
   participation_state?: AgeParticipationState;
+  /**
+   * Platform says an age law applies to this user, so self-declaration is not
+   * accepted: Play `MANDATORY_SHARING`, or Apple `isEligibleForAgeFeatures` /
+   * `requiredRegulatoryFeatures`. Additive; older records omit it.
+   */
+  platform_age_requirement?:
+    | "mandatory_sharing"
+    | "regulatory_features"
+    | "eligible_for_age_features";
   source?:
     | "android_play_age_signals"
     | "ios_declared_age_range"
@@ -87,7 +209,13 @@ export interface UserAgePolicySchema {
   signal_updated_at?: Timestamp | Date;
   reason?: string;
   adult_eligibility?: "verified" | "not_verified";
+  /** The only age data kept from an Apple or Google signal. */
   age_band?: PkSpotAgeBand;
+  /**
+   * OneID's own 18+ threshold (`{lower: 18}`) only. Raw Apple and Google
+   * ranges are never stored (Texas Bus. & Com. Code s. 121.055); older
+   * copies are deleted on the next store write and by a one-off cleanup.
+   */
   age_range?: {
     lower?: number;
     upper?: number;
@@ -126,13 +254,6 @@ export interface UserAgePolicySchema {
       | "legacy_client_asserted_policy"
       | "client_relay_not_cryptographically_bound"
       | "platform_account_or_device_may_be_shared";
-    age_range_source?:
-      | "tier_a"
-      | "tier_b"
-      | "tier_c"
-      | "tier_d"
-      | "unknown";
-    age_range_declaration?: string;
     significant_change_status?:
       | "approved"
       | "pending"
@@ -165,6 +286,12 @@ export interface UserSchema {
   home_city?: string;
   socials?: UserSocialsSchema;
   age_policy?: UserAgePolicySchema;
+  /**
+   * Server-owned. Present only while 18+ features are open to this account.
+   * The declared range and the decision behind it live in the owner-only
+   * `user_age/{uid}` document, because this document can be read by others.
+   */
+  adult_features?: true;
   /** Server-owned moderation state; clients cannot set or clear it. */
   moderation_state?: UserModerationStateSchema;
   account_privacy?: UserAccountPrivacy;

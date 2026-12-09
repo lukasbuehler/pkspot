@@ -11,7 +11,7 @@
     "logs": "firebase functions:log"
   },
   "engines": {
-    "node": "22"
+    "node": "24"
   },
   "main": "lib/functions/src/index.js",
   "devDependencies": {
@@ -29,6 +29,7 @@
   "dependencies": {
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@google-cloud/secret-manager": "^6.2.0",
+    "@rapideditor/country-coder": "5.6.1",
     "@simplewebauthn/server": "13.3.2",
     "cbor": "10.0.11",
     "firebase-admin": "^13.10.0",
@@ -40,6 +41,7 @@
     "node-app-attest": "1.0.1",
     "sharp": "0.35.5",
     "stripe": "22.6.0",
+    "us-atlas": "3.0.1",
     "uuid": "^11.1.1"
   },
   "overrides": {

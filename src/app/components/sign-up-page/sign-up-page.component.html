@@ -1,5 +1,31 @@
 <!-- Shares the sign-in card: create the account first, sign in as the alternative. -->
 <div class="auth-page-narrow keyboard-padding">
+  @if (ageBlocked()) {
+  <section class="auth-card" role="status" aria-labelledby="sign-up-age-block-title">
+    <h2 id="sign-up-age-block-title" class="mat-headline-small" i18n="@@signup.age_block.title">
+      PK Spot is for people aged 13 and over
+    </h2>
+    <p class="mat-body-medium" i18n="@@signup.age_block.body">
+      You can still look at Spots on the map without an account. No account
+      was created and nothing about you was saved.
+    </p>
+    <a matButton="filled" routerLink="/map" i18n="@@signup.age_block.map">Go to the map</a>
+  </section>
+  } @else if (unsavedAgeBand()) {
+  <section class="auth-card" role="alert" aria-labelledby="sign-up-age-save-title">
+    <h2 id="sign-up-age-save-title" class="mat-headline-small" i18n="@@signup.age_save.title">
+      Your age range was not saved
+    </h2>
+    <p class="mat-body-medium" i18n="@@signup.age_save.body">
+      Your account was created. Check your connection and try again. If you
+      skip this, PK Spot asks again later.
+    </p>
+    <div class="d-flex gap-2 justify-content-end">
+      <button matButton type="button" (click)="skipAgeBand()" i18n="@@signup.age_save.skip">Skip for now</button>
+      <button matButton="filled" type="button" [disabled]="isSubmitting()" (click)="saveAgeBand()" i18n="@@signup.age_save.retry">Try again</button>
+    </div>
+  </section>
+  } @else {
   <section class="auth-card">
     <h2 class="mat-headline-small" i18n>Create a new account</h2>
 
@@ -140,6 +166,38 @@
         </mat-form-field>
       </div>
 
+      <fieldset class="age-band-question d-flex flex-column pt-4">
+        <legend id="sign-up-age-band-title" class="mat-title-medium" i18n="@@signup.age_band.title">How old are you?</legend>
+        <p class="mat-body" i18n="@@signup.age_band.description">
+          We ask for an age range, never your birthday. Some features are only
+          for people aged 18 or older. You can change this later in Settings.
+        </p>
+        <mat-radio-group
+          class="age-band-options"
+          formControlName="ageBand"
+          aria-labelledby="sign-up-age-band-title"
+          aria-describedby="sign-up-age-band-error"
+          required
+        >
+          @for (option of ageBandOptions; track option.value) {
+            <mat-radio-button [value]="option.value">{{ option.label }}</mat-radio-button>
+          }
+        </mat-radio-group>
+        @if (
+          createAccountForm!.controls["ageBand"].invalid &&
+          createAccountForm!.controls["ageBand"].touched
+        ) {
+          <p
+            id="sign-up-age-band-error"
+            class="consent-error mat-body-small"
+            role="alert"
+            i18n="@@signup.age_band.required"
+          >
+            Choose your age range.
+          </p>
+        }
+      </fieldset>
+
       <div class="mt-4 d-flex flex-column">
         <mat-checkbox
           class="consent-check"
@@ -178,6 +236,7 @@
         }
       </div>
 
+      @if (ageBand() !== "13_to_15") {
       <div class="mt-3 d-flex flex-column">
         <mat-checkbox class="consent-check" formControlName="analyticsCheck"
           ><span
@@ -190,6 +249,7 @@
           >
         </mat-checkbox>
       </div>
+      }
 
       @if (signUpError()) {
         <div class="mt-3 alert alert-danger">
@@ -210,4 +270,5 @@
       <a routerLink="/account" queryParamsHandling="merge" i18n>Sign in</a>
     </p>
   </section>
+  }
 </div>

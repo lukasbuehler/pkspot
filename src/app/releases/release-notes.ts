@@ -13,9 +13,10 @@ export type ReleasePlatform = "web" | "ios" | "android";
 
 /**
  * Colour role of an icon. Green (`live`) is only for live presence such as
- * check-ins; `gold` is the local-legend rank colour.
+ * check-ins; `gold` is the local-legend rank colour; `tertiary` sets apart a
+ * change people should notice that is not a feature, such as age verification.
  */
-export type ReleaseIconTone = "primary" | "live" | "gold";
+export type ReleaseIconTone = "primary" | "live" | "gold" | "tertiary";
 
 export interface ReleaseIcon {
   /** A Material Symbols name that is in `src/assets/fonts/icons_list.txt`. */
@@ -51,9 +52,13 @@ export type ReleaseNote = string | { text: string; items: readonly string[] };
 export interface Release {
   /** Used in the URL, `/releases/<version>`. Unique. */
   version: string;
-  /** Shown instead of the version when a release covers several versions. */
-  label?: string;
-  name?: string;
+  /** Every version a release covers, oldest first, when it covers two (1.1.0 and 1.1.1). */
+  versions?: readonly [string, string];
+  /**
+   * English name, used in the README. The app shows the translated name from
+   * `RELEASE_NAMES` in `release-highlights.ts` as the release's title.
+   */
+  name: string;
   /** ISO date (YYYY-MM-DD) the release went out. */
   date: string;
   /** Omitted when the release went out on the web, iOS and Android. */
@@ -67,7 +72,51 @@ export interface Release {
 /** Newest first. */
 export const RELEASES: readonly Release[] = [
   {
+    version: "1.3",
+    name: "December Update",
+    date: "2026-12-15",
+    hero: {
+      icons: [
+        { icon: "calendar_month" },
+        { icon: "map" },
+        { icon: "verified_user", tone: "tertiary" },
+        { icon: "download" },
+        { icon: "notifications_active" },
+        { icon: "verified" },
+      ],
+      centerpiece: { icon: "add_location_alt" },
+    },
+    notes: [
+      "Add a Spot step by step: a guide with optional photos and a rating that points out toilets and drinking water nearby",
+      "A new Spot that starts its town's community gets a celebration",
+      "Event calendars by country: subscribe in Google, Apple or Outlook Calendar, or embed one on your website",
+      "Every event belongs to its local community",
+      "Tap a Spot and the sheet opens halfway while the map glides to its pin",
+      "A faster map: vector maps by default and fewer, clearer Spot dots when zoomed out",
+      "Download all your data from Settings",
+      "Every account has an age range for the new age laws; we never ask for your birthday",
+      "Event reminders 1 day and 2 hours before",
+      "Push notifications in Spanish, French, Italian and Dutch",
+      "Blocked users in Settings, where you can unblock them",
+      "Street View shows again where a Spot has no photos",
+      "Release notes in the app and a How to help page",
+      {
+        text: "New in the apps from the 1.2.2 and 1.2.3 web updates:",
+        items: [
+          "Sticker badges: tap one to see its levels and your progress",
+          "Event pages show who hosts the event, with a verified mark for approved organizations",
+          "Shared links show a preview image on WhatsApp",
+          "Photo locations are removed before upload",
+          "Community links on Spot and event pages, and communities that cover nearby suburbs",
+          "Activity dots on Spots are back on the map",
+        ],
+      },
+      "Fixes for profiles, follow requests, search, check-ins and share cards",
+    ],
+  },
+  {
     version: "1.2.3",
+    name: "Event Hosts & Communities",
     date: "2026-11-28",
     platforms: ["web"],
     hero: {
@@ -93,6 +142,7 @@ export const RELEASES: readonly Release[] = [
   },
   {
     version: "1.2.2",
+    name: "Faster & More Private",
     date: "2026-11-15",
     platforms: ["web"],
     hero: {
@@ -117,7 +167,7 @@ export const RELEASES: readonly Release[] = [
   },
   {
     version: "1.2.1",
-    name: "Training Polishes & Bug fixes",
+    name: "Training Polish & Bug Fixes",
     date: "2026-11-04",
     hero: {
       icons: [
@@ -273,9 +323,9 @@ export const RELEASES: readonly Release[] = [
   },
   {
     version: "1.1.1",
-    label: "1.1.0 and 1.1.1",
+    versions: ["1.1.0", "1.1.1"],
     tier: "major",
-    name: "Communities and more",
+    name: "Communities & More",
     date: "2026-05-21",
     hero: {
       icons: [
@@ -297,6 +347,7 @@ export const RELEASES: readonly Release[] = [
   },
   {
     version: "1.0.11",
+    name: "Saved & Visited Spots",
     date: "2026-02-22",
     hero: {
       icons: [
@@ -317,6 +368,7 @@ export const RELEASES: readonly Release[] = [
   },
   {
     version: "1.0.9",
+    name: "Satellite Map",
     date: "2026-02-03",
     hero: {
       icons: [
@@ -338,6 +390,7 @@ export const RELEASES: readonly Release[] = [
   },
   {
     version: "1.0.8",
+    name: "Smoother Map",
     date: "2026-01-24",
     hero: {
       icons: [
@@ -384,8 +437,8 @@ function readmeDate(isoDate: string): string {
 }
 
 function releaseHeading(release: Release): string {
-  let heading = `### Version ${release.label ?? release.version} - ${readmeDate(release.date)}`;
-  if (release.name) heading += ` "${release.name}"`;
+  let heading = `### Version ${release.versions?.join(" and ") ?? release.version} - ${readmeDate(release.date)}`;
+  heading += ` "${release.name}"`;
   if (release.platforms) heading += ` (${release.platforms.join(", ")})`;
   return heading;
 }

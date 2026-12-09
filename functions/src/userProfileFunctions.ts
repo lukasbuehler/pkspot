@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import * as admin from "firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
@@ -110,6 +111,15 @@ export const syncPublicUserProfileOnWrite = onDocumentWritten(
   "users/{userId}",
   async (event) => {
     const userId = event.params.userId;
+    const agePolicyBefore = event.data?.before?.data()?.["age_policy"];
+    const agePolicyAfter = event.data?.after?.data()?.["age_policy"];
+    if (event.data?.after?.exists &&
+      !isDeepStrictEqual(agePolicyBefore, agePolicyAfter)) {
+      // New platform or provider evidence can open or close 18+ features;
+      // a changed adult_features flag runs this trigger again.
+      const {reconcileAgeEligibility} = await import("./ageEligibilityFunctions");
+      await reconcileAgeEligibility(userId);
+    }
     const userRef = db.doc(`users/${userId}`);
     const publicProfileRef = db.doc(
       `${PUBLIC_PROFILE_COLLECTION}/${userId}`

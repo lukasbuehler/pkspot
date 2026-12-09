@@ -1,0 +1,351 @@
+import { PLATFORM_ID, signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { BehaviorSubject, Subject } from "rxjs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { UserAgeSchema, UserSchema } from "../../db/schemas/UserSchema";
+import { AgeEligibilityService } from "./age-eligibility.service";
+import { AgeRegionSignalsService } from "./age-region-signals.service";
+import { AnalyticsService } from "./analytics.service";
+import { AuthenticationService } from "./firebase/authentication.service";
+import { FirestoreAdapterService } from "./firebase/firestore-adapter.service";
+import { FunctionsAdapterService } from "./firebase/functions-adapter.service";
+import { PlatformService } from "./platform.service";
+
+const declaredAdult: UserAgeSchema = {
+  age_declaration: {
+    band: "18_plus",
+    source: "pkspot_self_declaration",
+    declared_at_raw_ms: 1,
+    version: 1,
+  },
+};
+
+describe("AgeEligibilityService", () => {
+  let call: ReturnType<typeof vi.fn>;
+  let collect: ReturnType<typeof vi.fn>;
+  let ipToken: ReturnType<typeof vi.fn>;
+  let persistent: ReturnType<typeof signal<boolean>>;
+  let setPersistentAnalytics: ReturnType<typeof vi.fn>;
+  let user: { uid?: string; data?: { data: UserSchema } };
+  let authState$: BehaviorSubject<typeof user | null>;
+  let ageRecord$: BehaviorSubject<UserAgeSchema | null>;
+  let documentSnapshots: ReturnType<typeof vi.fn>;
+
+  const signIn = (data: UserSchema, record: UserAgeSchema | null = null) => {
+    ageRecord$.next(record);
+    user.uid = "u1";
+    user.data = { data };
+    authState$.next(user);
+  };
+
+  beforeEach(() => {
+    call = vi.fn();
+    collect = vi.fn(async () => ({ context: "native", ipToken: "t" }));
+    ipToken = vi.fn(async () => "fresh");
+    persistent = signal(false);
+    setPersistentAnalytics = vi.fn((value: boolean) => persistent.set(value));
+    user = {};
+    authState$ = new BehaviorSubject<typeof user | null>(null);
+    ageRecord$ = new BehaviorSubject<UserAgeSchema | null>(null);
+    documentSnapshots = vi.fn(() => ageRecord$);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: PLATFORM_ID, useValue: "browser" },
+        { provide: FunctionsAdapterService, useValue: { callAuthenticatedAppChecked: call } },
+        { provide: FirestoreAdapterService, useValue: { documentSnapshots } },
+        { provide: AuthenticationService, useValue: { user, authState$ } },
+        { provide: AgeRegionSignalsService, useValue: { collect, ipToken } },
+        { provide: PlatformService, useValue: { isNative: () => false } },
+        {
+          provide: AnalyticsService,
+          useValue: { persistentAnalytics: persistent, setPersistentAnalytics },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  it("sends no location evidence while the server switch is off", async () => {
+    signIn({ adult_features: true }, declaredAdult);
+    call.mockResolvedValue({ self_declaration_enabled: false });
+    const service = TestBed.inject(AgeEligibilityService);
+
+    await service.refresh();
+
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenCalledWith("refreshAgeEligibility", {});
+    expect(collect).not.toHaveBeenCalled();
+  });
+
+  it("asks about the switch before collecting on every refresh", async () => {
+    signIn({ adult_features: true }, declaredAdult);
+    call.mockResolvedValue({ self_declaration_enabled: true });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+
+    await service.refresh();
+    expect(call).toHaveBeenLastCalledWith("refreshAgeEligibility", { context: "native", ipToken: "t" });
+    expect(service.hasAdultFeatures()).toBe(true);
+    expect(service.gate()).toBe("available");
+    await expect(service.actionEvidence()).resolves.toEqual({ ipToken: "fresh" });
+
+    // Switched off again: the next refresh stops at the probe.
+    call.mockReset();
+    collect.mockClear();
+    call.mockResolvedValue({ self_declaration_enabled: false });
+    await service.refresh();
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(collect).not.toHaveBeenCalled();
+  });
+
+  it("collects no region evidence unless the declared range is 18+", async () => {
+    signIn({}, {
+      age_declaration: { ...declaredAdult.age_declaration!, band: "16_to_17" },
+    });
+    call.mockResolvedValue({ self_declaration_enabled: true });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(collect).not.toHaveBeenCalled();
+  });
+
+  it("reads the range and decision from the owner-only record", async () => {
+    signIn({}, {
+      ...declaredAdult,
+      age_eligibility: {
+        adult_features: "not_allowed",
+        basis: "none",
+        reason: "region_requires_verification",
+        self_declaration_established: false,
+        signals: { ip: "restricted", platform_requirement: false },
+        policy_version: 1,
+        evaluated_at_raw_ms: 1,
+      },
+    });
+    call.mockResolvedValue({ self_declaration_enabled: true });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    expect(documentSnapshots).toHaveBeenCalledWith("user_age/u1");
+    expect(service.declaration()?.band).toBe("18_plus");
+    expect(service.gate()).toBe("region");
+  });
+
+  const decided = (
+    adult_features: "paused" | "suspended",
+    reason: "region_requires_verification" | "residence_requires_verification",
+  ): UserAgeSchema => ({
+    ...declaredAdult,
+    age_eligibility: {
+      adult_features,
+      basis: "self_declared",
+      reason,
+      self_declaration_established: true,
+      signals: { ip: "restricted", platform_requirement: false },
+      policy_version: 1,
+      evaluated_at_raw_ms: 1,
+    },
+  });
+
+  it("explains a residence lock by the store country", async () => {
+    signIn({}, decided("suspended", "residence_requires_verification"));
+    call.mockResolvedValue({ self_declaration_enabled: true });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    expect(service.hasAdultFeatures()).toBe(false);
+    expect(service.adultActionsPaused()).toBe(false);
+    expect(service.gate()).toBe("residence");
+  });
+
+  it("explains a platform age-law lock like a store-country lock", async () => {
+    const record = decided("suspended", "residence_requires_verification");
+    record.age_eligibility!.reason = "platform_requirement";
+    signIn({}, record);
+    call.mockResolvedValue({ self_declaration_enabled: true });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    expect(service.gate()).toBe("residence");
+  });
+
+  it("keeps the advance notice date on this device only", async () => {
+    const from = Date.now() + 30 * 24 * 60 * 60 * 1000;
+    localStorage.removeItem("pkspot.ageUpcomingVerification.u1");
+    signIn({ adult_features: true }, declaredAdult);
+    call.mockResolvedValue({
+      self_declaration_enabled: true,
+      upcoming_verification: { from_raw_ms: from },
+    });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    expect(service.upcomingVerificationMs()).toBe(from);
+    expect(localStorage.getItem("pkspot.ageUpcomingVerification.u1")).toBe(
+      String(from),
+    );
+
+    // A refresh that did not check the store country keeps it.
+    call.mockResolvedValue({ self_declaration_enabled: true });
+    await service.refresh();
+    expect(service.upcomingVerificationMs()).toBe(from);
+
+    // A checked store with nothing coming clears it.
+    call.mockResolvedValue({
+      self_declaration_enabled: true,
+      upcoming_verification: null,
+    });
+    await service.refresh();
+    expect(service.upcomingVerificationMs()).toBeUndefined();
+    expect(localStorage.getItem("pkspot.ageUpcomingVerification.u1")).toBeNull();
+  });
+
+  it("shows no advance notice without 18+ features", async () => {
+    signIn({}, declaredAdult);
+    call.mockResolvedValue({
+      self_declaration_enabled: true,
+      upcoming_verification: { from_raw_ms: Date.now() + 1000 * 60 * 60 },
+    });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    expect(service.upcomingVerificationMs()).toBeUndefined();
+    localStorage.removeItem("pkspot.ageUpcomingVerification.u1");
+  });
+
+  it("keeps 18+ features but pauses new 18+ actions while travelling", async () => {
+    signIn({ adult_features: true }, decided("paused", "region_requires_verification"));
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    expect(service.hasAdultFeatures()).toBe(true);
+    expect(service.adultActionsPaused()).toBe(true);
+    expect(service.gate()).toBe("paused");
+  });
+
+  it("waits for the first age snapshot before skipping the evidence", async () => {
+    const snapshot = new Subject<UserAgeSchema | null>();
+    documentSnapshots.mockReturnValue(snapshot);
+    signIn({});
+    call.mockResolvedValue({ self_declaration_enabled: true });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+
+    const refreshed = service.refresh();
+    await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(collect).not.toHaveBeenCalled();
+    snapshot.next(declaredAdult);
+    await refreshed;
+    expect(collect).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenLastCalledWith("refreshAgeEligibility", { context: "native", ipToken: "t" });
+  });
+
+  it("collects evidence for a range saved during the sign-in refresh", async () => {
+    signIn({}, null);
+    call.mockImplementation(async (name: string) =>
+      name === "setAgeDeclaration"
+        ? {
+            ok: true,
+            change: "initial",
+            declaration: { band: "18_plus", declared_at_raw_ms: 2 },
+            self_declaration_enabled: true,
+          }
+        : { self_declaration_enabled: true },
+    );
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+
+    // The sign-in refresh reads no range; the saved one is not in the
+    // record snapshot yet.
+    const signInRefresh = service.refresh();
+    await service.declare("18_plus");
+    await signInRefresh;
+    await vi.waitFor(() => expect(collect).toHaveBeenCalledTimes(1));
+    expect(call).toHaveBeenLastCalledWith("refreshAgeEligibility", { context: "native", ipToken: "t" });
+  });
+
+  it("refreshes once per sign-in, not on every profile update", () => {
+    call.mockResolvedValue({ self_declaration_enabled: false });
+    const service = TestBed.inject(AgeEligibilityService);
+    signIn({});
+    service.refreshOnSignIn();
+    authState$.next(user);
+    service.refreshOnSignIn();
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it("withdraws the device analytics opt-in when the range is missing", () => {
+    persistent.set(true);
+    TestBed.inject(AgeEligibilityService);
+    signIn({}, null);
+    TestBed.tick();
+    expect(setPersistentAnalytics).toHaveBeenCalledWith(false);
+  });
+
+  it("keeps the opt-in for a declared 16 or older", () => {
+    persistent.set(true);
+    TestBed.inject(AgeEligibilityService);
+    signIn({}, declaredAdult);
+    TestBed.tick();
+    expect(setPersistentAnalytics).not.toHaveBeenCalled();
+  });
+
+  it("withdraws the device analytics opt-in whenever the stored range is 13 to 15", () => {
+    persistent.set(true);
+    const service = TestBed.inject(AgeEligibilityService);
+    signIn({}, {
+      age_declaration: {
+        band: "13_to_15",
+        source: "pkspot_self_declaration",
+        declared_at_raw_ms: 1,
+        version: 1,
+      },
+    });
+    TestBed.tick();
+    expect(service.consentFeaturesAllowed()).toBe(false);
+    expect(setPersistentAnalytics).toHaveBeenCalledWith(false);
+  });
+
+  it("moving down needs no new evidence; a cooldown passes through", async () => {
+    signIn({});
+    call.mockResolvedValueOnce({
+      ok: true,
+      change: "down",
+      declaration: { band: "13_to_15", declared_at_raw_ms: 2 },
+      self_declaration_enabled: true,
+    });
+    const service = TestBed.inject(AgeEligibilityService);
+    const result = await service.declare("13_to_15");
+    expect(result.ok).toBe(true);
+    expect(call).toHaveBeenCalledWith("setAgeDeclaration", { band: "13_to_15", confirmed: true });
+    expect(call).toHaveBeenCalledTimes(1);
+
+    call.mockResolvedValueOnce({ ok: false, reason: "cooldown", retry_at_ms: 99 });
+    await expect(service.declare("18_plus")).resolves.toEqual({
+      ok: false,
+      reason: "cooldown",
+      retry_at_ms: 99,
+    });
+  });
+
+  it("sends no extra evidence for verified adults", async () => {
+    signIn({
+      age_policy: {
+        adult_eligibility: "verified",
+        age_band: "18_plus",
+        assurance: {
+          status: "active",
+          client_integrity: "play_integrity_request_bound",
+          approval_basis: "google_play:platform_age_signal:verified:request_bound:v1",
+        },
+      },
+    });
+    call.mockResolvedValue({ self_declaration_enabled: true });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    await expect(service.actionEvidence()).resolves.toEqual({});
+    expect(ipToken).not.toHaveBeenCalled();
+  });
+});

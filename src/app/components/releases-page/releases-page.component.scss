@@ -27,3 +27,16 @@
     color: var(--mat-sys-on-surface-variant);
   }
 }
+
+// In the apps: web-only patches folded into one quiet row.
+.releases-page__web-updates {
+  border-radius: 18px;
+  box-shadow: none;
+  --mat-expansion-container-background-color: transparent;
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+.releases-page__web-list {
+  display: grid;
+  gap: 8px;
+}

@@ -1,4 +1,6 @@
 import { ExternalMediaPreferencesService } from "../../services/external-media-preferences.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
+import { adultActionsPausedText } from "../age-band-dialog/age-band-copy";
 import {
   confirmDiscardChanges,
   type HasUnsavedChanges,
@@ -52,6 +54,7 @@ import { UiLanguageService } from "../../services/ui-language.service";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
 import { ContributionStatusNoteComponent } from "../contribution-status-note/contribution-status-note.component";
 import { version } from "../../../../package.json";
+import { AppUpdateService } from "../../services/app-update.service";
 import { Capacitor } from "@capacitor/core";
 import { APP_LINKS } from "../../shared/app-links";
 import crew from "../../../assets/data/crew.json";
@@ -76,12 +79,14 @@ import { LocationAccessService } from "../../services/location-access.service";
 import { LocationAccessDialogComponent } from "../location-access-dialog/location-access-dialog.component";
 
 import { LocalLegendSettingsComponent } from "../local-legend-settings/local-legend-settings.component";
+import { DataExportCardComponent } from "../data-export-card/data-export-card.component";
 import { BlockedUsersSettingsComponent } from "../blocked-users-settings/blocked-users-settings.component";
 @Component({
   selector: "app-settings-page",
   templateUrl: "./settings-page.component.html",
   styleUrls: ["./settings-page.component.scss"],
   imports: [
+    DataExportCardComponent,
     LocalLegendSettingsComponent,
     BlockedUsersSettingsComponent,
     MatButtonModule,
@@ -116,9 +121,12 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
 
   readonly mapProfiler = injectFeatureTelemetry(MapPerformanceProfilerService);
   readonly appVersion = version;
+  /** Native apps: offers the update when the store has a newer build. */
+  readonly appUpdate = injectFeatureTelemetry(AppUpdateService);
   readonly externalMedia = injectFeatureTelemetry(ExternalMediaPreferencesService);
   /** Device opt-in to analytics that remember this device; off by default. */
   readonly persistentAnalytics = injectFeatureTelemetry(AnalyticsService).persistentAnalytics;
+  readonly ageEligibility = injectFeatureTelemetry(AgeEligibilityService);
   private readonly isBrowser = isPlatformBrowser(injectFeatureTelemetry(PLATFORM_ID));
   private readonly changeDetector = injectFeatureTelemetry(ChangeDetectorRef);
   private readonly destroyRef = injectFeatureTelemetry(DestroyRef);
@@ -328,8 +336,33 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
     );
   }
 
+  /**
+   * New 18+ actions are paused (restricted IP or GPS region, usually
+   * travel): a profile that is already public stays public and editable,
+   * but a private one cannot be made public, and search discovery cannot be
+   * newly turned on. Going private always works.
+   */
+  get adultActionsPaused(): boolean {
+    return this.ageEligibility.adultActionsPaused();
+  }
+
+  readonly adultActionsPausedText = adultActionsPausedText();
+
   get canSelectPublicProfile(): boolean {
-    return this.ageAssurance.hasVerifiedAdultEligibility();
+    if (!this.ageAssurance.hasAdultFeatureEligibility()) return false;
+    return (
+      !this.adultActionsPaused ||
+      this.authService.user.data?.data?.public_profile_enabled === true
+    );
+  }
+
+  get canEnablePublicSearch(): boolean {
+    return (
+      this.canSelectPublicProfile &&
+      this.profilePrivacy === "public" &&
+      (!this.adultActionsPaused ||
+        this.authService.user.data?.data?.public_search === true)
+    );
   }
 
   get isOAuthUser(): boolean {
@@ -493,7 +526,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
   }
 
   setPublicSearch(enabled: boolean): void {
-    this.publicSearch = enabled && this.profilePrivacy === "public";
+    this.publicSearch = enabled && this.canEnablePublicSearch;
   }
 
   saveProfileAccessSettings() {

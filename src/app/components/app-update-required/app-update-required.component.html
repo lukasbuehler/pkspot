@@ -1,0 +1,15 @@
+<div class="update-required-card">
+  <div class="update-required-icon" aria-hidden="true">
+    <mat-icon>download</mat-icon>
+  </div>
+  <h1 id="app-update-required-title" class="mat-headline-small m-0" i18n="@@app_update.required_title">
+    Update PK Spot to continue
+  </h1>
+  <p id="app-update-required-body" class="mat-body-large m-0" i18n="@@app_update.required_body">
+    This version of PK Spot is no longer supported. Update to the latest version
+    to keep using the app.
+  </p>
+  <button #updateButton mat-flat-button [disabled]="updating()" (click)="update()">
+    <span i18n="@@app_update.update_action">Update</span>
+  </button>
+</div>

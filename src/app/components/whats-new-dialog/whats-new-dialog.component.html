@@ -1,21 +1,27 @@
-<h2 mat-dialog-title i18n="@@whatsNew.title">Welcome back! PK Spot 1.2 is here</h2>
+@if (showHighlights) {
+  <h2 mat-dialog-title i18n="The name is a month update, such as December Update@@whatsNew.releaseNameTitle">Welcome back! The {{ releaseName }} is here</h2>
+} @else {
+  <h2 mat-dialog-title i18n="@@whatsNew.termsTitle">Welcome back! We updated our terms</h2>
+}
 
 <mat-dialog-content class="whats-new__content">
-  @if (release; as release) {
-    <app-release-hero class="whats-new__hero" [hero]="release.hero" [tier]="release.tier" />
+  @if (showHighlights) {
+    @if (release; as release) {
+      <app-release-hero class="whats-new__hero" [hero]="release.hero" [tier]="release.tier" />
+    }
+
+    <app-release-highlights [highlights]="highlights" />
+
+    <a class="whats-new__all" matButton routerLink="/releases/{{ releaseVersion }}" (click)="openReleaseNotes()">
+      <mat-icon>history</mat-icon>
+      <span i18n="@@whatsNew.allChanges">See everything that's new</span>
+    </a>
   }
-
-  <app-release-highlights [highlights]="highlights" />
-
-  <a class="whats-new__all" matButton routerLink="/releases/{{ releaseVersion }}" (click)="openReleaseNotes()">
-    <mat-icon>history</mat-icon>
-    <span i18n="@@whatsNew.allChanges">See everything that's new</span>
-  </a>
 
   @if (needsConsent) {
     <section class="whats-new__privacy">
-      <p class="mat-body-medium" i18n="@@whatsNew.privacy">
-        We updated our Privacy Policy for check-ins and training statistics. Your location stays off until you turn it on, and your history and ranks are visible only to you.
+      <p class="mat-body-medium" i18n="@@whatsNew.privacy.ageRange">
+        We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent.
       </p>
       <p class="mat-body-small whats-new__legal" i18n="@@welcomeDialogButtonInfo">
         By choosing "Agree and Continue", you accept our

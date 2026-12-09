@@ -93,4 +93,33 @@ describe("AppSettingsService", () => {
       JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}"),
     ).not.toHaveProperty("temperatureUnit");
   });
+
+  it("draws vector maps unless the person turned them off", () => {
+    expect(createSettingsService().enableVectorMaps()).toBe(true);
+    TestBed.resetTestingModule();
+
+    expect(createSettingsService({ vectorMaps: false }).enableVectorMaps()).toBe(false);
+  });
+
+  it("does not take the raster default that every earlier visit saved for a choice", () => {
+    const service = createSettingsService({ enableVectorMaps: false });
+
+    expect(service.enableVectorMaps()).toBe(true);
+  });
+
+  it("saves the vector maps setting only as a choice against the default", () => {
+    const service = createSettingsService();
+    flushSignalEffects();
+    const stored = () => JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
+    expect(stored()).not.toHaveProperty("vectorMaps");
+    expect(stored()).not.toHaveProperty("enableVectorMaps");
+
+    service.enableVectorMaps.set(false);
+    flushSignalEffects();
+    expect(stored()).toMatchObject({ vectorMaps: false });
+
+    service.enableVectorMaps.set(true);
+    flushSignalEffects();
+    expect(stored()).not.toHaveProperty("vectorMaps");
+  });
 });

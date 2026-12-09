@@ -7,8 +7,11 @@ import {
 } from "firebase-functions/v2/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import {
+  PkSpotAgeBand,
+  ageBandForRange,
   buildServerAgePolicy,
   sanitizeNativeAgeSignal,
+  storeAgePolicyWrite,
 } from "./agePolicy";
 import {profileAccessFieldsForPrivacy} from "../../src/db/utils/profile-access";
 
@@ -25,10 +28,8 @@ type AgePolicyPayload = {
   source?: string;
   platform?: string;
   reason?: string;
-  age_range?: {
-    lower?: number;
-    upper?: number;
-  };
+  /** Derived from a sent range; the range itself is never stored. */
+  age_band?: PkSpotAgeBand;
   required_regulatory_features?: string[];
 };
 
@@ -100,18 +101,17 @@ const sanitizeAgePolicy = (value: unknown): AgePolicyPayload => {
     sanitized.reason = value["reason"].slice(0, 500);
   }
 
+  // Older apps send the store's range; keep only the band it implies.
   const ageRange = value["age_range"];
   if (isPlainObject(ageRange)) {
-    const lower = ageRange["lower"];
-    const upper = ageRange["upper"];
-    sanitized.age_range = {
-      ...(typeof lower === "number" && Number.isFinite(lower)
-        ? { lower: Math.trunc(lower) }
-        : {}),
-      ...(typeof upper === "number" && Number.isFinite(upper)
-        ? { upper: Math.trunc(upper) }
-        : {}),
-    };
+    const bound = (field: unknown) =>
+      typeof field === "number" && Number.isFinite(field)
+        ? Math.trunc(field)
+        : undefined;
+    sanitized.age_band = ageBandForRange(
+      bound(ageRange["lower"]),
+      bound(ageRange["upper"])
+    );
   }
 
   const regulatoryFeatures = toStringArray(
@@ -137,12 +137,15 @@ export const updateAgePolicy = onCall(async (request) => {
     {
       age_policy: {
         ...policy,
+        age_range: FieldValue.delete(),
         adult_eligibility: "not_verified",
         assurance: {
           signal_version: 1,
           evidence_strength: "unknown",
           client_integrity: "unverified_client",
           limitation: "legacy_client_asserted_policy",
+          age_range_source: FieldValue.delete(),
+          age_range_declaration: FieldValue.delete(),
         },
         signal_updated_at: admin.firestore.FieldValue.serverTimestamp(),
       },
@@ -218,7 +221,7 @@ export const updateAgePolicyV2 = onCall(
         previousAssurance && typeof previousAssurance["verification_id"] === "string" ?
           previousAssurance["verification_id"] : undefined;
       transaction.set(userRef, {
-        age_policy: {...policy, assurance: assuranceForUser, signal_updated_at: evaluatedAt},
+        age_policy: storeAgePolicyWrite(policy, assuranceForUser, evaluatedAt),
         ...(policy.adult_eligibility === "verified" ? {} : profileAccessFieldsForPrivacy("private", false)),
       }, {merge: true});
       transaction.create(recordRef, {
@@ -227,7 +230,6 @@ export const updateAgePolicyV2 = onCall(
         status: "active",
         outcome: policy.adult_eligibility,
         age_band: policy.age_band,
-        age_range: policy.age_range ?? null,
         participation_state: policy.participation_state,
         assurance,
         source: policy.source,

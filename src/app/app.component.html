@@ -4,7 +4,7 @@
 <!-- is not embedded  -->
 <!-- First tab stop: skip the navigation and go straight to the page. -->
 <a class="skip-link" href="#main-content" (click)="skipToMainContent($event)" i18n="@@a11y.skip_to_content">Skip to content</a>
-<app-nav-rail-container [attr.inert]="framedPageGate() ? '' : null">
+<app-nav-rail-container [attr.inert]="framedPageGate() || appUpdate.required() ? '' : null">
   <!-- The server renders both navigations; CSS shows the one fitting the viewport. -->
   @if(usesNavigationRail() || isServer) {
   <app-nav-rail
@@ -381,6 +381,10 @@
 @if (framedPageGate()) {
 <!-- Another site framed this page: the dialog covers it until the visitor loads it. -->
 <app-embed-consent-gate class="framed-page-gate" />
+}
+@if (appUpdate.required()) {
+<!-- Below the minimum supported build: nothing works until the update. -->
+<app-app-update-required />
 }
 
 } @else {

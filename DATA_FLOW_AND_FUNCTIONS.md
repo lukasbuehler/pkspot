@@ -149,8 +149,7 @@ Typesense collections used by search and map discovery
 
 All v2 Functions inherit `region: europe-west1` and `maxInstances: 10` from
 [`functions/src/index.ts`](functions/src/index.ts), unless a Function declares
-different options. `cleanupOnUserDelete` is the remaining first-generation Auth
-trigger. Storage handlers declare the production bucket and their own memory,
+different options. Every Function is second generation. Storage handlers declare the production bucket and their own memory,
 CPU, timeout, and instance limits.
 
 ## 3. Source-of-truth and projection catalog
@@ -673,6 +672,41 @@ documents; `invalidateAgeAssuranceApprovals` is an admin dry-run/apply maintenan
 path. Legacy `updateAgePolicy` and `updateAgePolicyV2` remain exported for
 released-client compatibility.
 
+Every account declares an age band (under 13, 13–15, 16–17, 18+), written
+only by `setAgeDeclaration` to the owner-only `user_age/{uid}.age_declaration`.
+The server combines the band, platform evidence and, for a declared 18+ band
+only, location evidence into the `user_age/{uid}.age_eligibility` decision,
+which also keeps the last IP region; the lower age always wins. Because
+`users/{uid}` can be read by others before the profile privacy cutover, it
+only carries the server-computed `adult_features` flag, which every 18+
+feature reads through one shared rule (`src/db/utils/age-eligibility.ts`).
+`setAgeDeclaration`, `refreshAgeEligibility`, protected actions, the
+restrict-list pass and `syncPublicUserProfileOnWrite` (when `age_policy`
+changes) keep the flag current. Location evidence is a Worker-signed IP
+region token, plus, for calls whose App Check app id is a native app, the
+store country, optional coarse GPS (reduced to a country or US state on the
+server and discarded) and platform age-law flags. The store country and
+coordinates are never stored; the store country is used only in the native
+evaluation that receives it. A restricted store country or a platform
+age-law flag is a residence signal and locks 18+ features (decision
+`suspended`: flag cleared, profile private, public community events
+unlisted); web and action checks keep the lock until a native refresh sees
+the store country clear or verified evidence arrives. A restricted IP or GPS
+region alone only pauses new 18+ actions (decision `paused`: the flag and
+existing public content stay). `age_regions/{code}` is a default-allow
+restrict list; `onAgeRegionWritten` and the daily `dailyAgeMaintenance` job
+pause stored self-declared decisions whose last IP region became restricted
+(also when an entry's start date passes) and lift IP pauses when an entry
+expires. A native refresh returns the start date of an entry for the store
+country within 90 days, without storing it. An account that declares under 13 is suspended through
+`moderation_state` and deleted by `dailyAgeMaintenance` after 30 days.
+Declaring under 16 withdraws Local Legend and deletes its data. The
+admin-only switch document `age_settings/self_declaration` (`enabled: true`;
+missing means off) keeps self-declared access off until release; while it is
+off no location evidence is evaluated. Functions and the Firestore rules read
+the same document, so switching off refuses new 18+ exposure at once, and
+`onAgeSelfDeclarationSwitchWritten` then clears self-declared flags.
+
 ## 9. Media Storage pipeline
 
 ### Moderated intake
@@ -1188,7 +1222,11 @@ Source modules: [`spotReportFunctions.ts`](functions/src/spotReportFunctions.ts)
 | `getUserProfile` | public callable | `1..4 R` depending on viewer/audience. |
 | `backfillPublicUserProfiles` | admin callable | Reads all users and all existing projections; apply writes desired profiles, deletes stale, writes state. |
 | `activateUserProfilePrivacyCutover` | admin callable | Reads projection state and writes cutover state after exact confirmation. |
-| `cleanupOnUserDelete` | Auth user delete | Reads deleted user's `following` and `followers`; deletes every reciprocal edge, then deletes `users/{uid}`: `(F_following + F_followers) R + same number D + 1 user D`. It does not delete the deleted user's own remaining subcollections. The current batch implementation is only safe below 450 edges per direction and must be fixed before relying on larger-account cleanup. |
+| `deleteAccount` | authenticated callable, sign-in within 5 minutes | Deletes the caller's Auth user, then their data: data-export files under `user_data_exports/{uid}/` in Storage and the `user_data_exports/{uid}` state, planned sessions, training data, external age limit, reciprocal follow edges (`(F_following + F_followers) R + same number D`, in batches of 450), App Attest keys and challenge, and `users/{uid}` last. A failed cleanup is left to the sweep. |
+| `cleanupOnUserDocumentDelete` | `users/{uid}` deleted | Looks the uid up in Auth (`0` R/W when it still exists) and otherwise runs the same cleanup as `deleteAccount`. Covers older apps and the callable fallback, which delete the Auth user and then `users/{uid}` on the client, so the daily sweep can no longer find them. |
+| `cleanupDeletedAccounts` | daily schedule | Pages through `users` document IDs (`N` R), looks them up in Auth in batches of 100, and runs the same cleanup for at most 100 users without an Auth record per run. Covers console and Admin SDK deletions, client deletions that stopped before removing `users/{uid}`, and interrupted cleanups. |
+| `exportMyUserData` | App Check authenticated callable | Self-service GDPR/FADP export for the caller only, also when suspended. Refuses deleted accounts. A transaction on `user_data_exports/{uid}` claims a 15-minute build lease (rate limit: one new export per 24 h; a repeat gets a new link to the same file; if that file is missing, a second transaction rebuilds it early, but only while the state still points to the missing file). The finished build publishes in a third transaction, only while the state still names it; otherwise it deletes its archive. Follow notifications are exported without the other person, and a reporter's cases keep their own text but not the reported account's ID or path; media held by a moderation decision is skipped, and a build that contains media held after it started is discarded and built once more. A build reads every source in `USER_DATA_EXPORT_SOURCES` (`userDataExport.ts`, up to 10,000 documents per area, including collection-group queries on `user_id` and `user.uid`), streams approved media from Storage into a ZIP at `user_data_exports/{uid}/{exportId}.zip`, and returns a 1-hour V4 signed URL. A lifecycle rule deletes exports after 7 days. Account deletion (`deleteAccount` and its fallbacks) first marks the state `deleting`, then removes the files and the state, before the rest of the account cleanup. |
+| `finishUserDataExportDeletions` | daily schedule | Reads up to 500 `user_data_exports` states with status `deleting`; for each older than 24 h, deletes the account's export files and the state again. |
 | `onCheckInCreate` | create legacy user check-in | Private-data `arrayUnion` plus a permanent server-only legacy-Spot marker. |
 | `syncVisitedSpotsCountOnPrivateDataWrite` | write private data | One public user counter write. |
 | `updateAgePolicy` | legacy authenticated callable | Reads/writes legacy age policy for old clients. |
@@ -1202,6 +1240,11 @@ Source modules: [`spotReportFunctions.ts`](functions/src/spotReportFunctions.ts)
 | `cleanupExternalAgeVerificationAttempts` | daily schedule | Deletes bounded expired external attempts, including temporary nonce and PKCE verifier material. |
 | `invalidateAgeAssuranceApprovals` | admin callable | Dry-run/apply scan of affected users; conditional policy writes. |
 | `cleanupAgeAssuranceChallenges` | daily schedule | Reads bounded expired challenges and deletes them. |
+| `setAgeDeclaration` | App Check authenticated callable | Transaction: reads `users/{uid}`, `user_age/{uid}` and the restrict list (cached); writes `user_age/{uid}` and, when the flag changes or for a minor band, `users/{uid}` (`2 R + 1–2 W`). |
+| `refreshAgeEligibility` | App Check authenticated callable | Returns at once while switched off or without evidence. Otherwise verifies the IP token, reads both user documents (`2 R`), and writes only when the decision or platform flag changed (`0–2 W`). |
+| `onAgeRegionWritten` | write `age_regions/{code}` | For an effective `verification_required` entry, pages through matching self-declared `user_age` records (`N R`) and suspends them, skipping any changed since the read (`≤ 2N W`). |
+| `onAgeSelfDeclarationSwitchWritten` | write `age_settings/self_declaration` | Only when the switch goes from on to off: pages through `users` with `adult_features` (`N R`, plus `1 R` for the switch per page), and for each without verified evidence clears the flag, makes the profile private and unlists its public community events (`1 W` plus one per event). Retries until no changed account is skipped. |
+| `dailyAgeMaintenance` | daily schedule | Deletes accounts whose under-13 grace period ended (`user_age` query, then Auth deletion and the usual cleanup), repeats the self-declared revocation while the switch is off, then the restrict-list pass for every effective entry, catching entries whose start date has passed. |
 | `fixSpotLocations` | create legacy fix doc | Full Spot repair migration for coordinate shape; writes affected Spots. |
 | `fixLocaleMaps` | create legacy fix doc | Full Spot locale-map migration; writes affected Spots. |
 | `backfillSignupNumbers` | create legacy fix doc | Reads users/counter and assigns missing sequence numbers. |
@@ -1209,7 +1252,7 @@ Source modules: [`spotReportFunctions.ts`](functions/src/spotReportFunctions.ts)
 
 Source modules: [`userSignupFunctions.ts`](functions/src/userSignupFunctions.ts),
 [`userProfileFunctions.ts`](functions/src/userProfileFunctions.ts),
-[`authFunctions.ts`](functions/src/authFunctions.ts),
+[`accountDeletionFunctions.ts`](functions/src/accountDeletionFunctions.ts),
 [`userFunctions.ts`](functions/src/userFunctions.ts),
 [`ageAssuranceFunctions.ts`](functions/src/ageAssuranceFunctions.ts), and
 [`fixFunctions.ts`](functions/src/fixFunctions.ts).

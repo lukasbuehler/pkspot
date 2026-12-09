@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const functionsRoot = resolve(repoRoot, "functions");
 const functionsSourceRoot = resolve(repoRoot, "functions/src");
-const allowedV1Files = new Set(["functions/src/authFunctions.ts"]);
 
 function listTypeScriptFiles(dir: string): string[] {
   return readdirSync(dir)
@@ -36,7 +35,9 @@ describe("Cloud Functions generation policy", () => {
     expect(combinedSource).toContain('defineSecret("DISCORD_WEBHOOK_URL")');
   });
 
-  it("uses gen 2 functions outside the explicit Auth delete exception", () => {
+  it("uses gen 2 functions only", () => {
+    // Node 24 and later runtimes are gen 2 only, so a gen 1 Function would
+    // block the runtime upgrade for the whole codebase.
     const v1Imports = listTypeScriptFiles(functionsSourceRoot)
       .map((path) => ({
         path,
@@ -45,14 +46,7 @@ describe("Cloud Functions generation policy", () => {
       .filter(({ source }) => source.includes("firebase-functions/v1"))
       .map(({ path }) => relative(repoRoot, path));
 
-    expect(v1Imports).toEqual([...allowedV1Files]);
-
-    const authSource = readFileSync(
-      resolve(functionsSourceRoot, "authFunctions.ts"),
-      "utf8"
-    );
-    expect(authSource).toContain(".onDelete(");
-    expect(authSource).not.toContain(".onCreate(");
+    expect(v1Imports).toEqual([]);
   });
 
   it("exports the organization verification snapshot sync function", () => {
@@ -142,6 +136,10 @@ describe("Cloud Functions generation policy", () => {
 
     expect(communitySource).toMatch(
       /export const rebuildAllCommunityPages = onDocumentCreated\([\s\S]*?\{ document: MANUAL_REBUILD_DOC, timeoutSeconds: 540, memory: "1GiB" \}/u
+    );
+    // A merge ends with the same full rebuild.
+    expect(communitySource).toMatch(
+      /export const patchCommunityPageOnWrite = onDocumentWritten\([\s\S]*?document: "community_pages\/\{communityKey\}",\s*timeoutSeconds: 540,\s*memory: "1GiB",/u
     );
     expect(communitySource).toContain('status: "RUNNING"');
     expect(communitySource).toContain('status: "DONE"');

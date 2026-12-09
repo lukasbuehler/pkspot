@@ -28,6 +28,10 @@ interface RouteVisualCase {
    * animated) and opens the Spot Creator badge dialog.
    */
   openBadgeDialog?: boolean;
+  /** Opens the age range dialog from the Settings age section. */
+  openAgeBandDialog?: boolean;
+  /** Seeds the device-local marker an "under 13" sign-up answer leaves. */
+  signUpAgeBlocked?: boolean;
   invalidEventFixture?: boolean;
   expectedPath?: RegExp;
   fullPage?: boolean;
@@ -416,6 +420,21 @@ const routeVisualCases: RouteVisualCase[] = [
     maxDiffPixels: 1_500,
   },
   {
+    name: "settings-account-age-dialog",
+    path: "/settings/account",
+    signedIn: true,
+    openAgeBandDialog: true,
+    maxDiffPixels: 2_000,
+  },
+  {
+    name: "settings-account-age-dialog-mobile",
+    path: "/settings/account",
+    viewport: mobileViewport,
+    signedIn: true,
+    openAgeBandDialog: true,
+    maxDiffPixels: 2_000,
+  },
+  {
     name: "settings-account-alain",
     path: "/settings/account",
     viewport: alainMobileViewport,
@@ -680,6 +699,19 @@ const routeVisualCases: RouteVisualCase[] = [
   })),
   { name: "sign-up", path: "/sign-up", fullPage: true, maxDiffPixels: 1_000 },
   {
+    name: "sign-up-age-blocked",
+    path: "/sign-up",
+    signUpAgeBlocked: true,
+    maxDiffPixels: 1_000,
+  },
+  {
+    name: "sign-up-age-blocked-mobile",
+    path: "/sign-up",
+    viewport: mobileViewport,
+    signUpAgeBlocked: true,
+    maxDiffPixels: 1_000,
+  },
+  {
     name: "forgot-password",
     path: "/forgot-password",
     fullPage: true,
@@ -764,6 +796,59 @@ test.describe("Route visual regression @visual", () => {
     await expect(dialog.getByRole("button", {name: "Entfernen", exact: true})).toBeVisible();
     expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await expect(dialog).toHaveScreenshot("local-legend-data-confirm-mobile.png");
+  });
+
+  test.describe("account data export", () => {
+    // The card formats dates in the browser's zone; pin it for stable baselines.
+    test.use({timezoneId: "Europe/Zurich"});
+
+    test("offers the data export download in account settings", async ({page}) => {
+      await page.addInitScript(() => {
+        (window as typeof window & {__PKSPOT_SCREENSHOT_DATA_EXPORT__?: unknown}).__PKSPOT_SCREENSHOT_DATA_EXPORT__ = {
+          status: "ready",
+          export_id: "2026-11-24-visual",
+          download_url: "https://storage.example/visual-export.zip",
+          url_expires_at: "2026-11-24T13:00:00.000Z",
+          created_at: "2026-11-24T12:00:00.000Z",
+          next_export_available_at: "2026-11-25T12:00:00.000Z",
+          size_bytes: 3_565_158,
+          reused: false,
+        };
+      });
+      await prepareRoute(page, {name: "data-export", path: "/settings/account", signedIn: true,
+        fixedTime: "2026-11-24T12:00:00Z", viewport: mobileViewport});
+      const card = page.locator("app-data-export-card");
+      await card.scrollIntoViewIfNeeded();
+      await card.getByRole("button", {name: "Export vorbereiten", exact: true}).click();
+      await expect(card.getByRole("link", {name: "ZIP herunterladen"}))
+        .toHaveAttribute("href", "https://storage.example/visual-export.zip");
+      expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await expect(card).toHaveScreenshot("data-export-ready-mobile.png");
+    });
+
+    test("offers a new link once the download link has expired", async ({page}) => {
+      await page.addInitScript(() => {
+        (window as typeof window & {__PKSPOT_SCREENSHOT_DATA_EXPORT__?: unknown}).__PKSPOT_SCREENSHOT_DATA_EXPORT__ = {
+          status: "ready",
+          export_id: "2026-11-24-visual",
+          download_url: "https://storage.example/visual-export.zip",
+          url_expires_at: "2026-11-24T11:00:00.000Z",
+          created_at: "2026-11-24T10:00:00.000Z",
+          next_export_available_at: "2026-11-25T10:00:00.000Z",
+          size_bytes: 3_565_158,
+          reused: true,
+        };
+      });
+      await prepareRoute(page, {name: "data-export-expired", path: "/settings/account", signedIn: true,
+        fixedTime: "2026-11-24T12:00:00Z", viewport: mobileViewport});
+      const card = page.locator("app-data-export-card");
+      await card.scrollIntoViewIfNeeded();
+      await card.getByRole("button", {name: "Export vorbereiten", exact: true}).click();
+      await expect(card.getByText("Der Download-Link ist abgelaufen.", {exact: false})).toBeVisible();
+      await expect(card.getByRole("link", {name: "ZIP herunterladen"})).toHaveCount(0);
+      expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await expect(card).toHaveScreenshot("data-export-expired-mobile.png");
+    });
   });
 
   test("loads YouTube only after consent and resets permissions from Settings", async ({page}) => {
@@ -1468,6 +1553,7 @@ test.describe("Route visual regression @visual", () => {
     const handle = sheet.locator(".handle-region");
     const areaTitle = sheet.locator(".area-title");
     const sectionTitles = sheet.locator(".peek-title");
+    // One tap raises the list to its half stop, where the headings are fully shown.
     await handle.click();
     await expect(areaTitle).toHaveCSS("opacity", "1");
     const expandedHeight = (await sectionTitles.first().boundingBox())!.height;
@@ -1476,7 +1562,8 @@ test.describe("Route visual regression @visual", () => {
     const y = box.y + box.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x, y + 180, { steps: 12 });
+    // Part of the way from the half stop down to the peek.
+    await page.mouse.move(x, y + 100, { steps: 12 });
     // Hold an intermediate drag position: headings must already fade and shrink,
     // rather than waiting for the old near-closed threshold to start hiding.
     await expect.poll(async () => Number(await areaTitle.evaluate(el => getComputedStyle(el).opacity)))
@@ -1510,8 +1597,18 @@ test.describe("Route visual regression @visual", () => {
     // very narrow screen makes the row scroll.
     await prepareRoute(page, { name: "sheet-chip-gesture", path: "/map", viewport: { width: 240, height: 650 } });
     const sheet = page.locator(".map-bottom-sheet .sheet");
+    const transform = () => sheet.evaluate(el => getComputedStyle(el).transform);
+    // The first tap raises the sheet to its half stop, the second opens it fully.
+    const closed = await transform();
     await sheet.locator(".handle-region").click();
-    await expect.poll(() => sheet.evaluate(el => getComputedStyle(el).transform)).toBe("matrix(1, 0, 0, 1, 0, 0)");
+    await expect.poll(transform).not.toBe(closed);
+    await expect.poll(async () => {
+      const first = await transform();
+      await page.waitForTimeout(120);
+      return first === (await transform());
+    }).toBe(true);
+    await sheet.locator(".handle-region").click();
+    await expect.poll(transform).toBe("matrix(1, 0, 0, 1, 0, 0)");
     const row = sheet.locator(".chips-scroll-area").first();
     await expect(row).toBeVisible();
     expect(await row.locator("button").first().evaluate(el => getComputedStyle(el).touchAction)).toBe("pan-x");
@@ -2314,7 +2411,7 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
             ...(verifiedAdult
               ? {
                   adult_eligibility: "verified",
-                  age_range: { lower: 18, upper: 120 },
+                  age_band: "18_plus",
                   assurance: {
                     status: "active",
                     client_integrity: "play_integrity_request_bound",
@@ -2324,9 +2421,21 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
               : {}),
           },
           public_profile_enabled: publicProfile === true,
+          ...(verifiedAdult ? { adult_features: true } : {}),
           account_privacy: "public",
           profile_visibility: "public",
           is_admin: admin,
+        };
+        // A declared range, so the startup age prompt stays closed.
+        (screenshotWindow as typeof screenshotWindow & {
+          __PKSPOT_SCREENSHOT_USER_AGE__?: unknown;
+        }).__PKSPOT_SCREENSHOT_USER_AGE__ = {
+          age_declaration: {
+            band: "18_plus",
+            source: "pkspot_self_declaration",
+            declared_at_raw_ms: Date.UTC(2026, 0, 1),
+            version: 1,
+          },
         };
         screenshotWindow.__PKSPOT_SCREENSHOT_AUTH_USER__ = {
           uid: "visual-route-user",
@@ -2679,6 +2788,12 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
     });
   }
 
+  if (route.signUpAgeBlocked) {
+    await page.addInitScript(() => {
+      localStorage.setItem("pkspot.signUpAgeBlock.v1", String(Date.now()));
+    });
+  }
+
   if (route.path === "/finances") {
     await page.addInitScript(() => {
       (window as typeof window & { __PKSPOT_SCREENSHOT_FINANCES__?: unknown }).__PKSPOT_SCREENSHOT_FINANCES__ = {
@@ -2851,6 +2966,25 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
     await expect(options).toHaveCount(2);
     await expect(options.nth(0)).toContainText("Öffentlich");
     await expect(options.nth(1)).toContainText("Privat");
+  }
+
+  if (route.openAgeBandDialog) {
+    await page.locator("app-age-band-settings button").click();
+    const dialog = page.locator("app-age-band-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("mat-radio-button")).toHaveCount(4);
+    await page.locator(".cdk-overlay-container").evaluate(async (container) => {
+      await Promise.all(
+        container
+          .getAnimations({ subtree: true })
+          .filter((animation) => animation.timeline instanceof DocumentTimeline)
+          .map((animation) => animation.finished.catch(() => undefined)),
+      );
+    });
+  }
+
+  if (route.signUpAgeBlocked) {
+    await expect(page.locator("#sign-up-age-block-title")).toBeVisible();
   }
 
   if (route.ticketLayout) {

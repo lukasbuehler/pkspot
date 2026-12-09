@@ -1,9 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { ONEID_APPROVAL_BASIS, hasApprovedOneIdAdultPolicy, shouldApplyOneIdPolicy, validateOneIdThresholdResult } from "../functions/src/externalAgeVerificationPolicy";
-import { hasVerifiedAdultEligibility } from "../functions/src/userProfileProjection";
-import { sessionAdult } from "../functions/src/plannedSessionPolicy";
-import type { UserAgePolicySchema, UserSchema } from "./db/schemas/UserSchema";
+import { evaluateAgeEligibility } from "./db/utils/age-eligibility";
+import type { UserAgePolicySchema } from "./db/schemas/UserSchema";
 const policy: UserAgePolicySchema = {
   source: "oneid_age_check", adult_eligibility: "verified", age_range: { lower: 18 },
   assurance: { status: "active", client_integrity: "server_to_server_oidc", approval_basis: ONEID_APPROVAL_BASIS,
@@ -22,16 +21,29 @@ describe("OneID trust boundary", () => {
     expect(() => validateOneIdThresholdResult(claims, result, "n")).toThrow();
   });
   it("accepts reviewed external evidence consistently in profile and session consumers", () => {
+    // Profile and session consumers read the flag the server writes from
+    // this one decision, so the decision is where the evidence is accepted.
+    const decide = (age_policy: UserAgePolicySchema) => evaluateAgeEligibility({
+      user: {age_policy, age_declaration: {band: "18_plus", source: "pkspot_self_declaration", declared_at_raw_ms: 0, version: 1}},
+      context: "action", location: {}, regions: [], nowMs: 1,
+    });
     expect(hasApprovedOneIdAdultPolicy(policy)).toBe(true);
-    expect(hasVerifiedAdultEligibility({age_policy: policy})).toBe(true);
-    expect(sessionAdult({age_policy: policy} as UserSchema)).toBe(true);
+    expect(decide(policy).basis).toBe("verified");
     const old = {...policy, assurance: {...policy.assurance, approval_basis: "oneid:financial_attribute:age_check:server_to_server_oidc:v1"}};
     expect(hasApprovedOneIdAdultPolicy(old)).toBe(false);
-    expect(hasVerifiedAdultEligibility({age_policy: old})).toBe(false);
-    expect(sessionAdult({age_policy: old} as UserSchema)).toBe(false);
+    expect(decide(old).basis).not.toBe("verified");
+  });
+  it("accepts only reviewed OneID methods (formerly also checked in Firestore rules)", () => {
+    const method = (provider_method: string) =>
+      ({...policy, assurance: {...policy.assurance, method: {...policy.assurance!.method!, provider_method}}}) as UserAgePolicySchema;
+    expect(hasApprovedOneIdAdultPolicy(method("age_verification"))).toBe(true);
+    expect(hasApprovedOneIdAdultPolicy(method("unapproved"))).toBe(false);
+    const v2 = {...policy, assurance: {...policy.assurance, approval_basis: "oneid:financial_attribute:age_check:server_to_server_oidc:v2",
+      method: {provider: "oneid", category: "financial_attribute", provider_method: "age_check"}}} as UserAgePolicySchema;
+    expect(hasApprovedOneIdAdultPolicy(v2)).toBe(true);
   });
   it("does not replace valid independent native evidence on either outcome", () => {
-    const native: UserAgePolicySchema = {...policy, source: "ios_declared_age_range", assurance: {...policy.assurance, client_integrity: "apple_app_attest_request_bound"}};
+    const native: UserAgePolicySchema = {...policy, source: "ios_declared_age_range", age_band: "18_plus", assurance: {...policy.assurance, client_integrity: "apple_app_attest_request_bound"}};
     expect(shouldApplyOneIdPolicy(native, false)).toBe(false);
     expect(shouldApplyOneIdPolicy(native, true)).toBe(false);
   });

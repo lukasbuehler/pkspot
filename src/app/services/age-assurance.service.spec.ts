@@ -36,6 +36,7 @@ const nativeState = vi.hoisted(() => ({
   getAppleAttestKey: vi.fn(),
   getBoundAppleAgeSignal: vi.fn(),
   openPlayStoreListing: vi.fn(),
+  requestSignificantChangeApproval: vi.fn(),
 }));
 
 vi.mock("@capacitor/core", () => ({
@@ -49,6 +50,7 @@ vi.mock("@capacitor/core", () => ({
     getBoundAppleAgeSignal: nativeState.getBoundAppleAgeSignal,
     getBoundAgeSignal: nativeState.getBoundAgeSignal,
     openPlayStoreListing: nativeState.openPlayStoreListing,
+    requestSignificantChangeApproval: nativeState.requestSignificantChangeApproval,
   })),
 }));
 
@@ -231,6 +233,36 @@ describe("AgeAssuranceService", () => {
 
     expect(nativeState.getBoundAgeSignal).toHaveBeenCalledTimes(2);
     expect(service.checkState()).toMatchObject({ uid: "user-1" });
+  });
+
+  it("asks Apple about the significant change on iPhone only", async () => {
+    nativeState.requestSignificantChangeApproval.mockResolvedValue({ status: "not_required" });
+    const service = TestBed.inject(AgeAssuranceService);
+    await expect(service.requestSignificantChangeApproval()).resolves.toBeUndefined();
+    expect(nativeState.requestSignificantChangeApproval).not.toHaveBeenCalled();
+
+    nativeState.platform = "ios";
+    await expect(service.requestSignificantChangeApproval()).resolves.toBe("not_required");
+    expect(nativeState.requestSignificantChangeApproval).toHaveBeenCalledWith({
+      updateId: expect.any(String),
+      description: expect.stringContaining("age range"),
+    });
+  });
+
+  it("re-sends the iPhone signal when a parent's answer is new to the server", async () => {
+    nativeState.platform = "ios";
+    const service = TestBed.inject(AgeAssuranceService);
+    const recheck = vi
+      .spyOn(service, "recheckNativeAgePolicyForCurrentUser")
+      .mockResolvedValue({ status: "idle" });
+
+    nativeState.requestSignificantChangeApproval.mockResolvedValue({ status: "pending" });
+    await service.requestSignificantChangeApproval();
+    expect(recheck).not.toHaveBeenCalled();
+
+    nativeState.requestSignificantChangeApproval.mockResolvedValue({ status: "approved" });
+    await service.requestSignificantChangeApproval();
+    expect(recheck).toHaveBeenCalledOnce();
   });
 
   it("does not request the iOS age range during automatic startup sync", async () => {
@@ -474,7 +506,7 @@ describe("AgeAssuranceService", () => {
             client_integrity: "play_integrity_request_bound",
             approval_basis: "google_play:platform_age_signal:tier_c:request_bound:v1",
           },
-          age_range: { lower: 18 },
+          age_band: "18_plus",
         },
       },
     };

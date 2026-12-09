@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { UrlSegment } from "@angular/router";
 import { RELEASES, Release, releaseTier, renderReleaseNotesMarkdown, replaceReadmeReleaseNotes, visibleHeroIcons } from "./release-notes";
-import { RELEASE_HIGHLIGHTS } from "./release-highlights";
+import { RELEASE_HIGHLIGHTS, RELEASE_NAMES } from "./release-highlights";
 import { releaseExistsGuard } from "./release-exists.guard";
 
 const root = resolve(__dirname, "../../..");
@@ -31,19 +31,24 @@ describe("release notes", () => {
     for (const release of RELEASES) expect(release.hero.icons.length).toBeLessThanOrEqual(6);
   });
 
+  it("translates every release's name from the same English the README uses", () => {
+    expect(Object.keys(RELEASE_NAMES).sort()).toEqual(RELEASES.map((release) => release.version).sort());
+    for (const release of RELEASES) expect(RELEASE_NAMES[release.version]).toBe(release.name);
+  });
+
   it("has highlights for exactly the releases that exist", () => {
     expect(Object.keys(RELEASE_HIGHLIGHTS).sort()).toEqual(RELEASES.map((release) => release.version).sort());
     for (const release of RELEASES) expect(RELEASE_HIGHLIGHTS[release.version].length).toBeGreaterThan(0);
   });
 
-  it("draws each highlight's icon from what its banner shows, in the same live or gold colour", () => {
+  it("draws each highlight's icon from what its banner shows, in the same live, gold or tertiary colour", () => {
     const mismatches = RELEASES.flatMap((release) => {
       const banner = [...visibleHeroIcons(release), release.hero.centerpiece];
       return RELEASE_HIGHLIGHTS[release.version]
         .filter((highlight) => {
           const match = banner.find((item) => item.icon === highlight.icon);
           if (!match) return true;
-          const special = (tone: string | undefined) => (tone === "live" || tone === "gold" ? tone : undefined);
+          const special = (tone: string | undefined) => (tone === "live" || tone === "gold" || tone === "tertiary" ? tone : undefined);
           return special(match.tone) !== special(highlight.tone);
         })
         .map((highlight) => `${release.version}: ${highlight.icon}`);

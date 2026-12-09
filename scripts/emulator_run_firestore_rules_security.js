@@ -409,12 +409,14 @@ async function seedSecurityFixture() {
     is_admin: false,
     account_privacy: "public",
     profile_visibility: "public",
+    // Server-written once the declared range and the evidence allow it.
+    adult_features: true,
     age_policy: {
       participation_state: "allowed",
       source: "android_play_age_signals",
       platform: "android",
       adult_eligibility: "verified",
-      age_range: { lower: 18 },
+      age_band: "18_plus",
       assurance: {
         signal_version: 3,
         evidence_strength: "independently_checked",
@@ -424,8 +426,16 @@ async function seedSecurityFixture() {
         approval_basis:
           "google_play:platform_age_signal:tier_c:request_bound:v1",
         limitation: "platform_account_or_device_may_be_shared",
-        age_range_source: "tier_c",
       },
+    },
+  });
+  // Functions write the flag together with this decision.
+  batch.set(adminDb.doc("user_age/adult"), {
+    age_eligibility: {
+      adult_features: "allowed",
+      basis: "verified",
+      reason: "verified_adult",
+      self_declaration_established: false,
     },
   });
   batch.set(adminDb.doc("users/restricted"), {
@@ -1364,49 +1374,22 @@ async function testPublicUserProfileGuards(
       public_search: true,
     })
   );
+  // Evidence quality (request binding, reviewed OneID methods) is checked
+  // by Functions before they write `adult_features`; see
+  // src/db/utils/age-eligibility.spec.ts. The rules only read the flag.
   await adminDb.doc("users/adult").update({
-    "age_policy.assurance.client_integrity": "firebase_app_check",
-    "age_policy.assurance.method": { provider: "apple" },
+    adult_features: admin.firestore.FieldValue.delete(),
+    public_profile_enabled: false,
+    public_search: false,
   });
-  await assertDenied("unbound Apple relay cannot enable a public profile", () =>
+  await assertDenied("verified evidence without the server flag cannot enable a public profile", () =>
     updateDoc(doc(adult.db, "users/adult"), { public_profile_enabled: true })
   );
   await adminDb.doc("users/adult").update({
-    "age_policy.assurance.client_integrity": "apple_app_attest_request_bound",
+    adult_features: true,
+    public_profile_enabled: true,
+    public_search: true,
   });
-  await assertAllowed("bound Apple approval can enable a public profile", () =>
-    updateDoc(doc(adult.db, "users/adult"), { public_profile_enabled: true })
-  );
-  await adminDb.doc("users/adult").update({
-    "age_policy.source": "oneid_age_check",
-    "age_policy.assurance.client_integrity": "server_to_server_oidc",
-    "age_policy.assurance.approval_basis": "oneid:financial_attribute:age_check:server_to_server_oidc:v1",
-    "age_policy.assurance.method": {provider: "oneid", category: "financial_attribute", provider_method: "age_check"},
-  });
-  await assertDenied("legacy OneID proof cannot enable a public profile", () =>
-    updateDoc(doc(adult.db, "users/adult"), {public_profile_enabled: true})
-  );
-  await adminDb.doc("users/adult").update({
-    "age_policy.assurance.approval_basis": "oneid:financial_attribute:age_check:server_to_server_oidc:v2",
-  });
-  await assertAllowed("reviewed OneID proof can enable a public profile", () =>
-    updateDoc(doc(adult.db, "users/adult"), {public_profile_enabled: true})
-  );
-  await adminDb.doc("users/adult").update({"age_policy.assurance.method.provider_method": "unapproved"});
-  await assertDenied("unapproved OneID method cannot enable a public profile", () =>
-    updateDoc(doc(adult.db, "users/adult"), {public_profile_enabled: true})
-  );
-  await adminDb.doc("users/adult").update({
-    "age_policy.assurance.approval_basis": "oneid:provider_threshold:server_to_server_oidc:v3",
-    "age_policy.assurance.method": {provider: "oneid", category: "external_verification", provider_method: "age_verification"},
-  });
-  await assertAllowed("reviewed multi-method OneID proof can enable a public profile", () =>
-    updateDoc(doc(adult.db, "users/adult"), {public_profile_enabled: true})
-  );
-  await adminDb.doc("users/adult").update({"age_policy.assurance.method.provider_method": "unapproved"});
-  await assertDenied("unknown OneID product cannot enable a public profile", () =>
-    updateDoc(doc(adult.db, "users/adult"), {public_profile_enabled: true})
-  );
   await assertDenied("owner cannot inject an Apple attestation key", () =>
     setDoc(doc(adult.db, "users/adult/apple_age_keys/forged"), { public_key: "forged", counter: 0 })
   );
@@ -1423,6 +1406,182 @@ async function testPublicUserProfileGuards(
       public_profile_enabled: false,
       public_search: true,
     })
+  );
+}
+
+async function testAgeSelfDeclarationGuards(anon, owner, adminUser) {
+  const declared = await createClient("declared");
+  await adminDb.doc("users/declared").set({
+    display_name: "Declared",
+    account_privacy: "public",
+    profile_visibility: "public",
+    adult_features: true,
+  });
+  await adminDb.doc("user_age/declared").set({
+    age_declaration: {
+      band: "18_plus",
+      source: "pkspot_self_declaration",
+      declared_at_raw_ms: Date.now(),
+      version: 1,
+    },
+    age_eligibility: {
+      adult_features: "allowed",
+      basis: "self_declared",
+      reason: "self_declared_adult",
+      self_declaration_established: true,
+    },
+  });
+  await adminDb.doc("age_settings/self_declaration").set({ enabled: true });
+
+  await assertAllowed("owner reads their own age record", () =>
+    getDoc(doc(declared.db, "user_age/declared"))
+  );
+  await assertDenied("another user cannot read an age record", () =>
+    getDoc(doc(owner.db, "user_age/declared"))
+  );
+  await assertDenied("anonymous clients cannot read an age record", () =>
+    getDoc(doc(anon.db, "user_age/declared"))
+  );
+  await assertAllowed("admins read age records", () =>
+    getDoc(doc(adminUser.db, "user_age/declared"))
+  );
+  await assertDenied("owner cannot write their age record", () =>
+    setDoc(doc(declared.db, "user_age/declared"), {
+      age_declaration: { band: "18_plus", declared_at_raw_ms: 0 },
+    })
+  );
+  await assertDenied("owner cannot set the adult features flag", () =>
+    updateDoc(doc(owner.db, "users/owner"), { adult_features: true })
+  );
+  const newcomer = await createClient("declared-newcomer");
+  await assertDenied("a new profile cannot carry the adult features flag", () =>
+    setDoc(doc(newcomer.db, "users/declared-newcomer"), {
+      display_name: "New",
+      adult_features: true,
+    })
+  );
+  await assertAllowed("server-confirmed self-declared adult enables public profile", () =>
+    updateDoc(doc(declared.db, "users/declared"), {
+      public_profile_enabled: true,
+      public_search: true,
+    })
+  );
+  await adminDb.doc("users/declared").update({
+    public_profile_enabled: false,
+    public_search: false,
+    adult_features: admin.firestore.FieldValue.delete(),
+  });
+  await assertDenied("without the server flag a profile cannot become public", () =>
+    updateDoc(doc(declared.db, "users/declared"), { public_profile_enabled: true })
+  );
+  // The flag was cleared while the profile stayed public (for example an
+  // age-law flag from Apple or Google): the owner can still edit it.
+  await adminDb.doc("users/declared").update({ public_profile_enabled: true });
+  await assertAllowed("an unchanged public profile without the flag still accepts bio edits", () =>
+    updateDoc(doc(declared.db, "users/declared"), { biography: "Still me" })
+  );
+
+  // Paused: a restricted IP or GPS region while the store country is
+  // allowed (travel). The flag stays, so existing content stays public;
+  // only new exposure is refused, and going private always works.
+  await adminDb.doc("users/declared").update({
+    adult_features: true,
+    public_profile_enabled: true,
+    public_search: false,
+  });
+  await adminDb.doc("user_age/declared").update({
+    age_eligibility: {
+      adult_features: "paused",
+      basis: "self_declared",
+      reason: "region_requires_verification",
+      self_declaration_established: true,
+      signals: { ip: "restricted", store: "clear", platform_requirement: false },
+      policy_version: 1,
+      evaluated_at_raw_ms: Date.now(),
+    },
+  });
+  await assertAllowed("a paused user edits their bio while the profile stays public", () =>
+    updateDoc(doc(declared.db, "users/declared"), { biography: "Travelling" })
+  );
+  await assertDenied("a paused user cannot newly turn on search discovery", () =>
+    updateDoc(doc(declared.db, "users/declared"), { public_search: true })
+  );
+  await assertAllowed("a paused user can set the profile private", () =>
+    updateDoc(doc(declared.db, "users/declared"), {
+      account_privacy: "private",
+      profile_visibility: "followers",
+      public_profile_enabled: false,
+      public_search: false,
+    })
+  );
+  await assertDenied("a paused user cannot set the profile public", () =>
+    updateDoc(doc(declared.db, "users/declared"), {
+      account_privacy: "public",
+      profile_visibility: "public",
+      public_profile_enabled: true,
+    })
+  );
+  await adminDb.doc("user_age/declared").update({
+    "age_eligibility.adult_features": "allowed",
+    "age_eligibility.reason": "self_declared_adult",
+  });
+  await assertAllowed("back in an allowed region the profile can become public again", () =>
+    updateDoc(doc(declared.db, "users/declared"), {
+      account_privacy: "public",
+      profile_visibility: "public",
+      public_profile_enabled: true,
+    })
+  );
+
+  // Switching self-declaration off refuses new exposure at once, while the
+  // flag is still set (before the revocation in Functions clears it).
+  await adminDb.doc("age_settings/self_declaration").set({ enabled: false });
+  await assertDenied("with the switch off a self-declared adult cannot newly turn on search", () =>
+    updateDoc(doc(declared.db, "users/declared"), { public_search: true })
+  );
+  await assertAllowed("with the switch off a self-declared adult can still edit their bio", () =>
+    updateDoc(doc(declared.db, "users/declared"), { biography: "Switch off" })
+  );
+  const adult = await createClient("adult");
+  await adminDb.doc("users/adult").update({ public_search: false });
+  await assertAllowed("with the switch off a verified adult still turns on search", () =>
+    updateDoc(doc(adult.db, "users/adult"), { public_search: true })
+  );
+  await adminDb.doc("age_settings/self_declaration").delete();
+  await assertDenied("without a switch document a self-declared adult cannot newly turn on search", () =>
+    updateDoc(doc(declared.db, "users/declared"), { public_search: true })
+  );
+  await assertDenied("users cannot flip the self-declaration switch", () =>
+    setDoc(doc(declared.db, "age_settings/self_declaration"), { enabled: true })
+  );
+  await assertAllowed("anyone reads the self-declaration switch", () =>
+    getDoc(doc(anon.db, "age_settings/self_declaration"))
+  );
+  await adminDb.doc("age_settings/self_declaration").set({ enabled: true });
+
+  await adminDb.doc("age_regions/GB").set({ code: "GB", status: "verification_required" });
+  await assertAllowed("anyone reads the age restrict list", () =>
+    getDoc(doc(anon.db, "age_regions/GB"))
+  );
+  await assertDenied("users cannot edit the age restrict list", () =>
+    setDoc(doc(owner.db, "age_regions/CH"), { status: "verification_required" })
+  );
+  await assertAllowed("staff edit the age restrict list", () =>
+    setDoc(doc(adminUser.db, "age_regions/CH"), {
+      code: "CH",
+      status: "self_declaration_allowed",
+    })
+  );
+
+  await adminDb.doc("app_versions/android").set({ latest_build: 22, minimum_build: 21 });
+  await assertAllowed("anyone reads the app update policy", () =>
+    getDoc(doc(anon.db, "app_versions/android"))
+  );
+  await assertDenied("users cannot change the app update policy", () =>
+    setDoc(doc(owner.db, "app_versions/android"), { minimum_build: 999 })
+  );
+  await assertAllowed("staff set the app update policy", () =>
+    setDoc(doc(adminUser.db, "app_versions/ios"), { latest_build: 22 })
   );
 }
 
@@ -2742,6 +2901,7 @@ async function main() {
   await testPrivateOrganizationReviewEdits(anon, owner, other, adminUser);
   await testUserPrivacyAndPrivilegeEscalation(anon, owner, other, fresh, attacker);
   await testPublicUserProfileGuards(anon, adult, restricted, adminUser);
+  await testAgeSelfDeclarationGuards(anon, owner, adminUser);
   await testUserReportGuards(anon, owner, other);
   await testAgePolicyParticipationGuards(restricted);
   await testReadOnlyBackendCollections(owner, adminUser);

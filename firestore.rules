@@ -853,29 +853,9 @@ service cloud.firestore {
           || (
             request.resource.data.get('account_privacy', 'public') == 'public'
             && request.resource.data.get('profile_visibility', 'public') == 'public'
-            && request.resource.data.get('age_policy', {}).get('adult_eligibility', 'not_verified') == 'verified'
-            && request.resource.data.get('age_policy', {}).get('age_range', {}).get('lower', -1) is number
-            && request.resource.data.get('age_policy', {}).get('age_range', {}).get('lower', -1) >= 18
-            && request.resource.data.get('age_policy', {}).get('assurance', {}).get('status', '') == 'active'
-            && request.resource.data.get('age_policy', {}).get('assurance', {}).get('approval_basis', '') is string
-            && (
-              request.resource.data.get('age_policy', {}).get('assurance', {}).get('client_integrity', '') in ['play_integrity_request_bound', 'apple_app_attest_request_bound']
-              || (
-                request.resource.data.get('age_policy', {}).get('source', '') == 'oneid_age_check'
-                && request.resource.data.get('age_policy', {}).get('assurance', {}).get('client_integrity', '') == 'server_to_server_oidc'
-                && request.resource.data.get('age_policy', {}).get('assurance', {}).get('method', {}).get('provider', '') == 'oneid'
-                && (
-                  (request.resource.data.get('age_policy', {}).get('assurance', {}).get('approval_basis', '') == 'oneid:financial_attribute:age_check:server_to_server_oidc:v2'
-                   && request.resource.data.get('age_policy', {}).get('assurance', {}).get('method', {}).get('category', '') == 'financial_attribute'
-                   && request.resource.data.get('age_policy', {}).get('assurance', {}).get('method', {}).get('provider_method', '') == 'age_check')
-                  || (request.resource.data.get('age_policy', {}).get('assurance', {}).get('approval_basis', '') == 'oneid:provider_threshold:server_to_server_oidc:v3'
-                   && request.resource.data.get('age_policy', {}).get('assurance', {}).get('method', {}).get('category', '') == 'external_verification'
-                   && request.resource.data.get('age_policy', {}).get('assurance', {}).get('method', {}).get('provider_method', '') in ['age_check', 'age_verification', 'age_assure'])
-                )
-              )
-            )
           )
         )
+        && (!profileExposureIncreases() || newAdultExposureAllowed())
         && (
           request.resource.data.get('public_search', false) != true
           || request.resource.data.get('public_profile_enabled', false) == true
@@ -887,6 +867,47 @@ service cloud.firestore {
     function notBlockedBetween(userId, otherUserId) {
       return !(otherUserId in get(/databases/$(database)/documents/users/$(userId)).data.get('blocked_users', []))
         && !(userId in get(/databases/$(database)/documents/users/$(otherUserId)).data.get('blocked_users', []));
+    }
+
+    // Turning the public profile or search discovery on. Keeping them on is
+    // not checked: someone whose new 18+ actions are paused (travel) keeps
+    // their public profile and must still be able to edit their bio, and
+    // anyone can always go private.
+    function profileExposureIncreases() {
+      return (
+          request.resource.data.get('public_profile_enabled', false) == true
+          && (resource == null || resource.data.get('public_profile_enabled', false) != true)
+        )
+        || (
+          request.resource.data.get('public_search', false) == true
+          && (resource == null || resource.data.get('public_search', false) != true)
+        );
+    }
+
+    // The release switch for self-declared 18+ access. Functions read the
+    // same document; a missing one means off.
+    function selfDeclarationSwitchOn() {
+      let path = /databases/$(database)/documents/age_settings/self_declaration;
+      return exists(path) && get(path).data.get('enabled', false) == true;
+    }
+
+    // A new 18+ action on the owner's own profile. `adult_features` is
+    // server-owned; Functions compute it from the owner-only user_age range
+    // (the lower age wins), platform evidence and the release switch, and
+    // always write it together with the user_age decision. A paused decision
+    // (restricted IP or GPS region, store country allowed) keeps the flag for
+    // existing content but refuses new exposure. Only a self-declared basis
+    // is ever paused; verified adults never are. A self-declared basis also
+    // needs the switch on, so switching off refuses new exposure at once,
+    // before the revocation clears the flag.
+    function newAdultExposureAllowed() {
+      let agePath = /databases/$(database)/documents/user_age/$(request.auth.uid);
+      let decision = exists(agePath)
+        ? get(agePath).data.get('age_eligibility', {})
+        : {};
+      return request.resource.data.get('adult_features', false) == true
+        && decision.get('adult_features', '') != 'paused'
+        && (decision.get('basis', '') == 'verified' || selfDeclarationSwitchOn());
     }
 
     function validFollowRequest(userId, requesterId) {
@@ -1421,6 +1442,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Rate-limit and build state of the self-service data export. Only the
+    // exportMyUserData Function reads and writes it.
+    match /user_data_exports/{uid} {
+      allow read, write: if false;
+    }
+
     match /users/{userId} 
     {
       // Released clients still read this legacy profile document. The
@@ -1431,13 +1458,13 @@ service cloud.firestore {
         || (request.auth.uid != null && request.auth.uid == userId);
       // It is not allowed to update protected fields. These are handled by cloud functions.
       allow create: if request.auth.uid != null && request.auth.uid == userId
-         && !request.resource.data.keys().hasAny(['follower_count', 'following_count', 'visited_spots_count', 'spot_edits_count', 'spot_creates_count', 'media_added_count', 'signup_number', 'is_admin', 'special_badges', 'age_policy', 'profile_access', 'moderation_state'])
+         && !request.resource.data.keys().hasAny(['follower_count', 'following_count', 'visited_spots_count', 'spot_edits_count', 'spot_creates_count', 'media_added_count', 'signup_number', 'is_admin', 'special_badges', 'age_policy', 'adult_features', 'profile_access', 'moderation_state'])
          && !('home_spots' in request.resource.data)
          && validUserSocials()
          && validUserProfileAccess()
          && noUserCustomSocialLinksOnCreate();
       allow update: if request.auth.uid != null && request.auth.uid == userId
-         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['follower_count', 'following_count', 'visited_spots_count', 'spot_edits_count', 'spot_creates_count', 'media_added_count', 'signup_number', 'is_admin', 'special_badges', 'age_policy', 'profile_access', 'moderation_state'])
+         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['follower_count', 'following_count', 'visited_spots_count', 'spot_edits_count', 'spot_creates_count', 'media_added_count', 'signup_number', 'is_admin', 'special_badges', 'age_policy', 'adult_features', 'profile_access', 'moderation_state'])
          && homeSpotsUnchanged()
          && (
            !request.resource.data.diff(resource.data).affectedKeys().hasAny(userPublicParticipationFields())
@@ -2096,6 +2123,35 @@ service cloud.firestore {
 
     match /report_rate_limits/{limitId} {
       allow read, write: if false;
+    }
+
+    // Age restrict list: public so the app can explain a gate; staff-edited.
+    match /age_regions/{code} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // The release switch for self-declared 18+ access
+    // (`self_declaration`: `{enabled: true}`). Staff flip it; switching off
+    // starts the revocation in Functions.
+    match /age_settings/{setting} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Update policy per app platform (`android`, `ios`): latest, recommended
+    // and minimum supported build numbers. Public so apps can check before
+    // sign-in; staff-edited.
+    match /app_versions/{platform} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Declared age range, 18+ decision and last IP region. Functions write it.
+    match /user_age/{userId} {
+      allow read: if request.auth.uid != null
+        && (request.auth.uid == userId || isAdmin());
+      allow write: if false;
     }
 
     match /age_assurance_challenges/{challengeId} {

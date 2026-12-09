@@ -229,6 +229,10 @@ const isTimestampValue = (
 };
 
 const removeUndefinedValues = <T>(value: T): T => {
+  // Sentinels such as FieldValue.serverTimestamp() must reach Firestore as
+  // they are; copying their fields stored merged_at and applied_at as {}.
+  if (value instanceof FieldValue) return value;
+
   if (Array.isArray(value)) {
     return value
       .map((entry) => removeUndefinedValues(entry))
@@ -2414,7 +2418,14 @@ const rebuildAllCommunityPagesForDb = async (
 };
 
 export const patchCommunityPageOnWrite = onDocumentWritten(
-  { document: "community_pages/{communityKey}" },
+  // A merge ends with a full rebuild, which loads the Spot inventory like the
+  // manual rebuild. At the default 256 MiB and 60 s it ran out of memory after
+  // the merge itself was applied, so the target page never got the Spots.
+  {
+    document: "community_pages/{communityKey}",
+    timeoutSeconds: 540,
+    memory: "1GiB",
+  },
   async (event) => {
     const source_community_key = String(event.params.communityKey ?? "");
     if (!source_community_key || source_community_key.startsWith("run-")) {

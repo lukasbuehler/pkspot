@@ -2,9 +2,12 @@ import { AgeVerificationProvider } from "../../environments/age-verification";
 import { normalizeUiLocale } from "../config/ui-locales";
 import { hasApprovedOneIdAdultPolicy } from "../../db/utils/external-age-policy";
 import { FeatureTelemetryService } from "./feature-telemetry.service";
-import { Injectable, inject, signal, LOCALE_ID } from "@angular/core";
+import { AgeEligibilityService } from "./age-eligibility.service";
+import { Injectable, Injector, inject, signal, LOCALE_ID } from "@angular/core";
 import { isPlatformBrowser } from "@angular/common";
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { App } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
+import { nativeAgeAssurancePlugin } from "./native-age-assurance-plugin";
 import { PLATFORM_ID } from "@angular/core";
 import {
   AgeParticipationState,
@@ -19,6 +22,20 @@ import {
 import { AuthenticationService } from "./firebase/authentication.service";
 import { FunctionsAdapterService } from "./firebase/functions-adapter.service";
 import { environment } from "../../environments/environment.default";
+import {
+  ageBandForRange,
+  suggestedAgeBand,
+} from "../../db/utils/age-eligibility";
+import {
+  DeviceAppleAgeRange,
+  writeDeviceAppleAgeRange,
+} from "./device-age-range";
+
+/**
+ * The current significant change (Texas Bus. & Com. Code s. 121.053). Change
+ * the id only for a new significant change: Apple then asks parents again.
+ */
+const SIGNIFICANT_CHANGE_UPDATE_ID = "2026-12-age-ranges-terms-8";
 
 interface AgeAssurancePlugin {
   getAgeSignal(): Promise<PlatformAgeSignal>;
@@ -35,6 +52,10 @@ interface AgeAssurancePlugin {
     integrityToken: string;
   }>;
   openVerificationBrowser(input: {url: string}): Promise<void>;
+  requestSignificantChangeApproval(input: {
+    updateId: string;
+    description: string;
+  }): Promise<{ status: string }>;
   openPlayStoreListing(): Promise<void>;
 }
 
@@ -123,13 +144,14 @@ interface NativeSyncInFlight {
   promise: Promise<AgeAssuranceCheckState>;
 }
 
-const NativeAgeAssurance = registerPlugin<AgeAssurancePlugin>("AgeAssurance");
+const NativeAgeAssurance = nativeAgeAssurancePlugin as AgeAssurancePlugin;
 
 @Injectable({
   providedIn: "root",
 })
 export class AgeAssuranceService {
   private readonly telemetry = inject(FeatureTelemetryService);
+  private readonly _injector = inject(Injector);
 
   static readonly mockPolicyStateStorageKey = "pkspot.mockAgePolicyState.v1";
 
@@ -140,6 +162,8 @@ export class AgeAssuranceService {
   private _lastSyncedUid: string | null = null;
   private _syncGeneration = 0;
   private _syncInFlight: NativeSyncInFlight | null = null;
+  private _resumeRecheck = false;
+  private _lastResumeRecheckMs = 0;
   private readonly _checkState = signal<AgeAssuranceCheckState>({
     status: "idle",
   });
@@ -151,11 +175,96 @@ export class AgeAssuranceService {
   }
 
   async syncNativeAgePolicyForCurrentUser(): Promise<AgeAssuranceCheckState> {
+    this._startAndroidResumeRecheck();
     return this._syncNativeAgePolicyForCurrentUser(false);
+  }
+
+  /**
+   * A parent can withdraw approval at any time, so on Android the Play age
+   * signal is read again when the app resumes, at most hourly. It needs no
+   * system prompt.
+   */
+  private _startAndroidResumeRecheck(): void {
+    if (
+      this._resumeRecheck ||
+      !Capacitor.isNativePlatform() ||
+      Capacitor.getPlatform() !== "android"
+    ) {
+      return;
+    }
+    this._resumeRecheck = true;
+    void App.addListener("appStateChange", ({ isActive }) => {
+      const now = Date.now();
+      if (!isActive || now - this._lastResumeRecheckMs < 60 * 60 * 1000) return;
+      this._lastResumeRecheckMs = now;
+      void this.recheckNativeAgePolicyForCurrentUser();
+    }).catch(() => (this._resumeRecheck = false));
   }
 
   async recheckNativeAgePolicyForCurrentUser(): Promise<AgeAssuranceCheckState> {
     return this._syncNativeAgePolicyForCurrentUser(true);
+  }
+
+  /**
+   * Signed out on iPhone: asks Apple for the age range and keeps only the
+   * resulting band on this device. Nothing is sent to PK Spot.
+   */
+  async requestDeviceAppleAgeRange(): Promise<DeviceAppleAgeRange | undefined> {
+    if (!isPlatformBrowser(this._platformId) || Capacitor.getPlatform() !== "ios") {
+      return undefined;
+    }
+    const signal = await NativeAgeAssurance.getAgeSignal();
+    if (signal.response !== "shared" && signal.response !== "declined") {
+      return undefined;
+    }
+    const band = suggestedAgeBand({
+      age_band: ageBandForRange(
+        signal.ageLower ?? undefined,
+        signal.ageUpper ?? undefined,
+      ),
+    });
+    const result: DeviceAppleAgeRange = {
+      ...(band ? { band } : {}),
+      ...(signal.response === "declined" ? { declined: true as const } : {}),
+      checked_at_ms: Date.now(),
+    };
+    writeDeviceAppleAgeRange(result);
+    return result;
+  }
+
+  /**
+   * iPhone: asks for what Apple requires for this release's significant
+   * change (age ranges, region checks, new Terms): a parent's approval for a
+   * supervised child, or a one-time notice for an adult. The native side
+   * asks once per update and does nothing where Apple requires neither.
+   * Android needs no code: the change is declared in Play Console.
+   */
+  async requestSignificantChangeApproval(): Promise<string | undefined> {
+    if (!isPlatformBrowser(this._platformId) || Capacitor.getPlatform() !== "ios") {
+      return undefined;
+    }
+    try {
+      const { status } = await NativeAgeAssurance.requestSignificantChangeApproval({
+        updateId: SIGNIFICANT_CHANGE_UPDATE_ID,
+        description: $localize`:@@age.significant_change.description:PK Spot now asks for an age range, checks the region before opening features for people aged 18 or older, and has new Terms of Service.`,
+      });
+      // iPhone does not re-send its age signal on its own. A parent's answer
+      // the server has not seen yet is sent now, so an approval unblocks.
+      const stored =
+        this._authService.user.data?.data?.age_policy?.assurance
+          ?.significant_change_status;
+      if (
+        (status === "approved" || status === "declined") &&
+        this._authService.user.uid &&
+        stored !== status
+      ) {
+        void this.recheckNativeAgePolicyForCurrentUser();
+      }
+      return status;
+    } catch (error) {
+      console.warn("[AgeAssurance] Significant change request failed", error);
+      return undefined;
+    }
   }
 
   async openPlayStoreListing(): Promise<void> {
@@ -260,10 +369,12 @@ export class AgeAssuranceService {
         return this._checkState();
       }
       console.warn("[AgeAssurance] Failed to sync native age policy", error);
+      const errorStatus = (error as { status?: unknown } | null)?.status;
       const state: AgeAssuranceCheckState = {
         status: "error",
         uid,
         platform,
+        ...(typeof errorStatus === "string" ? { errorCode: errorStatus } : {}),
       };
       this._checkState.set(state);
       return state;
@@ -385,11 +496,22 @@ export class AgeAssuranceService {
       assurance?.evidence_strength === "independently_checked" ||
       assurance?.evidence_strength === "verified_identity";
     return policy?.adult_eligibility === "verified" &&
-      policy.age_range?.lower !== undefined && policy.age_range.lower >= 18 &&
+      policy.age_band === "18_plus" &&
       assurance?.status === "active" && typeof assurance.approval_basis === "string" &&
       (assurance.client_integrity === "play_integrity_request_bound" ||
         hasApprovedOneIdAdultPolicy(policy) ||
         (assurance.client_integrity === "apple_app_attest_request_bound" && strongEvidence));
+  }
+
+  /**
+   * The 18+ check for features (public profile, community events and
+   * sessions): the shared rule Functions apply, covering verified evidence
+   * and server-accepted self-declarations.
+   */
+  hasAdultFeatureEligibility(): boolean {
+    // Resolved on use: the self-declared path is separate from the platform
+    // assurance flows this service owns.
+    return this._injector.get(AgeEligibilityService).hasAdultFeatures();
   }
 
   adultEvidenceStrength(): AgeEvidenceStrength {

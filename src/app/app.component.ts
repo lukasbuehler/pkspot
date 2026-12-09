@@ -83,7 +83,7 @@ import { NavRailContainerComponent } from "./components/nav-rail-container/nav-r
 import { WelcomeDialogComponent } from "./components/welcome-dialog/welcome-dialog.component";
 import { WelcomePrerenderComponent } from "./components/welcome-prerender/welcome-prerender.component";
 import { WhatsNewDialogComponent } from "./components/whats-new-dialog/whats-new-dialog.component";
-import { WHATS_NEW_STORAGE_KEY, welcomeScreenFor } from "./services/whats-new";
+import { WHATS_NEW_RELEASE, WHATS_NEW_STORAGE_KEY, welcomeScreenFor } from "./services/whats-new";
 import { MatDialog } from "@angular/material/dialog";
 import { isKnownUiLocalePrefix } from "./config/ui-locales";
 import { MatSnackBar } from "@angular/material/snack-bar";
@@ -110,9 +110,14 @@ import { SpotId } from "../db/schemas/SpotSchema";
 import { MetaTagService } from "./services/meta-tag.service";
 import { KeyboardService } from "./services/keyboard.service";
 import { AgeAssuranceService } from "./services/age-assurance.service";
+import { AgeEligibilityService } from "./services/age-eligibility.service";
+import { AgeDeclarationPromptService } from "./services/age-declaration-prompt.service";
+import { AppUpdateService } from "./services/app-update.service";
+import { AppUpdateRequiredComponent } from "./components/app-update-required/app-update-required.component";
 import type { ContentType } from "./resolvers/content.resolver";
 import { APP_LINKS } from "./shared/app-links";
 import { buildUnembeddedUrlFromHref } from "./shared/embedded-url";
+import { loggableHref } from "./shared/loggable-href";
 import { MapPerformanceProfilerService } from "./services/map-performance-profiler.service";
 import { AppSettingsService } from "./services/app-settings.service";
 import { UiLanguageService } from "./services/ui-language.service";
@@ -191,6 +196,7 @@ type NavigationPerfDetails = Record<string, unknown>;
   imports: [
     EmbedConsentGateComponent,
     NavigationProgressComponent,
+    AppUpdateRequiredComponent,
     WelcomePrerenderComponent,
     FabMenuComponent,
     MatProgressSpinnerModule,
@@ -272,6 +278,11 @@ export class AppComponent implements OnInit, AfterViewInit {
   private _backHandlingService = inject(BackHandlingService);
   private _keyboardService = inject(KeyboardService);
   private _ageAssuranceService = inject(AgeAssuranceService);
+  private _ageEligibility = inject(AgeEligibilityService);
+  /** Asks for a missing age range once per sign-in. */
+  private readonly _agePrompt = inject(AgeDeclarationPromptService);
+  /** Native builds only: newer-version notice and the minimum supported build. */
+  readonly appUpdate = inject(AppUpdateService);
   private _appSettings = inject(AppSettingsService);
   private _mapProfiler = inject(MapPerformanceProfilerService);
   private _appCheckFailureWarning = inject(AppCheckFailureWarningService);
@@ -474,6 +485,7 @@ export class AppComponent implements OnInit, AfterViewInit {
     this._mapProfiler.ensureInstalled();
     void this._injector.get(NativeMapShareService).initialize();
     void this._injector.get(NativePhotoShareService).initialize().catch(() => console.warn("Photo sharing initialization failed"));
+    this.appUpdate.start();
     this.installNavigationPerformanceLogging();
 
     this.router.events
@@ -489,6 +501,8 @@ export class AppComponent implements OnInit, AfterViewInit {
       console.warn("Push notification initialization failed", error);
     });
     this.authService.authState$.subscribe((authUser) => {
+      // Sign-in or web session start: fresh region evidence for 18+ access.
+      this._ageEligibility.refreshOnSignIn();
       if (authUser?.uid) {
         void this._ageAssuranceService.syncNativeAgePolicyForCurrentUser();
       }
@@ -922,10 +936,11 @@ export class AppComponent implements OnInit, AfterViewInit {
       const currentTermsVersion = this._consentService.CURRENT_TERMS_VERSION;
       const acceptedVersion = localStorage.getItem("acceptedVersion");
       this.policyAccepted = acceptedVersion === currentTermsVersion;
+      const seenRelease = localStorage.getItem(WHATS_NEW_STORAGE_KEY);
       const screen = welcomeScreenFor(
         acceptedVersion,
         currentTermsVersion,
-        localStorage.getItem(WHATS_NEW_STORAGE_KEY),
+        seenRelease,
       );
 
       // Embedded pages keep their own per-site choice (embed-consent.ts).
@@ -957,7 +972,10 @@ export class AppComponent implements OnInit, AfterViewInit {
 
       if (screen === "whats-new" || screen === "whats-new-consent") {
         const dialogRef = this.dialog.open(WhatsNewDialogComponent, {
-          data: { consentVersion: screen === "whats-new-consent" ? currentTermsVersion : null },
+          data: {
+            consentVersion: screen === "whats-new-consent" ? currentTermsVersion : null,
+            highlights: seenRelease !== WHATS_NEW_RELEASE,
+          },
           hasBackdrop: true,
           disableClose: true,
           autoFocus: "dialog",
@@ -1478,7 +1496,7 @@ html.pkspot-roboto-loaded body {
       this.writeNavigationPerformanceLog("info", {
         phase: event.eventPhase === Event.CAPTURING_PHASE ? "Click" : "ClickHandled",
         tagName: element.tagName.toLowerCase(),
-        href: anchor?.getAttribute("href") ?? undefined,
+        href: loggableHref(anchor?.getAttribute("href")),
         target: anchor?.getAttribute("target") ?? undefined,
         text: element.textContent?.trim().slice(0, 80) ?? "",
         path: window.location.pathname,
@@ -1748,7 +1766,9 @@ html.pkspot-roboto-loaded body {
         : $localize`:@@login.nav_label:Account`,
       ...(signedIn
         ? {
-            link: "/profile",
+            // Straight to the shareable page: /profile would render the
+            // profile, then redirect and render it again (a visible flicker).
+            link: ownUserId ? `/u/${ownUserId}` : "/profile",
             icon: "person",
             overflowPriority: 8,
             alwaysVisible: true,

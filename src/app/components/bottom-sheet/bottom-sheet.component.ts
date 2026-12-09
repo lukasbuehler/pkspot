@@ -12,6 +12,21 @@ import {
   signal,
   ViewChild,
 } from "@angular/core";
+import {
+  ReleaseVelocityTracker,
+  restingOffsetAfterRelease,
+  snapEasing,
+} from "./sheet-release";
+
+/** Where the sheet rests: peeking, covering half of its area, or fully open. */
+export type BottomSheetStop = "closed" | "half" | "open";
+
+/**
+ * Share of the sheet's own height that the half stop leaves hidden. A sheet
+ * starts below a search field, so showing a little more than half of it
+ * covers half of the screen.
+ */
+export const HALF_STOP_HIDDEN_FRACTION = 0.45;
 
 @Component({
   selector: "app-bottom-sheet",
@@ -21,17 +36,68 @@ import {
 })
 export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   readonly isAtTopChange = output<boolean>();
-  readonly openProgressChange = output<number>(); // 0 = bottom (closed), 1 = top (open)
+  /**
+   * How far the sheet has left its peek: 0 = closed, 1 = at the first stop
+   * above it (the half stop, or fully open without one) and anywhere higher.
+   * Content that only fits a raised sheet follows this.
+   */
+  readonly openProgressChange = output<number>();
+  /**
+   * How far the sheet covers what sits above its half stop: 0 up to the half
+   * stop, 1 = fully open. Without a half stop this equals the open progress.
+   */
+  readonly coverProgressChange = output<number>();
+  /** The stop the sheet rests at or is moving to. */
+  readonly stopChange = output<BottomSheetStop>();
+  /** Height the sheet shows at its half stop, or null when it has none. */
+  readonly halfHeightChange = output<number | null>();
 
   /**
-   * Toggles the sheet state between open and closed/peek.
+   * Whether the sheet also rests halfway, like a place sheet in a maps app:
+   * map above, content below. The stop is skipped on screens so short that
+   * it would sit at or below the peek.
+   */
+  readonly halfStop = input(false);
+  /** The stop the sheet starts at. Read once, when the sheet first lays out. */
+  readonly initialStop = input<BottomSheetStop>("closed");
+  /**
+   * An element around the sheet that receives `--sheet-lift` on every frame:
+   * how far the sheet's top edge is above its peek, in px, up to the half
+   * stop. Controls beside the sheet ride on it, so they move with the sheet
+   * instead of jumping when it comes to rest; above the half stop the sheet
+   * covers them. Stays 0px without a half stop.
+   */
+  readonly liftHost = input<HTMLElement | null>(null);
+
+  /**
+   * Moves the sheet one stop up; from fully open, one stop down.
    */
   public toggle() {
-    if (this.isOpen()) {
-      this.minimize();
-    } else {
-      this.maximize();
+    const sheetEl = this.bottomSheet?.nativeElement;
+    if (!sheetEl) return;
+    const half = this.getHalfOffset(sheetEl);
+    if (half === null) {
+      if (this.isOpen()) {
+        this.minimize();
+      } else {
+        this.maximize();
+      }
+      return;
     }
+    this.snapTo(this.restingStop === "closed" || this.restingStop === "open" ? "half" : "open");
+  }
+
+  /** Moves the sheet to a stop. A missing half stop falls back to closed. */
+  public snapTo(stop: BottomSheetStop) {
+    const sheetEl = this.bottomSheet?.nativeElement;
+    if (!sheetEl) return;
+    const alwaysVisible = this.getAlwaysVisible(sheetEl);
+    this.animateToPosition(
+      sheetEl,
+      this.currentOffset,
+      this.offsetForStop(stop, sheetEl),
+      alwaysVisible,
+    );
   }
 
   /**
@@ -86,17 +152,30 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         `${this.closedHeight()}px`,
       );
     });
+    // The half stop appears and disappears with its input and the peek height.
+    effect(() => {
+      this.halfStop();
+      this.closedHeight();
+      const sheetEl = this.bottomSheet?.nativeElement;
+      if (!sheetEl || this.lastHalfHeight === undefined) return;
+      this.emitHalfHeight(sheetEl);
+      // Progress and lift are measured against the stops: report them anew.
+      this.emitSheetState(this.currentOffset, this.getAlwaysVisible(sheetEl));
+    });
   }
 
-  private readonly animationDurationMs = 500;
+  // One frame: a snap starts moving in its first frame, without a pause.
+  private readonly firstFrameMs = 16;
+  // A press that moved the sheet: the click that follows it is not a tap.
+  private draggedSincePress = false;
+  // Where a snap was heading when a finger caught the moving sheet.
+  private pausedSnapTarget: number | null = null;
   // The ease-out opening looks finished well before it ends. A touch within
   // this distance of the top completes it, so the content scrolls at once.
   private readonly openSnapDistance = 48;
   private readonly minDragDistance = 10;
   // WebKit can report fractional offsets or negative rubber-band overscroll.
   private readonly scrollEdgeTolerance = 1;
-  // Velocity threshold in pixels per millisecond for flick gestures
-  private readonly flickVelocityThreshold = 0.5;
 
   isContentAtTop = signal<boolean>(false);
 
@@ -116,6 +195,9 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   private activePointerId: number | null = null;
   private activeTouchId: number | null = null;
   private lastEmittedProgressBand = -1;
+  private lastEmittedCoverBand = -1;
+  private lastLift = -1;
+  private lastLiftHost: HTMLElement | null = null;
   private lastIsAtTop: boolean | null = null;
   // Track current offset internally to avoid reading offsetTop (layout thrashing)
   private currentOffset = 0;
@@ -135,6 +217,49 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     return Math.max(sheetEl.clientHeight - this.closedHeight(), 0);
   }
 
+  /** Offset of the half stop, or null when the sheet has none. */
+  private getHalfOffset(sheetEl: HTMLElement): number | null {
+    if (!this.halfStop()) return null;
+    const half = sheetEl.clientHeight * HALF_STOP_HIDDEN_FRACTION;
+    return half < this.getAlwaysVisible(sheetEl) ? half : null;
+  }
+
+  private offsetForStop(stop: BottomSheetStop, sheetEl: HTMLElement): number {
+    if (stop === "open") return 0;
+    const closed = this.getAlwaysVisible(sheetEl);
+    return stop === "half" ? (this.getHalfOffset(sheetEl) ?? closed) : closed;
+  }
+
+  private stopForOffset(offset: number, sheetEl: HTMLElement): BottomSheetStop {
+    if (offset <= 0) return "open";
+    return offset === this.getHalfOffset(sheetEl) ? "half" : "closed";
+  }
+
+  private restingStop: BottomSheetStop = "closed";
+  private lastHalfHeight: number | null | undefined;
+
+  private emitHalfHeight(sheetEl: HTMLElement): void {
+    const half = this.getHalfOffset(sheetEl);
+    const height = half === null ? null : sheetEl.clientHeight - half;
+    if (height === this.lastHalfHeight) return;
+    this.lastHalfHeight = height;
+    this.halfHeightChange.emit(height);
+  }
+
+  private setRestingStop(stop: BottomSheetStop): void {
+    if (this.restingStop === stop) return;
+    this.restingStop = stop;
+    this.stopChange.emit(stop);
+  }
+
+  private isGestureOrAnimationActive(): boolean {
+    return (
+      this.animationTarget !== null ||
+      this.activePointerId !== null ||
+      this.activeTouchId !== null
+    );
+  }
+
   /**
    * Recalculates the sheet's position after a layout change (e.g., auth state change affecting navbar).
    * This ensures the sheet stays properly positioned when the available space changes.
@@ -142,6 +267,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   private recalculateSheetPosition(sheetEl: HTMLElement): void {
     const newHeight = sheetEl.clientHeight;
     const newAlwaysVisible = Math.max(newHeight - this.closedHeight(), 0);
+    this.emitHalfHeight(sheetEl);
 
     // If size hasn't changed, no need to recalculate
     if (newAlwaysVisible === this.lastRecordedHeight) {
@@ -150,6 +276,36 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
 
     const oldAlwaysVisible = this.lastRecordedHeight;
     this.lastRecordedHeight = newAlwaysVisible;
+
+    // A snap under way was aimed at the stop's place in the old size: aim it
+    // at the same stop again. A finger on the sheet keeps the sheet.
+    if (
+      this.animationTarget !== null &&
+      this.activePointerId === null &&
+      this.activeTouchId === null
+    ) {
+      const target = this.offsetForStop(this.restingStop, sheetEl);
+      if (target !== this.animationTarget) {
+        this.animateToPosition(
+          sheetEl,
+          Math.min(this.currentOffset, newAlwaysVisible),
+          target,
+          newAlwaysVisible,
+        );
+        return;
+      }
+    }
+
+    // A sheet resting halfway keeps covering half of its new height.
+    if (this.restingStop === "half" && !this.isGestureOrAnimationActive()) {
+      const half = this.getHalfOffset(sheetEl);
+      if (half === null) this.setRestingStop("closed");
+      const offset = half ?? newAlwaysVisible;
+      this.currentOffset = offset;
+      sheetEl.style.transform = `translateY(${offset}px)`;
+      this.emitSheetState(offset, newAlwaysVisible);
+      return;
+    }
 
     // Calculate the offset change (difference in available space)
     const offsetDelta = newAlwaysVisible - oldAlwaysVisible;
@@ -218,7 +374,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
 
   /**
    * Determines the target position based on velocity or distance.
-   * @param velocity - Velocity in pixels per millisecond (positive = down, negative = up)
+   * @param velocity - Release velocity in pixels per millisecond (positive = down, negative = up)
    * @param currentOffset - Current top offset of the sheet
    * @param alwaysVisible - The height that remains visible when sheet is "closed"
    */
@@ -226,23 +382,14 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     velocity: number,
     currentOffset: number,
     alwaysVisible: number,
+    halfOffset: number | null,
+    startOffset: number,
   ): { targetOffset: number; overflowY: "scroll" | "hidden" } {
-    const middlePoint = alwaysVisible / 2;
-
-    // Check if velocity exceeds flick threshold
-    if (Math.abs(velocity) > this.flickVelocityThreshold) {
-      // Flick gesture - use velocity direction
-      // Positive velocity = dragging down = close sheet
-      // Negative velocity = dragging up = open sheet
-      return velocity > 0
-        ? { targetOffset: alwaysVisible, overflowY: "hidden" }
-        : { targetOffset: 0, overflowY: "scroll" };
-    } else {
-      // Slow drag - snap to nearest position based on current offset
-      return currentOffset > middlePoint
-        ? { targetOffset: alwaysVisible, overflowY: "hidden" }
-        : { targetOffset: 0, overflowY: "scroll" };
-    }
+    // Stops from fully open (0) down to the peek.
+    const stops =
+      halfOffset === null ? [0, alwaysVisible] : [0, halfOffset, alwaysVisible];
+    const targetOffset = restingOffsetAfterRelease(velocity, currentOffset, stops, startOffset);
+    return { targetOffset, overflowY: targetOffset === 0 ? "scroll" : "hidden" };
   }
 
   private animateToPosition(
@@ -250,33 +397,39 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     fromOffset: number,
     targetOffset: number,
     alwaysVisible: number,
+    releaseVelocity = 0,
   ): void {
     this.cancelAnimation();
+    // A new snap replaces one a finger is holding; see `pauseSnap`.
+    this.pausedSnapTarget = null;
     if (this.contentElement) {
       this.contentElement.style.overflowY =
         targetOffset === 0 ? "scroll" : "hidden";
     }
 
     const distance = targetOffset - fromOffset;
-    let start = 0;
+    const { durationMs, power } = snapEasing(releaseVelocity, distance);
+    // A sheet that leaves the top shows its content from the start again:
+    // below the top it cannot be scrolled back.
+    const scroller = targetOffset === 0 ? null : this.contentElement;
+    const scrollStart = scroller?.scrollTop ?? 0;
+    if (scrollStart > 0) this.cancelScrollInertia();
+    let start: number | null = null;
     this.animationTarget = targetOffset;
+    this.setRestingStop(this.stopForOffset(targetOffset, sheetEl));
 
     const step = (timestamp: number) => {
-      if (!start) start = timestamp;
-      const timeProgress = Math.min(timestamp - start, this.animationDurationMs);
-
-      const current = this.easeOutCubic(
-        timeProgress,
-        fromOffset,
-        distance,
-        this.animationDurationMs,
-      );
+      start ??= timestamp - this.firstFrameMs;
+      const timeProgress = Math.min(timestamp - start, durationMs);
+      const eased = 1 - Math.pow(1 - timeProgress / durationMs, power);
+      const current = fromOffset + distance * eased;
 
       this.currentOffset = current;
       sheetEl.style.transform = `translateY(${current}px)`;
+      if (scroller && scrollStart > 0) scroller.scrollTop = scrollStart * (1 - eased);
       this.emitSheetState(current, alwaysVisible);
 
-      if (timeProgress < this.animationDurationMs) {
+      if (timeProgress < durationMs) {
         this.animationFrameId = window.requestAnimationFrame(step);
       } else {
         this.animationFrameId = null;
@@ -288,6 +441,28 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       }
     };
     this.animationFrameId = window.requestAnimationFrame(step);
+  }
+
+  /**
+   * Holds a moving sheet still under the finger that touches it. Such a
+   * press is a catch: its click does not also count as a tap on the sheet.
+   */
+  private pauseSnap(): void {
+    if (this.animationTarget === null) return;
+    // The end of an ease-out looks finished: a press there is an ordinary
+    // press on a resting sheet, and the last few px complete on their own.
+    if (Math.abs(this.animationTarget - this.currentOffset) <= this.openSnapDistance) return;
+    this.pausedSnapTarget = this.animationTarget;
+    this.cancelAnimation();
+    this.draggedSincePress = true;
+  }
+
+  /** Lets a held sheet finish its snap when the press was not a drag. */
+  private resumePausedSnap(sheetEl: HTMLElement): void {
+    const target = this.pausedSnapTarget;
+    this.pausedSnapTarget = null;
+    if (target === null || target === this.currentOffset) return;
+    this.animateToPosition(sheetEl, this.currentOffset, target, this.getAlwaysVisible(sheetEl));
   }
 
   private cancelAnimation(): void {
@@ -358,12 +533,19 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       const height = sheetEl.clientHeight;
       const alwaysVisibleHeight = Math.max(height - this.closedHeight(), 0);
       this.lastRecordedHeight = alwaysVisibleHeight;
-      // Initialize to closed position (offset by alwaysVisible)
-      this.currentOffset = alwaysVisibleHeight;
-      sheetEl.style.transform = `translateY(${alwaysVisibleHeight}px)`;
+      // Start at the peek, or halfway when the parent asks for it.
+      const startOffset =
+        this.initialStop() === "closed"
+          ? alwaysVisibleHeight
+          : this.offsetForStop(this.initialStop(), sheetEl);
+      this.setRestingStop(this.stopForOffset(startOffset, sheetEl));
+      this.emitHalfHeight(sheetEl);
+      this.currentOffset = startOffset;
+      sheetEl.style.transform = `translateY(${startOffset}px)`;
       // Reveal the sheet now that it's properly positioned (prevents flicker on Safari)
       sheetEl.style.opacity = "1";
-      this.emitSheetState(alwaysVisibleHeight, alwaysVisibleHeight);
+      this.syncContentOverflow();
+      this.emitSheetState(startOffset, alwaysVisibleHeight);
     });
 
     // Set up ResizeObserver to handle layout changes (e.g., when nav bar appears/disappears)
@@ -421,9 +603,14 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       const isHorizontalScrollTarget =
         event.target instanceof Element &&
         event.target.closest(this.horizontalScrollSelector) !== null;
-      const startTime = performance.now();
-      const startY = event.pageY;
+      const releaseVelocity = new ReleaseVelocityTracker();
+      releaseVelocity.reset(performance.now(), event.pageY);
       let hasDragged = false;
+      let dragStartOffset = this.currentOffset;
+      // The sheet stays put while a mouse drags over open, scrolled content.
+      let sheetMoved = false;
+      this.draggedSincePress = false;
+      this.pauseSnap();
 
       // Prevent content scrolling during drag if sheet is not fully open.
       this.syncContentOverflow();
@@ -432,6 +619,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         if (moveEvent.pointerId !== this.activePointerId) return;
 
         const pageY = moveEvent.pageY;
+        releaseVelocity.add(performance.now(), pageY);
 
         if (!hasDragged) {
           const deltaX = Math.abs(moveEvent.clientX - initialX);
@@ -441,13 +629,17 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
             removePointerUp();
             removePointerCancel();
             this.activePointerId = null;
+            this.resumePausedSnap(sheetEl);
             return;
           }
           if (Math.abs(pageY - initialY) <= this.minDragDistance) return;
 
           this.cancelAnimation();
+          this.pausedSnapTarget = null;
           shiftY = initialY - this.currentOffset;
+          dragStartOffset = this.currentOffset;
           hasDragged = true;
+          this.draggedSincePress = true;
           if (!hasPointerCapture) {
             try {
               sheetEl.setPointerCapture(this.activePointerId!);
@@ -466,6 +658,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         }
 
         lastY = pageY;
+        sheetMoved = true;
 
         let newTop = Math.max(0, Math.min(pageY - shiftY, alwaysVisible));
         this.currentOffset = newTop;
@@ -490,28 +683,28 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
           }
         }
 
-        if (!hasDragged) {
+        if (!hasDragged || !sheetMoved) {
           this.syncContentOverflow();
           this.activePointerId = null;
+          this.resumePausedSnap(sheetEl);
           return;
         }
 
-        // Calculate velocity based on total distance and time
-        const endTime = performance.now();
-        const endY = stopEvent.pageY;
-        const deltaTime = endTime - startTime;
-        const deltaY = endY - startY;
-        // Velocity in px/ms (positive = down, negative = up)
-        const velocity = deltaTime > 0 ? deltaY / deltaTime : 0;
+        // Velocity in px/ms (positive = down, negative = up). A cancelled
+        // gesture has no momentum.
+        const velocity =
+          stopEvent.type === "pointerup" ? releaseVelocity.velocityAt(performance.now()) : 0;
 
         const offset = this.currentOffset;
         const { targetOffset, overflowY } = this.calculateTargetOffset(
           velocity,
           offset,
           alwaysVisible,
+          this.getHalfOffset(sheetEl),
+          dragStartOffset,
         );
         this.contentElement!.style.overflowY = overflowY;
-        this.animateToPosition(sheetEl, offset, targetOffset, alwaysVisible);
+        this.animateToPosition(sheetEl, offset, targetOffset, alwaysVisible, velocity);
         this.activePointerId = null;
       };
 
@@ -564,7 +757,12 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     // Click on handle to toggle
     if (this.handleRegion) {
       this.addListener(this.handleRegion.nativeElement, "click", (event) => {
-        // Only toggle if we didn't just drag
+        // Only toggle if we didn't just drag. The click of a mouse drag
+        // arrives after the drag has ended.
+        if (this.draggedSincePress) {
+          this.draggedSincePress = false;
+          return;
+        }
         if (this.activePointerId === null && this.activeTouchId === null) {
           this.toggle();
         }
@@ -577,9 +775,16 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     // BUT: clicking on buttons/interactive elements should work without expanding
     if (this.contentElement) {
       this.addListener(this.contentElement, "click", (event) => {
-        // If closed and not dragging, check if we should open it.
+        // If closed and not dragging, check if we should open it. A sheet
+        // resting halfway already shows its content, so a tap there only
+        // reaches what was tapped.
+        if (this.draggedSincePress) {
+          this.draggedSincePress = false;
+          return;
+        }
         if (
           !this.isOpen() &&
+          this.restingStop !== "half" &&
           this.activePointerId === null &&
           this.activeTouchId === null
         ) {
@@ -595,7 +800,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
               return;
             }
           }
-          this.maximize();
+          this.snapTo(this.getHalfOffset(sheetEl) === null ? "open" : "half");
         }
       });
     }
@@ -606,12 +811,12 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     let shiftY = 0;
     let initialX = 0;
     let initialY = 0;
-    let startTime = 0;
-    let startY = 0;
+    const releaseVelocity = new ReleaseVelocityTracker();
     let hasDragged = false;
     let isHorizontalScrollTarget = false;
     let wasScrolling = false;
     let dragStartY = 0;
+    let dragStartOffset = 0;
     let alwaysVisible = 0;
     let removeTouchMove: (() => void) | null = null;
     let removeTouchEnd: (() => void) | null = null;
@@ -648,6 +853,8 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       if (target && !sheetEl.contains(target)) return;
 
       this.finishNearlyOpen(sheetEl);
+      this.draggedSincePress = false;
+      this.pauseSnap();
       this.activeTouchId = touch.identifier;
       originalTarget = target;
       originalTouch = touch;
@@ -656,13 +863,12 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       lastY = touch.clientY;
       initialX = touch.clientX;
       initialY = touch.clientY;
-      startTime = performance.now();
-      startY = touch.clientY;
+      lastMoveTime = performance.now();
+      releaseVelocity.reset(lastMoveTime, touch.clientY);
       dragStartY = touch.clientY;
       wasScrolling = false;
       nativeScrollCancelled = false;
       manualScrollVelocity = 0;
-      lastMoveTime = startTime;
       shiftY = touch.clientY - this.currentOffset;
       hasDragged = false;
       isHorizontalScrollTarget =
@@ -684,7 +890,8 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         document.documentElement,
         "touchend",
         handleTouchEnd,
-        { passive: true },
+        // Not passive: a tap that slid off the sheet is cancelled there.
+        { passive: false },
       );
       removeTouchCancel = this.addTouchListener(
         document.documentElement,
@@ -706,6 +913,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       const now = performance.now();
       const moveDuration = Math.max(now - lastMoveTime, 1);
       lastMoveTime = now;
+      releaseVelocity.add(now, pageY);
 
       if (!hasDragged) {
         if (
@@ -722,6 +930,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
           this.activeTouchId = null;
           originalTarget = null;
           originalTouch = null;
+          this.resumePausedSnap(sheetEl);
           return;
         }
 
@@ -752,8 +961,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
               return;
             }
             dragStartY = pageY;
-            startY = pageY;
-            startTime = performance.now();
+            releaseVelocity.reset(now, pageY);
             wasScrolling = false;
           }
         }
@@ -772,7 +980,9 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         if (Math.abs(pageY - dragStartY) <= this.minDragDistance) return;
 
         this.cancelAnimation();
+        this.pausedSnapTarget = null;
         shiftY = dragStartY - this.currentOffset;
+        dragStartOffset = this.currentOffset;
         hasDragged = true;
 
         // Cancel the touch on the original target (e.g., button) so it releases
@@ -810,6 +1020,13 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       );
 
       if (!hasDragged) {
+        // The browser clicks whatever lies under the lifting finger. A tap
+        // that began on the sheet and slid a few px off its edge would press
+        // a map control there (the map's credits sit right above the sheet).
+        if (event.type === "touchend" && event.cancelable) {
+          const under = document.elementFromPoint?.(touch.clientX, touch.clientY);
+          if (under && !sheetEl.contains(under)) event.preventDefault();
+        }
         // Finish a manually scrolled gesture with a short momentum glide.
         if (nativeScrollCancelled && wasScrolling && event.type === "touchend") {
           const scroller = this.findScroller(originalTarget, sheetEl, manualScrollVelocity > 0);
@@ -819,26 +1036,25 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         this.activeTouchId = null;
         originalTarget = null;
         originalTouch = null;
+        this.resumePausedSnap(sheetEl);
         return;
       }
 
-      // Calculate velocity based on total distance and time
-      const endTime = performance.now();
-      const endY = touch.clientY;
-      const deltaTime = endTime - startTime;
-      const deltaY = endY - startY;
-      // Velocity in px/ms (positive = down, negative = up)
+      // Velocity in px/ms (positive = down, negative = up). A cancelled
+      // gesture has no momentum.
       const velocity =
-        event.type === "touchend" && deltaTime > 0 ? deltaY / deltaTime : 0;
+        event.type === "touchend" ? releaseVelocity.velocityAt(performance.now()) : 0;
 
       const offset = this.currentOffset;
       const { targetOffset, overflowY } = this.calculateTargetOffset(
         velocity,
         offset,
         alwaysVisible,
+        this.getHalfOffset(sheetEl),
+        dragStartOffset,
       );
       this.contentElement!.style.overflowY = overflowY;
-      this.animateToPosition(sheetEl, offset, targetOffset, alwaysVisible);
+      this.animateToPosition(sheetEl, offset, targetOffset, alwaysVisible, velocity);
       this.activeTouchId = null;
       originalTarget = null;
       originalTouch = null;
@@ -982,6 +1198,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.cancelAnimation();
+    this.lastLiftHost?.style.removeProperty("--sheet-lift");
     this.cancelScrollInertia();
     this.destroyListeners.forEach((fn) => fn());
     this.destroyListeners = [];
@@ -1044,12 +1261,6 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     return target.closest(this.dragExcludeSelector) !== null;
   }
 
-  private easeOutCubic(t: number, b: number, c: number, d: number): number {
-    t /= d;
-    t--;
-    return c * (t * t * t + 1) + b;
-  }
-
   private addListener(
     target: HTMLElement,
     eventName: string,
@@ -1068,10 +1279,18 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       this.isAtTopChange.emit(atTop);
     }
 
+    const sheetEl = this.bottomSheet?.nativeElement;
+    // The first stop above the peek: the half stop, or the top without one.
+    const firstStop = (sheetEl && this.getHalfOffset(sheetEl)) || 0;
     const progress =
-      alwaysVisibleHeight > 0
-        ? 1 - Math.min(Math.max(clampedTop / alwaysVisibleHeight, 0), 1)
+      alwaysVisibleHeight > firstStop
+        ? Math.min(
+            Math.max((alwaysVisibleHeight - clampedTop) / (alwaysVisibleHeight - firstStop), 0),
+            1,
+          )
         : 0;
+    const coverProgress =
+      firstStop > 0 ? 1 - Math.min(Math.max(clampedTop / firstStop, 0), 1) : progress;
 
     // Panels follow this every frame without waiting for change detection,
     // which lags behind fast flicks on slower web views (notably iOS).
@@ -1079,6 +1298,14 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       "--sheet-open-progress",
       String(progress),
     );
+
+    const liftHost = this.liftHost();
+    const lift = firstStop > 0 ? alwaysVisibleHeight - Math.max(clampedTop, firstStop) : 0;
+    if (liftHost && (lift !== this.lastLift || liftHost !== this.lastLiftHost)) {
+      this.lastLift = lift;
+      this.lastLiftHost = liftHost;
+      liftHost.style.setProperty("--sheet-lift", `${lift}px`);
+    }
 
     // Until the sheet is fully open, vertical gestures belong to the sheet.
     // Content links and buttons allow pan-y for scrolling the open sheet;
@@ -1089,9 +1316,11 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     // reads touch-action when a touch starts, and touchstart then snaps the
     // nearly open sheet to the top (see finishNearlyOpen).
     const touchAction = atTop || this.animationTarget === 0 ? "" : "pan-x";
-    const sheetEl = this.bottomSheet?.nativeElement;
     if (sheetEl && sheetEl.style.touchAction !== touchAction) {
       sheetEl.style.touchAction = touchAction;
+      // Horizontal scrollers in the content are scroll containers of their
+      // own, which the sheet's touch-action does not reach; see the styles.
+      sheetEl.classList.toggle("sheet--owns-vertical-pans", touchAction !== "");
     }
 
     // Report progress only when it crosses a threshold a parent acts on.
@@ -1102,6 +1331,11 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     if (band !== this.lastEmittedProgressBand) {
       this.lastEmittedProgressBand = band;
       this.openProgressChange.emit(progress);
+    }
+    const coverBand = BottomSheetComponent.progressBand(coverProgress);
+    if (coverBand !== this.lastEmittedCoverBand) {
+      this.lastEmittedCoverBand = coverBand;
+      this.coverProgressChange.emit(coverProgress);
     }
   }
 

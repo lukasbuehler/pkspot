@@ -1,3 +1,4 @@
+import { AgeBandSettingsComponent } from "../age-band-settings/age-band-settings.component";
 import { RouterLink } from "@angular/router";
 import {
   ChangeDetectionStrategy,
@@ -13,12 +14,14 @@ import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { firstValueFrom } from "rxjs";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
 import { PlatformService } from "../../services/platform.service";
+import { nativeAgeCheckMessage } from "../../shared/native-age-check-message";
 import { AgeAssuranceInfoDialogComponent } from "../age-assurance-info-dialog/age-assurance-info-dialog.component";
 import { AdultVerificationDialogComponent } from "../adult-verification-dialog/adult-verification-dialog.component";
+import { AgeUpcomingNoticeComponent } from "../age-upcoming-notice/age-upcoming-notice.component";
 
 @Component({
   selector: "app-age-assurance-status-card",
-  imports: [MatButtonModule, MatIcon, MatProgressSpinner, RouterLink],
+  imports: [AgeBandSettingsComponent, AgeUpcomingNoticeComponent, MatButtonModule, MatIcon, MatProgressSpinner, RouterLink],
   templateUrl: "./age-assurance-status-card.component.html",
   styleUrl: "./age-assurance-status-card.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,63 +54,21 @@ export class AgeAssuranceStatusCardComponent {
     );
   });
   readonly statusText = computed(() => {
-    const state = this.ageAssurance.checkState();
-    const status = state.status;
-    const isGooglePlay =
-      state.platform === "android" ||
-      (state.platform === undefined && this.isAndroidApp);
-    switch (status) {
-      case "checking":
-        return isGooglePlay
-          ? $localize`Checking the age signal with Google Play…`
-          : $localize`Checking the mobile platform age signal…`;
-      case "verified":
-        return isGooglePlay
-          ? $localize`Google Play supplied an independently checked 18+ result. Adult eligibility is active.`
-          : $localize`The mobile platform supplied an independently checked 18+ result. Adult eligibility is active.`;
+    const message = nativeAgeCheckMessage(this.ageAssurance.checkState(), this.isAndroidApp);
+    if (message !== null) return message;
+    if (this.ageAssurance.hasVerifiedAdultEligibility()) {
+      return $localize`Independently checked 18+ eligibility is available.`;
+    }
+    switch (this.ageAssurance.adultEvidenceStrength()) {
       case "self_declared":
-        return isGooglePlay
-          ? $localize`Google Play shared an 18+ range based on an age entered on the Google Account. Because it was not independently checked, it does not confirm adult eligibility.`
-          : $localize`The mobile platform shared an 18+ range based on an age entered for the platform account. Because it was not independently checked, it does not confirm adult eligibility.`;
+        return $localize`A self-declared age range is stored, but it does not confirm adult eligibility.`;
       case "guardian_managed":
-        return isGooglePlay
-          ? $localize`Google Play reports a guardian-managed age range. A parent can manage age sharing in Family Link.`
-          : $localize`The mobile platform reports a guardian-managed age range.`;
-      case "not_verified":
-        return isGooglePlay
-          ? $localize`Google Play shared an age result, but it does not establish independently checked 18+ eligibility.`
-          : $localize`The mobile platform shared an age result, but it does not establish independently checked 18+ eligibility.`;
-      case "not_shared":
-        return isGooglePlay
-          ? $localize`Google Play is not sharing an age range with PK Spot. Enable “Share age range” for PK Spot in Google Play, then check again.`
-          : $localize`The mobile platform is not sharing an age range with PK Spot. You can choose to check again.`;
-      case "verification_required":
-        return isGooglePlay
-          ? $localize`Google Play requires you to confirm your age or set up supervision. Open Google Play, complete its instructions, then check again.`
-          : $localize`The mobile platform requires you to confirm your age or set up supervision. Complete its instructions, then check again.`;
-      case "unavailable":
-        return isGooglePlay
-          ? $localize`The age signal is currently unavailable. Make sure PK Spot was installed from Google Play and that the Play Store is up to date, then try again.`
-          : $localize`The mobile platform age signal is currently unavailable. Please try again later.`;
-      case "error":
-        return isGooglePlay
-          ? $localize`PK Spot could not securely check the Google Play age signal. Please try again.`
-          : $localize`PK Spot could not securely check the mobile platform age signal. Please try again.`;
-      case "idle":
-        if (this.ageAssurance.hasVerifiedAdultEligibility()) {
-          return $localize`Independently checked 18+ eligibility is available.`;
-        }
-        switch (this.ageAssurance.adultEvidenceStrength()) {
-          case "self_declared":
-            return $localize`A self-declared age range is stored, but it does not confirm adult eligibility.`;
-          case "guardian_managed":
-            return $localize`The platform reports a guardian-managed age range.`;
-          case "independently_checked":
-          case "verified_identity":
-            return $localize`The available evidence does not currently establish 18+ eligibility.`;
-          case "unknown":
-            return $localize`No independently checked 18+ result is stored.`;
-        }
+        return $localize`The platform reports a guardian-managed age range.`;
+      case "independently_checked":
+      case "verified_identity":
+        return $localize`The available evidence does not currently establish 18+ eligibility.`;
+      case "unknown":
+        return $localize`No independently checked 18+ result is stored.`;
     }
   });
   readonly playStoreInstructions = computed(() => {
