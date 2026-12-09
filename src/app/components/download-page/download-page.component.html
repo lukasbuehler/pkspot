@@ -1,0 +1,107 @@
+<ng-template #storeButtons let-ctaId="ctaId">
+  <div class="download-actions">
+    <a
+      matButton="outlined"
+      [href]="appLinks.appleAppStoreUrl"
+      target="_blank"
+      rel="noopener"
+      (click)="trackAppStoreClick('apple', ctaId)"
+    >
+      <img src="assets/logos/apple_icon_dark.png" alt="" class="store-logo" />
+      <span i18n="@@download.cta.app_store">Download on the App Store</span>
+    </a>
+    <a
+      matButton="outlined"
+      [href]="appLinks.googlePlayStoreUrl"
+      target="_blank"
+      rel="noopener"
+      (click)="trackAppStoreClick('google', ctaId)"
+    >
+      <img src="assets/logos/android.svg" alt="" class="store-logo" />
+      <span i18n="@@download.cta.google_play">Get it on Google Play</span>
+    </a>
+    <a matButton routerLink="/map">
+      <mat-icon aria-hidden="true">language</mat-icon>
+      <span i18n="@@download.cta.web">Open in your browser</span>
+    </a>
+  </div>
+</ng-template>
+
+<div class="download-page">
+  <header class="download-hero">
+    <img src="assets/icons/icon-128.webp" alt="" width="96" height="96" class="download-hero__icon" />
+    <h1 class="mat-headline-large" i18n="@@download.title">The parkour app for Spots, jams and your local scene</h1>
+    <p class="mat-title-medium download-lead" i18n="@@download.subtitle">
+      PK Spot is free on iPhone, iPad and Android, and works in your browser too. Find places to train, check in, and
+      see what is happening near you.
+    </p>
+    @if (!isNative) {
+      <ng-container *ngTemplateOutlet="storeButtons; context: { ctaId: 'download_hero' }" />
+    }
+  </header>
+
+  <ul class="download-screens" i18n-aria-label="@@download.screenshots_label" aria-label="Screenshots of the PK Spot app">
+    @for (screenshot of screenshots; track screenshot.src; let first = $first) {
+      <li>
+        <img
+          [src]="screenshot.src"
+          [alt]="screenshot.alt"
+          width="540"
+          height="1169"
+          [attr.loading]="first ? 'eager' : 'lazy'"
+          decoding="async"
+        />
+      </li>
+    }
+  </ul>
+
+  <section class="download-section" aria-labelledby="download-features">
+    <h2 class="mat-headline-small" id="download-features" i18n="@@download.features.heading">
+      What you can do with PK Spot
+    </h2>
+    <div class="download-features">
+      @for (feature of features; track feature.id) {
+        <div class="download-feature">
+          <mat-icon class="download-feature__tile" aria-hidden="true">{{ feature.icon }}</mat-icon>
+          <div>
+            <h3 class="mat-title-medium">{{ feature.title }}</h3>
+            <p class="mat-body-medium">{{ feature.body }}</p>
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="download-section" aria-labelledby="download-web">
+    <h2 class="mat-headline-small" id="download-web" i18n="@@download.web.heading">
+      On your phone or in your browser
+    </h2>
+    <p class="mat-body-large download-lead" i18n="@@download.web.body">
+      The app and pkspot.app share one account, with the same Spots and events. Use the app on the go and the website
+      on a bigger screen. Every Spot and event has a link you can share with anyone, even if they do not have the app.
+    </p>
+  </section>
+
+  <section class="download-section" aria-labelledby="download-faq">
+    <h2 class="mat-headline-small" id="download-faq" i18n="@@download.faq.heading">Questions about the app</h2>
+    <dl class="download-faq">
+      @for (item of questions; track item.id) {
+        <div>
+          <dt class="mat-title-medium">{{ item.question }}</dt>
+          <dd class="mat-body-medium">{{ item.answer }}</dd>
+        </div>
+      }
+    </dl>
+  </section>
+
+  @if (!isNative) {
+    <section class="download-section download-closing" aria-labelledby="download-get">
+      <h2 class="mat-headline-small" id="download-get" i18n="@@download.closing.heading">Get PK Spot</h2>
+      <ng-container *ngTemplateOutlet="storeButtons; context: { ctaId: 'download_footer' }" />
+      <a class="download-about-link mat-label-large" routerLink="/about">
+        <span i18n="@@download.about_link">About PK Spot</span>
+        <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      </a>
+    </section>
+  }
+</div>

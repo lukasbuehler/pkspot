@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   output,
 } from "@angular/core";
@@ -24,6 +25,7 @@ import { MapObjectMode, MapObjectTypeChip } from "../map-object-mode.model";
 import { MatDividerModule } from "@angular/material/divider";
 import type { WeatherResponse } from "../../../weather/weather.models";
 import { MapWeatherChipComponent } from "../map-weather-chip/map-weather-chip.component";
+import { PlatformService } from "../../../services/platform.service";
 
 @Component({
   selector: "app-map-object-panel",
@@ -47,6 +49,8 @@ import { MapWeatherChipComponent } from "../map-weather-chip/map-weather-chip.co
 })
 export class MapObjectPanelComponent {
   readonly objectTypeLabel = $localize`:@@map.object_type_label:Show on the map`;
+  /** The apps never point to their own download page. */
+  protected readonly isNative = inject(PlatformService).isNative();
   private readonly _allModeEventLimit = 2;
   private readonly _allModeCommunityLimit = 8;
 
