@@ -5602,7 +5602,7 @@
     <unit id="app_update.required_body">
       <segment state="translated">
         <source> This version of PK Spot is no longer supported. Update to the latest version to keep using the app. </source>
-        <target>Cette version de PK Spot n'est plus prise en charge. Mets à jour vers la dernière version pour continuer à utiliser l'app.</target>
+        <target>Cette version de PK Spot n&apos;est plus prise en charge. Mets à jour vers la dernière version pour continuer à utiliser l&apos;app.</target>
       </segment>
     </unit>
     <unit id="app_update.required_title">
