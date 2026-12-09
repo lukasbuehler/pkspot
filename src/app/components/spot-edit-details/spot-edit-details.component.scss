@@ -26,3 +26,12 @@
 .vote-selected {
   border-width: 2px;
 }
+
+// Editors without a public profile: a label, not a link to their profile.
+.spot-edit-card__member {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mat-sys-on-surface-variant);
+  white-space: nowrap;
+}

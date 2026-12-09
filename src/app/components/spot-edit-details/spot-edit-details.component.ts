@@ -64,7 +64,17 @@ export class SpotEditDetailsComponent {
   isLoadingReviewEligibility = signal(false);
   userVoteValue = signal<SpotEditVoteValue | null>(null);
   reviewerOrganizationIds = signal<ReadonlySet<string>>(new Set());
-  private _hydratedUser = signal<UserReferenceSchema | null>(null);
+  private _publicAuthor = signal<UserReferenceSchema | null>(null);
+  private readonly _ownUser = toSignal(
+    this.authenticationService.authState$.pipe(
+      map((user) =>
+        user?.uid && user.data
+          ? this._withoutEmailLikeDisplayName(createUserReference(user.data))
+          : null
+      )
+    ),
+    { initialValue: null }
+  );
 
   formatTimestamp(edit: SpotEdit): string {
     const date = parseFirestoreTimestamp(edit.timestamp);
@@ -104,10 +114,20 @@ export class SpotEditDetailsComponent {
       ? $localize`Review for your organization`
       : $localize`Organization review`
   );
-  displayUser = computed(() => {
+  /**
+   * The editor is named only on their own edits or when their profile is
+   * public (a public_user_profiles document exists). Everyone else shows as
+   * "PK Spot member" without a link, so private profiles cannot be found
+   * through Spot edits. Moderators see the real author in moderation.
+   */
+  displayUser = computed<UserReferenceSchema | null>(() => {
     const edit = this.spotEdit();
-    if (!edit) return null;
-    return this._hydratedUser() ?? this._withoutEmailLikeDisplayName(edit.user);
+    const uid = edit?.user?.uid;
+    if (!uid) return null;
+    const own = this._ownUser();
+    if (own?.uid === uid) return own;
+    const author = this._publicAuthor();
+    return author?.uid === uid ? author : null;
   });
 
   statusText = computed(() => {
@@ -156,29 +176,24 @@ export class SpotEditDetailsComponent {
     void this._loadReviewerOrganizations();
 
     effect(() => {
-      const editUser = this.spotEdit()?.user;
-      this._hydratedUser.set(null);
-
-      if (
-        !editUser?.uid ||
-        this._hasPublicDisplayName(editUser.display_name)
-      ) {
-        return;
-      }
+      const uid = this.spotEdit()?.user?.uid;
+      this._publicAuthor.set(null);
+      if (!uid) return;
 
       void this._usersService
-        .getUserRefernceById(editUser.uid)
-        .then((profileUser) => {
-          if (!profileUser || this.spotEdit()?.user.uid !== editUser.uid) {
-            return;
-          }
-
-          this._hydratedUser.set(
-            this._mergeUserReference(editUser, profileUser)
+        .getPublicUserProfileByIdOnce(uid)
+        .then((profile) => {
+          if (!profile || this.spotEdit()?.user?.uid !== uid) return;
+          this._publicAuthor.set(
+            this._withoutEmailLikeDisplayName({
+              uid,
+              display_name: profile.displayName || undefined,
+              profile_picture: profile.profilePicture?.getSrc(200),
+            })
           );
         })
         .catch((error) => {
-          console.warn("Could not load spot edit user profile", error);
+          console.warn("Could not load the Spot edit author", error);
         });
     });
 
@@ -209,21 +224,6 @@ export class SpotEditDetailsComponent {
     });
   }
 
-  private _mergeUserReference(
-    editUser: UserReferenceSchema,
-    profileUser: UserReferenceSchema
-  ): UserReferenceSchema {
-    const displayName = this._hasPublicDisplayName(profileUser.display_name)
-      ? profileUser.display_name
-      : undefined;
-
-    return this._withoutEmailLikeDisplayName({
-      ...editUser,
-      ...(displayName ? { display_name: displayName } : {}),
-      profile_picture: profileUser.profile_picture ?? editUser.profile_picture,
-    });
-  }
-
   private _withoutEmailLikeDisplayName(
     user: UserReferenceSchema
   ): UserReferenceSchema {
@@ -233,10 +233,6 @@ export class SpotEditDetailsComponent {
 
     const { display_name: _displayName, ...safeUser } = user;
     return safeUser;
-  }
-
-  private _hasPublicDisplayName(displayName: string | undefined): boolean {
-    return !!displayName?.trim() && !this._looksLikeEmail(displayName);
   }
 
   private _looksLikeEmail(value: string): boolean {

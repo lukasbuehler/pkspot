@@ -12,7 +12,14 @@
         {{ formatTimestamp(edit) }}
       </span>
     </div>
-    <app-profile-button [user]="displayUser()"></app-profile-button>
+    @if (displayUser(); as author) {
+    <app-profile-button [user]="author"></app-profile-button>
+    } @else {
+    <span class="spot-edit-card__member mat-title-small">
+      <mat-icon aria-hidden="true">account_circle</mat-icon>
+      <span i18n="An editor whose profile is not public@@spotEdit.privateAuthor">PK Spot member</span>
+    </span>
+    }
   </div>
 
   <div class="spot-edit-card__content pt-2">
