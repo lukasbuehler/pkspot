@@ -63,6 +63,24 @@ describe("DownloadPageComponent", () => {
     }
   });
 
+  it("shows the official store badges in the page language, with alt text", () => {
+    const badges = (locale: string) => {
+      TestBed.resetTestingModule();
+      const { element } = render({ locale });
+      return [...element.querySelectorAll<HTMLImageElement>(".download-hero .store-badge img")];
+    };
+
+    const german = badges("de");
+    expect(german.map((img) => img.getAttribute("src"))).toEqual([
+      "assets/download/badges/de/app-store.svg",
+      "assets/download/badges/de/google-play.svg",
+    ]);
+    expect(badges("pt")[0].getAttribute("src")).toBe("assets/download/badges/en/app-store.svg");
+    for (const img of german) {
+      expect(img.alt.trim()).not.toBe("");
+    }
+  });
+
   it("keeps the store buttons out of the native apps", () => {
     const { element } = render({ native: true });
 

@@ -1,24 +1,22 @@
 <ng-template #storeButtons let-ctaId="ctaId">
   <div class="download-actions">
     <a
-      matButton="outlined"
+      class="store-badge"
       [href]="appLinks.appleAppStoreUrl"
       target="_blank"
       rel="noopener"
       (click)="trackAppStoreClick('apple', ctaId)"
     >
-      <img src="assets/logos/apple_icon_dark.png" alt="" class="store-logo" />
-      <span i18n="@@download.cta.app_store">Download on the App Store</span>
+      <img [src]="badges.appStore.src" [alt]="badges.appStore.alt" height="48" />
     </a>
     <a
-      matButton="outlined"
+      class="store-badge"
       [href]="appLinks.googlePlayStoreUrl"
       target="_blank"
       rel="noopener"
       (click)="trackAppStoreClick('google', ctaId)"
     >
-      <img src="assets/logos/android.svg" alt="" class="store-logo" />
-      <span i18n="@@download.cta.google_play">Get it on Google Play</span>
+      <img [src]="badges.googlePlay.src" [alt]="badges.googlePlay.alt" height="48" />
     </a>
     <a matButton routerLink="/map">
       <mat-icon aria-hidden="true">language</mat-icon>
@@ -102,6 +100,10 @@
         <span i18n="@@download.about_link">About PK Spot</span>
         <mat-icon aria-hidden="true">chevron_right</mat-icon>
       </a>
+      <p class="mat-body-small download-trademarks" i18n="@@download.trademarks">
+        Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is
+        a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC.
+      </p>
     </section>
   }
 </div>

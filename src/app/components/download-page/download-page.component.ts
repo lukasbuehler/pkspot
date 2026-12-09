@@ -15,10 +15,15 @@ import {
 } from "../../services/analytics.service";
 import { PlatformService } from "../../services/platform.service";
 
-/** Languages with their own store screenshots in `assets/download/`. */
+/** Languages with their own screenshots and badges in `assets/download/`. */
 const SCREENSHOT_LOCALES = new Set(["en", "de", "fr", "it", "es", "nl"]);
 
 export interface DownloadScreenshot {
+  src: string;
+  alt: string;
+}
+
+export interface StoreBadge {
   src: string;
   alt: string;
 }
@@ -56,10 +61,31 @@ export class DownloadPageComponent {
   protected readonly isNative = inject(PlatformService).isNative();
   protected readonly appLinks = APP_LINKS;
 
+  /** Asset folder for the page language, or English when it has none. */
+  private readonly _assetLanguage = (() => {
+    const language = this._locale.slice(0, 2);
+    return SCREENSHOT_LOCALES.has(language) ? language : "en";
+  })();
+
+  /**
+   * The official store badges in the page language, unmodified, as Apple
+   * and Google require. Both are shown at the same height.
+   */
+  protected readonly badges: { appStore: StoreBadge; googlePlay: StoreBadge } =
+    {
+      appStore: {
+        src: `assets/download/badges/${this._assetLanguage}/app-store.svg`,
+        alt: $localize`:@@download.cta.app_store:Download on the App Store`,
+      },
+      googlePlay: {
+        src: `assets/download/badges/${this._assetLanguage}/google-play.svg`,
+        alt: $localize`:@@download.cta.google_play:Get it on Google Play`,
+      },
+    };
+
   /** Store screenshots in the page language, captured with the store sets. */
   protected readonly screenshots: readonly DownloadScreenshot[] = (() => {
-    const language = this._locale.slice(0, 2);
-    const folder = SCREENSHOT_LOCALES.has(language) ? language : "en";
+    const folder = this._assetLanguage;
     const alts = [
       $localize`:@@download.screenshot.map:The PK Spot map with parkour Spots in Zurich`,
       $localize`:@@download.screenshot.spot:A Spot with photos, a rating and details`,

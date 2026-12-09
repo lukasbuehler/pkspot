@@ -7852,6 +7852,11 @@
         <source>The parkour app for Spots, jams and your local scene</source>
       </segment>
     </unit>
+    <unit id="download.trademarks">
+      <segment>
+        <source> Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC. </source>
+      </segment>
+    </unit>
     <unit id="download.web.body">
       <segment>
         <source> The app and pkspot.app share one account, with the same Spots and events. Use the app on the go and the website on a bigger screen. Every Spot and event has a link you can share with anyone, even if they do not have the app. </source>

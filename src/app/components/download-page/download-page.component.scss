@@ -51,14 +51,33 @@ p {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
   gap: 12px;
   margin-block-start: 8px;
 }
 
-.store-logo {
-  height: 20px;
-  width: auto;
-  margin-inline-end: 8px;
+// Official store badges: kept unmodified at one shared height. Apple asks
+// for at least 40px on screen and Google for the same size as other badges.
+.store-badge {
+  display: inline-flex;
+  border-radius: 8px;
+
+  img {
+    display: block;
+    height: 48px;
+    width: auto;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 3px;
+  }
+}
+
+.download-trademarks {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--mat-sys-on-surface-variant);
 }
 
 // Phone-sized screenshots in a row; on narrow screens the row scrolls
