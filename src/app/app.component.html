@@ -380,7 +380,12 @@
 </app-nav-rail-container>
 @if (framedPageGate()) {
 <!-- Another site framed this page: the dialog covers it until the visitor loads it. -->
-<app-embed-consent-gate class="framed-page-gate" />
+<app-embed-consent-gate
+  class="framed-page-gate"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="embed-consent-title"
+/>
 }
 @if (appUpdate.required()) {
 <!-- Below the minimum supported build: nothing works until the update. -->

@@ -7,7 +7,9 @@ import {
   embeddingSiteName,
   embeddingSiteOrigin,
   followsSiteConsent,
+  frameStorage,
   privacyPolicyPath,
+  readEmbedConsent,
 } from "../../../shared/embed-consent";
 
 /**
@@ -28,6 +30,15 @@ export class EmbedPrivacyDialogComponent {
   /** On PK Spot's own site the accepted terms decide; see followsSiteConsent. */
   readonly viaSiteConsent = followsSiteConsent(window, this.consent.termsAccepted);
   readonly siteName = embeddingSiteName(embeddingSiteOrigin(window));
+  /**
+   * Read back from storage: with storage blocked, loading still works for this
+   * visit, so the dialog must not claim the choice was saved.
+   */
+  readonly savedHere = readEmbedConsent(
+    frameStorage(window),
+    embeddingSiteOrigin(window),
+    Date.now(),
+  );
   readonly privacyPolicyUrl = environment.baseUrl + privacyPolicyPath(window.location.pathname);
 
   stopLoading(): void {

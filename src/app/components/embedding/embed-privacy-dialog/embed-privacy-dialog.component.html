@@ -9,6 +9,8 @@
   <p i18n="@@embedPrivacy.siteConsent">
     On PK Spot itself, this follows the terms you accepted on PK Spot.
   </p>
+  } @else if (!savedHere) {
+  <p i18n="@@embedConsent.saved.none">This choice applies to this visit only.</p>
   } @else if (siteName) {
   <p i18n="@@embedPrivacy.savedSite">
     Your choice is saved in this browser for {{ siteName }} only.
