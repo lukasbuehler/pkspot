@@ -10404,6 +10404,18 @@
         <target>@jouwgebruikersnaam, kanaal/ID of volledige profiel-URL</target>
       </segment>
     </unit>
+    <unit id="embed.consent.note">
+      <segment state="translated">
+        <source> PK Spot asks your visitors before it loads maps or any third-party service, so you don&apos;t need extra consent for what happens inside the frame. Loading the frame still sends your visitors&apos; IP address to PK Spot. Mention the embedded PK Spot content in your privacy policy and link to the PK Spot Privacy Policy. </source>
+        <target>PK Spot vraagt je bezoekers om toestemming voordat het kaarten of diensten van derden laadt. Voor wat er in het frame gebeurt heb je dus geen extra toestemming nodig. Bij het laden van het frame ontvangt PK Spot wel het IP-adres van je bezoekers. Vermeld de ingesloten PK Spot-inhoud in je privacybeleid en link naar het privacybeleid van PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="embed.consent.policyLink">
+      <segment state="translated">
+        <source>PK Spot Privacy Policy</source>
+        <target>Privacybeleid van PK Spot</target>
+      </segment>
+    </unit>
     <unit id="embed.event_community_label">
       <segment state="translated">
         <source>Community</source>
@@ -10452,10 +10464,214 @@
         <target>Boven</target>
       </segment>
     </unit>
+    <unit id="embedConsent.eyebrow.default">
+      <segment state="translated">
+        <source>Embedded from PK Spot</source>
+        <target>Ingesloten van PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.eyebrow.event">
+      <segment state="translated">
+        <source>PK Spot event</source>
+        <target>PK Spot-evenement</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.eyebrow.events">
+      <segment state="translated">
+        <source>PK Spot event calendar</source>
+        <target>PK Spot-evenementenkalender</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.eyebrow.map">
+      <segment state="translated">
+        <source>PK Spot map</source>
+        <target>PK Spot-kaart</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.hosting">
+      <segment state="translated">
+        <source> This box itself comes from PK Spot through Cloudflare, which received your IP address to show it. More in the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;privacyPolicyUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; &gt;" dispEnd="&lt;/a &gt;">Privacy Policy</pc>. </source>
+        <target>Dit vak komt van PK Spot via Cloudflare, dat je IP-adres heeft ontvangen om het te tonen. Meer in het <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;privacyPolicyUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; &gt;" dispEnd="&lt;/a &gt;">privacybeleid</pc>.</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.lead">
+      <segment state="translated">
+        <source> Loading this content connects your browser to: </source>
+        <target>Bij het laden maakt je browser verbinding met:</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.content">
+      <segment state="translated">
+        <source>Load content</source>
+        <target>Inhoud laden</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.event">
+      <segment state="translated">
+        <source>Load event</source>
+        <target>Evenement laden</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.events">
+      <segment state="translated">
+        <source>Load events</source>
+        <target>Evenementen laden</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.map">
+      <segment state="translated">
+        <source>Load map</source>
+        <target>Kaart laden</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.spots">
+      <segment state="translated">
+        <source>Load Spots</source>
+        <target>Spots laden</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.open">
+      <segment state="translated">
+        <source>Open on PK Spot</source>
+        <target>Openen op PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.saved.generic">
+      <segment state="translated">
+        <source>If you load it, this choice is saved in this browser for this website only. You can change it any time under Privacy below.</source>
+        <target>Als je laadt, wordt deze keuze alleen voor deze website in deze browser opgeslagen. Je kunt die altijd wijzigen onderaan onder Privacy.</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.saved.none">
+      <segment state="translated">
+        <source>This choice applies to this visit only.</source>
+        <target>Deze keuze geldt alleen voor dit bezoek.</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.saved.site">
+      <segment state="translated">
+        <source>If you load it, this choice is saved in this browser for <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/> only. You can change it any time under Privacy below.</source>
+        <target>Als je laadt, wordt deze keuze alleen voor <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/> in deze browser opgeslagen. Je kunt die altijd wijzigen onderaan onder Privacy.</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.service.google">
+      <segment state="translated">
+        <source>Maps, Firebase and reCAPTCHA, for the map, Spot data, images and protection against bots</source>
+        <target>Maps, Firebase en reCAPTCHA, voor de kaart, Spot-gegevens, afbeeldingen en bescherming tegen bots</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.service.typesense">
+      <segment state="translated">
+        <source>for search, on servers in Zurich</source>
+        <target>voor zoeken, op servers in Zürich</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.storage">
+      <segment state="translated">
+        <source> Data may be processed in the USA. PK Spot and Google save technical data on your device, such as this choice, map settings and a token against bots. </source>
+        <target>Gegevens kunnen in de VS worden verwerkt. PK Spot en Google slaan technische gegevens op je apparaat op, zoals deze keuze, kaartinstellingen en een token tegen bots.</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.community">
+      <segment state="translated">
+        <source>Parkour in <ph id="0" equiv="name" disp="name"/></source>
+        <target>Parkour in <ph id="0" equiv="name" disp="name"/></target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.communityFallback">
+      <segment state="translated">
+        <source>Parkour community</source>
+        <target>Parkourcommunity</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.event">
+      <segment state="translated">
+        <source>Parkour event</source>
+        <target>Parkourevenement</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.events">
+      <segment state="translated">
+        <source>Parkour events</source>
+        <target>Parkourevenementen</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.map">
+      <segment state="translated">
+        <source>Parkour Spot map</source>
+        <target>Kaart met parkour Spots</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.selection">
+      <segment state="translated">
+        <source>Spots and events</source>
+        <target>Spots en evenementen</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.spots">
+      <segment state="translated">
+        <source><ph id="0" equiv="count" disp="this.content.count"/> Spots</source>
+        <target><ph id="0" equiv="count" disp="this.content.count"/> Spots</target>
+      </segment>
+    </unit>
     <unit id="embedded-promo-powered-by">
       <segment state="initial">
         <source>Powered by</source>
         <target>Mogelijk gemaakt door</target>
+      </segment>
+    </unit>
+    <unit id="embedded-promo-privacy">
+      <segment state="translated">
+        <source> Privacy </source>
+        <target>Privacy</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.close">
+      <segment state="translated">
+        <source> Close </source>
+        <target>Sluiten</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.loaded">
+      <segment state="translated">
+        <source> This content loads Google (Maps, Firebase and reCAPTCHA) and Typesense. PK Spot runs no usage statistics here. </source>
+        <target>Deze inhoud laadt Google (Maps, Firebase en reCAPTCHA) en Typesense. PK Spot verzamelt hier geen gebruiksstatistieken.</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.notLoaded">
+      <segment state="translated">
+        <source> Nothing from Google or Typesense has loaded. PK Spot runs no usage statistics here. </source>
+        <target>Er is niets van Google of Typesense geladen. PK Spot verzamelt hier geen gebruiksstatistieken.</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.policy">
+      <segment state="translated">
+        <source>Read the PK Spot Privacy Policy</source>
+        <target>Privacybeleid van PK Spot lezen</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.savedSite">
+      <segment state="translated">
+        <source> Your choice is saved in this browser for <ph id="0" equiv="INTERPOLATION" disp="{{ siteName }}"/> only. </source>
+        <target>Je keuze is in deze browser alleen voor <ph id="0" equiv="INTERPOLATION" disp="{{ siteName }}"/> opgeslagen.</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.siteConsent">
+      <segment state="translated">
+        <source> On PK Spot itself, this follows the terms you accepted on PK Spot. </source>
+        <target>Op PK Spot zelf geldt hier wat je in de voorwaarden van PK Spot hebt geaccepteerd.</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.stop">
+      <segment state="translated">
+        <source> Stop loading external content </source>
+        <target>Geen externe inhoud meer laden</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.title">
+      <segment state="translated">
+        <source>Privacy</source>
+        <target>Privacy</target>
       </segment>
     </unit>
     <unit id="event.attendance.invitation_required">
@@ -17979,12 +18195,6 @@
       <segment state="initial">
         <source>Country</source>
         <target>Land</target>
-      </segment>
-    </unit>
-    <unit id="5176605689144016167">
-      <segment state="initial">
-        <source><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">⚠️ Important:</pc> When embedding this content on your website, you are responsible for obtaining user consent for third-party services (Google Maps, analytics, etc.). Ensure your site has a clear consent banner or terms that users agree to before viewing embedded content. </source>
-        <target><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">⚠️ Belangrijk:</pc> Bij het insluiten van deze content op je website ben je verantwoordelijk voor het verkrijgen van gebruikerstoestemming voor services van derden (Google Maps, analytics, enz.). Zorg ervoor dat je site een duidelijke toestemmingsbanner of voorwaarden heeft die gebruikers accepteren voordat ze ingesloten content bekijken. </target>
       </segment>
     </unit>
     <unit id="5177696977191788472">

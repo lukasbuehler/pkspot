@@ -3697,6 +3697,16 @@
         <source>@yourhandle, channel/id, or full profile URL</source>
       </segment>
     </unit>
+    <unit id="embed.consent.note">
+      <segment>
+        <source> PK Spot asks your visitors before it loads maps or any third-party service, so you don&apos;t need extra consent for what happens inside the frame. Loading the frame still sends your visitors&apos; IP address to PK Spot. Mention the embedded PK Spot content in your privacy policy and link to the PK Spot Privacy Policy. </source>
+      </segment>
+    </unit>
+    <unit id="embed.consent.policyLink">
+      <segment>
+        <source>PK Spot Privacy Policy</source>
+      </segment>
+    </unit>
     <unit id="embed.event_community_label">
       <segment>
         <source>Community</source>
@@ -3737,9 +3747,179 @@
         <source>Top</source>
       </segment>
     </unit>
+    <unit id="embedConsent.eyebrow.default">
+      <segment>
+        <source>Embedded from PK Spot</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.eyebrow.event">
+      <segment>
+        <source>PK Spot event</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.eyebrow.events">
+      <segment>
+        <source>PK Spot event calendar</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.eyebrow.map">
+      <segment>
+        <source>PK Spot map</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.hosting">
+      <segment>
+        <source> This box itself comes from PK Spot through Cloudflare, which received your IP address to show it. More in the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;privacyPolicyUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; &gt;" dispEnd="&lt;/a &gt;">Privacy Policy</pc>. </source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.lead">
+      <segment>
+        <source> Loading this content connects your browser to: </source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.content">
+      <segment>
+        <source>Load content</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.event">
+      <segment>
+        <source>Load event</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.events">
+      <segment>
+        <source>Load events</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.map">
+      <segment>
+        <source>Load map</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.spots">
+      <segment>
+        <source>Load Spots</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.open">
+      <segment>
+        <source>Open on PK Spot</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.saved.generic">
+      <segment>
+        <source>If you load it, this choice is saved in this browser for this website only. You can change it any time under Privacy below.</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.saved.none">
+      <segment>
+        <source>This choice applies to this visit only.</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.saved.site">
+      <segment>
+        <source>If you load it, this choice is saved in this browser for <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/> only. You can change it any time under Privacy below.</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.service.google">
+      <segment>
+        <source>Maps, Firebase and reCAPTCHA, for the map, Spot data, images and protection against bots</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.service.typesense">
+      <segment>
+        <source>for search, on servers in Zurich</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.storage">
+      <segment>
+        <source> Data may be processed in the USA. PK Spot and Google save technical data on your device, such as this choice, map settings and a token against bots. </source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.community">
+      <segment>
+        <source>Parkour in <ph id="0" equiv="name" disp="name"/></source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.communityFallback">
+      <segment>
+        <source>Parkour community</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.event">
+      <segment>
+        <source>Parkour event</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.events">
+      <segment>
+        <source>Parkour events</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.map">
+      <segment>
+        <source>Parkour Spot map</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.selection">
+      <segment>
+        <source>Spots and events</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.spots">
+      <segment>
+        <source><ph id="0" equiv="count" disp="this.content.count"/> Spots</source>
+      </segment>
+    </unit>
     <unit id="embedded-promo-powered-by">
       <segment>
         <source>Powered by</source>
+      </segment>
+    </unit>
+    <unit id="embedded-promo-privacy">
+      <segment>
+        <source> Privacy </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.close">
+      <segment>
+        <source> Close </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.loaded">
+      <segment>
+        <source> This content loads Google (Maps, Firebase and reCAPTCHA) and Typesense. PK Spot runs no usage statistics here. </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.notLoaded">
+      <segment>
+        <source> Nothing from Google or Typesense has loaded. PK Spot runs no usage statistics here. </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.policy">
+      <segment>
+        <source>Read the PK Spot Privacy Policy</source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.savedSite">
+      <segment>
+        <source> Your choice is saved in this browser for <ph id="0" equiv="INTERPOLATION" disp="{{ siteName }}"/> only. </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.siteConsent">
+      <segment>
+        <source> On PK Spot itself, this follows the terms you accepted on PK Spot. </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.stop">
+      <segment>
+        <source> Stop loading external content </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.title">
+      <segment>
+        <source>Privacy</source>
       </segment>
     </unit>
     <unit id="8142225273689086841">
@@ -3895,11 +4075,6 @@
     <unit id="516176798986294299">
       <segment>
         <source>Country</source>
-      </segment>
-    </unit>
-    <unit id="5176605689144016167">
-      <segment>
-        <source><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">⚠️ Important:</pc> When embedding this content on your website, you are responsible for obtaining user consent for third-party services (Google Maps, analytics, etc.). Ensure your site has a clear consent banner or terms that users agree to before viewing embedded content. </source>
       </segment>
     </unit>
     <unit id="5177696977191788472">

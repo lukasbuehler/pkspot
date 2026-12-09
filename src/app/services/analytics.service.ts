@@ -125,6 +125,9 @@ export class AnalyticsService {
   async init(): Promise<void> {
     // Treat GPC as an analytics opt-out before either SDK can make requests.
     if (this.hasGlobalPrivacyControl()) return;
+    // Frames on other websites never run analytics: loading an embed is
+    // consent to the map, not to usage statistics.
+    if (this._consentService.isEmbedded) return;
 
     if (this._initialized) {
       console.log("[AnalyticsDebug] Already initialized");

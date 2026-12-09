@@ -837,6 +837,36 @@ app-root.event-map-route .embedded-content {
   --safe-area-inset-left: 0px;
 }
 
+// The embed "Privacy" button sits next to the open button (embed-consent.ts).
+.embedded-promo__privacy {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+// The click-to-load dialog fills the frame above the bar, also on routes
+// whose page would normally set the height.
+.embedded-shell:has(> .embedded-content > app-embed-consent-gate) {
+  min-height: 100dvh;
+}
+
+.embedded-content:has(> app-embed-consent-gate) {
+  display: flex;
+  flex-direction: column;
+}
+
+// A regular page that another site framed (for example /map): the
+// click-to-load dialog covers the page, inside the insets passed with
+// ?safe-area=, until the visitor loads it (app.component).
+.framed-page-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: var(--safe-area-inset-top, 0px) var(--safe-area-inset-right, 0px)
+    var(--safe-area-inset-bottom, 0px) var(--safe-area-inset-left, 0px);
+}
+
 // Angular Material supplies this element as the map side panel's scroll
 // container. Keep its scrolling confined to the vertical axis so a horizontal
 // trackpad gesture cannot pan the whole panel. (Here, not in map-page, to keep

@@ -203,7 +203,16 @@
 
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#1f1f23" />
-    <link rel="preconnect" href="https://firebasestorage.googleapis.com" />
+    <!-- Frames on other websites contact no Google host before the visitor
+         loads the content, so only the top-level page preconnects. -->
+    <script>
+      if (window.self === window.top) {
+        var storagePreconnect = document.createElement("link");
+        storagePreconnect.rel = "preconnect";
+        storagePreconnect.href = "https://firebasestorage.googleapis.com";
+        document.head.appendChild(storagePreconnect);
+      }
+    </script>
 
     <link
       rel="preload"

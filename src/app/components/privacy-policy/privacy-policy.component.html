@@ -315,10 +315,26 @@
       </tr>
       <tr>
         <td style="border: 1px solid #ddd; padding: 8px">
+          <strong>Search</strong>
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          Typesense Cloud (Typesense, Inc., USA), search cluster in Zurich,
+          reached through Cloudflare
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          When you search for Spots or events, your search request is sent to
+          our Typesense search cluster in Zurich. Typesense processes it on our
+          behalf and keeps technical access logs (time, IP address and
+          requested path, without your search terms) for up to 90 days.
+          Typesense may access data from the USA for support and operations.
+        </td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #ddd; padding: 8px">
           <strong>Optional device location and check-ins</strong>
         </td>
         <td style="border: 1px solid #ddd; padding: 8px">
-          PK Spot, Firebase, and Typesense
+          PK Spot, Firebase, and Typesense Cloud
         </td>
         <td style="border: 1px solid #ddd; padding: 8px">
           Device location is off by default and may be enabled persistently or
@@ -439,6 +455,33 @@
     players and requires a new loading choice; it cannot undo data already sent.
   </p>
 
+  <h3 id="embedded-content">PK Spot embedded on other websites</h3>
+  <p>
+    Other websites can show PK Spot maps, Spots and events in a frame. To show
+    the frame, our hosting provider Cloudflare receives your IP address and the
+    request, as for any PK Spot page. Before anything else
+    loads, the frame asks you. Until you choose to load the content, it
+    contacts no other service, stores nothing on your device and runs no
+    analytics.
+  </p>
+  <p>
+    When you choose to load it, your browser connects to Google (Google Maps,
+    Firebase and reCAPTCHA) for the map, Spot data, images and protection
+    against bots, and to our Typesense Cloud search cluster in Zurich for
+    search. Data may be processed in the USA. PK Spot and Google save technical
+    data on your device, such as your choice, map settings, App Check tokens
+    and a data cache. PK Spot runs no usage statistics inside these
+    frames.
+  </p>
+  <p>
+    We remember your choice in the frame's local storage for that one website
+    only, for up to six months, and ask again when the list of services
+    changes. To withdraw it, open "Privacy" in the frame and choose "Stop
+    loading external content". The website that embeds PK Spot and PK Spot are
+    jointly responsible for loading the frame; the website decides to show it,
+    and we are responsible for what happens inside it.
+  </p>
+
   <h2>5. Data Sharing</h2>
   <p>
     We do not sell your personal data. We only share data with the essential
@@ -447,9 +490,12 @@
 
   <h2>6. International Data Transfers</h2>
   <p>
-    Our service providers (PostHog, Google) may process data outside of
-    Switzerland, the EEA, or the United Kingdom. PostHog is configured to use
-    servers in the EU (eu.i.posthog.com). Where personal data is transferred
+    Our service providers (PostHog, Google, Typesense) may process data
+    outside of Switzerland, the EEA, or the United Kingdom. PostHog is
+    configured to use servers in the EU (eu.i.posthog.com). Our search cluster
+    at Typesense, Inc. (USA) is located in Zurich; transfers to Typesense rely
+    on the EU standard contractual clauses, with the UK Addendum and the
+    adaptations required by the Swiss FADP. Where personal data is transferred
     internationally, we use a lawful transfer mechanism applicable to the
     transfer, such as an adequacy decision or regulation, the Swiss-U.S. Data
     Privacy Framework or UK Extension to the EU-U.S. Data Privacy Framework
