@@ -39,7 +39,7 @@ export class SpotProvenanceComponent {
 
   private _importId = computed(() => {
     const source = this.sourceRaw();
-    if (!source || this._isLikelyUrl(source)) {
+    if (!source || source === "pkspot" || this._isLikelyUrl(source)) {
       return null;
     }
     return source;
@@ -65,6 +65,17 @@ export class SpotProvenanceComponent {
     return projection !== undefined
       ? projection
       : (this._fallbackProvenance.value() ?? null);
+  });
+
+  /**
+   * Imported Spots (and any other non-PK Spot source) are shown with the
+   * source's permission, which does not let us relicense them, so only
+   * Spots created on PK Spot claim CC BY-NC-SA 4.0. Derived from the raw
+   * source so SSR and hydration render the same licence text.
+   */
+  fromOtherSource = computed(() => {
+    const source = this.sourceRaw();
+    return source !== "" && source !== "pkspot";
   });
 
   sourceDisplayText = computed(() => {

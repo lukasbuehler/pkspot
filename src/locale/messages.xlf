@@ -14834,6 +14834,11 @@
         <source>visits</source>
       </segment>
     </unit>
+    <unit id="spotProvenance.otherSourceLicense">
+      <segment>
+        <source> This Spot comes from another map, whose owner keeps the rights to its data. PK Spot&apos;s open data license does not cover it. </source>
+      </segment>
+    </unit>
     <unit id="support.contribute.link">
       <segment>
         <source>How to help</source>

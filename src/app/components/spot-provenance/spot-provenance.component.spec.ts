@@ -84,6 +84,28 @@ describe("SpotProvenanceComponent", () => {
     expect(fixture.nativeElement.textContent).toContain("Fallback source");
   });
 
+  it("does not claim CC BY-NC-SA for an imported Spot", async () => {
+    for (const platform of ["server", "browser"] as const) {
+      const {fixture} = await render(platform, {source_name: "Source map"});
+      const text = fixture.nativeElement.textContent;
+      expect(text).not.toContain("CC BY-NC-SA");
+      expect(text).toContain("open data license does not cover it");
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it("keeps CC BY-NC-SA for Spots created on PK Spot", async () => {
+    for (const source of ["pkspot", ""]) {
+      const {fixture, imports} = await render("browser", undefined, {
+        source: signal(source),
+        publicImportProvenance: signal(undefined),
+      } as unknown as LocalSpot);
+      expect(imports.getPublicProvenanceById).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.textContent).toContain("CC BY-NC-SA 4.0");
+      TestBed.resetTestingModule();
+    }
+  });
+
   it("updates projected attribution when an existing Spot refreshes", async () => {
     const existingSpot = new Spot(
       "spot-1" as SpotId,

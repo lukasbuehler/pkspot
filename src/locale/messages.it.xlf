@@ -18992,6 +18992,12 @@
         <target>visite</target>
       </segment>
     </unit>
+    <unit id="spotProvenance.otherSourceLicense">
+      <segment state="translated">
+        <source> This Spot comes from another map, whose owner keeps the rights to its data. PK Spot&apos;s open data license does not cover it. </source>
+        <target> Questo spot proviene da un&apos;altra mappa, il cui proprietario mantiene i diritti sui dati. La licenza open data di PK Spot non lo copre. </target>
+      </segment>
+    </unit>
     <unit id="support.contribute.link">
       <segment state="translated">
         <source>How to help</source>

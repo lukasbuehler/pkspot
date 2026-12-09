@@ -44,6 +44,12 @@
 }
 
 <h4 class="mat-title-medium" i18n>License</h4>
+@if (fromOtherSource()) {
+<p class="m-0 mat-body-medium" i18n="@@spotProvenance.otherSourceLicense">
+  This Spot comes from another map, whose owner keeps the rights to its data.
+  PK Spot's open data license does not cover it.
+</p>
+} @else {
 <p class="m-0 mat-body-medium" i18n>
   This spot's data is made available under the
   <a
@@ -55,3 +61,4 @@
   >
   license.
 </p>
+}
