@@ -52,7 +52,7 @@ Read them with highlights at [pkspot.app/releases](https://pkspot.app/releases).
   - Activity dots on Spots are back on the map
 - Fixes for profiles, follow requests, search, check-ins and share cards
 
-### Version 1.2.3 - 28.11.2026 (web)
+### Version 1.2.3 - 28.11.2026 "Event Hosts & Communities" (web)
 
 - Pages load faster, even after a quiet moment
 - Event pages show who hosts the event, with a verified mark for approved organizations
@@ -62,7 +62,7 @@ Read them with highlights at [pkspot.app/releases](https://pkspot.app/releases).
 - Your visited Spot count shows only on your own profile
 - Polish all over: Spot headers, cards, large text, offline states and translations
 
-### Version 1.2.2 - 15.11.2026 (web)
+### Version 1.2.2 - 15.11.2026 "Faster & More Private" (web)
 
 - Faster page loads: pages are served from a cache close to you
 - Analytics only store anything on your device if you opt in
@@ -71,7 +71,7 @@ Read them with highlights at [pkspot.app/releases](https://pkspot.app/releases).
 - Photo locations are removed before upload
 - Bug fixes for Spot editing and links
 
-### Version 1.2.1 - 4.11.2026 "Training Polishes & Bug fixes"
+### Version 1.2.1 - 4.11.2026 "Training Polish & Bug Fixes"
 
 - Search results now put the closest name matches first
 - The map stays in place when the layout changes instead of reloading
@@ -133,27 +133,27 @@ Read them with highlights at [pkspot.app/releases](https://pkspot.app/releases).
 - Event RSVPs
 - Bug fixes and polishing
 
-### Version 1.1.0 and 1.1.1 - 21.5.2026 "Communities and more"
+### Version 1.1.0 and 1.1.1 - 21.5.2026 "Communities & More"
 
 - Added Communities and Events
 - Save spots and mark them as visited
 - Added community pages and map search
 - Bug fixes and UI polish
 
-### Version 1.0.11 - 22.2.2026
+### Version 1.0.11 - 22.2.2026 "Saved & Visited Spots"
 
 - Added saved and visited spot lists
 - Improved provenance and verification workflows
 - Bug fixes and more
 
-### Version 1.0.9 - 3.2.2026
+### Version 1.0.9 - 3.2.2026 "Satellite Map"
 
 - Performance and image-loading improvements
 - Added the hybrid satellite map with location labels
 - Added splash screens and animated spot previews
 - Fixed spot image editing side effects and mobile splash screens
 
-### Version 1.0.8 - 24.1.2026
+### Version 1.0.8 - 24.1.2026 "Smoother Map"
 
 - Improved map performance and location UX
 - Improved spot previews, highlights, and clusters

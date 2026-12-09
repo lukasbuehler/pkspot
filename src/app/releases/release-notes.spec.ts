@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { UrlSegment } from "@angular/router";
 import { RELEASES, Release, releaseTier, renderReleaseNotesMarkdown, replaceReadmeReleaseNotes, visibleHeroIcons } from "./release-notes";
-import { RELEASE_HIGHLIGHTS } from "./release-highlights";
+import { RELEASE_HIGHLIGHTS, RELEASE_NAMES } from "./release-highlights";
 import { releaseExistsGuard } from "./release-exists.guard";
 
 const root = resolve(__dirname, "../../..");
@@ -29,6 +29,11 @@ describe("release notes", () => {
     const highlightIcons = Object.values(RELEASE_HIGHLIGHTS).flatMap((items) => items.map((item) => item.icon));
     expect([...used, ...highlightIcons].filter((icon) => !available.has(icon))).toEqual([]);
     for (const release of RELEASES) expect(release.hero.icons.length).toBeLessThanOrEqual(6);
+  });
+
+  it("translates every release's name from the same English the README uses", () => {
+    expect(Object.keys(RELEASE_NAMES).sort()).toEqual(RELEASES.map((release) => release.version).sort());
+    for (const release of RELEASES) expect(RELEASE_NAMES[release.version]).toBe(release.name);
   });
 
   it("has highlights for exactly the releases that exist", () => {

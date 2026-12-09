@@ -46,6 +46,8 @@ export class WhatsNewDialogComponent {
   readonly releaseVersion = WHATS_NEW_RELEASE;
   private readonly whatsNewRelease = findRelease(WHATS_NEW_RELEASE);
   readonly release = this.whatsNewRelease ? releaseView(this.whatsNewRelease) : null;
+  /** People care about the update's name more than its number. */
+  readonly releaseName = this.release?.name ?? `PK Spot ${WHATS_NEW_RELEASE}`;
   readonly highlights = releaseHighlights(WHATS_NEW_RELEASE);
   /** False when only the terms changed since the person saw this release. */
   readonly showHighlights = this.data.highlights !== false;

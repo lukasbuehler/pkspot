@@ -7265,6 +7265,12 @@
         <target>Listas de guardados y visitados</target>
       </segment>
     </unit>
+    <unit id="release.1_0_11.name">
+      <segment state="translated">
+        <source>Saved &amp; Visited Spots</source>
+        <target>Spots guardados y visitados</target>
+      </segment>
+    </unit>
     <unit id="release.1_0_11.verification.body">
       <segment state="translated">
         <source>Clearer sources and verification for Spots.</source>
@@ -7301,6 +7307,12 @@
         <target>Mejor ubicación</target>
       </segment>
     </unit>
+    <unit id="release.1_0_8.name">
+      <segment state="translated">
+        <source>Smoother Map</source>
+        <target>Un mapa más fluido</target>
+      </segment>
+    </unit>
     <unit id="release.1_0_8.previews.body">
       <segment state="translated">
         <source>Improved previews, highlights and clusters.</source>
@@ -7323,6 +7335,12 @@
       <segment state="translated">
         <source>Faster images</source>
         <target>Imágenes más rápidas</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_9.name">
+      <segment state="translated">
+        <source>Satellite Map</source>
+        <target>Mapa satélite</target>
       </segment>
     </unit>
     <unit id="release.1_0_9.previews.body">
@@ -7359,6 +7377,12 @@
       <segment state="translated">
         <source>Communities and Events</source>
         <target>Comunidades y Events</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_1.name">
+      <segment state="translated">
+        <source>Communities &amp; More</source>
+        <target>Comunidades y más</target>
       </segment>
     </unit>
     <unit id="release.1_1_1.saved.body">
@@ -7421,6 +7445,12 @@
         <target>Un mapa más rápido</target>
       </segment>
     </unit>
+    <unit id="release.1_1_2.name">
+      <segment state="translated">
+        <source>Events &amp; Communities</source>
+        <target>Eventos y comunidades</target>
+      </segment>
+    </unit>
     <unit id="release.1_1_2.verified.body">
       <segment state="translated">
         <source>Organizations can verify Spots.</source>
@@ -7443,6 +7473,12 @@
       <segment state="translated">
         <source>Moderation queue</source>
         <target>Cola de moderación</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_3.name">
+      <segment state="translated">
+        <source>Profiles &amp; Community Submissions</source>
+        <target>Perfiles y aportaciones de la comunidad</target>
       </segment>
     </unit>
     <unit id="release.1_1_3.profiles.body">
@@ -7479,6 +7515,12 @@
       <segment state="translated">
         <source>Add to My Events</source>
         <target>Añadir a Mis Events</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_4.name">
+      <segment state="translated">
+        <source>Notifications &amp; Weather</source>
+        <target>Notificaciones y tiempo</target>
       </segment>
     </unit>
     <unit id="release.1_1_4.notifications.body">
@@ -7529,6 +7571,12 @@
         <target>Pegar enlaces de mapas</target>
       </segment>
     </unit>
+    <unit id="release.1_1_5.name">
+      <segment state="translated">
+        <source>Reliability &amp; Bug Fixes</source>
+        <target>Fiabilidad y correcciones</target>
+      </segment>
+    </unit>
     <unit id="release.1_1_5.notifications.body">
       <segment state="translated">
         <source>Links and actions open the right page.</source>
@@ -7553,6 +7601,12 @@
         <target>Mejores subidas</target>
       </segment>
     </unit>
+    <unit id="release.1_2.name">
+      <segment state="translated">
+        <source>Training Update</source>
+        <target>Actualización de entrenamiento</target>
+      </segment>
+    </unit>
     <unit id="release.1_2_1.map.body">
       <segment state="translated">
         <source>The map stays in place when the layout changes.</source>
@@ -7563,6 +7617,12 @@
       <segment state="translated">
         <source>A steadier map</source>
         <target>Un mapa más estable</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_1.name">
+      <segment state="translated">
+        <source>Training Polish &amp; Bug Fixes</source>
+        <target>Pulido del entrenamiento y correcciones</target>
       </segment>
     </unit>
     <unit id="release.1_2_1.search.body">
@@ -7637,6 +7697,12 @@
         <target>Enlaces a comunidades</target>
       </segment>
     </unit>
+    <unit id="release.1_2_2.name">
+      <segment state="translated">
+        <source>Faster &amp; More Private</source>
+        <target>Más rápido y más privado</target>
+      </segment>
+    </unit>
     <unit id="release.1_2_2.privacy.body">
       <segment state="translated">
         <source>Analytics only store anything on your device if you opt in, and photo locations are removed before upload.</source>
@@ -7673,6 +7739,12 @@
         <target>Comunidades más grandes</target>
       </segment>
     </unit>
+    <unit id="release.1_2_3.name">
+      <segment state="translated">
+        <source>Event Hosts &amp; Communities</source>
+        <target>Organizadores y comunidades</target>
+      </segment>
+    </unit>
     <unit id="release.1_2_3.organizers.body">
       <segment state="translated">
         <source>Event pages show the organizer, with a verified mark for approved organizations.</source>
@@ -7699,8 +7771,8 @@
     </unit>
     <unit id="release.1_3.age.body">
       <segment state="translated">
-        <source>New laws ask apps for your age range. We never ask for your birthday, and you can see or change it in Settings.</source>
-        <target>Nuevas leyes piden a las apps tu franja de edad. Nunca te pedimos tu fecha de nacimiento, y puedes verla o cambiarla en Ajustes.</target>
+        <source>Only needed where the law asks for it or for 18+ features. Everything else is open to everyone, and we never ask for your birthday.</source>
+        <target>Solo hace falta donde lo exige la ley o para funciones para mayores de 18. Todo lo demás está abierto a todo el mundo, y nunca te pedimos tu fecha de nacimiento.</target>
       </segment>
     </unit>
     <unit id="release.1_3.age.title">
@@ -7733,6 +7805,12 @@
         <target>Un mapa más rápido</target>
       </segment>
     </unit>
+    <unit id="release.1_3.name">
+      <segment state="translated">
+        <source>December Update</source>
+        <target>Actualización de diciembre</target>
+      </segment>
+    </unit>
     <unit id="release.1_3.stepper.body">
       <segment state="translated">
         <source>A guide walks you through a new Spot, with optional photos and a rating.</source>
@@ -7761,12 +7839,6 @@
       <segment state="translated">
         <source>Highlights</source>
         <target>Novedades destacadas</target>
-      </segment>
-    </unit>
-    <unit id="release.meta.title">
-      <segment state="translated">
-        <source>Version <ph id="0" equiv="version" disp="view.label"/></source>
-        <target>Versión <ph id="0" equiv="version" disp="view.label"/></target>
       </segment>
     </unit>
     <unit id="release.pager">
@@ -7815,6 +7887,18 @@
       <segment state="translated">
         <source>What&apos;s new in PK Spot</source>
         <target>Novedades de PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="releases.versionPair">
+      <segment state="translated">
+        <source>PK Spot <ph id="0" equiv="first" disp="release.versions[0]"/> and <ph id="1" equiv="second" disp="release.versions[1]"/></source>
+        <target>PK Spot <ph id="0" equiv="first" disp="release.versions[0]"/> y <ph id="1" equiv="second" disp="release.versions[1]"/></target>
+      </segment>
+    </unit>
+    <unit id="releases.webUpdates">
+      <segment state="translated">
+        <source>{VAR_PLURAL, plural, =1 {1 web update} other {<ph id="0" equiv="INTERPOLATION"/> web updates}}</source>
+        <target>{VAR_PLURAL, plural, =1 {1 actualización web} other {<ph id="0" equiv="INTERPOLATION"/> actualizaciones web}}</target>
       </segment>
     </unit>
     <unit id="report.choose_reason_hint">
@@ -9032,10 +9116,13 @@
         <target> Hemos actualizado nuestros Términos del servicio y nuestra Política de privacidad. Ahora cada cuenta tiene una franja de edad; nunca te pedimos tu fecha de nacimiento. Los perfiles públicos y los eventos de la comunidad son para personas a partir de 18 años. Local Legend y que la analítica recuerde tu dispositivo son para personas a partir de 16 años, y ahora indicamos claramente que ambos se basan en tu consentimiento. </target>
       </segment>
     </unit>
-    <unit id="whatsNew.releaseTitle">
+    <unit id="whatsNew.releaseNameTitle">
+      <notes>
+        <note category="description">The name is a month update, such as December Update</note>
+      </notes>
       <segment state="translated">
-        <source>Welcome back! PK Spot <ph id="0" equiv="INTERPOLATION" disp="{{ releaseVersion }}"/> is here</source>
-        <target>¡Bienvenido de nuevo! Ya está aquí PK Spot <ph id="0" equiv="INTERPOLATION" disp="{{ releaseVersion }}"/></target>
+        <source>Welcome back! The <ph id="0" equiv="INTERPOLATION" disp="{{ releaseName }}"/> is here</source>
+        <target>¡Bienvenido de nuevo! Ya está aquí la <ph id="0" equiv="INTERPOLATION" disp="{{ releaseName }}"/></target>
       </segment>
     </unit>
     <unit id="whatsNew.review">

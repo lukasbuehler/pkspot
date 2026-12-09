@@ -13395,6 +13395,11 @@
         <source>Saved and visited lists</source>
       </segment>
     </unit>
+    <unit id="release.1_0_11.name">
+      <segment>
+        <source>Saved &amp; Visited Spots</source>
+      </segment>
+    </unit>
     <unit id="release.1_0_11.verification.body">
       <segment>
         <source>Clearer sources and verification for Spots.</source>
@@ -13425,6 +13430,11 @@
         <source>Better location</source>
       </segment>
     </unit>
+    <unit id="release.1_0_8.name">
+      <segment>
+        <source>Smoother Map</source>
+      </segment>
+    </unit>
     <unit id="release.1_0_8.previews.body">
       <segment>
         <source>Improved previews, highlights and clusters.</source>
@@ -13443,6 +13453,11 @@
     <unit id="release.1_0_9.images.title">
       <segment>
         <source>Faster images</source>
+      </segment>
+    </unit>
+    <unit id="release.1_0_9.name">
+      <segment>
+        <source>Satellite Map</source>
       </segment>
     </unit>
     <unit id="release.1_0_9.previews.body">
@@ -13473,6 +13488,11 @@
     <unit id="release.1_1_1.communities.title">
       <segment>
         <source>Communities and Events</source>
+      </segment>
+    </unit>
+    <unit id="release.1_1_1.name">
+      <segment>
+        <source>Communities &amp; More</source>
       </segment>
     </unit>
     <unit id="release.1_1_1.saved.body">
@@ -13525,6 +13545,11 @@
         <source>A faster map</source>
       </segment>
     </unit>
+    <unit id="release.1_1_2.name">
+      <segment>
+        <source>Events &amp; Communities</source>
+      </segment>
+    </unit>
     <unit id="release.1_1_2.verified.body">
       <segment>
         <source>Organizations can verify Spots.</source>
@@ -13543,6 +13568,11 @@
     <unit id="release.1_1_3.moderation.title">
       <segment>
         <source>Moderation queue</source>
+      </segment>
+    </unit>
+    <unit id="release.1_1_3.name">
+      <segment>
+        <source>Profiles &amp; Community Submissions</source>
       </segment>
     </unit>
     <unit id="release.1_1_3.profiles.body">
@@ -13573,6 +13603,11 @@
     <unit id="release.1_1_4.myEvents.title">
       <segment>
         <source>Add to My Events</source>
+      </segment>
+    </unit>
+    <unit id="release.1_1_4.name">
+      <segment>
+        <source>Notifications &amp; Weather</source>
       </segment>
     </unit>
     <unit id="release.1_1_4.notifications.body">
@@ -13615,6 +13650,11 @@
         <source>Paste map links</source>
       </segment>
     </unit>
+    <unit id="release.1_1_5.name">
+      <segment>
+        <source>Reliability &amp; Bug Fixes</source>
+      </segment>
+    </unit>
     <unit id="release.1_1_5.notifications.body">
       <segment>
         <source>Links and actions open the right page.</source>
@@ -13635,6 +13675,11 @@
         <source>Better uploads</source>
       </segment>
     </unit>
+    <unit id="release.1_2.name">
+      <segment>
+        <source>Training Update</source>
+      </segment>
+    </unit>
     <unit id="release.1_2_1.map.body">
       <segment>
         <source>The map stays in place when the layout changes.</source>
@@ -13643,6 +13688,11 @@
     <unit id="release.1_2_1.map.title">
       <segment>
         <source>A steadier map</source>
+      </segment>
+    </unit>
+    <unit id="release.1_2_1.name">
+      <segment>
+        <source>Training Polish &amp; Bug Fixes</source>
       </segment>
     </unit>
     <unit id="release.1_2_1.search.body">
@@ -13705,6 +13755,11 @@
         <source>Community links</source>
       </segment>
     </unit>
+    <unit id="release.1_2_2.name">
+      <segment>
+        <source>Faster &amp; More Private</source>
+      </segment>
+    </unit>
     <unit id="release.1_2_2.privacy.body">
       <segment>
         <source>Analytics only store anything on your device if you opt in, and photo locations are removed before upload.</source>
@@ -13735,6 +13790,11 @@
         <source>Bigger communities</source>
       </segment>
     </unit>
+    <unit id="release.1_2_3.name">
+      <segment>
+        <source>Event Hosts &amp; Communities</source>
+      </segment>
+    </unit>
     <unit id="release.1_2_3.organizers.body">
       <segment>
         <source>Event pages show the organizer, with a verified mark for approved organizations.</source>
@@ -13757,7 +13817,7 @@
     </unit>
     <unit id="release.1_3.age.body">
       <segment>
-        <source>New laws ask apps for your age range. We never ask for your birthday, and you can see or change it in Settings.</source>
+        <source>Only needed where the law asks for it or for 18+ features. Everything else is open to everyone, and we never ask for your birthday.</source>
       </segment>
     </unit>
     <unit id="release.1_3.age.title">
@@ -13785,6 +13845,11 @@
         <source>A faster map</source>
       </segment>
     </unit>
+    <unit id="release.1_3.name">
+      <segment>
+        <source>December Update</source>
+      </segment>
+    </unit>
     <unit id="release.1_3.stepper.body">
       <segment>
         <source>A guide walks you through a new Spot, with optional photos and a rating.</source>
@@ -13808,11 +13873,6 @@
     <unit id="release.highlights">
       <segment>
         <source>Highlights</source>
-      </segment>
-    </unit>
-    <unit id="release.meta.title">
-      <segment>
-        <source>Version <ph id="0" equiv="version" disp="view.label"/></source>
       </segment>
     </unit>
     <unit id="release.pager">
@@ -13853,6 +13913,16 @@
     <unit id="releases.title">
       <segment>
         <source>What&apos;s new in PK Spot</source>
+      </segment>
+    </unit>
+    <unit id="releases.versionPair">
+      <segment>
+        <source>PK Spot <ph id="0" equiv="first" disp="release.versions[0]"/> and <ph id="1" equiv="second" disp="release.versions[1]"/></source>
+      </segment>
+    </unit>
+    <unit id="releases.webUpdates">
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {1 web update} other {<ph id="0" equiv="INTERPOLATION"/> web updates}}</source>
       </segment>
     </unit>
     <unit id="report.choose_reason_hint">
@@ -16479,9 +16549,12 @@
         <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
       </segment>
     </unit>
-    <unit id="whatsNew.releaseTitle">
+    <unit id="whatsNew.releaseNameTitle">
+      <notes>
+        <note category="description">The name is a month update, such as December Update</note>
+      </notes>
       <segment>
-        <source>Welcome back! PK Spot <ph id="0" equiv="INTERPOLATION" disp="{{ releaseVersion }}"/> is here</source>
+        <source>Welcome back! The <ph id="0" equiv="INTERPOLATION" disp="{{ releaseName }}"/> is here</source>
       </segment>
     </unit>
     <unit id="whatsNew.review">

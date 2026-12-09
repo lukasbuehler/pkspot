@@ -6,6 +6,7 @@ import { AnalyticsService } from "../../services/analytics.service";
 import { ConsentService } from "../../services/consent.service";
 import { PlatformService } from "../../services/platform.service";
 import { WHATS_NEW_RELEASE, WHATS_NEW_STORAGE_KEY } from "../../services/whats-new";
+import { RELEASE_NAMES } from "../../releases/release-highlights";
 import { WhatsNewDialogComponent } from "./whats-new-dialog.component";
 
 function render(consentVersion: string | null, platform: "ios" | "android" | "web") {
@@ -31,7 +32,8 @@ describe("WhatsNewDialogComponent", () => {
 
   it("asks returning users to agree to the updated terms and records the release", () => {
     const { element, close, grantConsent, fixture } = render("7", "web");
-    expect(element.textContent).toContain(`PK Spot ${WHATS_NEW_RELEASE} is here`);
+    // The update's name, not its number, is the headline.
+    expect(element.textContent).toContain(`Welcome back! The ${RELEASE_NAMES[WHATS_NEW_RELEASE]} is here`);
     expect(element.textContent).toContain("Add Spots step by step");
     expect(element.textContent).toContain("We updated our Terms of Service and Privacy Policy");
     // No store review on the web.
