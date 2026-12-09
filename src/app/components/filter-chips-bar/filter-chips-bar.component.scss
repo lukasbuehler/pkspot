@@ -110,7 +110,8 @@
   }
 }
 
-html.map-glass-blur-enabled
+// `:host-context`: a plain `html.…` selector gets the scope attribute.
+:host-context(html.map-glass-blur-enabled)
   .filter-chips-container:not(.solid-appearance)
   .scroll-button {
   background: transparent;

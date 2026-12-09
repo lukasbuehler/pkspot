@@ -79,17 +79,29 @@ describe("NativeMarkerClickDirective", () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it("makes the hit target a labelled button that Enter and Space activate", () => {
+  it("makes the marker a labelled button that Enter and Space activate", () => {
     const { marker, hitTarget } = fakeMarker(false);
     const { listener } = createDirective(marker);
 
-    expect(hitTarget.getAttribute("role")).toBe("button");
-    expect(hitTarget.tabIndex).toBe(0);
-    expect(hitTarget.getAttribute("aria-label")).toBe("ETH Lee");
-    hitTarget.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    hitTarget.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
-    hitTarget.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+    expect(marker.getAttribute("role")).toBe("button");
+    expect(marker.tabIndex).toBe(0);
+    expect(marker.getAttribute("aria-label")).toBe("ETH Lee");
+    // Still a button after the content swaps its hit target (dot and full mode).
+    hitTarget.replaceWith(document.createElement("div"));
+    expect(marker.getAttribute("role")).toBe("button");
+    marker.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    marker.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    marker.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves the marker to Google where Google handles clicks", () => {
+    const { marker } = fakeMarker(true);
+    const { listener } = createDirective(marker);
+
+    expect(marker.hasAttribute("role")).toBe(false);
+    marker.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(listener).not.toHaveBeenCalled();
   });
 });
 

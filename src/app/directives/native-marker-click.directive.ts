@@ -14,8 +14,8 @@ let googleClicks: boolean | undefined;
  * every one of them with getBoundingClientRect on each frame of a pan. Over
  * a dense map on Android that was a large part of each frame. On touch
  * devices the marker's own hit target takes the tap instead (see
- * NativeMarkerClickDirective), and also gets a button role, a label and
- * keyboard activation, so TalkBack and keyboards still reach it.
+ * NativeMarkerClickDirective). The marker element itself gets a button role,
+ * a label and keyboard activation, so TalkBack and keyboards still reach it.
  */
 export function googleHandlesMarkerClicks(): boolean {
   googleClicks ??=
@@ -56,19 +56,17 @@ export class NativeMarkerClickDirective {
       const key = (event as KeyboardEvent).key;
       if (key !== "Enter" && key !== " ") return;
       if (current?.gmpClickable) return;
-      const target = event.target;
-      if (!(target instanceof Element) || !target.matches(HIT_TARGET_SELECTOR)) return;
+      if (event.target !== current) return;
       event.preventDefault();
       this.appNativeMarkerClick.emit(event);
     };
-    const describeHitTarget = (element: HTMLElement) => {
-      const hitTarget = element.querySelector<HTMLElement>(HIT_TARGET_SELECTOR);
-      if (!hitTarget) return false;
-      if (!hitTarget.hasAttribute("role")) hitTarget.setAttribute("role", "button");
-      if (!hitTarget.hasAttribute("tabindex")) hitTarget.tabIndex = 0;
-      const label = current?.title;
-      if (label && !hitTarget.hasAttribute("aria-label")) hitTarget.setAttribute("aria-label", label);
-      return true;
+    // On the marker element, not the hit target: Angular replaces the hit
+    // target when a marker's content changes (dot and full mode), and the
+    // role, tab stop and label went with it.
+    const describe = (element: HTMLElement, title: string) => {
+      element.setAttribute("role", "button");
+      element.tabIndex = 0;
+      if (title) element.setAttribute("aria-label", title);
     };
     const detach = () => {
       if (!current) return;
@@ -85,12 +83,7 @@ export class NativeMarkerClickDirective {
       const element = current as unknown as HTMLElement;
       element.addEventListener("click", ownClick);
       element.addEventListener("keydown", ownKey);
-      // The content renders with the marker; retry once if it is not there yet.
-      if (typeof element.querySelector === "function" && !describeHitTarget(element)) {
-        requestAnimationFrame(() => {
-          if (current === target) describeHitTarget(element);
-        });
-      }
+      describe(element, current.title);
     };
     if (marker.advancedMarker) attach(marker.advancedMarker);
     const subscription = marker.markerInitialized.subscribe(attach);

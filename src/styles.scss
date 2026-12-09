@@ -549,6 +549,13 @@ gmp-advanced-marker.map-hit-target-marker [class*="content-container"] {
 gmp-advanced-marker.map-hit-target-marker .map-marker-hit-target {
   pointer-events: auto;
 }
+// On touch screens the marker itself is the button (see
+// NativeMarkerClickDirective); Google draws no focus ring for it there.
+gmp-advanced-marker.map-hit-target-marker[role="button"]:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+  border-radius: 9999px;
+}
 
 // Map workspaces need a definite viewport height; document routes scroll freely.
 app-root.immersive-map-route,

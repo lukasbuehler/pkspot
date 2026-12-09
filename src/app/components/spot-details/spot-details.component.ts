@@ -11,6 +11,7 @@ import {
   Component,
   OnInit,
   OnChanges,
+  SimpleChanges,
   ElementRef,
   viewChild,
   LOCALE_ID,
@@ -896,8 +897,12 @@ export class SpotDetailsComponent
     this._subscribeToPrivateData();
   }
 
-  ngOnChanges() {
-    //console.log(this._element.nativeElement.clientHeight);
+  ngOnChanges(changes: SimpleChanges) {
+    // Other inputs, `openProgress` above all, change on every frame of a
+    // sheet drag. Reading the height there forced a layout per frame, and
+    // the report was fetched again each time.
+    const firstChange = Object.values(changes).some((change) => change.firstChange);
+    if (!changes["spot"] && !firstChange) return;
 
     this.startHeight = this._element.nativeElement.clientHeight;
 
