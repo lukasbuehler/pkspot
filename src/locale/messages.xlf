@@ -9240,6 +9240,11 @@
         <source>Remove this contact message from the active inbox after recording provenance.</source>
       </segment>
     </unit>
+    <unit id="moderation.report.editBy">
+      <segment>
+        <source>Edit <ph id="0" equiv="INTERPOLATION" disp="{{ report.editId }}"/> by</source>
+      </segment>
+    </unit>
     <unit id="moderation.reports.close_tooltip">
       <segment>
         <source>Close this report as no further investigation. The report is recorded in provenance and removed from the queue.</source>
@@ -14504,6 +14509,16 @@
         <source>Remove spot</source>
       </segment>
     </unit>
+    <unit id="spot_report.edit_note">
+      <segment>
+        <source>You are reporting the edit from <ph id="0" equiv="INTERPOLATION" disp="{{ data.edit.when }}"/> on &apos;<ph id="1" equiv="INTERPOLATION_1" disp="{{ data.spotName }}"/>&apos;. Moderators see what changed and who made the change.</source>
+      </segment>
+    </unit>
+    <unit id="spot_report.edit_title">
+      <segment>
+        <source>Report edit</source>
+      </segment>
+    </unit>
     <unit id="spot_report.photo_action">
       <segment>
         <source>Choose photo to report</source>
@@ -14512,6 +14527,14 @@
     <unit id="spot_report.photo_note">
       <segment>
         <source>Is a photo the problem? Report that photo on its own, so only it is reviewed.</source>
+      </segment>
+    </unit>
+    <unit id="spot_report.reason.bad_edit">
+      <notes>
+        <note category="description">A Spot edit that is wrong or harmful</note>
+      </notes>
+      <segment>
+        <source>Bad edit</source>
       </segment>
     </unit>
     <unit id="spot_review.star_many">
@@ -14527,6 +14550,24 @@
     <unit id="spot_type_label">
       <segment>
         <source>Spot Type</source>
+      </segment>
+    </unit>
+    <unit id="spotEdit.privateAuthor">
+      <notes>
+        <note category="description">An editor whose profile is not public</note>
+      </notes>
+      <segment>
+        <source>PK Spot member</source>
+      </segment>
+    </unit>
+    <unit id="spotEdit.report">
+      <segment>
+        <source>Report edit</source>
+      </segment>
+    </unit>
+    <unit id="spotEdit.reportSent">
+      <segment>
+        <source>Thanks. A moderator will look at this edit.</source>
       </segment>
     </unit>
     <unit id="spotEditor.typeToSearch.placeholder">

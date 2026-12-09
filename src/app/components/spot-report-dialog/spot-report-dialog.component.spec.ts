@@ -46,7 +46,8 @@ describe("SpotReportDialogComponent", () => {
     submitSpotReport: vi.fn(),
     withdrawOwnSpotReport: vi.fn(),
   };
-  const data = {spotId: "reported-id", spotName: "Reported Spot"};
+  const data: {spotId: string; spotName: string; edit?: {id: string; when: string}} =
+    {spotId: "reported-id", spotName: "Reported Spot"};
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -176,5 +177,32 @@ describe("SpotReportDialogComponent", () => {
   it("hands photo problems to the photo viewer instead of reporting the Spot", () => {
     fixture.componentInstance.reportPhotoInstead();
     expect(dialogRef.close).toHaveBeenCalledWith({ reportPhoto: true });
+  });
+  it("offers Bad edit only when reporting an edit, and sends the edit", async () => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain("Bad edit");
+
+    data.edit = {id: "edit-7", when: "6/19/24"};
+    try {
+      spotReports.getOwnSpotReport.mockResolvedValueOnce({
+        id: "existing", kind: "spot", status: "open", reasons: ["private"], comment: "",
+      });
+      spotReports.submitSpotReport.mockResolvedValueOnce({reportId: "existing", created: false});
+      const editFixture = TestBed.createComponent(SpotReportDialogComponent);
+      await editFixture.whenStable();
+      editFixture.detectChanges();
+
+      const text = editFixture.nativeElement.textContent;
+      expect(text).toContain("Report edit");
+      expect(text).toContain("Bad edit");
+      expect(editFixture.componentInstance.selectedReasons()).toEqual(["bad edit", "private"]);
+
+      await editFixture.componentInstance.submitReport();
+      expect(spotReports.submitSpotReport).toHaveBeenCalledWith(
+        expect.objectContaining({reasons: ["bad edit", "private"], editId: "edit-7"}),
+      );
+    } finally {
+      delete data.edit;
+    }
   });
 });

@@ -85,6 +85,19 @@ const reporterLines = (input: ReportStaffEmailInput): string[] => {
   ];
 };
 
+/** The reported Spot edit and its real author, for the "bad edit" reason. */
+const editLines = (data: UnknownRecord): string[] => {
+  const edit = recordValue(data["edit"]);
+  const id = stringValue(edit["id"]);
+  if (!id) return [];
+  const author = [stringValue(edit["author_name"]), stringValue(edit["author_uid"])]
+    .filter(Boolean).join(", ");
+  return [
+    `Edit: ${id}${stringValue(edit["type"]) ? ` (${stringValue(edit["type"])})` : ""}`,
+    ...(author ? [`Edit author: ${author}`] : []),
+  ];
+};
+
 /**
  * Builds the internal support email for a new report. Reporter text only goes
  * into the body and a validated Reply-To; it never chooses sender or recipient.
@@ -134,6 +147,7 @@ export function buildReportStaffEmail(input: ReportStaffEmailInput) {
     ...(input.targetName ? [`Target: ${input.targetName.slice(0, 200)}`] : []),
     ...(target ? [`Target link: ${target}`] : []),
     ...(kind === "media" && stringValue(media["src"]) ? [`Media: ${stringValue(media["src"])}`] : []),
+    ...editLines(data),
     ...(isScanner && stringValue(scanner["reason"]) ? [`Scanner: ${stringValue(scanner["reason"])}`] : []),
     ...reporterLines(input),
     ...(comment ? ["", "Comment:", comment] : []),

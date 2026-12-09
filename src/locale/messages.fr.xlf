@@ -2589,6 +2589,12 @@
         <target>Retirer ce message de contact de la boîte active après avoir enregistré l’historique.</target>
       </segment>
     </unit>
+    <unit id="moderation.report.editBy">
+      <segment state="translated">
+        <source>Edit <ph id="0" equiv="INTERPOLATION" disp="{{ report.editId }}"/> by</source>
+        <target>Modification <ph id="0" equiv="INTERPOLATION" disp="{{ report.editId }}"/> par</target>
+      </segment>
+    </unit>
     <unit id="moderation.reports.close_tooltip">
       <segment state="initial">
         <source>Close this report as no further investigation. The report is recorded in provenance and removed from the queue.</source>
@@ -18596,6 +18602,18 @@
         <target>Retirer le Spot</target>
       </segment>
     </unit>
+    <unit id="spot_report.edit_note">
+      <segment state="translated">
+        <source>You are reporting the edit from <ph id="0" equiv="INTERPOLATION" disp="{{ data.edit.when }}"/> on &apos;<ph id="1" equiv="INTERPOLATION_1" disp="{{ data.spotName }}"/>&apos;. Moderators see what changed and who made the change.</source>
+        <target>Tu signales la modification du <ph id="0" equiv="INTERPOLATION" disp="{{ data.edit.when }}"/> sur &apos;<ph id="1" equiv="INTERPOLATION_1" disp="{{ data.spotName }}"/>&apos;. Les modérateurs voient ce qui a changé et qui a fait la modification.</target>
+      </segment>
+    </unit>
+    <unit id="spot_report.edit_title">
+      <segment state="translated">
+        <source>Report edit</source>
+        <target>Signaler la modification</target>
+      </segment>
+    </unit>
     <unit id="spot_report.photo_action">
       <segment state="translated">
         <source>Choose photo to report</source>
@@ -18606,6 +18624,15 @@
       <segment state="translated">
         <source>Is a photo the problem? Report that photo on its own, so only it is reviewed.</source>
         <target>Le problème vient d’une photo ? Signalez cette photo seule, pour qu’elle seule soit examinée.</target>
+      </segment>
+    </unit>
+    <unit id="spot_report.reason.bad_edit">
+      <notes>
+        <note category="description">A Spot edit that is wrong or harmful</note>
+      </notes>
+      <segment state="translated">
+        <source>Bad edit</source>
+        <target>Modification incorrecte</target>
       </segment>
     </unit>
     <unit id="spot_review.star_many">
@@ -18624,6 +18651,27 @@
       <segment state="initial">
         <source>Spot Type</source>
         <target>Type de Spot</target>
+      </segment>
+    </unit>
+    <unit id="spotEdit.privateAuthor">
+      <notes>
+        <note category="description">An editor whose profile is not public</note>
+      </notes>
+      <segment state="translated">
+        <source>PK Spot member</source>
+        <target>Membre de PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="spotEdit.report">
+      <segment state="translated">
+        <source>Report edit</source>
+        <target>Signaler la modification</target>
+      </segment>
+    </unit>
+    <unit id="spotEdit.reportSent">
+      <segment state="translated">
+        <source>Thanks. A moderator will look at this edit.</source>
+        <target>Merci. Un modérateur va examiner cette modification.</target>
       </segment>
     </unit>
     <unit id="spotEditor.typeToSearch.placeholder">

@@ -7,6 +7,8 @@ export interface SubmitSpotReportRequest {
   comment?: string;
   comment_locale?: string;
   duplicateOf?: { id: string; name?: string };
+  /** Required with the "bad edit" reason: the edit in spots/{spotId}/edits. */
+  editId?: string;
 }
 
 export interface SubmitSpotReportResponse {

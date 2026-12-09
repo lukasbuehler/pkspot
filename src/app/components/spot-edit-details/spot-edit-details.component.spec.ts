@@ -213,6 +213,28 @@ describe("SpotEditDetailsComponent", () => {
     expect(fixture.nativeElement.textContent).not.toContain("PK Spot member");
   });
 
+  it("lets signed-in people report someone else's edit, not their own", async () => {
+    const other = createFixture();
+    other.componentRef.setInput("spotId", "spot-1");
+    other.componentRef.setInput("spotEdit", makeCommunityVoteEdit());
+    other.detectChanges();
+    await other.whenStable();
+    other.detectChanges();
+    expect(getButtonText(other)).toContain("Report edit");
+
+    auth.authState$.next({
+      uid: "submitter-user",
+      data: { uid: "submitter-user", displayName: "Me Myself" },
+    } as never);
+    const own = createFixture();
+    own.componentRef.setInput("spotId", "spot-1");
+    own.componentRef.setInput("spotEdit", makeCommunityVoteEdit());
+    own.detectChanges();
+    await own.whenStable();
+    own.detectChanges();
+    expect(getButtonText(own)).not.toContain("Report edit");
+  });
+
   it("confirms a community vote immediately while the aggregate refreshes", async () => {
     const fixture = createFixture();
     fixture.componentRef.setInput("spotId", "spot-1");

@@ -14,6 +14,7 @@ import { map } from "rxjs";
 import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
 import { MatSnackBar } from "@angular/material/snack-bar";
+import { MatDialog } from "@angular/material/dialog";
 import { ProfileButtonComponent } from "../profile-button/profile-button.component";
 import { SpotEdit } from "../../../db/models/SpotEdit";
 import { SpotEditSummaryComponent } from "../spot-edit-summary/spot-edit-summary.component";
@@ -47,6 +48,8 @@ export class SpotEditDetailsComponent {
 
   spotEdit = input<SpotEdit>();
   spotId = input<string | null>(null);
+  spotName = input("");
+  private readonly _dialog = inject(MatDialog);
   private readonly _dateTime = inject(DateTimeFormatService);
   authenticationService = inject(AuthenticationService);
   /** Follows the session, which a reload restores after the first render. */
@@ -129,6 +132,45 @@ export class SpotEditDetailsComponent {
     const author = this._publicAuthor();
     return author?.uid === uid ? author : null;
   });
+
+  /** Signed-in people can report someone else's edit to the moderators. */
+  canReport = computed(() => {
+    const edit = this.spotEdit();
+    return (
+      !!edit &&
+      !!this.spotId() &&
+      this._signedIn() &&
+      edit.user?.uid !== this._ownUser()?.uid
+    );
+  });
+
+  async reportEdit(): Promise<void> {
+    const edit = this.spotEdit();
+    const spotId = this.spotId();
+    if (!edit || !spotId || !this.canReport()) return;
+    const { SpotReportDialogComponent } = await import(
+      "../spot-report-dialog/spot-report-dialog.component"
+    );
+    this._dialog
+      .open(SpotReportDialogComponent, {
+        width: "560px",
+        maxWidth: "calc(100vw - 32px)",
+        data: {
+          spotId,
+          spotName: this.spotName(),
+          edit: { id: edit.id, when: this.formatTimestamp(edit) },
+        },
+      })
+      .afterClosed()
+      .subscribe((result?: { reportId?: string }) => {
+        if (!result?.reportId) return;
+        this._snackBar.open(
+          $localize`:@@spotEdit.reportSent:Thanks. A moderator will look at this edit.`,
+          undefined,
+          { duration: 4000 }
+        );
+      });
+  }
 
   statusText = computed(() => {
     const edit = this.spotEdit();

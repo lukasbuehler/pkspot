@@ -60,6 +60,10 @@ export interface ModerationReportItem {
   spotId?: string;
   spotName?: string;
   spotType?: string;
+  /** "bad edit" reports: the edit and its real author. */
+  editId?: string;
+  editAuthorLabel?: string;
+  editAuthorUid?: string;
   profileUserId?: string;
   profileImageSrc?: string;
   mediaSource?: "storage" | "external";
@@ -388,6 +392,11 @@ export class ModerationReportsService {
       previewImageSrc: report.spot?.imageSrc,
       spotLocality: report.spot?.locality,
       spotType: report.spot?.type,
+      ...(report.edit?.id ? {
+        editId: report.edit.id,
+        editAuthorLabel: report.edit.author_name || report.edit.author_uid || "unknown",
+        ...(report.edit.author_uid ? {editAuthorUid: report.edit.author_uid} : {}),
+      } : {}),
       canKeepWarning: true,
       canDeleteMedia: false,
       requiresManualReview: false,

@@ -2691,6 +2691,12 @@
         <target>Verwijder dit contactbericht uit de actieve inbox nadat de herkomst is vastgelegd.</target>
       </segment>
     </unit>
+    <unit id="moderation.report.editBy">
+      <segment state="translated">
+        <source>Edit <ph id="0" equiv="INTERPOLATION" disp="{{ report.editId }}"/> by</source>
+        <target>Wijziging <ph id="0" equiv="INTERPOLATION" disp="{{ report.editId }}"/> door</target>
+      </segment>
+    </unit>
     <unit id="moderation.reports.close_tooltip">
       <segment state="initial">
         <source>Close this report as no further investigation. The report is recorded in provenance and removed from the queue.</source>
@@ -18842,6 +18848,18 @@
         <target>Spot verwijderen</target>
       </segment>
     </unit>
+    <unit id="spot_report.edit_note">
+      <segment state="translated">
+        <source>You are reporting the edit from <ph id="0" equiv="INTERPOLATION" disp="{{ data.edit.when }}"/> on &apos;<ph id="1" equiv="INTERPOLATION_1" disp="{{ data.spotName }}"/>&apos;. Moderators see what changed and who made the change.</source>
+        <target>Je meldt de wijziging van <ph id="0" equiv="INTERPOLATION" disp="{{ data.edit.when }}"/> aan &apos;<ph id="1" equiv="INTERPOLATION_1" disp="{{ data.spotName }}"/>&apos;. Moderators zien wat er is gewijzigd en door wie.</target>
+      </segment>
+    </unit>
+    <unit id="spot_report.edit_title">
+      <segment state="translated">
+        <source>Report edit</source>
+        <target>Wijziging melden</target>
+      </segment>
+    </unit>
     <unit id="spot_report.photo_action">
       <segment state="translated">
         <source>Choose photo to report</source>
@@ -18852,6 +18870,15 @@
       <segment state="translated">
         <source>Is a photo the problem? Report that photo on its own, so only it is reviewed.</source>
         <target>Is een foto het probleem? Meld die foto apart, zodat alleen die wordt beoordeeld.</target>
+      </segment>
+    </unit>
+    <unit id="spot_report.reason.bad_edit">
+      <notes>
+        <note category="description">A Spot edit that is wrong or harmful</note>
+      </notes>
+      <segment state="translated">
+        <source>Bad edit</source>
+        <target>Foute wijziging</target>
       </segment>
     </unit>
     <unit id="spot_review.star_many">
@@ -18870,6 +18897,27 @@
       <segment state="initial">
         <source>Spot Type</source>
         <target>Type Spot</target>
+      </segment>
+    </unit>
+    <unit id="spotEdit.privateAuthor">
+      <notes>
+        <note category="description">An editor whose profile is not public</note>
+      </notes>
+      <segment state="translated">
+        <source>PK Spot member</source>
+        <target>PK Spot-lid</target>
+      </segment>
+    </unit>
+    <unit id="spotEdit.report">
+      <segment state="translated">
+        <source>Report edit</source>
+        <target>Wijziging melden</target>
+      </segment>
+    </unit>
+    <unit id="spotEdit.reportSent">
+      <segment state="translated">
+        <source>Thanks. A moderator will look at this edit.</source>
+        <target>Bedankt. Een moderator bekijkt deze wijziging.</target>
       </segment>
     </unit>
     <unit id="spotEditor.typeToSearch.placeholder">

@@ -258,6 +258,17 @@
                     </p>
                   }
 
+                  @if (report.editId) {
+                    <p class="mat-body-small report-card__spot-meta">
+                      <span i18n="@@moderation.report.editBy">Edit {{ report.editId }} by</span>
+                      @if (report.editAuthorUid) {
+                        <a [routerLink]="['/u', report.editAuthorUid]">{{ report.editAuthorLabel }}</a>
+                      } @else {
+                        <span>{{ report.editAuthorLabel }}</span>
+                      }
+                    </p>
+                  }
+
                   @if (report.comment) {
                     <p class="mat-body-medium report-card__comment">
                       {{ report.comment }}

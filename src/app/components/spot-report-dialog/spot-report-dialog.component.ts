@@ -2,6 +2,7 @@ import { inject as injectFeatureTelemetry } from "@angular/core";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import {
   ChangeDetectionStrategy,
+  computed,
   Component,
   LOCALE_ID,
   inject,
@@ -36,6 +37,11 @@ export interface SpotReportDialogData {
   report?: OwnReportSummary | null;
   /** The Spot has photos that can be reported one by one in the viewer. */
   hasPhotos?: boolean;
+  /**
+   * Opened from a Spot edit: the report gets the "bad edit" reason and names
+   * this edit, so moderators can see what changed and who made the change.
+   */
+  edit?: { id: string; when: string };
 }
 
 export interface SpotReportDialogResult {
@@ -88,13 +94,23 @@ export class SpotReportDialogComponent {
   readonly duplicateSpotId = signal(this.data.report?.duplicateOf?.id ?? "");
   readonly duplicateSpotName = signal(this.data.report?.duplicateOf?.name ?? "");
   readonly excludedSpotIds = [this.data.spotId];
-  readonly reasons = [
+  private readonly _spotReasons = [
     {value: "duplicate", label: $localize`Duplicate`},
     {value: "torn down", label: $localize`Torn down`},
     {value: "does not exist", label: $localize`Does not exist`},
     {value: "private", label: $localize`Private Spot`},
-    {value: "other", label: $localize`Other`},
   ] as const;
+  private readonly _badEditReason = {
+    value: "bad edit",
+    label: $localize`:A Spot edit that is wrong or harmful@@spot_report.reason.bad_edit:Bad edit`,
+  } as const;
+  private readonly _otherReason = {value: "other", label: $localize`Other`} as const;
+  /** "Bad edit" is offered from an edit, or while the report already has one. */
+  readonly reasons = computed(() =>
+    this.data.edit || this.selectedReasons().includes("bad edit") ?
+      [this._badEditReason, ...this._spotReasons, this._otherReason] :
+      [...this._spotReasons, this._otherReason],
+  );
 
   get isEditing(): boolean {
     return Boolean(this.report()?.id);
@@ -110,7 +126,9 @@ export class SpotReportDialogComponent {
     try {
       const report = await this._spotReportsService.getOwnSpotReport(this.data.spotId);
       this.report.set(report);
-      this.selectedReasons.set(report?.reasons ?? []);
+      this.selectedReasons.set(this.data.edit ?
+        [...new Set(["bad edit", ...(report?.reasons ?? [])])] :
+        report?.reasons ?? []);
       this.comment.set(report?.comment ?? "");
       if (report?.comment_locale) this.commentLocale.set(report.comment_locale);
       this.duplicateSpotId.set(report?.duplicateOf?.id ?? "");
@@ -177,6 +195,9 @@ export class SpotReportDialogComponent {
         reasons: this.selectedReasons() as SpotReportReason[],
         comment: this.comment().trim(),
         comment_locale: this.commentLocale(),
+        ...(this.data.edit && this.selectedReasons().includes("bad edit") ?
+          {editId: this.data.edit.id} :
+          {}),
         ...(this.selectedReasons().includes("duplicate") ? {
           duplicateOf: {
             id: this.duplicateSpotId(),

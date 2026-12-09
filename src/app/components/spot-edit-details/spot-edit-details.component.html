@@ -118,5 +118,13 @@
     }
   </div>
   }
+  @if (canReport()) {
+  <div class="spot-edit-card__footer d-flex justify-content-end mt-2">
+    <button matButton="text" type="button" (click)="reportEdit()">
+      <mat-icon>flag</mat-icon>
+      <span i18n="@@spotEdit.report">Report edit</span>
+    </button>
+  </div>
+  }
 </article>
 }
