@@ -40,6 +40,11 @@ export interface SpotStepperRewardsBaseline {
   readonly uid: string;
   readonly createsCount: number;
   readonly rank: number | null;
+  /**
+   * "Show me on the leaderboard" is on. Without it there is no place to
+   * show: the boards only list people who opted in.
+   */
+  readonly onLeaderboard?: boolean;
 }
 
 /**
@@ -67,10 +72,13 @@ export class SpotStepperRewardsService {
       this._firestore.getDocument<UserSchema>(`users/${uid}`).catch(() => null),
       this._leaderboard(),
     ]);
+    const onLeaderboard =
+      user?.leaderboard_opt_in === true && user?.adult_features === true;
     return {
       uid,
       createsCount: user?.spot_creates_count ?? 0,
-      rank: leaderboardRank(entries, uid),
+      rank: onLeaderboard ? leaderboardRank(entries, uid) : null,
+      onLeaderboard,
     };
   }
 
@@ -113,7 +121,9 @@ export class SpotStepperRewardsService {
               (entries): SpotCreatorStats => ({
                 count,
                 badge: spotCreatorBadgeProgress(baseline.createsCount, count),
-                rank: leaderboardRankFor(entries, baseline.uid, count),
+                rank: baseline.onLeaderboard
+                  ? leaderboardRankFor(entries, baseline.uid, count)
+                  : null,
                 previousRank: baseline.rank,
               }),
             ),

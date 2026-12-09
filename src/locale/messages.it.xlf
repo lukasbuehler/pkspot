@@ -738,6 +738,18 @@
         <target> Profilo pubblico </target>
       </segment>
     </unit>
+    <unit id="settings.leaderboard.description">
+      <segment state="translated">
+        <source> List your name, picture and contribution counts on the public leaderboard. Off by default. This needs the same 18+ check as a public profile. </source>
+        <target>Mostra il tuo nome, la tua foto e i tuoi contributi nella classifica pubblica. Disattivato di default. Richiede la stessa verifica 18+ di un profilo pubblico.</target>
+      </segment>
+    </unit>
+    <unit id="settings.leaderboard.title">
+      <segment state="translated">
+        <source>Show me on the leaderboard</source>
+        <target>Mostrami in classifica</target>
+      </segment>
+    </unit>
     <unit id="settings.map_glass_blur.description">
       <segment state="initial">
         <source> Apply a translucent blur to map controls. This can use more battery and may be less stable on some mobile devices. </source>
@@ -14431,10 +14443,28 @@
         <target>Numero</target>
       </segment>
     </unit>
-    <unit id="leaderboard.empty">
+    <unit id="leaderboard.empty_opt_in">
       <segment state="translated">
-        <source>No contributors yet. Be the first!</source>
-        <target>Ancora nessun contributore. Sii il primo!</target>
+        <source>Nobody is shown here yet. Switch on &quot;Show me on the leaderboard&quot; to be the first.</source>
+        <target>Qui non viene ancora mostrato nessuno. Attiva «Mostrami in classifica» per essere la prima persona.</target>
+      </segment>
+    </unit>
+    <unit id="leaderboard.optIn.failed">
+      <segment state="translated">
+        <source>Could not save. Please try again.</source>
+        <target>Impossibile salvare. Riprova.</target>
+      </segment>
+    </unit>
+    <unit id="leaderboard.optIn.joined">
+      <segment state="translated">
+        <source>You&apos;re on the leaderboard. It can take a moment to show.</source>
+        <target>Sei in classifica. Potrebbe volerci un momento prima che tu appaia.</target>
+      </segment>
+    </unit>
+    <unit id="leaderboard.optIn.left">
+      <segment state="translated">
+        <source>You&apos;re no longer shown on the leaderboard.</source>
+        <target>Non sei più mostrato in classifica.</target>
       </segment>
     </unit>
     <unit id="leaderboard.own.counts">
@@ -14443,10 +14473,28 @@
         <target><ph id="0" equiv="INTERPOLATION" disp="{{ own.edits }}"/> modifiche · <ph id="1" equiv="INTERPOLATION_1" disp="{{ own.spots }}"/> Spots · <ph id="2" equiv="INTERPOLATION_2" disp="{{ own.media }}"/> media</target>
       </segment>
     </unit>
+    <unit id="leaderboard.own.hidden">
+      <segment state="translated">
+        <source>Only you see your counts</source>
+        <target>Solo tu vedi i tuoi numeri</target>
+      </segment>
+    </unit>
     <unit id="leaderboard.own.how">
       <segment state="translated">
         <source>Add a Spot, edit one or add a photo to join.</source>
         <target>Aggiungi uno Spot, modificane uno o carica una foto per entrare.</target>
+      </segment>
+    </unit>
+    <unit id="leaderboard.own.listed">
+      <segment state="translated">
+        <source>You&apos;re on the leaderboard</source>
+        <target>Sei in classifica</target>
+      </segment>
+    </unit>
+    <unit id="leaderboard.own.needsAdult">
+      <segment state="translated">
+        <source>The leaderboard shows your name and picture publicly, so it needs the same 18+ check as a public profile.</source>
+        <target>La classifica mostra il tuo nome e la tua foto pubblicamente, quindi richiede la stessa verifica 18+ di un profilo pubblico.</target>
       </segment>
     </unit>
     <unit id="leaderboard.own.none">
@@ -14455,10 +14503,10 @@
         <target>Non sei ancora in classifica</target>
       </segment>
     </unit>
-    <unit id="leaderboard.own.not_listed">
+    <unit id="leaderboard.own.not_top">
       <segment state="translated">
-        <source>You&apos;re not in the top 100 yet</source>
-        <target>Non sei ancora nella top 100</target>
+        <source>You&apos;re not in the top 50 yet</source>
+        <target>Non sei ancora nella top 50</target>
       </segment>
     </unit>
     <unit id="leaderboard.sort_by">

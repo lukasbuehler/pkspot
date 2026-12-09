@@ -1407,6 +1407,16 @@ async function testPublicUserProfileGuards(
       public_search: true,
     })
   );
+  await assertDenied("user without verified adult eligibility cannot join the leaderboard", () =>
+    updateDoc(doc(restricted.db, "users/restricted"), { leaderboard_opt_in: true })
+  );
+  await assertDenied("leaderboard opt-in must be a boolean", () =>
+    updateDoc(doc(adult.db, "users/adult"), { leaderboard_opt_in: "yes" })
+  );
+  await assertAllowed("verified adult joins and leaves the leaderboard", async () => {
+    await updateDoc(doc(adult.db, "users/adult"), { leaderboard_opt_in: true });
+    await updateDoc(doc(adult.db, "users/adult"), { leaderboard_opt_in: false });
+  });
 }
 
 async function testAgeSelfDeclarationGuards(anon, owner, adminUser) {

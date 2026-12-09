@@ -844,6 +844,8 @@ service cloud.firestore {
           || request.resource.data.public_profile_enabled is bool)
         && (!('public_search' in request.resource.data)
           || request.resource.data.public_search is bool)
+        && (!('leaderboard_opt_in' in request.resource.data)
+          || request.resource.data.leaderboard_opt_in is bool)
         && (
           request.resource.data.get('account_privacy', 'public') != 'private'
           || request.resource.data.get('profile_visibility', 'followers') != 'public'
@@ -881,6 +883,11 @@ service cloud.firestore {
         || (
           request.resource.data.get('public_search', false) == true
           && (resource == null || resource.data.get('public_search', false) != true)
+        )
+        // The leaderboard shows name and picture publicly, like a public profile.
+        || (
+          request.resource.data.get('leaderboard_opt_in', false) == true
+          && (resource == null || resource.data.get('leaderboard_opt_in', false) != true)
         );
     }
 
@@ -1011,7 +1018,8 @@ service cloud.firestore {
         'socials',
         'pinned_badges',
         'public_profile_enabled',
-        'public_search'
+        'public_search',
+        'leaderboard_opt_in'
       ];
     }
 

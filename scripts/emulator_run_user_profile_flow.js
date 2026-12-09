@@ -298,6 +298,42 @@ async function main() {
   });
   assert.equal(cutover.data.ok, true);
 
+  // Leaderboards list only people who opted in and have 18+ eligibility.
+  const boardEntry = async (uid, present) => {
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      const board = await db.doc("leaderboards/spots_edited").get();
+      const entry = (board.data()?.entries ?? []).find((item) => item.uid === uid);
+      if (Boolean(entry) === present) return entry;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    assert.fail(`leaderboard entry for ${uid} should ${present ? "" : "not "}exist`);
+  };
+  await db.doc("users/board-adult").set({
+    display_name: "Board Adult",
+    adult_features: true,
+    spot_edits_count: 7,
+    spot_creates_count: 2,
+  });
+  await db.doc("users/board-minor").set({
+    display_name: "Board Minor",
+    leaderboard_opt_in: true,
+    spot_edits_count: 9,
+  });
+  await db.doc("users/board-adult").update({ leaderboard_opt_in: true });
+  const joined = await boardEntry("board-adult", true);
+  assert.equal(joined.count, 7);
+  assert.equal(joined.spot_creates_count, 2);
+  await db.doc("users/board-adult").update({ spot_edits_count: 8 });
+  const deadline = Date.now() + 30_000;
+  while ((await boardEntry("board-adult", true)).count !== 8) {
+    if (Date.now() > deadline) assert.fail("leaderboard count did not follow the user");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  await boardEntry("board-minor", false);
+  await db.doc("users/board-adult").update({ leaderboard_opt_in: false });
+  await boardEntry("board-adult", false);
+
   console.log("User profile privacy emulator tests passed.");
 }
 

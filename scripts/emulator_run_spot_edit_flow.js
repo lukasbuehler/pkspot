@@ -1224,6 +1224,17 @@ async function testUserContributionCounters() {
 }
 
 async function testLeaderboardsReflectApprovedEdits() {
+  // Contributors are listed only after they opt in (functions/src/leaderboards.ts).
+  const before = await db.collection("leaderboards").doc("spots_edited").get();
+  assert.equal(
+    (before.data()?.entries ?? []).some((entry) => entry.uid === USER.uid),
+    false,
+  );
+  await db.doc(`users/${USER.uid}`).set(
+    { leaderboard_opt_in: true, adult_features: true },
+    { merge: true },
+  );
+
   const editedLeaderboard = await waitFor(async () => {
     const snapshot = await db.collection("leaderboards").doc("spots_edited").get();
     return snapshot.data()?.entries.find((entry) => entry.uid === USER.uid)?.count === 13

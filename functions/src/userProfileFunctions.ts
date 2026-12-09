@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import {leaderboardSyncNeeded, syncUserLeaderboards} from "./leaderboards";
 import * as admin from "firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
@@ -142,6 +143,14 @@ export const syncPublicUserProfileOnWrite = onDocumentWritten(
       }
       transaction.set(publicProfileRef, action.profile);
     });
+
+    // Opt-in leaderboards follow the user document: counts, name, picture,
+    // the opt-in itself and 18+ eligibility. A deleted user leaves them.
+    const before = event.data?.before?.exists ? event.data.before.data() : null;
+    const after = event.data?.after?.exists ? event.data.after.data() : null;
+    if (leaderboardSyncNeeded(before, after)) {
+      await syncUserLeaderboards(db, userId, after);
+    }
   }
 );
 

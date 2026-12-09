@@ -60,6 +60,7 @@ flowchart LR
   subgraph firestore["Firestore"]
     direction TB
     col_contact_messages[("contact_messages")]:::collection
+    col_edits[("edits")]:::collection
     col_events[("events")]:::collection
     col_maintenance[("maintenance")]:::collection
     col_media_reports[("media_reports")]:::collection
@@ -144,6 +145,7 @@ flowchart LR
   file_functions_src_safetyDataMaintenanceFunctions_ts -->|"reads"| col_users
   file_functions_src_safetyIncidentFunctions_ts -->|"reads"| col_reports
   file_functions_src_spotDuplicateFunctions_ts -->|"reads"| col_reports
+  file_functions_src_spotReportFunctions_ts -->|"reads"| col_edits
   file_functions_src_spotReportFunctions_ts -->|"reads"| col_reports
   file_functions_src_spotReportFunctions_ts -->|"reads + writes"| col_spots
   file_functions_src_spotReportFunctions_ts -->|"reads + writes"| col_spots_reports
@@ -193,7 +195,7 @@ flowchart LR
 ```
 
 <details>
-<summary>Where each line comes from (92)</summary>
+<summary>Where each line comes from (93)</summary>
 
 | From | Relation | To | Found in |
 | --- | --- | --- | --- |
@@ -265,6 +267,7 @@ flowchart LR
 | spotDuplicateFunctions | read | reports | `functions/src/spotDuplicateFunctions.ts` |
 | SpotReportDialogComponent | inject | SpotReportsService | `src/app/components/spot-report-dialog/spot-report-dialog.component.ts` |
 | spotReportFunctions | secret | DISCORD_WEBHOOK_URL | `functions/src/spotReportFunctions.ts` |
+| spotReportFunctions | read | edits | `functions/src/spotReportFunctions.ts` |
 | spotReportFunctions | ext | Firebase Authentication | `functions/src/reportIdentity.ts` |
 | spotReportFunctions | lib | reportIdentity | `functions/src/spotReportFunctions.ts` |
 | spotReportFunctions | lib | reportLifecycleHelpers | `functions/src/spotReportFunctions.ts` |

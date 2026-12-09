@@ -763,9 +763,8 @@ async function markEditApprovedAndUpdateContributions(
 
   await userRef.set(incrementData, { merge: true });
   console.log(`Updated user ${editData.user.uid} contribution counters`);
-
-  // Update leaderboards
-  await updateLeaderboards(editData.user.uid, editData.type, db);
+  // The leaderboards follow the user document (syncPublicUserProfileOnWrite),
+  // and only list people who opted in.
 }
 
 async function isOrganizationReviewer(
@@ -1379,110 +1378,3 @@ export const evaluatePendingSpotEditVotesOnSchedule = onSchedule(
   }
 );
 
-interface LeaderboardEntry {
-  uid: string;
-  display_name: string;
-  profile_picture?: string;
-  count: number;
-}
-
-const TOP_N = 50;
-
-/**
- * Updates the leaderboards after a spot edit is approved.
- * Maintains three separate leaderboards: spots_created, spots_edited, media_added
- */
-async function updateLeaderboards(
-  userId: string,
-  editType: "CREATE" | "UPDATE",
-  db: FirebaseFirestore.Firestore
-): Promise<void> {
-  try {
-    const userDoc = await db.collection("users").doc(userId).get();
-    const userData = userDoc.data();
-
-    if (!userData) {
-      console.warn(`User ${userId} not found when updating leaderboards`);
-      return;
-    }
-
-    const userEntry: Omit<LeaderboardEntry, "count"> = {
-      uid: userId,
-      display_name: userData["display_name"] || "Anonymous",
-    };
-    if (typeof userData["profile_picture"] === "string") {
-      userEntry.profile_picture = userData["profile_picture"];
-    }
-
-    // Always update the edits leaderboard
-    await updateSingleLeaderboard(
-      db,
-      "spots_edited",
-      userEntry,
-      userData["spot_edits_count"] || 0
-    );
-
-    // Update creates leaderboard if this was a CREATE
-    if (editType === "CREATE") {
-      await updateSingleLeaderboard(
-        db,
-        "spots_created",
-        userEntry,
-        userData["spot_creates_count"] || 0
-      );
-    }
-
-    // Update media leaderboard if user has media count
-    if (userData["media_added_count"]) {
-      await updateSingleLeaderboard(
-        db,
-        "media_added",
-        userEntry,
-        userData["media_added_count"]
-      );
-    }
-  } catch (error) {
-    console.error(`Error updating leaderboards for user ${userId}:`, error);
-    // Don't throw - leaderboard update failure shouldn't fail the edit
-  }
-}
-
-/**
- * Updates a single leaderboard document with the user's new count.
- */
-async function updateSingleLeaderboard(
-  db: FirebaseFirestore.Firestore,
-  leaderboardId: string,
-  userEntry: Omit<LeaderboardEntry, "count">,
-  count: number
-): Promise<void> {
-  const leaderboardRef = db.collection("leaderboards").doc(leaderboardId);
-
-  await db.runTransaction(async (transaction) => {
-    const leaderboardDoc = await transaction.get(leaderboardRef);
-    const entries: LeaderboardEntry[] =
-      leaderboardDoc.data()?.["entries"] || [];
-
-    // Find existing entry for this user
-    const existingIndex = entries.findIndex((e) => e.uid === userEntry.uid);
-
-    if (existingIndex >= 0) {
-      // Update existing entry
-      entries[existingIndex] = { ...userEntry, count };
-    } else {
-      // Add new entry
-      entries.push({ ...userEntry, count });
-    }
-
-    // Sort by count descending and keep top N
-    entries.sort((a, b) => b.count - a.count);
-    const topEntries = entries.slice(0, TOP_N);
-
-    transaction.set(leaderboardRef, {
-      entries: topEntries,
-      updated_at: FieldValue.serverTimestamp(),
-    });
-  });
-
-  console.log(`Updated leaderboard ${leaderboardId} for user ${userEntry.uid}`);
-}

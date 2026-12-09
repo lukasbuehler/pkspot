@@ -308,6 +308,12 @@ export interface UserSchema {
    */
   public_search?: boolean;
   /**
+   * "Show me on the leaderboard". Off unless the person switches it on, and
+   * only effective with adult_features; the server lists only these people
+   * on `leaderboards/*`.
+   */
+  leaderboard_opt_in?: boolean;
+  /**
    * Server-returned access marker used by viewer-specific profile responses.
    * It is not a client-writable field on the authoritative user document.
    */

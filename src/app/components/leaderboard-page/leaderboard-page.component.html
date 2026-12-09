@@ -114,17 +114,33 @@
       </div>
 
       @if (ownStanding; as own) {
-      <!-- Outside the top 100 there is no rank to show, but your own counts
-           and the way in still are. -->
+      <!-- Only you see this: your counts, and whether you are listed. -->
       <div class="own-standing" role="status">
         <mat-icon aria-hidden="true">person</mat-icon>
-        <div>
-          @if (own.edits + own.spots + own.media > 0) {
-          <p class="own-standing__title" i18n="@@leaderboard.own.not_listed">You're not in the top 100 yet</p>
-          <p class="own-standing__counts" i18n="@@leaderboard.own.counts">{{ own.edits }} edits · {{ own.spots }} Spots · {{ own.media }} media</p>
+        <div class="own-standing__text">
+          @if (!own.optedIn) {
+          <p class="own-standing__title" i18n="@@leaderboard.own.hidden">Only you see your counts</p>
+          } @else if (own.listed) {
+          <p class="own-standing__title" i18n="@@leaderboard.own.listed">You're on the leaderboard</p>
+          } @else if (own.edits + own.spots + own.media > 0) {
+          <p class="own-standing__title" i18n="@@leaderboard.own.not_top">You're not in the top 50 yet</p>
           } @else {
           <p class="own-standing__title" i18n="@@leaderboard.own.none">You're not on the leaderboard yet</p>
+          }
+          @if (own.edits + own.spots + own.media > 0) {
+          <p class="own-standing__counts" i18n="@@leaderboard.own.counts">{{ own.edits }} edits · {{ own.spots }} Spots · {{ own.media }} media</p>
+          } @else {
           <p class="own-standing__counts" i18n="@@leaderboard.own.how">Add a Spot, edit one or add a photo to join.</p>
+          }
+          <mat-slide-toggle
+            class="own-standing__toggle"
+            [checked]="own.optedIn"
+            [disabled]="isSavingOptIn || (!own.optedIn && !own.canOptIn)"
+            (change)="setOptIn($event.checked)"
+            i18n="@@settings.leaderboard.title"
+          >Show me on the leaderboard</mat-slide-toggle>
+          @if (!own.optedIn && !own.canOptIn) {
+          <p class="own-standing__counts" i18n="@@leaderboard.own.needsAdult">The leaderboard shows your name and picture publicly, so it needs the same 18+ check as a public profile.</p>
           }
         </div>
       </div>
@@ -133,7 +149,7 @@
       @if (leaderboardData.length === 0) {
       <div class="empty-state">
         <mat-icon>leaderboard</mat-icon>
-        <p i18n="@@leaderboard.empty">No contributors yet. Be the first!</p>
+        <p i18n="@@leaderboard.empty_opt_in">Nobody is shown here yet. Switch on "Show me on the leaderboard" to be the first.</p>
       </div>
       } }
     </mat-card-content>
