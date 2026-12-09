@@ -137,6 +137,10 @@ describe("Cloud Functions generation policy", () => {
     expect(communitySource).toMatch(
       /export const rebuildAllCommunityPages = onDocumentCreated\([\s\S]*?\{ document: MANUAL_REBUILD_DOC, timeoutSeconds: 540, memory: "1GiB" \}/u
     );
+    // A merge ends with the same full rebuild.
+    expect(communitySource).toMatch(
+      /export const patchCommunityPageOnWrite = onDocumentWritten\([\s\S]*?document: "community_pages\/\{communityKey\}",\s*timeoutSeconds: 540,\s*memory: "1GiB",/u
+    );
     expect(communitySource).toContain('status: "RUNNING"');
     expect(communitySource).toContain('status: "DONE"');
     expect(communitySource).toContain('status: "FAILED"');
