@@ -56,7 +56,10 @@ export interface SpotEditSchema
   creation_channel?: "callable" | "legacy";
   creation_platform?: "web" | "ios" | "android";
   creation_app_version?: string;
-  user: UserReferenceSchema;
+  /** The author as shown to readers. Readers must not rely on it: an edit by a
+   * private profile may lose it once the author is moved server-side, and old
+   * documents can hold a reference without a name. */
+  user?: UserReferenceSchema;
   data: SpotEditDataSchema;
   prevData?: SpotEditDataSchema;
   modification_type?: "APPEND" | "OVERWRITE";

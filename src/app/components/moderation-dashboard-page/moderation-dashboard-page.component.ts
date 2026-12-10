@@ -386,8 +386,8 @@ export class ModerationDashboardPageComponent implements OnDestroy {
 
   spotEditSubmitterLabel(item: ModerationSpotEditQueueItem): string {
     return (
-      item.edit.user.display_name ||
-      item.edit.user.uid ||
+      item.edit.user?.display_name ||
+      item.edit.user?.uid ||
       $localize`Unknown editor`
     );
   }

@@ -173,6 +173,25 @@ describe("SpotEditDetailsComponent", () => {
     expect(element.querySelector('a[href*="submitter-user"]')).toBeNull();
   });
 
+  it("still shows an edit whose author was removed server-side", async () => {
+    const { user: _user, ...withoutAuthor } = makeCommunityVoteEdit();
+    for (const spotEdit of [withoutAuthor, { ...withoutAuthor, user: { uid: "" } }]) {
+      const fixture = createFixture();
+      fixture.componentRef.setInput("spotId", "spot-1");
+      fixture.componentRef.setInput("spotEdit", spotEdit);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.textContent).toContain("PK Spot member");
+      expect(element.textContent).toContain("What changed");
+      expect(element.querySelector('a[href^="/u/"]')).toBeNull();
+    }
+    expect(usersService.getPublicUserProfileByIdOnce).not.toHaveBeenCalled();
+  });
+
   it("links an editor whose profile is public", async () => {
     usersService.getPublicUserProfileByIdOnce.mockResolvedValueOnce({
       displayName: "Public Name",

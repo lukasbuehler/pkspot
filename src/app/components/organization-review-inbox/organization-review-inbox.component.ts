@@ -39,6 +39,7 @@ export class OrganizationReviewInboxComponent {
   private _spotsService = inject(SpotsService);
   private _locale = inject(LOCALE_ID) as LocaleCode;
 
+  readonly unknownEditor = $localize`:An editor whose profile is not public@@spotEdit.privateAuthor:PK Spot member`;
   readonly items = signal<ReviewItem[]>([]);
   readonly loading = signal(true);
   readonly actionInFlight = signal<string | null>(null);

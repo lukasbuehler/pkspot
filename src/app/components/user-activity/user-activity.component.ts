@@ -136,7 +136,7 @@ export class UserActivityComponent implements OnDestroy {
     if (item.editId) {
       return `${item.spotId}_${item.editId}`;
     }
-    return `${item.spotId}_${this._getTimestampMs(item.edit)}_${item.edit.type}_${item.edit.user.uid}`;
+    return `${item.spotId}_${this._getTimestampMs(item.edit)}_${item.edit.type}_${item.edit.user?.uid ?? ""}`;
   }
 
   getActionText(edit: SpotEditSchema): string {
