@@ -9659,20 +9659,20 @@
     </unit>
     <unit id="age_gate.available">
       <segment state="translated">
-        <source>18+ features such as a public profile and community events are available.</source>
-        <target>18+-functies zoals een openbaar profiel en community-evenementen zijn beschikbaar.</target>
+        <source>18+ features such as a public profile and the leaderboard are available.</source>
+        <target>18+-functies zoals een openbaar profiel en het klassement zijn beschikbaar.</target>
       </segment>
     </unit>
     <unit id="age_gate.minor">
       <segment state="translated">
-        <source>18+ features such as a public profile and community events are not available for your age range.</source>
-        <target>18+-functies zoals een openbaar profiel en community-evenementen zijn niet beschikbaar voor jouw leeftijdsgroep.</target>
+        <source>18+ features such as a public profile and the leaderboard are not available for your age range.</source>
+        <target>18+-functies zoals een openbaar profiel en het klassement zijn niet beschikbaar voor jouw leeftijdsgroep.</target>
       </segment>
     </unit>
     <unit id="age_gate.no_declaration">
       <segment state="translated">
-        <source>Add your age range to use 18+ features such as a public profile and community events.</source>
-        <target>Voeg je leeftijdsgroep toe om 18+-functies zoals een openbaar profiel en community-evenementen te gebruiken.</target>
+        <source>Add your age range to use 18+ features such as a public profile and the leaderboard.</source>
+        <target>Voeg je leeftijdsgroep toe om 18+-functies zoals een openbaar profiel en het klassement te gebruiken.</target>
       </segment>
     </unit>
     <unit id="age_gate.platform">
@@ -9707,8 +9707,8 @@
     </unit>
     <unit id="age_pause.text">
       <segment state="translated">
-        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public, publishing community events or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
-        <target>Je bent in een regio die een geverifieerde leeftijd vereist voor nieuwe 18+-acties, zoals je profiel openbaar maken, community-evenementen publiceren of je deelname tonen. Wat je al hebt gedeeld, blijft zoals het is, en je kunt het nog steeds privé maken of annuleren. Verifieer je leeftijd via Apple of Google, of probeer het opnieuw vanuit een regio die een zelf opgegeven leeftijd toestaat. Klopt dit niet, neem dan contact op met support.</target>
+        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public, joining the leaderboard or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
+        <target>Je bent in een regio die een geverifieerde leeftijd vereist voor nieuwe 18+-acties, zoals je profiel openbaar maken, op het klassement verschijnen of je deelname tonen. Wat je al hebt gedeeld, blijft zoals het is, en je kunt het nog steeds privé maken of annuleren. Verifieer je leeftijd via Apple of Google, of probeer het opnieuw vanuit een regio die een zelf opgegeven leeftijd toestaat. Klopt dit niet, neem dan contact op met support.</target>
       </segment>
     </unit>
     <unit id="age_pause.title">

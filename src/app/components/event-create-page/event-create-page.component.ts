@@ -29,6 +29,7 @@ import {
 } from "../age-band-dialog/age-band-copy";
 import type { EventId } from "../../../db/schemas/EventSchema";
 import { AgeUpcomingNoticeComponent } from "../age-upcoming-notice/age-upcoming-notice.component";
+import { memberEventPublishing } from "../../shared/member-event-publishing";
 
 /**
  * Standalone create page at `/events/new`. Hosts the shared
@@ -68,7 +69,9 @@ export class EventCreatePageComponent implements OnInit {
   readonly canCreateFormalEvent = computed(
     () =>
       this.isAdmin() ||
-      (this._ageAssurance.hasAdultFeatureEligibility() && this.managedOrganizationIds().size > 0),
+      (memberEventPublishing() &&
+        this._ageAssurance.hasAdultFeatureEligibility() &&
+        this.managedOrganizationIds().size > 0),
   );
   /** A travel pause: organization leaders publish again once verified or back. */
   readonly adultActionsPaused = computed(

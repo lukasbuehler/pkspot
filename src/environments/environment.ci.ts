@@ -11,6 +11,9 @@ export const environment = {
     // Training is live in the shipped environments. Keep it enabled in CI so
     // route builds and visual coverage exercise the same route table.
     plannedSessions: false,
+    // Event publishing by members (non-admins); off for 1.3.0. Functions
+    // check MEMBER_EVENT_PUBLISHING_ENABLED, this only hides the entry points.
+    memberEventPublishing: false,
     training: true,
     googlePlacePhotoInGallery: true,
     checkIns: false,

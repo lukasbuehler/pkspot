@@ -17529,17 +17529,17 @@
     </unit>
     <unit id="age_gate.available">
       <segment>
-        <source>18+ features such as a public profile and community events are available.</source>
+        <source>18+ features such as a public profile and the leaderboard are available.</source>
       </segment>
     </unit>
     <unit id="age_gate.minor">
       <segment>
-        <source>18+ features such as a public profile and community events are not available for your age range.</source>
+        <source>18+ features such as a public profile and the leaderboard are not available for your age range.</source>
       </segment>
     </unit>
     <unit id="age_gate.no_declaration">
       <segment>
-        <source>Add your age range to use 18+ features such as a public profile and community events.</source>
+        <source>Add your age range to use 18+ features such as a public profile and the leaderboard.</source>
       </segment>
     </unit>
     <unit id="age_gate.platform">
@@ -17569,7 +17569,7 @@
     </unit>
     <unit id="age_pause.text">
       <segment>
-        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public, publishing community events or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
+        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public, joining the leaderboard or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
       </segment>
     </unit>
     <unit id="age_pause.title">

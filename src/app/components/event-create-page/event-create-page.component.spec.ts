@@ -13,8 +13,14 @@ import { Router } from "@angular/router";
 import { MatSnackBar } from "@angular/material/snack-bar";
 import { EventCreatePageComponent } from "./event-create-page.component";
 
+const publishing = vi.hoisted(() => ({ member: false }));
+vi.mock("../../shared/member-event-publishing", () => ({
+  memberEventPublishing: () => publishing.member,
+}));
+
 describe("EventCreatePageComponent", () => {
   it.each([false, true])("creates formal events for an organization leader or unverified admin (%s)", async (admin) => {
+    publishing.member = true;
     const authoring = {
       createFormalEvent: vi.fn().mockResolvedValue({
         eventId: "formal-1",
@@ -93,5 +99,44 @@ describe("EventCreatePageComponent", () => {
       expect.not.objectContaining({ owner: expect.anything(), slug: expect.anything() }),
     );
     expect(router.navigate).toHaveBeenCalledWith(["/events", "event-formal-1"]);
+  });
+
+  it("does not let an organization leader create events while member publishing is off", async () => {
+    publishing.member = false;
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        EventCreatePageComponent,
+        { provide: AuthenticationService, useValue: { isAdmin: () => false, user: { uid: "leader-1" } } },
+        { provide: EventAuthoringService, useValue: { createFormalEvent: vi.fn() } },
+        { provide: AgeAssuranceService, useValue: { hasAdultFeatureEligibility: () => true } },
+        {
+          provide: AgeEligibilityService,
+          useValue: { adultActionsPaused: () => false, upcomingVerificationMs: () => undefined },
+        },
+        { provide: EventsService, useValue: { updateEvent: vi.fn() } },
+        {
+          provide: OrganizationsService,
+          useValue: {
+            getManagerOrganizations: vi.fn().mockResolvedValue([
+              { id: "club-1", name: "Club", slug: "club", active: true },
+            ]),
+          },
+        },
+        { provide: Router, useValue: { navigate: vi.fn() } },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+        {
+          provide: MetaTagService,
+          useValue: { setStaticPageMetaTags: vi.fn(), setRobotsContent: vi.fn() },
+        },
+      ],
+    });
+    const component = TestBed.inject(EventCreatePageComponent);
+    component.ngOnInit();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(component.managedOrganizationIds().size).toBe(1);
+    expect(component.canCreateFormalEvent()).toBe(false);
   });
 });
