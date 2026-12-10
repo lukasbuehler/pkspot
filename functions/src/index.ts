@@ -29,6 +29,7 @@ export {
   patchCommunityPageOnWrite,
   rebuildCommunityPagesOnImportWrite,
   rebuildAllCommunityPages,
+  runCommunityRebuildRequest,
   rebuildCommunityEventPreviewsOnEventWrite,
   getCommunityMergeAdminState,
   setCommunityRegionOverride,
