@@ -49,7 +49,12 @@ export class NativeMarkerClickDirective {
     const ownClick = (event: Event) => {
       if (current?.gmpClickable) return;
       const target = event.target;
-      if (!(target instanceof Element) || !target.closest(HIT_TARGET_SELECTOR)) return;
+      // TalkBack and other assistive technology activate the focused button
+      // (the marker element itself) with a synthetic click: detail 0 and no
+      // pointer behind it. A real tap on the marker element outside its hit
+      // target still falls through to the map.
+      const assistiveActivation = target === current && (event as MouseEvent).detail === 0;
+      if (!assistiveActivation && (!(target instanceof Element) || !target.closest(HIT_TARGET_SELECTOR))) return;
       this.appNativeMarkerClick.emit(event);
     };
     const ownKey = (event: Event) => {

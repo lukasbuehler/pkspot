@@ -1836,9 +1836,16 @@ export class SpotDetailsComponent
 
   private _subscribeToPrivateData() {
     this._unsubscribeFromPrivateData();
+    let lastUid: string | null | undefined;
     this._authStateSub = this.authenticationService.authState$.subscribe(
       (authState) => {
         const uid = authState?.uid;
+        // Signing in or out changes whose report this Spot shows. ngOnChanges
+        // only reloads it when the Spot changes, not on sheet drags.
+        if (lastUid !== undefined && (uid ?? null) !== lastUid) {
+          void this.loadReportForSpot();
+        }
+        lastUid = uid ?? null;
         this._privateDataSub?.unsubscribe();
         this._privateDataSub = null;
         this._bookmarkedSpotIds.clear();

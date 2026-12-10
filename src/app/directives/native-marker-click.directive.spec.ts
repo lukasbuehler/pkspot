@@ -74,7 +74,16 @@ describe("NativeMarkerClickDirective", () => {
 
     (hitTarget.firstElementChild as HTMLElement).click();
     expect(listener).toHaveBeenCalledTimes(1);
-    // Outside the hit target, the marker takes no tap.
+    // Outside the hit target, a real tap (detail 1) belongs to the map.
+    marker.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the marker when TalkBack activates the focused marker button", () => {
+    const { marker } = fakeMarker(false);
+    const { listener } = createDirective(marker);
+
+    // Assistive technology clicks the focused element itself, with detail 0.
     marker.click();
     expect(listener).toHaveBeenCalledTimes(1);
   });
