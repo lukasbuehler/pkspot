@@ -5,3 +5,5 @@ environment.*.ts
 !environment.android.dev.ts
 !environment.ios.dev.ts
 !environment.production.ts
+# Holds no keys; reads them from the local development environment.
+!environment.emulators.ts

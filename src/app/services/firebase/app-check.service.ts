@@ -1,5 +1,8 @@
 import { isPlatformBrowser } from "@angular/common";
-import { getFirebaseEmulatorSettings } from "./firebase-emulator.config";
+import {
+  emulatorAppCheckToken,
+  getFirebaseEmulatorSettings,
+} from "./firebase-emulator.config";
 import {
   Injectable,
   PLATFORM_ID,
@@ -142,6 +145,11 @@ export class FirebaseAppCheckService {
   }
 
   async getTokenForRequest(): Promise<string> {
+    const emulator = getFirebaseEmulatorSettings();
+    if (emulator) {
+      return emulatorAppCheckToken(emulator.firebaseConfig.appId ?? "demo-pkspot");
+    }
+
     await this.initialize();
 
     if (this.platformService.getPlatform() !== "web") {
