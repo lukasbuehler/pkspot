@@ -23,5 +23,21 @@
     "Des sauts de précision et une nouvelle ligne le long des murs.",
     "Une session du soir au bord de la rivière.",
     "Retour aux bases. Je me sens plus à l’aise."
-  ]
+  ],
+  "slogan": {
+    "lines": [
+      "Trouve les Spots.",
+      "Rencontre la communauté."
+    ]
+  },
+  "preview": {
+    "spotsWorldwide": "Spots dans le monde",
+    "map": "Spots et jams **près de toi**",
+    "spot": "Tout savoir **avant d’y aller**",
+    "events": "Trouve ton prochain **jam**",
+    "train": "Prépare ta **session**",
+    "checkIn": "Fais ton check‑in au **Spot**",
+    "everySession": "Chaque session **compte**",
+    "log": "Garde une trace de **tes sessions**"
+  }
 }

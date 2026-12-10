@@ -158,6 +158,7 @@ src-tauri*
 /playwright/.cache/
 e2e/**/*.png-snapshots/
 /output/store-screenshots/
+/output/store-video/
 
 __pycache__
 
@@ -180,6 +181,8 @@ __pycache__
 !/fastlane/metadata/ios/en-US/**
 !/fastlane/metadata/ios/es-ES/
 !/fastlane/metadata/ios/es-ES/**
+!/fastlane/metadata/ios/es-MX/
+!/fastlane/metadata/ios/es-MX/**
 !/fastlane/metadata/ios/fr-FR/
 !/fastlane/metadata/ios/fr-FR/**
 !/fastlane/metadata/ios/it/
@@ -203,6 +206,11 @@ __pycache__
 
 /fastlane/generated/*
 !/fastlane/generated/screenshots/
+# Artwork fastlane cannot upload (iPhone Duo screenshots, App Store header and
+# search result assets); uploaded by hand in App Store Connect.
+!/fastlane/generated/manual-upload/
+# The header video is about 20 MB per locale; render it again before uploading.
+/fastlane/generated/manual-upload/**/*.mp4
 !/fastlane/generated/screenshots/ios/
 
 /fastlane/generated/screenshots/ios/*

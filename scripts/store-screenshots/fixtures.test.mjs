@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { installSceneFixtures } from './fixtures.mjs';
+import { getSceneFixtureGlobals, installSceneFixtures } from './fixtures.mjs';
 
 const config = JSON.parse(await readFile(new URL('./config.json', import.meta.url), 'utf8'));
 
@@ -56,4 +56,14 @@ test('linked-place exclusion follows config and supports a per-capture override'
   assert.equal(globals.__PKSPOT_SCREENSHOT_EXCLUDE_LINKED_GOOGLE_PLACES__, false);
   await installSceneFixtures(page, {}, {}, { ...config, excludeLinkedGooglePlaces: undefined });
   assert.equal(globals.__PKSPOT_SCREENSHOT_EXCLUDE_LINKED_GOOGLE_PLACES__, false);
+});
+
+test('every capture shows dry summer weather with the sunset still ahead', () => {
+  const weather = getSceneFixtureGlobals({}, { trainingNotes: [] }, config).__PKSPOT_SCREENSHOT_WEATHER__;
+  const now = Date.parse(config.fixedTime);
+  assert.ok(Date.parse(weather.current.sunset) > now, 'sunset after the screenshot time');
+  assert.ok(Date.parse(weather.current.sunrise) < now, 'taken in daylight');
+  assert.ok(weather.current.temperatureC >= 18, 'a summer temperature');
+  assert.ok(weather.forecast.every(point => !point.precipitationMm), 'no rain');
+  assert.ok(Date.parse(weather.expiresAt) > now, 'never expires during a run');
 });

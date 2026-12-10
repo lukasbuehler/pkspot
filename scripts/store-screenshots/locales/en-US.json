@@ -23,5 +23,21 @@
     "Worked on precision jumps and found a new line along the walls.",
     "An evening session by the river.",
     "Back to the basics. Feeling more confident."
-  ]
+  ],
+  "slogan": {
+    "lines": [
+      "Find the Spots.",
+      "Meet the community."
+    ]
+  },
+  "preview": {
+    "spotsWorldwide": "Spots worldwide",
+    "map": "Spots and jams **near you**",
+    "spot": "Know **before** you go",
+    "events": "Find your next **jam**",
+    "train": "Plan your **session**",
+    "checkIn": "Check in at the **Spot**",
+    "everySession": "Every session **counts**",
+    "log": "Keep your **training story**"
+  }
 }

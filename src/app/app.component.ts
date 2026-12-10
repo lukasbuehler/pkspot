@@ -1715,7 +1715,8 @@ html.pkspot-roboto-loaded body {
     // and the desktop rail keep About.
     if (signedIn && isCompact) {
       const unread = this._notificationCenter.unreadCount();
-      const name = $localize`:@@navigation.notifications:Notifications`;
+      // A short label: "Notifications" is cut off in the five-slot phone bar.
+      const name = $localize`:Notifications navbar button label|A very short label that fits the phone navigation bar@@navigation.notifications:Inbox`;
       buttons.push({
         id: "notifications",
         name,

@@ -1,1 +1,1 @@
-kaart,training,traceur,freerun,buiten,indoor,sporthal,plekken,evenementen,sessies,logboek
+spotmap,kaart,freerunning,freerun,traceur,training,kalender,meetup,sporthal,indoor,buiten,crew

@@ -2,7 +2,7 @@ import { PLATFORM_ID, TransferState, makeStateKey } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { GeoPoint, Timestamp } from "firebase/firestore";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Spot } from "../../db/models/Spot";
 import type { SpotId, SpotSchema } from "../../db/schemas/SpotSchema";
 import { InitialSpotSnapshotService } from "./initial-spot-snapshot.service";
@@ -30,6 +30,7 @@ function setup(platform: "server" | "browser", state: TransferState, router = { 
 
 describe("InitialSpotSnapshotService", () => {
   beforeEach(() => TestBed.resetTestingModule());
+  afterEach(() => vi.unstubAllGlobals());
 
   it("round-trips the SSR Spot through JSON, retaining coordinates, text and slug", () => {
     const serverState = new TransferState();
@@ -69,6 +70,16 @@ describe("InitialSpotSnapshotService", () => {
     setup("server", state).capture("test", "en", new Spot(id, schema, "en"), unsupported);
     expect(state.toJson()).not.toContain("must-not-serialize");
     expect(state.hasKey(stateKey)).toBe(false);
+  });
+
+  it("hides a linked Google Place in local screenshot runs, as fetched Spots do", () => {
+    vi.stubGlobal("window", { location: { hostname: "127.0.0.1" } });
+    vi.stubGlobal("__PKSPOT_STORE_SCREENSHOT__", true);
+    vi.stubGlobal("__PKSPOT_SCREENSHOT_EXCLUDE_LINKED_GOOGLE_PLACES__", true);
+    const linked = { ...schema, external_references: { google_maps_place_id: "google-place-id" } };
+    const state = new TransferState();
+    setup("server", state).capture("test", "en", new Spot(id, linked, "en"), linked);
+    expect(setup("browser", state).read("test", "en")?.googlePlaceId()).toBeUndefined();
   });
 
   it("falls back cleanly when transferred data is malformed", () => {

@@ -6417,8 +6417,12 @@
       </segment>
     </unit>
     <unit id="navigation.notifications">
+      <notes>
+        <note category="description">A very short label that fits the phone navigation bar</note>
+        <note category="meaning">Notifications navbar button label</note>
+      </notes>
       <segment state="translated">
-        <source>Notifications</source>
+        <source>Inbox</source>
         <target>Avisos</target>
       </segment>
     </unit>

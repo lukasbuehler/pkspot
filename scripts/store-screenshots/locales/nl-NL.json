@@ -23,5 +23,21 @@
     "Precisiesprongen geoefend en een nieuwe lijn langs de muren gevonden.",
     "Een avondsessie aan de rivier.",
     "Terug naar de basis. Het voelt steeds zekerder."
-  ]
+  ],
+  "slogan": {
+    "lines": [
+      "Vind de Spots.",
+      "Ontmoet de community."
+    ]
+  },
+  "preview": {
+    "spotsWorldwide": "Spots wereldwijd",
+    "map": "Spots en jams **bij jou in de buurt**",
+    "spot": "Ga **voorbereid** op pad",
+    "events": "Vind je volgende **jam**",
+    "train": "Plan je **sessie**",
+    "checkIn": "Check in bij de **Spot**",
+    "everySession": "Elke sessie **telt**",
+    "log": "Bewaar je **trainingsverhaal**"
+  }
 }

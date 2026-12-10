@@ -67,6 +67,7 @@ describe("native tab bar state", () => {
     expect(nativeTabSymbol("map")).toBe("map");
     expect(nativeTabSymbol("event")).toBe("calendar");
     expect(nativeTabSymbol("person")).toBe("person.crop.circle");
+    expect(nativeTabSymbol("notifications")).toBe("bell");
     expect(nativeTabSymbol("unknown_icon")).toBe("circle");
   });
 

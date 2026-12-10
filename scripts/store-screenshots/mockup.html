@@ -1,0 +1,437 @@
+<!doctype html>
+<!-- Filled by scripts/store-screenshots/write-mockup.mjs; open output/store-screenshots/mockup.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store Page Mockup</title>
+<style>
+  :root {
+    --bg: #0b0b0d;
+    --label: #8e8e93;
+    --sys-bg: #000;
+    --sys-card: #1c1c1e;
+    --sys-sep: #38383a;
+    --sys-text: #fff;
+    --sys-secondary: #98989f;
+    --blue: #0a84ff;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: #f2f2f7;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  }
+  header.page {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+    padding: 20px 32px 0;
+  }
+  header.page h1 { margin: 0; font-size: 20px; font-weight: 700; }
+  header.page p { margin: 0; color: var(--label); font-size: 13px; max-width: 760px; }
+  header.page label { font-size: 13px; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  header.page select { font: inherit; font-size: 13px; background: #1c1c1e; color: #fff; border: 1px solid #3a3a3c; border-radius: 8px; padding: 4px 8px; }
+  .banner video { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+  .stage {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 40px;
+    padding: 28px 32px 48px;
+    align-items: flex-start;
+  }
+  figure { margin: 0; }
+  figcaption { color: var(--label); font-size: 13px; margin-top: 12px; text-align: center; }
+
+  /* iPhone 17 frame: the frame asset is 1350x2760 with the screen at 72,69 1206x2622. */
+  .phone {
+    position: relative;
+    width: 380px;
+    aspect-ratio: 1350 / 2760;
+  }
+  .phone:not(:has(img.frame[src])) { border-radius: 56px; background: #1d1d1f; box-shadow: inset 0 0 0 2px #3a3a3c; }
+  .phone > img.frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .phone .screen {
+    position: absolute;
+    left: calc(72 / 1350 * 100%);
+    top: calc(69 / 2760 * 100%);
+    width: calc(1206 / 1350 * 100%);
+    height: calc(2622 / 2760 * 100%);
+    overflow: hidden;
+    border-radius: 34px;
+    background: var(--sys-bg);
+  }
+  /* App content is laid out in iPhone 17 points (402x874) and scaled to the frame. */
+  .points {
+    width: 402px;
+    height: 874px;
+    transform-origin: top left;
+    transform: scale(calc(380 * 1206 / 1350 / 402));
+    position: relative;
+    color: var(--sys-text);
+    font-size: 15px;
+  }
+  .statusbar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 54px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 34px 0 46px;
+    font-weight: 600;
+    font-size: 17px;
+    z-index: 4;
+    text-shadow: 0 1px 3px rgba(0,0,0,.35);
+  }
+  .statusbar .icons { display: flex; gap: 6px; align-items: center; }
+  .statusbar .bars { display: flex; gap: 2px; align-items: flex-end; height: 12px; }
+  .statusbar .bars i { width: 3px; background: #fff; border-radius: 1px; display: block; }
+  .statusbar .battery { width: 26px; height: 12px; border: 1.5px solid rgba(255,255,255,.6); border-radius: 4px; padding: 1.5px; }
+  .statusbar .battery::before { content: ""; display: block; height: 100%; width: 80%; background: #fff; border-radius: 1.5px; }
+  .island {
+    position: absolute;
+    top: 11px; left: 50%;
+    width: 124px; height: 36px;
+    transform: translateX(-50%);
+    background: #000;
+    border-radius: 20px;
+    z-index: 6;
+  }
+  .home-indicator {
+    position: absolute;
+    bottom: 8px; left: 50%;
+    width: 140px; height: 5px;
+    transform: translateX(-50%);
+    background: #fff;
+    border-radius: 3px;
+    z-index: 6;
+  }
+
+  /* Header: the 3840x1646 video covers the box; the box size per device is a guess
+     from Apple's templates, so the guaranteed safe area is drawn on top. */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    background: #0e0e11;
+  }
+  .hero video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .safe {
+    position: absolute;
+    border: 2px dashed #ffd60a;
+    pointer-events: none;
+    z-index: 3;
+    display: none;
+  }
+  body.show-safe .safe { display: block; }
+  .round-btn {
+    position: absolute;
+    top: 62px;
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    background: rgba(40,40,44,.55);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    display: grid;
+    place-items: center;
+    z-index: 4;
+  }
+  .round-btn svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  .app-row {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 18px 20px 14px;
+  }
+  .app-row .icon { width: 110px; height: 110px; border-radius: 25px; border: .5px solid rgba(255,255,255,.12); flex: none; }
+  .app-row h2 { margin: 0 0 4px; font-size: 21px; line-height: 1.15; font-weight: 700; }
+  .app-row .sub { color: var(--sys-secondary); font-size: 15px; margin-bottom: 14px; }
+  .get {
+    display: inline-block;
+    background: var(--blue);
+    color: #fff;
+    font-weight: 700;
+    font-size: 15px;
+    padding: 6px 20px;
+    border-radius: 999px;
+  }
+  .get.small { background: #2c2c2e; color: var(--blue); padding: 6px 18px; }
+  .stats {
+    display: flex;
+    margin: 0 20px;
+    padding: 12px 0;
+    border-top: .5px solid var(--sys-sep);
+    border-bottom: .5px solid var(--sys-sep);
+    overflow: hidden;
+  }
+  .stats div {
+    flex: none;
+    width: 96px;
+    text-align: center;
+    color: var(--sys-secondary);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+    border-right: .5px solid var(--sys-sep);
+  }
+  .stats div:last-child { border-right: 0; }
+  .stats b { display: block; color: var(--sys-secondary); font-size: 19px; font-weight: 700; margin: 4px 0 1px; text-transform: none; letter-spacing: 0; }
+  .stats small { font-size: 11px; text-transform: none; letter-spacing: 0; }
+  .section-title { font-size: 21px; font-weight: 700; margin: 18px 20px 10px; }
+  .shots { display: flex; gap: 10px; padding: 0 20px; }
+  .shots img, .shots video { width: 236px; border-radius: 22px; border: .5px solid rgba(255,255,255,.12); flex: none; }
+
+  /* Search results */
+  .search-top { padding: 58px 16px 0; }
+  .search-field-row { display: flex; gap: 10px; align-items: center; }
+  .search-field {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 10px;
+    background: #1c1c1e;
+    border-radius: 12px;
+    font-size: 17px;
+  }
+  .search-field svg { width: 17px; height: 17px; stroke: var(--sys-secondary); fill: none; stroke-width: 2.4; stroke-linecap: round; }
+  .search-field .clear { margin-left: auto; width: 17px; height: 17px; border-radius: 50%; background: #8e8e93; display: grid; place-items: center; }
+  .search-field .clear::before { content: "×"; color: #1c1c1e; font-size: 15px; line-height: 1; font-weight: 700; }
+  .cancel { color: var(--blue); font-size: 17px; }
+  .chips { display: flex; gap: 8px; margin: 12px 0 4px; overflow: hidden; white-space: nowrap; }
+  .chips span { background: #1c1c1e; border-radius: 999px; padding: 6px 13px; font-size: 14px; }
+  .result { padding: 14px 16px 0; }
+  .result-row { display: flex; gap: 12px; align-items: center; }
+  .result-row .icon { width: 64px; height: 64px; border-radius: 15px; border: .5px solid rgba(255,255,255,.12); flex: none; }
+  .result-row .meta { flex: 1; min-width: 0; }
+  .result-row .meta b { display: block; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .result-row .meta span { display: block; color: var(--sys-secondary); font-size: 13px; }
+  .result-row .meta .stars { color: var(--sys-secondary); font-size: 11px; margin-top: 2px; }
+  .result .tags { display: flex; gap: 14px; color: var(--sys-secondary); font-size: 12px; margin: 10px 0 10px; }
+  .banner { position: relative; border-radius: 16px; overflow: hidden; }
+  .banner img { display: block; width: 100%; }
+  .placeholder-row { display: flex; gap: 12px; align-items: center; padding: 18px 16px; opacity: .45; }
+  .placeholder-row i { width: 64px; height: 64px; border-radius: 15px; background: #2c2c2e; flex: none; }
+  .placeholder-row div { flex: 1; }
+  .placeholder-row div::before, .placeholder-row div::after { content: ""; display: block; height: 11px; border-radius: 6px; background: #2c2c2e; width: 60%; }
+  .placeholder-row div::after { margin-top: 8px; width: 40%; }
+
+  /* Mac App Store window */
+  .mac {
+    width: 980px;
+    max-width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #1e1e1e;
+    border: 1px solid #3a3a3c;
+    box-shadow: 0 30px 80px rgba(0,0,0,.6);
+  }
+  .mac-bar { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #2a2a2c; }
+  .mac-bar i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .mac-body { color: #fff; }
+  .mac .hero { aspect-ratio: 3840 / 1646; }
+  .mac-app { display: flex; gap: 26px; padding: 26px 30px 18px; align-items: flex-start; }
+  .mac-app .icon { width: 140px; height: 140px; border-radius: 30px; flex: none; border: .5px solid rgba(255,255,255,.12); }
+  .mac-app h2 { margin: 6px 0 4px; font-size: 28px; }
+  .mac-app .sub { color: #b0b0b5; font-size: 17px; }
+  .mac-app .note { color: #8e8e93; font-size: 14px; margin-top: 4px; }
+  .mac .stats { margin: 0 30px; }
+  .mac .stats div { width: 140px; font-size: 12px; }
+  .mac .stats b { font-size: 22px; }
+  .mac .section-title { margin: 22px 30px 12px; font-size: 24px; }
+  .mac .shots { padding: 0 30px 30px; gap: 16px; }
+  .mac .shots img, .mac .shots video { width: 330px; border-radius: 12px; }
+</style>
+</head>
+<body class="show-safe">
+<header class="page">
+  <h1>PK Spot store mockup</h1>
+  <select id="locale" aria-label="Store language"></select>
+  <label><input type="checkbox" id="safe-toggle" checked> Show Apple's guaranteed safe area</label>
+  <p>The header plays the current render. Apple shows each device a different crop of the 3840×1646 header but only guarantees the dashed area, so the crops here are estimates from Apple's templates.</p>
+</header>
+
+<main class="stage">
+  <figure>
+    <div class="phone">
+      <img class="frame" data-src="iphoneFrame" alt="">
+      <div class="screen"><div class="points">
+        <div class="statusbar"><span>9:41</span><span class="icons"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i></span><span class="battery"></span></span></div>
+        <div class="island"></div>
+        <div class="hero" style="height: 262px">
+          <video data-src="header" autoplay muted loop playsinline></video>
+          <div class="safe"></div>
+          <div class="round-btn" style="left: 16px"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>
+          <div class="round-btn" style="right: 16px"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 12v8h14v-8"/></svg></div>
+        </div>
+        <div class="app-row">
+          <img class="icon" data-src="icon" alt="">
+          <div>
+            <h2 data-text="name"></h2>
+            <div class="sub" data-text="subtitle"></div>
+            <span class="get">Get</span>
+          </div>
+        </div>
+        <div class="stats">
+          <div>1 Rating<b>5.0</b><small>★★★★★</small></div>
+          <div>Age Rating<b>13+</b><small>Years</small></div>
+          <div>Category<b>⛹</b><small>Sports</small></div>
+          <div>Developer<b>👤</b><small data-text="developer"></small></div>
+        </div>
+        <div class="section-title">Preview</div>
+        <div class="shots" data-shots="iphone" data-count="2"></div>
+        <div class="home-indicator"></div>
+      </div></div>
+    </div>
+    <figcaption>iPhone product page with the header video</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <img class="frame" data-src="iphoneFrame" alt="">
+      <div class="screen"><div class="points">
+        <div class="statusbar"><span>9:41</span><span class="icons"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i></span><span class="battery"></span></span></div>
+        <div class="island"></div>
+        <div class="search-top">
+          <div class="search-field-row">
+            <div class="search-field"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>parkour<span class="clear"></span></div>
+            <span class="cancel">Cancel</span>
+          </div>
+          <div class="chips"><span>freerunning</span><span>spots</span><span>map</span><span>training</span><span>jam</span></div>
+        </div>
+        <div class="result">
+          <div class="result-row">
+            <img class="icon" data-src="icon" alt="">
+            <div class="meta">
+              <b data-text="name"></b>
+              <span data-text="subtitle"></span>
+              <div class="stars">★★★★★ 1</div>
+            </div>
+            <span class="get small">Get</span>
+          </div>
+          <div class="tags"><span>Sports</span><span>Maps</span><span>Community</span><span>Events</span></div>
+          <div class="banner" data-safe="836,765,2168,1030,3840,2560">
+            <div class="safe"></div>
+          </div>
+        </div>
+        <div class="placeholder-row"><i></i><div></div><span class="get small">Get</span></div>
+        <div class="home-indicator"></div>
+      </div></div>
+    </div>
+    <figcaption>iPhone search result with the search results artwork</figcaption>
+  </figure>
+
+  <figure>
+    <div class="mac">
+      <div class="mac-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+      <div class="mac-body">
+        <div class="hero">
+          <video data-src="header" autoplay muted loop playsinline></video>
+          <div class="safe"></div>
+        </div>
+        <div class="mac-app">
+          <img class="icon" data-src="icon" alt="">
+          <div>
+            <h2 data-text="name"></h2>
+            <div class="sub" data-text="subtitle"></div>
+            <div class="note">Designed for iPad. Not verified for macOS.</div>
+          </div>
+        </div>
+        <div class="stats">
+          <div>1 Rating<b>5.0</b><small>★★★★★</small></div>
+          <div>Age Rating<b>13+</b><small>In-App Controls</small></div>
+          <div>Category<b>⛹</b><small>Sports</small></div>
+          <div>Developer<b>👤</b><small data-text="developer"></small></div>
+          <div>Language<b>EN</b><small>+ 5 More</small></div>
+          <div>Size<b>104.4</b><small>MB</small></div>
+        </div>
+        <div class="section-title">Preview</div>
+        <div class="shots" data-shots="ipad" data-count="3"></div>
+      </div>
+    </div>
+    <figcaption>Mac App Store, assuming the full header width shows</figcaption>
+  </figure>
+</main>
+
+<script>
+  const STORE = /*STORE_DATA*/null;
+
+  // Draws Apple's guaranteed safe area for an image shown with object-fit: cover.
+  const HEADER = { w: 3840, h: 1646, safe: [1097, 493, 1646, 661] };
+  function placeSafe(box, overlay, source, safe, cover) {
+    const bw = box.clientWidth, bh = box.clientHeight;
+    const scale = cover ? Math.max(bw / source.w, bh / source.h) : bw / source.w;
+    const ox = (bw - source.w * scale) / 2, oy = cover ? (bh - source.h * scale) / 2 : 0;
+    Object.assign(overlay.style, {
+      left: `${ox + safe[0] * scale}px`, top: `${oy + safe[1] * scale}px`,
+      width: `${safe[2] * scale}px`, height: `${safe[3] * scale}px`,
+    });
+  }
+  function layout() {
+    for (const hero of document.querySelectorAll('.hero')) {
+      placeSafe(hero, hero.querySelector('.safe'), HEADER, HEADER.safe, true);
+    }
+    for (const banner of document.querySelectorAll('.banner')) {
+      const [x, y, w, h, sw, sh] = banner.dataset.safe.split(',').map(Number);
+      placeSafe(banner, banner.querySelector('.safe'), { w: sw, h: sh }, [x, y, w, h], false);
+    }
+  }
+  function show(locale) {
+    const data = STORE.locales.find((item) => item.id === locale) ?? STORE.locales[0];
+    for (const element of document.querySelectorAll('[data-src]')) {
+      const src = element.dataset.src === 'iphoneFrame' || element.dataset.src === 'icon' ? STORE[element.dataset.src] : data[element.dataset.src];
+      if (src) element.src = src; else element.removeAttribute('src');
+    }
+    for (const element of document.querySelectorAll('[data-text]')) {
+      element.textContent = data[element.dataset.text] ?? STORE[element.dataset.text] ?? '';
+    }
+    for (const row of document.querySelectorAll('[data-shots]')) {
+      const preview = row.dataset.shots === 'iphone' && data.appPreview
+        ? [Object.assign(document.createElement('video'), { src: data.appPreview, autoplay: true, muted: true, loop: true, playsInline: true })]
+        : [];
+      const images = data[row.dataset.shots].map((src) => Object.assign(new Image(), { src, alt: '' }));
+      row.replaceChildren(...[...preview, ...images].slice(0, Number(row.dataset.count)));
+    }
+    // The search slot takes an image or a 3:2 video; show whichever was rendered.
+    const banner = document.querySelector('.banner');
+    banner.querySelector('img, video')?.remove();
+    const media = data.searchVideo
+      ? Object.assign(document.createElement('video'), { src: data.searchVideo, autoplay: true, muted: true, loop: true, playsInline: true })
+      : Object.assign(new Image(), { src: data.searchImage, alt: '' });
+    banner.prepend(media);
+    media.addEventListener(data.searchVideo ? 'loadedmetadata' : 'load', layout, { once: true });
+    try { localStorage.setItem('mockup-locale', data.id); } catch { /* per-viewer convenience only */ }
+  }
+  const picker = document.getElementById('locale');
+  picker.append(...STORE.locales.map(({ id }) => new Option(id, id)));
+  let saved = null;
+  try { saved = localStorage.getItem('mockup-locale'); } catch { /* ignore */ }
+  picker.value = STORE.locales.some(({ id }) => id === saved) ? saved : STORE.locales[0].id;
+  picker.addEventListener('change', () => { show(picker.value); layout(); });
+  show(picker.value);
+  addEventListener('load', layout);
+  addEventListener('resize', layout);
+  document.getElementById('safe-toggle').addEventListener('change', (event) => {
+    document.body.classList.toggle('show-safe', event.target.checked);
+  });
+</script>
+</body>
+</html>
