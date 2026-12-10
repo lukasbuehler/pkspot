@@ -14,11 +14,6 @@
   ::ng-deep .mat-mdc-text-field-wrapper {
     border-radius: inherit;
     background: var(--map-glass-surface) !important;
-    // GPU acceleration to prevent blur flickering
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
     overflow: hidden;
   }
 
@@ -59,8 +54,17 @@
   }
 }
 
-html.map-glass-blur-enabled .spot-search-field {
+// `:host-context`: a plain `html.…` selector gets this component's scope
+// attribute and never matches.
+:host-context(html.map-glass-blur-enabled) .spot-search-field {
   ::ng-deep .mat-mdc-text-field-wrapper {
+    // Only the blur needs the GPU layer (it stops WebKit flicker). Without
+    // blur, a layer under the rounded clip cost an offscreen GPU pass on
+    // every frame of a map pan.
+    transform: translateZ(0);
+    -webkit-transform: translateZ(0);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
     backdrop-filter: blur(10px) !important;
     -webkit-backdrop-filter: blur(10px) !important;
   }

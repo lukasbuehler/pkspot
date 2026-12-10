@@ -83,10 +83,11 @@
   }
 </div>
 <map-advanced-marker
+  appMapHitTarget
   [title]="marker().name ?? ''"
   [position]="marker().location"
   [content]="markerShell"
-  [gmpClickable]="true"
+  [gmpClickable]="googleMarkerClicks"
   [options]="markerOptions()"
   (appNativeMarkerClick)="onMapMarkerClick($event)"
 />

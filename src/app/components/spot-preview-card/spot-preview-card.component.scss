@@ -22,9 +22,9 @@ mat-card {
       opacity 0.16s ease-in-out,
       filter 0.2s ease-in-out,
       transform 0.2s ease-in-out;
-    filter: brightness(1);
-    transform: scale(1) translateZ(0);
-    backface-visibility: hidden;
+    // No resting filter or 3D transform: they gave every card photo its own
+    // compositor layer, which made each frame of a list or sheet drag slower
+    // on Android. The hover zoom below promotes a photo only while hovered.
 
     &.is-loaded {
       opacity: 1;
@@ -84,7 +84,7 @@ mat-card:not(.compact) {
   }
 }
 // In grids that mix photo and no-photo cards, every card fills its row.
-:host:has(> mat-card.fill-height) {
+:host(.fill-height-host) {
   display: block;
 }
 
@@ -102,16 +102,18 @@ mat-card:not(.compact) > .img-container.missing-media-compact {
   min-height: 56px;
 }
 
-mat-card:has(> .img-container.missing-media-compact) > mat-card-header {
+mat-card.missing-media-strip > mat-card-header {
   flex-grow: 0;
 }
 
-mat-card.clickable:hover {
-  background-color: var(--mat-sys-surface-container-high);
-  transition: background-color 0.2s ease-in-out;
-  > .img-container > img.is-loaded {
-    filter: brightness(1.2);
-    transform: scale(1.1);
+@media (hover: hover) {
+  mat-card.clickable:hover {
+    background-color: var(--mat-sys-surface-container-high);
+    transition: background-color 0.2s ease-in-out;
+    > .img-container > img.is-loaded {
+      filter: brightness(1.2);
+      transform: scale(1.1);
+    }
   }
 }
 

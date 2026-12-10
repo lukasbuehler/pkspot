@@ -1,4 +1,4 @@
-import { NativeMarkerClickDirective } from "../../../directives/native-marker-click.directive";
+import { NativeMarkerClickDirective, googleHandlesMarkerClicks } from "../../../directives/native-marker-click.directive";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +8,7 @@ import {
   signal,
 } from "@angular/core";
 import { MapAdvancedMarker } from "@angular/google-maps";
+import { MapHitTargetMarkerDirective } from "../../../directives/map-hit-target-marker.directive";
 import { MatIconModule } from "@angular/material/icon";
 import { MarkerComponent } from "../../marker/marker.component";
 import { buildMapMarkerOptions } from "../markers/map-marker.model";
@@ -21,7 +22,7 @@ import type { MapMarkerSchema } from "../markers/map-marker.model";
  */
 @Component({
   selector: "app-advanced-map-marker",
-  imports: [NativeMarkerClickDirective,MapAdvancedMarker, MatIconModule, MarkerComponent],
+  imports: [MapHitTargetMarkerDirective, NativeMarkerClickDirective,MapAdvancedMarker, MatIconModule, MarkerComponent],
   templateUrl: "./advanced-map-marker.component.html",
   styleUrl: "./advanced-map-marker.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,6 +42,8 @@ export class AdvancedMapMarkerComponent {
     () => !this.forceFullMarker() && this.zoom() <= this.dotModeThreshold()
   );
 
+  /** See googleHandlesMarkerClicks. */
+  readonly googleMarkerClicks = googleHandlesMarkerClicks();
   readonly markerOptions =
     computed<google.maps.marker.AdvancedMarkerElementOptions>(() => {
       const options = buildMapMarkerOptions(this.marker());

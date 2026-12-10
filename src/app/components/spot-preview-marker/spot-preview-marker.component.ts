@@ -1,3 +1,4 @@
+import { NativeMarkerClickDirective, googleHandlesMarkerClicks } from "../../directives/native-marker-click.directive";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,6 +8,7 @@ import {
   signal,
 } from "@angular/core";
 import { MapAdvancedMarker } from "@angular/google-maps";
+import { MapHitTargetMarkerDirective } from "../../directives/map-hit-target-marker.directive";
 import { MarkerComponent } from "../marker/marker.component";
 import { SpotPreviewCardComponent } from "../spot-preview-card/spot-preview-card.component";
 import { LocalSpot, Spot } from "../../../db/models/Spot";
@@ -23,7 +25,7 @@ import { getSpotMarkerPriority } from "../map/markers/spot-marker-priority";
 
 @Component({
   selector: "app-spot-preview-marker",
-  imports: [MapAdvancedMarker, MarkerComponent, SpotPreviewCardComponent],
+  imports: [MapHitTargetMarkerDirective, NativeMarkerClickDirective, MapAdvancedMarker, MarkerComponent, SpotPreviewCardComponent],
   template: `
     @if (position()) {
       <div
@@ -83,13 +85,14 @@ import { getSpotMarkerPriority } from "../map/markers/spot-marker-priority";
       </div>
 
       <map-advanced-marker
+        appMapHitTarget
         [title]="spotName()"
         [position]="position()!"
         [content]="markerShell"
         [zIndex]="computedZIndex()"
-        [gmpClickable]="true"
+        [gmpClickable]="googleMarkerClicks"
         [options]="markerOptions()"
-        (gmpClick)="onMarkerClick()"
+        (appNativeMarkerClick)="onMarkerClick()"
       />
     }
   `,
@@ -336,9 +339,12 @@ export class SpotPreviewMarkerComponent {
     return this.zIndexBase() + priority + hoverBoost;
   });
 
+  /** See googleHandlesMarkerClicks. */
+  readonly googleMarkerClicks = googleHandlesMarkerClicks();
+
   markerOptions = computed<google.maps.marker.AdvancedMarkerElementOptions>(
     () => ({
-      gmpClickable: true,
+      gmpClickable: this.googleMarkerClicks,
       collisionBehavior: this.collisionBehavior(),
       zIndex: this.computedZIndex(),
     }),

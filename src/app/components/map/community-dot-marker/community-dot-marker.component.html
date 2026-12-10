@@ -11,10 +11,11 @@
 ></div>
 
 <map-advanced-marker
+  appMapHitTarget
   [position]="community().center"
   [content]="dot"
   [title]="community().displayName"
-  [gmpClickable]="true"
+  [gmpClickable]="googleMarkerClicks"
   [options]="markerOptions()"
   (appNativeMarkerClick)="markerClick.emit(community().communityKey)"
   (markerInitialized)="centerMarkerAnchor($event)"
