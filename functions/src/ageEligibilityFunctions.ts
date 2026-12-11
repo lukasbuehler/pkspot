@@ -19,6 +19,7 @@ import {
   hasVerifiedAdultAgePolicy,
   isDeclaredAgeBand,
   platformUnder13HoldChange,
+  under13CorrectionEvidence,
   restrictListDecision,
   restrictionLiftedDecision,
   storeAgeBand,
@@ -46,6 +47,12 @@ import {
   unlistedCommunityEventFields,
 } from "./communityEventUnlisting";
 import {withdrawLocalLegend} from "./trainingSummaryFunctions";
+import {
+  ageEmailKey,
+  ageEmailRecipientFor,
+  sendAgeAccountEmail,
+  sendDeletionReminders,
+} from "./ageAccountEmailFunctions";
 
 const ANDROID_APP_ID = "1:294969617102:android:7dc490ae0f078f00313e9f";
 /** App Check app ids that may report store and platform signals. */
@@ -184,9 +191,17 @@ export const setAgeDeclaration = onCall(
         ...(under13 ?
           {
             deletion_due_raw_ms: nowMs + UNDER_13_DELETION_MS,
-            // A declared range is permanent: a later store signal never
-            // lifts this hold, even if a platform signal started it.
+            // A later store signal never lifts a declared hold, even if a
+            // platform signal started it. Only fresh, checked evidence the
+            // person asks for does (`confirmAgeAfterUnder13`).
             deletion_reason: "declared_under_13",
+            held_at_raw_ms: nowMs,
+            held_from_moderation_status:
+              HOLDABLE_MODERATION.has(
+                user.moderation_state?.status ?? "active",
+              ) ?
+                user.moderation_state?.status ?? "active" :
+                FieldValue.delete(),
           } :
           {}),
       };
@@ -200,7 +215,7 @@ export const setAgeDeclaration = onCall(
           profileAccessFieldsForPrivacy("private", false) :
           {}),
         // The existing suspension already stops participation and hides
-        // the profile everywhere; support lifts it if this was a mistake.
+        // the profile everywhere.
         ...(under13 && HOLDABLE_MODERATION.has(moderation) ?
           {moderation_state: {
             status: "suspended",
@@ -647,16 +662,25 @@ export const onAgeSelfDeclarationSwitchWritten = onDocumentWritten(
  * {@link applyRestrictListSchedule}.
  */
 export const dailyAgeMaintenance = onSchedule(
-  {schedule: "41 2 * * *", timeZone: "Europe/Zurich"},
+  {schedule: "41 2 * * *", timeZone: "Europe/Zurich", secrets: [ageEmailKey]},
   async () => {
     const nowMs = Date.now();
     for (const uid of await dueUnder13Accounts(nowMs)) {
+      // Read before deleting: the address is gone with the account, and
+      // nothing keeps it afterwards.
+      const recipient = await ageEmailRecipientFor(uid).catch(() => undefined);
       try {
         await admin.auth().deleteUser(uid);
       } catch (error) {
         logger.error("Could not delete an under-13 account.", {uid, error});
+        continue;
       }
+      if (!recipient) continue;
+      await sendAgeAccountEmail(recipient, {kind: "deleted"}, `age-deleted-${uid}`)
+        .catch((error) => logger.error("Could not send a deletion email.", {uid, error}));
     }
+    const reminded = await sendDeletionReminders(nowMs);
+    if (reminded > 0) logger.info("Sent under-13 deletion reminders.", {reminded});
     const held = await holdPlatformUnder13Accounts();
     if (held > 0) logger.info("Held accounts a store reports as under 13.", {held});
     if (!(await ageSelfDeclarationEnabled())) {
@@ -798,32 +822,122 @@ function platformUnder13HoldWrites(
       },
     };
   }
-  if (change === "lift") {
-    const appliedAt = user.moderation_state?.applied_at;
-    const appliedAtMs = appliedAt instanceof Date ?
-      appliedAt.getTime() :
-      appliedAt?.toMillis();
-    const ours =
-      moderation === "suspended" &&
-      user.moderation_state?.case_id === undefined &&
-      appliedAtMs === age.held_at_raw_ms &&
-      age.held_from_moderation_status !== undefined;
-    return {
-      ageUpdate: {
-        deletion_due_raw_ms: FieldValue.delete(),
-        deletion_reason: FieldValue.delete(),
-        held_at_raw_ms: FieldValue.delete(),
-        held_from_moderation_status: FieldValue.delete(),
-      },
-      ...(ours ?
-        {userUpdate: {
-          moderation_state: {status: age.held_from_moderation_status},
-        }} :
-        {}),
-    };
-  }
+  if (change === "lift") return liftUnder13HoldWrites(user, age);
   return {};
 }
+
+/**
+ * Writes that end an under-13 hold (platform or declared): the deletion is
+ * cancelled and the moderation status the hold replaced comes back, unless
+ * moderation changed the account since (another suspension time or a case).
+ * @param {UserSchema} user User document.
+ * @param {UserAgeSchema} age Age document.
+ * @return {object} `userUpdate` and `ageUpdate` for `stageAgeDecision`.
+ */
+function liftUnder13HoldWrites(
+  user: UserSchema,
+  age: UserAgeSchema,
+): {userUpdate?: Record<string, unknown>; ageUpdate: Record<string, unknown>} {
+  const moderation = user.moderation_state?.status ?? "active";
+  const appliedAt = user.moderation_state?.applied_at;
+  const appliedAtMs = appliedAt instanceof Date ?
+    appliedAt.getTime() :
+    appliedAt?.toMillis();
+  const ours =
+    moderation === "suspended" &&
+    user.moderation_state?.case_id === undefined &&
+    appliedAtMs === age.held_at_raw_ms &&
+    age.held_from_moderation_status !== undefined;
+  return {
+    ageUpdate: {
+      deletion_due_raw_ms: FieldValue.delete(),
+      deletion_reason: FieldValue.delete(),
+      held_at_raw_ms: FieldValue.delete(),
+      held_from_moderation_status: FieldValue.delete(),
+      deletion_reminder_sent_raw_ms: FieldValue.delete(),
+    },
+    ...(ours ?
+      {userUpdate: {
+        moderation_state: {status: age.held_from_moderation_status},
+      }} :
+      {}),
+  };
+}
+
+/**
+ * Undoes a declared under 13 during its 30 days with fresh evidence the
+ * person asks for: the app first reads the Apple or Google age range again
+ * on this device (or OneID was just completed), then calls this. The range
+ * the evidence shows becomes the declared range; 18+ needs checked 18+
+ * evidence. Choosing a new range is not enough, and nobody reviews ages by
+ * hand. The earlier under-13 answer is kept as a note while the account
+ * exists. A refused attempt is a normal result the app explains.
+ */
+export const confirmAgeAfterUnder13 = onCall(
+  {enforceAppCheck: true, cors: true},
+  async (request) => {
+    const uid = requireUid(request);
+    const userRef = admin.firestore().doc(`users/${uid}`);
+    const ageRef = userAgeRef(uid);
+    const regions = await loadAgeRegions(Date.now());
+    return admin.firestore().runTransaction(async (transaction) => {
+      const [snapshot, ageSnapshot] = await transaction.getAll(userRef, ageRef);
+      if (!snapshot.exists) throw profileMissing();
+      const user = snapshot.data() as UserSchema;
+      const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
+      const nowMs = Date.now();
+      const due = age.deletion_due_raw_ms;
+      const evidence = under13CorrectionEvidence(
+        age,
+        user.age_policy,
+        nowMs,
+        age.held_at_raw_ms ??
+          (due === undefined ? nowMs : due - UNDER_13_DELETION_MS),
+      );
+      if (!evidence.ok) return {ok: false as const, reason: evidence.reason};
+
+      const declaration: UserAgeDeclarationSchema = {
+        band: evidence.band,
+        source: "pkspot_self_declaration",
+        declared_at_raw_ms: nowMs,
+        version: 1,
+        ...(storeAgeBand(user.age_policy) === evidence.band ?
+          {matches_store: true as const} :
+          {}),
+      };
+      const decision = evaluateAgeEligibility({
+        user: {...user, ...age, age_declaration: declaration},
+        context: "action",
+        location: {},
+        regions,
+        nowMs,
+      });
+      const lift = liftUnder13HoldWrites(user, age);
+      await stageAgeDecision(transaction, {
+        uid,
+        user,
+        age,
+        decision,
+        userUpdate: lift.userUpdate,
+        ageUpdate: {
+          ...lift.ageUpdate,
+          age_declaration: {
+            ...declaration,
+            declared_at: Timestamp.fromMillis(nowMs),
+          },
+          under_13_correction: {
+            ...(age.age_declaration ?
+              {declared_at_raw_ms: age.age_declaration.declared_at_raw_ms} :
+              {}),
+            corrected_at_raw_ms: nowMs,
+            evidence: user.age_policy?.source ?? "unknown",
+          },
+        },
+      });
+      return {ok: true as const, band: evidence.band};
+    });
+  },
+);
 
 /**
  * Holds accounts whose stored store signal already says under 13, for

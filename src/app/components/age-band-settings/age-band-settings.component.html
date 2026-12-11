@@ -8,15 +8,19 @@
       <p class="mat-body-small m-0" i18n="@@age_band.settings.held_platform">
         Your app store reports that this account belongs to someone under 13.
         It is suspended and will be deleted on {{ date }}, unless the app
-        store reports a different age before then. Contact us if this is
-        wrong.
+        store reports a different age before then.
       </p>
     } @else {
       <p class="mat-body-small m-0" i18n="@@age_band.settings.held">
-        This account is suspended and will be deleted on {{ date }}. A parent
-        or guardian can contact us if this was a mistake.
+        This account is suspended and will be deleted on {{ date }}.
       </p>
     }
+    <div>
+      <button matButton="outlined" type="button" (click)="openHoldNotice()">
+        <mat-icon>info</mat-icon>
+        <span i18n="@@age_band.settings.hold_details">Details</span>
+      </button>
+    </div>
   } @else {
   <p class="mat-body-small m-0" aria-live="polite">{{ gateText() }}</p>
   <div>

@@ -122,11 +122,39 @@
     <mat-dialog-content>
       <p class="mat-body-medium" i18n="@@age_band.under_13.held">
         Your account is suspended and will be deleted on {{ deletionDate() }}.
-        You can delete it now in Account settings. To get a copy of your data,
-        or if this was a mistake, a parent or guardian can contact us.
+        You can delete it now, or download your data in Account settings
+        first.
       </p>
+      <p class="mat-body-medium" i18n="@@age_band.under_13.parent">
+        A parent or guardian can contact us at {{ supportEmail }} to see this
+        account's data or have it deleted sooner.
+      </p>
+      @if (deviceStore) {
+        <p class="mat-body-medium" i18n="@@age_band.under_13.confirm_text">
+          If this was wrong, you can confirm your age with {{ deviceStore }}.
+        </p>
+      } @else {
+        <p class="mat-body-medium" i18n="@@age_band.under_13.confirm_in_app">
+          If this was wrong, you can confirm your age with Apple or Google Play
+          in the PK Spot app.
+        </p>
+      }
+      @if (notConfirmed()) {
+        <p class="age-band-error mat-body-medium" role="alert" i18n="@@age_band.under_13.not_confirmed">
+          {{ deviceStore }} did not confirm an age of 13 or older, so the
+          account stays suspended.
+        </p>
+      }
+      @if (failed()) {
+        <p class="age-band-error mat-body-medium" role="alert" i18n="@@age_band.under_13.confirm_failed">
+          Your age could not be checked. Check your connection and try again.
+        </p>
+      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
+      @if (deviceStore) {
+        <button matButton type="button" [disabled]="confirming()" (click)="confirmAge()" i18n="@@age_band.under_13.confirm_button">Confirm with {{ deviceStore }}</button>
+      }
       <a matButton routerLink="/contact" mat-dialog-close i18n="@@age_band.under_13.contact">Contact us</a>
       <a matButton="filled" routerLink="/settings/account" [queryParams]="{ delete: 1 }" mat-dialog-close i18n="@@age_band.under_13.delete">Delete my account</a>
     </mat-dialog-actions>
@@ -143,8 +171,11 @@
       <p class="mat-body-medium" i18n="@@age_band.platform_under_13.wrong">
         If this is wrong, correct the age of the {{ storeName }} account on
         this device, or use PK Spot on your own device. The suspension ends as
-        soon as {{ storeName }} reports a different age. You can also contact
-        us.
+        soon as {{ storeName }} reports a different age.
+      </p>
+      <p class="mat-body-medium" i18n="@@age_band.under_13.parent">
+        A parent or guardian can contact us at {{ supportEmail }} to see this
+        account's data or have it deleted sooner.
       </p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -152,12 +183,28 @@
       <a matButton="filled" routerLink="/settings/account" [queryParams]="{ delete: 1 }" mat-dialog-close i18n="@@age_band.under_13.delete">Delete my account</a>
     </mat-dialog-actions>
   }
+  @case ("corrected") {
+    <h2 mat-dialog-title i18n="@@age_band.corrected.title">Your account is active again</h2>
+    <mat-dialog-content>
+      <p class="mat-body-medium" i18n="@@age_band.corrected.body">
+        {{ deviceStore }} confirmed your age range: {{ correctedLabel() }}.
+        Your profile stays private until you change it.
+      </p>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button matButton="filled" type="button" mat-dialog-close i18n="@@common.close">Close</button>
+    </mat-dialog-actions>
+  }
   @case ("locked") {
-    <h2 mat-dialog-title i18n="@@age_band.locked.title">Contact us to change this</h2>
+    <h2 mat-dialog-title i18n="@@age_band.locked.title">This age range can't be changed</h2>
     <mat-dialog-content>
       <p class="mat-body-medium" i18n="@@age_band.locked.body">
-        This account said it belongs to someone under 13. If that was a
-        mistake, a parent or guardian can contact us.
+        This account said it belongs to someone under 13, so its age range
+        can't be changed.
+      </p>
+      <p class="mat-body-medium" i18n="@@age_band.under_13.parent">
+        A parent or guardian can contact us at {{ supportEmail }} to see this
+        account's data or have it deleted sooner.
       </p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -173,8 +220,7 @@
         <p class="m-0 mat-body-medium" i18n="@@age_band.cooldown.wait_body">
           Sorry, your age range was changed recently. To protect younger
           people, a higher age range can only be chosen 7 days after a change.
-          You can choose it from {{ retryDate() }} at {{ retryTime() }}. If
-          your age range is wrong, contact us.
+          You can choose it from {{ retryDate() }} at {{ retryTime() }}.
         </p>
       </div>
     </mat-dialog-content>

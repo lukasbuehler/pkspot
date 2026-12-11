@@ -7,6 +7,7 @@ import type { DeclaredAgeBand } from "../../../db/schemas/UserSchema";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
 import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import { EventsService } from "../../services/firebase/firestore/events.service";
+import { PlatformService } from "../../services/platform.service";
 import {
   AgeBandDialogComponent,
   AgeBandDialogData,
@@ -20,11 +21,16 @@ describe("AgeBandDialogComponent", () => {
   let deviceRequest: ReturnType<typeof vi.fn>;
   let suggestedBand: ReturnType<typeof signal<DeclaredAgeBand | undefined>>;
   let hasMyPublicCommunityEvents: ReturnType<typeof vi.fn>;
+  let confirmAgeAfterUnder13: ReturnType<typeof vi.fn>;
+  let deletionDueMs: ReturnType<typeof signal<number | undefined>>;
 
   const create = async (
     data: AgeBandDialogData,
     communityEvents: Promise<boolean> = Promise.resolve(false),
+    platform: "ios" | "android" | "web" = "web",
   ) => {
+    confirmAgeAfterUnder13 = vi.fn(async () => ({ ok: true, band: "16_to_17" }));
+    deletionDueMs = signal<number | undefined>(undefined);
     hasMyPublicCommunityEvents = vi.fn(() => communityEvents);
     declare = vi.fn(async () => ({ ok: true, change: "down" }));
     close = vi.fn();
@@ -38,7 +44,11 @@ describe("AgeBandDialogComponent", () => {
       imports: [AgeBandDialogComponent],
       providers: [
         provideRouter([]),
-        { provide: AgeEligibilityService, useValue: { declare, suggestedBand } },
+        {
+          provide: AgeEligibilityService,
+          useValue: { declare, suggestedBand, deletionDueMs, confirmAgeAfterUnder13 },
+        },
+        { provide: PlatformService, useValue: { getPlatform: () => platform } },
         {
           provide: AgeAssuranceService,
           useValue: {
@@ -169,7 +179,7 @@ describe("AgeBandDialogComponent", () => {
     ).not.toBeNull();
   });
 
-  it("explains that only support can change an under-13 range", async () => {
+  it("explains that an under-13 range cannot be changed by choosing", async () => {
     await create({ current: "under_13" });
     declare.mockResolvedValue({ ok: false, reason: "locked" });
     fixture.componentInstance.choice.set("18_plus");
@@ -177,6 +187,57 @@ describe("AgeBandDialogComponent", () => {
     await fixture.componentInstance.confirm();
     await fixture.whenStable();
     expect(fixture.componentInstance.step()).toBe("locked");
+    expect(text()).toContain("can't be changed");
+    expect(text()).toContain("support@pkspot.app");
+  });
+
+  it("shows the hold notice instead when a held range is changed", async () => {
+    await create({ current: "under_13" });
+    deletionDueMs.set(Date.UTC(2027, 0, 10));
+    declare.mockResolvedValue({ ok: false, reason: "locked" });
+    fixture.componentInstance.choice.set("18_plus");
+    fixture.componentInstance.continue();
+    await fixture.componentInstance.confirm();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.step()).toBe("under_13");
+    expect(text()).toContain("2027");
+  });
+
+  describe("undoing a declared under 13", () => {
+    const held = { held: { hold: { kind: "declared" as const }, deletionDueMs: Date.UTC(2027, 0, 10) } };
+    const confirmButton = () =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll("button")]
+        .find((button) => button.textContent?.includes("Confirm with"));
+
+    it("asks the store again, then the server, and reports the restored range", async () => {
+      await create(held, undefined, "ios");
+      expect(text()).toContain("you can confirm your age with Apple");
+      expect(text()).toContain("A parent or guardian can contact us at support@pkspot.app");
+      confirmButton()!.click();
+      await fixture.whenStable();
+      expect(recheck).toHaveBeenCalled();
+      expect(confirmAgeAfterUnder13).toHaveBeenCalled();
+      expect(recheck.mock.invocationCallOrder[0]).toBeLessThan(
+        confirmAgeAfterUnder13.mock.invocationCallOrder[0],
+      );
+      expect(fixture.componentInstance.step()).toBe("corrected");
+      expect(text()).toContain("Apple confirmed your age range: 16 or 17");
+    });
+
+    it("keeps the hold and says so when the store does not confirm", async () => {
+      await create(held, undefined, "android");
+      confirmAgeAfterUnder13.mockResolvedValue({ ok: false, reason: "not_confirmed" });
+      confirmButton()!.click();
+      await fixture.whenStable();
+      expect(fixture.componentInstance.step()).toBe("under_13");
+      expect(text()).toContain("Google Play did not confirm an age of 13 or older");
+    });
+
+    it("points to the app on the web, without a button", async () => {
+      await create(held);
+      expect(confirmButton()).toBeUndefined();
+      expect(text()).toContain("in the PK Spot app");
+    });
   });
 
   it("offers a platform range and saves it with one confirmation", async () => {

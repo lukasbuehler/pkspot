@@ -21,6 +21,7 @@ import { MatRadioButton, MatRadioGroup } from "@angular/material/radio";
 import { RouterLink } from "@angular/router";
 import type { DeclaredAgeBand } from "../../../db/schemas/UserSchema";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
+import { PlatformService } from "../../services/platform.service";
 import { EventsService } from "../../services/firebase/firestore/events.service";
 import {
   AgeEligibilityService,
@@ -55,6 +56,7 @@ type Step =
   | "under_13"
   | "platform_under_13"
   | "cooldown"
+  | "corrected"
   | "locked";
 
 /** How long to wait for an Apple range to reach the profile. */
@@ -122,7 +124,19 @@ export class AgeBandDialogComponent {
     this.data.held?.hold.kind === "platform" && this.data.held.hold.store === "apple"
       ? "Apple"
       : "Google Play";
+  /**
+   * The store this device can ask again to undo a declared under 13: Apple
+   * on iPhone, Google Play on Android, none on the web.
+   */
+  readonly deviceStore = (() => {
+    const platform = inject(PlatformService).getPlatform();
+    return platform === "ios" ? "Apple" : platform === "android" ? "Google Play" : null;
+  })();
+  readonly supportEmail = "support@pkspot.app";
   readonly saving = signal(false);
+  readonly confirming = signal(false);
+  readonly notConfirmed = signal(false);
+  readonly correctedLabel = signal("");
   readonly failed = signal(false);
   readonly retryDate = signal("");
   readonly retryTime = signal("");
@@ -229,6 +243,15 @@ export class AgeBandDialogComponent {
           this.retryDate.set(formatDate(result.retry_at_ms, "longDate", this.locale));
           this.retryTime.set(formatDate(result.retry_at_ms, "shortTime", this.locale));
         }
+        // A held account cannot change its range by choosing; it gets the
+        // hold notice, which offers the store check instead.
+        const due =
+          result.reason === "locked" ? this.ageEligibility.deletionDueMs() : undefined;
+        if (due !== undefined) {
+          this.deletionDate.set(formatDate(due, "longDate", this.locale));
+          this.step.set("under_13");
+          return;
+        }
         this.step.set(result.reason);
         return;
       }
@@ -245,6 +268,33 @@ export class AgeBandDialogComponent {
       this.failed.set(true);
     } finally {
       this.saving.set(false);
+    }
+  }
+
+  /**
+   * Undoes a declared under 13: reads the age range again from Apple or
+   * Google on this device, then asks the server, which accepts only a
+   * parent-set or checked range of 13 or older read just now.
+   */
+  async confirmAge(): Promise<void> {
+    if (this.confirming() || !this.deviceStore) return;
+    this.confirming.set(true);
+    this.notConfirmed.set(false);
+    this.failed.set(false);
+    try {
+      await this.ageAssurance.recheckNativeAgePolicyForCurrentUser();
+      const result = await this.ageEligibility.confirmAgeAfterUnder13();
+      if (result.ok) {
+        this.correctedLabel.set(ageBandLabel(result.band));
+        this.step.set("corrected");
+      } else {
+        this.notConfirmed.set(true);
+      }
+    } catch (error) {
+      console.warn("[AgeBandDialog] Could not confirm the age", error);
+      this.failed.set(true);
+    } finally {
+      this.confirming.set(false);
     }
   }
 }

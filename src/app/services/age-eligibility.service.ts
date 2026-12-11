@@ -31,6 +31,7 @@ import {
   hasVerifiedAdultAgePolicy,
   isAdultActionPause,
   suggestedAgeBand,
+  type Under13CorrectionReason,
 } from "../../db/utils/age-eligibility";
 import { AgeRegionSignalsService } from "./age-region-signals.service";
 import { AnalyticsService } from "./analytics.service";
@@ -94,6 +95,11 @@ export type SetAgeDeclarationResult =
     })
   | { ok: false; reason: "cooldown"; retry_at_ms: number }
   | { ok: false; reason: "locked" };
+
+/** Result of undoing a declared under 13 with fresh store evidence. */
+export type Under13CorrectionResult =
+  | { ok: true; band: Exclude<DeclaredAgeBand, "under_13"> }
+  | { ok: false; reason: Under13CorrectionReason };
 
 /** The age record a local screenshot run provides for its synthetic user. */
 function screenshotAgeRecord(): UserAgeSchema | undefined {
@@ -459,6 +465,19 @@ export class AgeEligibilityService {
       if (result.change !== "down") void this.refresh(result.declaration.band);
     }
     return result;
+  }
+
+  /**
+   * Undoes a declared under 13 during its 30 days. Call it right after a
+   * fresh Apple or Google reading on this device; the server accepts only a
+   * parent-set or checked range of 13 or older, never a chosen one.
+   */
+  async confirmAgeAfterUnder13(): Promise<Under13CorrectionResult> {
+    if (!this.auth.user.uid) throw new Error("Sign in first.");
+    return this.functions.callAuthenticatedAppChecked<object, Under13CorrectionResult>(
+      "confirmAgeAfterUnder13",
+      {},
+    );
   }
 
   /**

@@ -99,6 +99,40 @@ runWithEmulator("notification function integrations", () => {
     );
   }, timeoutMs);
 
+  it("sends a suspended account no notification, in the feed or as push", async () => {
+    const userId = "suspended-follow-target";
+    const followerId = "suspended-follow-source";
+    const followedAt = 1_789_000_100_000;
+    const intentId = `new_follower_${userId}_${followerId}_${followedAt}`;
+
+    await Promise.all([
+      db.doc(`users/${userId}`).set({
+        display_name: "Suspended Target",
+        account_privacy: "public",
+        moderation_state: { status: "suspended" },
+      }),
+      db.doc(`users/${followerId}`).set({ display_name: "Follower" }),
+      db.doc(`users/${userId}/private_data/main`).set({
+        notification_preferences: { follow_requests: true },
+      }),
+    ]);
+    await db.doc(`users/${userId}/followers/${followerId}`).set({
+      display_name: "Follower",
+      start_following_raw_ms: followedAt,
+    });
+
+    const intent = await waitForDocument(
+      `notification_intents/${intentId}`,
+      (data) => data["status"] === "skipped",
+    );
+    expect(intent["failure_reason"]).toBe("account_suspended");
+    const feedItem = await waitForDocument(
+      `users/${userId}/notifications/${intentId}`,
+      (data) => data["active"] === false,
+    );
+    expect(feedItem["type"]).toBe("new_follower");
+  }, timeoutMs);
+
   it("does not create a duplicate new-follower intent for a private account", async () => {
     const userId = "private-follow-target";
     const followerId = "approved-follow-source";

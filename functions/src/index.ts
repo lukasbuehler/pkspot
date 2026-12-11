@@ -276,7 +276,9 @@ export {
   invalidateAgeAssuranceApprovals,
   updateAgePolicyV3,
 } from "./ageAssuranceFunctions";
+export {onUserAgeNotice} from "./ageAccountEmailFunctions";
 export {
+  confirmAgeAfterUnder13,
   onAgeRegionWritten,
   onAgeSelfDeclarationSwitchWritten,
   dailyAgeMaintenance,

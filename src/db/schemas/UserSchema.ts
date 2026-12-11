@@ -118,12 +118,24 @@ export interface UserAgeSchema {
   /** Why `deletion_due_raw_ms` is set. Missing on older holds: declared. */
   deletion_reason?: "declared_under_13" | "platform_under_13";
   /**
-   * For a platform hold: when it suspended the account, and the moderation
-   * status it replaced. A corrected signal lifts the hold and restores that
-   * status, unless moderation changed the account since.
+   * When the hold suspended the account, and the moderation status it
+   * replaced. Lifting the hold (a corrected store signal, or evidence that
+   * undoes a declared under 13) restores that status, unless moderation
+   * changed the account since. Older declared holds lack both.
    */
   held_at_raw_ms?: number;
   held_from_moderation_status?: UserModerationStatus;
+  /** The one deletion reminder email was handled (sent or not possible). */
+  deletion_reminder_sent_raw_ms?: number;
+  /**
+   * A declared under 13 undone with fresh, checked Apple, Google or OneID
+   * evidence during its 30 days. Kept as a note while the account exists.
+   */
+  under_13_correction?: {
+    declared_at_raw_ms?: number;
+    corrected_at_raw_ms: number;
+    evidence: string;
+  };
   // There is deliberately no store country here. Google Play Billing asks
   // apps not to cache or store it (Apple's storefront is treated the same):
   // it is used only during the native evaluation that receives it, and only

@@ -59,11 +59,15 @@ flowchart LR
       fn_oneIdAgeVerificationCallback[["oneIdAgeVerificationCallback<br/><small>HTTP</small>"]]:::function
     end
     subgraph f_ageEligibilityFunctions["ageEligibilityFunctions.ts"]
+      fn_confirmAgeAfterUnder13[["confirmAgeAfterUnder13<br/><small>App Check</small>"]]:::function
       fn_dailyAgeMaintenance[["dailyAgeMaintenance<br/><small>schedule</small>"]]:::function
       fn_onAgeRegionWritten[["onAgeRegionWritten<br/><small>Firestore trigger</small>"]]:::function
       fn_onAgeSelfDeclarationSwitchWritten[["onAgeSelfDeclarationSwitchWritten<br/><small>Firestore trigger</small>"]]:::function
       fn_refreshAgeEligibility[["refreshAgeEligibility<br/><small>App Check</small>"]]:::function
       fn_setAgeDeclaration[["setAgeDeclaration<br/><small>App Check</small>"]]:::function
+    end
+    subgraph f_ageAccountEmailFunctions["ageAccountEmailFunctions.ts"]
+      fn_onUserAgeNotice[["onUserAgeNotice<br/><small>Firestore trigger</small>"]]:::function
     end
     subgraph f_userFunctions["userFunctions.ts"]
       fn_updateAgePolicy[["updateAgePolicy"]]:::function
@@ -85,6 +89,7 @@ flowchart LR
     ext_Google_service_account_auth>"Google service account auth"]:::ext
     ext_OneID>"OneID"]:::ext
     ext_OneID__sandbox_>"OneID (sandbox)"]:::ext
+    ext_Resend_email>"Resend email"]:::ext
   end
   ng_AdultVerificationDialogComponent --> ng_AgeAssuranceService
   ng_AgeAssuranceStatusCardComponent --> ng_AdultVerificationDialogComponent
@@ -112,6 +117,7 @@ flowchart LR
   ng_AgeDeclarationPromptService --> ng_AgeBandDialogComponent
   ng_AgeDeclarationPromptService --> ng_AgeEligibilityService
   ng_AgeDeclarationPromptService --> ng_AgeRegionSignalsService
+  ng_AgeEligibilityService ==>|"auth + App Check"| fn_confirmAgeAfterUnder13
   ng_AgeEligibilityService ==>|"auth + App Check"| fn_refreshAgeEligibility
   ng_AgeEligibilityService ==>|"auth + App Check"| fn_setAgeDeclaration
   ng_AgeEligibilityService --> ng_AgeRegionSignalsService
@@ -129,6 +135,9 @@ flowchart LR
   fn_beginExternalAgeVerification -.-> ext_OneID
   fn_beginExternalAgeVerification -.-> ext_OneID__sandbox_
   fn_dailyAgeMaintenance -.-> ext_Firebase_Authentication
+  fn_dailyAgeMaintenance -.-> ext_Resend_email
+  fn_onUserAgeNotice -.-> ext_Firebase_Authentication
+  fn_onUserAgeNotice -.-> ext_Resend_email
   fn_oneIdAgeVerificationCallback -.-> ext_OneID
   fn_oneIdAgeVerificationCallback -.-> ext_OneID__sandbox_
   fn_updateAgePolicyV3 -.-> ext_Google_APIs
@@ -153,7 +162,7 @@ flowchart LR
 ```
 
 <details>
-<summary>Where each line comes from (48)</summary>
+<summary>Where each line comes from (52)</summary>
 
 | From | Relation | To | Found in |
 | --- | --- | --- | --- |
@@ -192,6 +201,7 @@ flowchart LR
 | AgeDeclarationPromptService | inject | AgeEligibilityService | `src/app/services/age-declaration-prompt.service.ts` |
 | AgeDeclarationPromptService | inject | AgeRegionSignalsService | `src/app/services/age-declaration-prompt.service.ts` |
 | AgeEligibilityService | inject | AgeRegionSignalsService | `src/app/services/age-eligibility.service.ts` |
+| AgeEligibilityService | call | confirmAgeAfterUnder13 | `src/app/services/age-eligibility.service.ts` |
 | AgeEligibilityService | call | refreshAgeEligibility | `src/app/services/age-eligibility.service.ts` |
 | AgeEligibilityService | call | setAgeDeclaration | `src/app/services/age-eligibility.service.ts` |
 | AgeRegionSignalsService | fetch | /api/geo-token | `src/app/services/age-region-signals.service.ts` |
@@ -200,8 +210,11 @@ flowchart LR
 | beginExternalAgeVerification | ext | OneID | `functions/src/externalAgeVerificationFunctions.ts` |
 | beginExternalAgeVerification | ext | OneID (sandbox) | `functions/src/externalAgeVerificationFunctions.ts` |
 | dailyAgeMaintenance | ext | Firebase Authentication | `functions/src/ageEligibilityFunctions.ts` |
+| dailyAgeMaintenance | ext | Resend email | `functions/src/ageAccountEmailFunctions.ts` |
 | oneIdAgeVerificationCallback | ext | OneID | `functions/src/externalAgeVerificationFunctions.ts` |
 | oneIdAgeVerificationCallback | ext | OneID (sandbox) | `functions/src/externalAgeVerificationFunctions.ts` |
+| onUserAgeNotice | ext | Firebase Authentication | `functions/src/ageAccountEmailFunctions.ts` |
+| onUserAgeNotice | ext | Resend email | `functions/src/ageAccountEmailFunctions.ts` |
 | updateAgePolicyV3 | ext | Google APIs | `functions/src/playIntegrity.ts` |
 | updateAgePolicyV3 | ext | Google Play Integrity | `functions/src/playIntegrity.ts` |
 | updateAgePolicyV3 | ext | Google service account auth | `functions/src/playIntegrity.ts` |

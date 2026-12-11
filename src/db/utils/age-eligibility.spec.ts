@@ -27,7 +27,11 @@ import {
   isAdultActionPause,
   isResidenceLock,
 } from "./age-eligibility";
-import { platformUnder13HoldChange } from "./age-eligibility";
+import {
+  platformUnder13HoldChange,
+  under13CorrectionEvidence,
+  UNDER_13_CORRECTION_FRESH_MS,
+} from "./age-eligibility";
 import {
   ISO_ALPHA2_COUNTRY_CODES,
   isoRegionLookupKeys,
@@ -977,5 +981,86 @@ describe("platformUnder13HoldChange", () => {
       ),
     ).toBe("none");
     expect(platformUnder13HoldChange({ deletion_due_raw_ms: 1 }, undefined)).toBe("none");
+  });
+});
+
+describe("under13CorrectionEvidence", () => {
+  const now = Date.UTC(2027, 0, 5);
+  const holdStart = Date.UTC(2027, 0, 1);
+  const held = { deletion_due_raw_ms: Date.UTC(2027, 0, 31), deletion_reason: "declared_under_13" as const };
+  const reading = (
+    age_band: string,
+    evidence_strength: string,
+    overrides: Record<string, unknown> = {},
+  ) =>
+    ({
+      source: "ios_declared_age_range",
+      age_band,
+      adult_eligibility: age_band === "18_plus" && evidence_strength !== "self_declared" ? "verified" : "not_verified",
+      assurance: {
+        status: "active",
+        client_integrity: "apple_app_attest_request_bound",
+        evidence_strength,
+        approval_basis: "apple_declared_age_range",
+        evaluated_at: new Date(now - 60_000),
+        ...overrides,
+      },
+    }) as never;
+
+  it("restores a parent-set or checked range of 13 or older", () => {
+    expect(under13CorrectionEvidence(held, reading("13_to_15", "guardian_managed"), now, holdStart))
+      .toEqual({ ok: true, band: "13_to_15" });
+    expect(under13CorrectionEvidence(held, reading("16_to_17", "independently_checked"), now, holdStart))
+      .toEqual({ ok: true, band: "16_to_17" });
+    expect(under13CorrectionEvidence(held, reading("18_plus", "independently_checked"), now, holdStart))
+      .toEqual({ ok: true, band: "18_plus" });
+  });
+
+  it("never accepts a self-declared store range, which may be a parent's account", () => {
+    expect(under13CorrectionEvidence(held, reading("18_plus", "self_declared"), now, holdStart))
+      .toEqual({ ok: false, reason: "not_confirmed" });
+    expect(under13CorrectionEvidence(held, reading("16_to_17", "self_declared"), now, holdStart))
+      .toEqual({ ok: false, reason: "not_confirmed" });
+    expect(under13CorrectionEvidence(held, reading("under_13", "guardian_managed"), now, holdStart))
+      .toEqual({ ok: false, reason: "not_confirmed" });
+  });
+
+  it("needs a fresh reading bound to this request, taken after the hold started", () => {
+    expect(
+      under13CorrectionEvidence(
+        held,
+        reading("16_to_17", "guardian_managed", { evaluated_at: new Date(now - UNDER_13_CORRECTION_FRESH_MS - 1) }),
+        now,
+        holdStart,
+      ),
+    ).toEqual({ ok: false, reason: "stale" });
+    expect(
+      under13CorrectionEvidence(
+        held,
+        reading("16_to_17", "guardian_managed", { evaluated_at: new Date(holdStart - 1) }),
+        holdStart + 60_000,
+        holdStart,
+      ),
+    ).toEqual({ ok: false, reason: "stale" });
+    expect(
+      under13CorrectionEvidence(
+        held,
+        reading("16_to_17", "guardian_managed", { client_integrity: "firebase_app_check" }),
+        now,
+        holdStart,
+      ),
+    ).toEqual({ ok: false, reason: "no_evidence" });
+    expect(under13CorrectionEvidence(held, undefined, now, holdStart))
+      .toEqual({ ok: false, reason: "no_evidence" });
+  });
+
+  it("only applies to a declared hold that has not run out", () => {
+    const good = reading("16_to_17", "guardian_managed");
+    expect(under13CorrectionEvidence({}, good, now, holdStart)).toEqual({ ok: false, reason: "not_held" });
+    expect(
+      under13CorrectionEvidence({ ...held, deletion_reason: "platform_under_13" }, good, now, holdStart),
+    ).toEqual({ ok: false, reason: "not_held" });
+    expect(under13CorrectionEvidence(held, good, held.deletion_due_raw_ms, holdStart))
+      .toEqual({ ok: false, reason: "expired" });
   });
 });

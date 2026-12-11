@@ -127,6 +127,7 @@ describe("WhatsNewDialogComponent", () => {
       expect(element.textContent).toContain("If you don't agree");
       expect(links(element)).toEqual([
         "/terms-of-service",
+        "/contact",
         "/settings/account",
         "/settings/account?delete=1",
       ]);
@@ -141,7 +142,7 @@ describe("WhatsNewDialogComponent", () => {
       expect(element.textContent).toContain("We updated our Terms of Service and Privacy Policy");
     });
 
-    it("signs out and keeps asking, with only the terms left to read", async () => {
+    it("signs out and keeps asking, with only the terms and contact left", async () => {
       const { element, fixture, close, logUserOut } = render("7", "web");
       disagree(element)!.click();
       fixture.detectChanges();
@@ -150,15 +151,15 @@ describe("WhatsNewDialogComponent", () => {
 
       expect(logUserOut).toHaveBeenCalled();
       expect(close).not.toHaveBeenCalled();
-      expect(links(element)).toEqual(["/terms-of-service"]);
+      expect(links(element)).toEqual(["/terms-of-service", "/contact"]);
       expect(element.textContent).not.toContain("Sign out");
     });
 
-    it("offers only the terms to signed-out visitors", () => {
+    it("offers only the terms and contact to signed-out visitors", () => {
       const { element, fixture } = render("7", "web", null);
       disagree(element)!.click();
       fixture.detectChanges();
-      expect(links(element)).toEqual(["/terms-of-service"]);
+      expect(links(element)).toEqual(["/terms-of-service", "/contact"]);
     });
 
     it("is not offered when nothing needs agreeing", () => {

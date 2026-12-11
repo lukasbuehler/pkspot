@@ -9120,6 +9120,12 @@
         <target> Pour continuer à utiliser PK Spot, tu dois accepter les conditions d’utilisation mises à jour. Rien ne change pour ton compte ou tes données tant que tu n’as pas décidé. Tu peux toujours : </target>
       </segment>
     </unit>
+    <unit id="whatsNew.disagree.contact">
+      <segment state="translated">
+        <source>Ask us a question</source>
+        <target>Nous poser une question</target>
+      </segment>
+    </unit>
     <unit id="whatsNew.disagree.delete">
       <segment state="translated">
         <source>Delete my account</source>
@@ -9407,14 +9413,26 @@
     </unit>
     <unit id="age_band.cooldown.wait_body">
       <segment state="translated">
-        <source> Sorry, your age range was changed recently. To protect younger people, a higher age range can only be chosen 7 days after a change. You can choose it from <ph id="0" equiv="INTERPOLATION" disp="{{ retryDate() }}"/> at <ph id="1" equiv="INTERPOLATION_1" disp="{{ retryTime() }}"/>. If your age range is wrong, contact us. </source>
-        <target> Désolé, ta tranche d’âge a été modifiée récemment. Pour protéger les plus jeunes, une tranche d’âge plus élevée ne peut être choisie que 7 jours après une modification. Tu pourras la choisir à partir du <ph id="0" equiv="INTERPOLATION" disp="{{ retryDate() }}"/> à <ph id="1" equiv="INTERPOLATION_1" disp="{{ retryTime() }}"/>. Si ta tranche d’âge est fausse, contacte-nous. </target>
+        <source> Sorry, your age range was changed recently. To protect younger people, a higher age range can only be chosen 7 days after a change. You can choose it from <ph id="0" equiv="INTERPOLATION" disp="{{ retryDate() }}"/> at <ph id="1" equiv="INTERPOLATION_1" disp="{{ retryTime() }}"/>. </source>
+        <target> Désolé, ta tranche d’âge a été modifiée récemment. Pour protéger les plus jeunes, une tranche d’âge plus élevée ne peut être choisie que 7 jours après une modification. Tu pourras la choisir à partir du <ph id="0" equiv="INTERPOLATION" disp="{{ retryDate() }}"/> à <ph id="1" equiv="INTERPOLATION_1" disp="{{ retryTime() }}"/>. </target>
       </segment>
     </unit>
     <unit id="age_band.cooldown.wait_title">
       <segment state="translated">
         <source>Please wait a few days</source>
         <target>Encore quelques jours de patience</target>
+      </segment>
+    </unit>
+    <unit id="age_band.corrected.body">
+      <segment state="translated">
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> confirmed your age range: <ph id="1" equiv="INTERPOLATION_1" disp="{{ correctedLabel() }}"/>. Your profile stays private until you change it. </source>
+        <target> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> a confirmé ta tranche d’âge : <ph id="1" equiv="INTERPOLATION_1" disp="{{ correctedLabel() }}"/>. Ton profil reste privé jusqu’à ce que tu le modifies. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.corrected.title">
+      <segment state="translated">
+        <source>Your account is active again</source>
+        <target>Ton compte est de nouveau actif</target>
       </segment>
     </unit>
     <unit id="age_band.dialog.intro">
@@ -9431,14 +9449,14 @@
     </unit>
     <unit id="age_band.locked.body">
       <segment state="translated">
-        <source> This account said it belongs to someone under 13. If that was a mistake, a parent or guardian can contact us. </source>
-        <target> Ce compte a indiqué appartenir à une personne de moins de 13 ans. Si c’est une erreur, un parent ou un tuteur peut nous contacter. </target>
+        <source> This account said it belongs to someone under 13, so its age range can&apos;t be changed. </source>
+        <target> Ce compte a indiqué appartenir à une personne de moins de 13 ans : sa tranche d’âge ne peut donc pas être modifiée. </target>
       </segment>
     </unit>
     <unit id="age_band.locked.title">
       <segment state="translated">
-        <source>Contact us to change this</source>
-        <target>Contacte-nous pour le modifier</target>
+        <source>This age range can&apos;t be changed</source>
+        <target>Cette tranche d’âge ne peut pas être modifiée</target>
       </segment>
     </unit>
     <unit id="age_band.not_set">
@@ -9461,8 +9479,8 @@
     </unit>
     <unit id="age_band.platform_under_13.wrong">
       <segment state="translated">
-        <source> If this is wrong, correct the age of the <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> account on this device, or use PK Spot on your own device. The suspension ends as soon as <ph id="1" equiv="INTERPOLATION" disp="{{ storeName }}"/> reports a different age. You can also contact us. </source>
-        <target> Si c’est une erreur, corrige l’âge du compte <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> sur cet appareil, ou utilise PK Spot sur ton propre appareil. La suspension prend fin dès que <ph id="1" equiv="INTERPOLATION" disp="{{ storeName }}"/> indique un autre âge. Tu peux aussi nous contacter. </target>
+        <source> If this is wrong, correct the age of the <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> account on this device, or use PK Spot on your own device. The suspension ends as soon as <ph id="1" equiv="INTERPOLATION" disp="{{ storeName }}"/> reports a different age. </source>
+        <target> Si c’est une erreur, corrige l’âge du compte <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> sur cet appareil, ou utilise PK Spot sur ton propre appareil. La suspension prend fin dès que <ph id="1" equiv="INTERPOLATION" disp="{{ storeName }}"/> indique un autre âge. </target>
       </segment>
     </unit>
     <unit id="age_band.question">
@@ -9491,14 +9509,20 @@
     </unit>
     <unit id="age_band.settings.held">
       <segment state="translated">
-        <source> This account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. A parent or guardian can contact us if this was a mistake. </source>
-        <target> Ce compte est suspendu et sera supprimé le <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. Si c’est une erreur, un parent ou un tuteur peut nous contacter. </target>
+        <source> This account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. </source>
+        <target> Ce compte est suspendu et sera supprimé le <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. </target>
       </segment>
     </unit>
     <unit id="age_band.settings.held_platform">
       <segment state="translated">
-        <source> Your app store reports that this account belongs to someone under 13. It is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>, unless the app store reports a different age before then. Contact us if this is wrong. </source>
-        <target> Ta boutique d’applications indique que ce compte appartient à une personne de moins de 13 ans. Il est suspendu et sera supprimé le <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>, sauf si la boutique indique un autre âge d’ici là. Contacte-nous si c’est une erreur. </target>
+        <source> Your app store reports that this account belongs to someone under 13. It is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>, unless the app store reports a different age before then. </source>
+        <target> Ta boutique d’applications indique que ce compte appartient à une personne de moins de 13 ans. Il est suspendu et sera supprimé le <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>, sauf si la boutique indique un autre âge d’ici là. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.hold_details">
+      <segment state="translated">
+        <source>Details</source>
+        <target>Détails</target>
       </segment>
     </unit>
     <unit id="age_band.suggest.body">
@@ -9531,6 +9555,30 @@
         <target>Moins de 13 ans</target>
       </segment>
     </unit>
+    <unit id="age_band.under_13.confirm_button">
+      <segment state="translated">
+        <source>Confirm with <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/></source>
+        <target>Confirmer avec <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/></target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.confirm_failed">
+      <segment state="translated">
+        <source> Your age could not be checked. Check your connection and try again. </source>
+        <target> Ton âge n’a pas pu être vérifié. Vérifie ta connexion et réessaie. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.confirm_in_app">
+      <segment state="translated">
+        <source> If this was wrong, you can confirm your age with Apple or Google Play in the PK Spot app. </source>
+        <target> Si c’est une erreur, tu peux confirmer ton âge avec Apple ou Google Play dans l’app PK Spot. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.confirm_text">
+      <segment state="translated">
+        <source> If this was wrong, you can confirm your age with <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/>. </source>
+        <target> Si c’est une erreur, tu peux confirmer ton âge avec <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/>. </target>
+      </segment>
+    </unit>
     <unit id="age_band.under_13.contact">
       <segment state="translated">
         <source>Contact us</source>
@@ -9545,8 +9593,20 @@
     </unit>
     <unit id="age_band.under_13.held">
       <segment state="translated">
-        <source> Your account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ deletionDate() }}"/>. You can delete it now in Account settings. To get a copy of your data, or if this was a mistake, a parent or guardian can contact us. </source>
-        <target> Ton compte est suspendu et sera supprimé le <ph id="0" equiv="INTERPOLATION" disp="{{ deletionDate() }}"/>. Tu peux le supprimer maintenant dans les paramètres du compte. Pour obtenir une copie de tes données, ou si c’est une erreur, un parent ou un tuteur peut nous contacter. </target>
+        <source> Your account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ deletionDate() }}"/>. You can delete it now, or download your data in Account settings first. </source>
+        <target> Ton compte est suspendu et sera supprimé le <ph id="0" equiv="INTERPOLATION" disp="{{ deletionDate() }}"/>. Tu peux le supprimer maintenant, ou d’abord télécharger tes données dans les paramètres du compte. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.not_confirmed">
+      <segment state="translated">
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> did not confirm an age of 13 or older, so the account stays suspended. </source>
+        <target> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> n’a pas confirmé un âge de 13 ans ou plus : le compte reste donc suspendu. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.parent">
+      <segment state="translated">
+        <source> A parent or guardian can contact us at <ph id="0" equiv="INTERPOLATION" disp="{{ supportEmail }}"/> to see this account&apos;s data or have it deleted sooner. </source>
+        <target> Un parent ou un tuteur peut nous écrire à <ph id="0" equiv="INTERPOLATION" disp="{{ supportEmail }}"/> pour consulter les données de ce compte ou le faire supprimer plus tôt. </target>
       </segment>
     </unit>
     <unit id="age_band.under_13.title">

@@ -46,6 +46,19 @@ export class AgeBandSettingsComponent {
     return due === undefined ? "" : formatDate(due, "longDate", this.locale);
   });
 
+  /** The hold notice again, with its options (delete, data, age check). */
+  openHoldNotice(): void {
+    const hold = this.ageEligibility.hold();
+    const deletionDueMs = this.ageEligibility.deletionDueMs();
+    if (!hold || deletionDueMs === undefined) return;
+    const data: AgeBandDialogData = { held: { hold, deletionDueMs } };
+    this.dialog.open(AgeBandDialogComponent, {
+      data,
+      autoFocus: "dialog",
+      maxWidth: "min(560px, calc(100vw - 32px))",
+    });
+  }
+
   openDialog(): void {
     const data: AgeBandDialogData = {
       current: this.ageEligibility.declaration()?.band,

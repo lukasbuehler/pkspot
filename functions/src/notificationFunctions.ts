@@ -747,6 +747,18 @@ export const onCommunityInfoNotificationWrite = onDocumentWritten(
   },
 );
 
+/**
+ * A suspended account (a moderation suspension or an under-13 hold) is
+ * frozen and gets no notifications, in the feed or as push. Account notices
+ * about the suspension itself go by email.
+ * @param {string} uid Recipient.
+ * @return {Promise<boolean>} Whether the account is suspended.
+ */
+async function recipientSuspended(uid: string): Promise<boolean> {
+  const user = await admin.firestore().doc(`users/${uid}`).get();
+  return recordValue(user.data()?.["moderation_state"])["status"] === "suspended";
+}
+
 const syncNotificationFeedProjection = async (
   intentId: string,
   before: StoredIntent | null,
@@ -785,7 +797,8 @@ const syncNotificationFeedProjection = async (
     "notification_preferences"
   ] as NotificationPreferencesSchema | undefined;
   const active = intentIsActive(after) &&
-    notificationPreferenceEnabled(preferences, after.type);
+    notificationPreferenceEnabled(preferences, after.type) &&
+    !(await recipientSuspended(source.recipient_uid));
   await feedRef.set(
     {
         type: after.type,
@@ -1628,6 +1641,9 @@ async function deliverIntent(
   ] as NotificationPreferencesSchema | undefined;
   if (!notificationPreferenceEnabled(preferences, intent.type)) {
     return { status: "skipped", deliveryCount: 0, reason: "preference_disabled" };
+  }
+  if (await recipientSuspended(intent.recipient_uid)) {
+    return { status: "skipped", deliveryCount: 0, reason: "account_suspended" };
   }
 
   if (

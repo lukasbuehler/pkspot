@@ -1006,6 +1006,19 @@ service cloud.firestore {
         );
     }
 
+    // A suspended account (a moderation suspension or an under-13 hold) is
+    // frozen: it can still read, download and delete its own data, but adds
+    // none, private data included. Private writes such as follows or
+    // training logs would otherwise keep collecting data and start
+    // notifications.
+    function accountNotSuspended() {
+      return request.auth.uid != null
+        && (
+          !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('moderation_state', {}).get('status', 'active') != 'suspended'
+        );
+    }
+
     function userPublicParticipationFields() {
       return [
         'display_name',
@@ -1545,7 +1558,9 @@ service cloud.firestore {
 
       match /check_ins/{checkInId} {
         // Private to the user
-        allow read, create, delete: if request.auth.uid != null && request.auth.uid == userId;
+        allow read, delete: if request.auth.uid != null && request.auth.uid == userId;
+        allow create: if request.auth.uid != null && request.auth.uid == userId
+          && accountNotSuspended();
         allow update: if false;
       }
 
@@ -1554,6 +1569,7 @@ service cloud.firestore {
           && request.auth.uid == userId;
         allow create: if request.auth.uid != null
           && request.auth.uid == userId
+          && accountNotSuspended()
           && request.resource.data.keys().hasOnly([
             'community_key', 'scope', 'display_name', 'canonical_path',
             'image_url', 'time_created', 'time_created_raw_ms',
@@ -1572,6 +1588,7 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/community_pages/$(communityKey)).data.get('published', false) == true;
         allow update: if request.auth.uid != null
           && request.auth.uid == userId
+          && accountNotSuspended()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'event_notifications', 'spot_digest_notifications',
             'time_updated', 'time_updated_raw_ms'
@@ -1604,10 +1621,12 @@ service cloud.firestore {
         allow read: if request.auth.uid != null && request.auth.uid == userId;
         allow create: if request.auth.uid != null
           && request.auth.uid == userId
+          && accountNotSuspended()
           && request.resource.data.owner_id == userId
           && request.resource.data.source == 'manual';
         allow update: if request.auth.uid != null
           && request.auth.uid == userId
+          && accountNotSuspended()
           && isClientManagedSession(resource.data)
           && isClientManagedSession(request.resource.data)
           && request.resource.data.owner_id == resource.data.owner_id;
@@ -1646,9 +1665,11 @@ service cloud.firestore {
         allow get, list: if request.auth != null && request.auth.uid == userId;
         allow create: if request.auth.uid != null
           && request.auth.uid == userId
+          && accountNotSuspended()
           && validLogEntry(userId);
         allow update: if request.auth.uid != null
           && request.auth.uid == userId
+          && accountNotSuspended()
           && request.resource.data.owner_id == resource.data.owner_id
           && request.resource.data.time_created == resource.data.time_created
           && request.resource.data.time_created_raw_ms
@@ -1664,9 +1685,11 @@ service cloud.firestore {
         allow read: if request.auth.uid != null && request.auth.uid == userId;
         allow create: if request.auth.uid != null
           && request.auth.uid == userId
+          && accountNotSuspended()
           && validRecoveryPause(userId);
         allow update: if request.auth.uid != null
           && request.auth.uid == userId
+          && accountNotSuspended()
           && request.resource.data.owner_id == resource.data.owner_id
           && request.resource.data.time_created == resource.data.time_created
           && request.resource.data.time_created_raw_ms
@@ -1678,13 +1701,27 @@ service cloud.firestore {
 
       match /private_data/{docId} {
         // Private to the user - stores bookmarks and visited_spots
-        allow read, write: if request.auth.uid != null && request.auth.uid == userId;
+        allow read, delete: if request.auth.uid != null && request.auth.uid == userId;
+        // A frozen account may still record its app language, so account
+        // emails about the suspension reach it in that language.
+        allow create, update: if request.auth.uid != null
+          && request.auth.uid == userId
+          && (
+            accountNotSuspended()
+            || (
+              docId == 'main'
+              && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly(['ui_locale'])
+            )
+          );
       }
 
       match /notification_registrations/{registrationId} {
         allow read, delete: if request.auth.uid != null && request.auth.uid == userId;
+        // A frozen account receives no notifications; it can only switch a
+        // device off, for example when signing out.
         allow create, update: if request.auth.uid != null
           && request.auth.uid == userId
+          && (accountNotSuspended() || request.resource.data.enabled == false)
           && request.resource.data.keys().hasAll([
             'token',
             'platform',

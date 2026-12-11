@@ -2881,6 +2881,86 @@ async function cleanupApps() {
   await Promise.all(apps.map((app) => deleteApp(app)));
 }
 
+/**
+ * A suspended account (moderation, or an under-13 hold) is frozen: it can
+ * read and delete its data but adds none, private data included. It may
+ * still record its app language and switch a device's notifications off.
+ */
+async function testSuspendedAccountFreeze() {
+  const frozen = await createClient("frozen");
+  const active = await createClient("unfrozen");
+  await adminDb.doc("users/frozen").set({
+    display_name: "Frozen",
+    moderation_state: { status: "suspended", applied_at: admin.firestore.Timestamp.now() },
+  });
+  await adminDb.doc("users/unfrozen").set({ display_name: "Unfrozen" });
+  await adminDb.doc("users/frozen/private_data/main").set({ bookmarks: ["a"] });
+  await adminDb.doc("users/frozen/check_ins/old").set({ spot_id: "a" });
+
+  const session = (uid) => ({ owner_id: uid, source: "manual", duration_minutes: 60 });
+  await assertAllowed("active account logs a manual session", () =>
+    setDoc(doc(active.db, "users/unfrozen/session_records/s1"), session("unfrozen"))
+  );
+  await assertDenied("frozen account logs a manual session", () =>
+    setDoc(doc(frozen.db, "users/frozen/session_records/s1"), session("frozen"))
+  );
+  await assertAllowed("active account saves a private check-in", () =>
+    setDoc(doc(active.db, "users/unfrozen/check_ins/c1"), { spot_id: "a" })
+  );
+  await assertDenied("frozen account saves a private check-in", () =>
+    setDoc(doc(frozen.db, "users/frozen/check_ins/c1"), { spot_id: "a" })
+  );
+  await assertDenied("frozen account writes a log entry", () =>
+    setDoc(doc(frozen.db, "users/frozen/log_entries/l1"), { owner_id: "frozen" })
+  );
+  await assertDenied("frozen account follows a community", () =>
+    setDoc(doc(frozen.db, "users/frozen/community_follows/ch"), {
+      community_key: "ch",
+      scope: "country",
+      display_name: "Switzerland",
+      canonical_path: "/map/communities/ch",
+      time_created: Timestamp.now(),
+      time_created_raw_ms: Date.now(),
+    })
+  );
+  await assertAllowed("active account saves a bookmark", () =>
+    setDoc(doc(active.db, "users/unfrozen/private_data/main"), { bookmarks: ["a"] }, { merge: true })
+  );
+  await assertDenied("frozen account saves a bookmark", () =>
+    setDoc(doc(frozen.db, "users/frozen/private_data/main"), { bookmarks: ["a", "b"] }, { merge: true })
+  );
+  await assertAllowed("frozen account records its app language", () =>
+    setDoc(doc(frozen.db, "users/frozen/private_data/main"), { ui_locale: "de" }, { merge: true })
+  );
+  await assertAllowed("frozen account reads its own data", () =>
+    getDoc(doc(frozen.db, "users/frozen/private_data/main"))
+  );
+  await assertAllowed("frozen account deletes its own check-in", () =>
+    deleteDoc(doc(frozen.db, "users/frozen/check_ins/old"))
+  );
+
+  const registration = {
+    token: "valid-fcm-registration-token-for-frozen-test",
+    platform: "ios",
+    app_version: "1.3.0",
+    locale: "de",
+    permission_state: "granted",
+    enabled: true,
+    created_at_raw_ms: Date.now(),
+    last_seen_at_raw_ms: Date.now(),
+  };
+  await assertDenied("frozen account registers a device for notifications", () =>
+    setDoc(doc(frozen.db, "users/frozen/notification_registrations/d1"), registration)
+  );
+  await assertAllowed("frozen account switches a device off", () =>
+    setDoc(doc(frozen.db, "users/frozen/notification_registrations/d1"), {
+      ...registration,
+      enabled: false,
+      disabled_reason: "signed_out",
+    })
+  );
+}
+
 async function main() {
   console.log("Resetting Firestore emulator for rules security tests...");
   await resetEmulatorFirestore();
@@ -2927,6 +3007,7 @@ async function main() {
   await testQueriesDoNotBypassRules(owner, other);
   await testNotificationRegistrationGuards(anon, owner, other, adminUser);
   await testUserProfilePrivacyCutover(anon, owner, other, adminUser);
+  await testSuspendedAccountFreeze();
 
   console.log("Firestore rules security tests passed.");
 }

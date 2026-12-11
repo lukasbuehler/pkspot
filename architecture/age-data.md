@@ -23,6 +23,13 @@ flowchart LR
     subgraph f_adultFeatureEligibility["adultFeatureEligibility.ts"]
       lib_functions_src_adultFeatureEligibility_ts[["adultFeatureEligibility#46;ts"]]:::lib
     end
+    subgraph f_ageAccountEmail["ageAccountEmail.ts"]
+      lib_functions_src_ageAccountEmail_ts[["ageAccountEmail#46;ts"]]:::lib
+    end
+    subgraph f_ageAccountEmailFunctions["ageAccountEmailFunctions.ts"]
+      lib_functions_src_ageAccountEmailFunctions_ts[["ageAccountEmailFunctions#46;ts"]]:::lib
+      fn_onUserAgeNotice[["onUserAgeNotice<br/><small>Firestore trigger</small>"]]:::function
+    end
     subgraph f_ageLocationSignals["ageLocationSignals.ts"]
       lib_functions_src_ageLocationSignals_ts[["ageLocationSignals#46;ts"]]:::lib
     end
@@ -53,6 +60,7 @@ flowchart LR
       fn_oneIdAgeVerificationCallback[["oneIdAgeVerificationCallback<br/><small>HTTP</small>"]]:::function
     end
     subgraph f_ageEligibilityFunctions["ageEligibilityFunctions.ts"]
+      fn_confirmAgeAfterUnder13[["confirmAgeAfterUnder13<br/><small>App Check</small>"]]:::function
       fn_dailyAgeMaintenance[["dailyAgeMaintenance<br/><small>schedule</small>"]]:::function
       fn_onAgeRegionWritten[["onAgeRegionWritten<br/><small>Firestore trigger</small>"]]:::function
       fn_onAgeSelfDeclarationSwitchWritten[["onAgeSelfDeclarationSwitchWritten<br/><small>Firestore trigger</small>"]]:::function
@@ -83,6 +91,7 @@ flowchart LR
     col_users_age_assurance_records[("users / age_assurance_records")]:::collection
     col_users_apple_age_keys[("users / apple_age_keys")]:::collection
     col_users_check_in_lookup[("users / check_in_lookup")]:::collection
+    col_users_private_data[("users / private_data")]:::collection
     col_users_session_records[("users / session_records")]:::collection
     col_users_training_months[("users / training_months")]:::collection
     col_users_training_ranks[("users / training_ranks")]:::collection
@@ -91,6 +100,7 @@ flowchart LR
   end
   subgraph secrets["Secrets"]
     direction TB
+    secret_CONTACT_RESEND_API_KEY{{"CONTACT_RESEND_API_KEY<br/><small>Secret Manager</small>"}}:::secret
     secret_ONEID_CLIENT_SECRET{{"ONEID_CLIENT_SECRET<br/><small>Secret Manager</small>"}}:::secret
     secret_PKSPOT_GEO_TOKEN_SECRET{{"PKSPOT_GEO_TOKEN_SECRET<br/><small>Secret Manager + Worker secret</small>"}}:::secret
   end
@@ -109,6 +119,7 @@ flowchart LR
     ext_Google_service_account_auth>"Google service account auth"]:::ext
     ext_OneID>"OneID"]:::ext
     ext_OneID__sandbox_>"OneID (sandbox)"]:::ext
+    ext_Resend_email>"Resend email"]:::ext
   end
   fn_beginAppleAgeAssurance -->|"reads + writes"| col_age_assurance_challenges
   fn_beginAppleAgeAssurance --> col_users_apple_age_keys
@@ -120,19 +131,31 @@ flowchart LR
   fn_beginExternalAgeVerification -.-> secret_ONEID_CLIENT_SECRET
   fn_beginExternalAgeVerification -.->|"ONEID_PRODUCTS"| shared_src_db_utils_external_age_policy_ts
   fn_cleanupExternalAgeVerificationAttempts -.-> lib_functions_src_externalAgeVerificationTelemetry_ts
+  fn_confirmAgeAfterUnder13 -->|"reads"| col_age_regions
+  fn_confirmAgeAfterUnder13 --> col_age_settings
+  fn_confirmAgeAfterUnder13 --> col_events
+  fn_confirmAgeAfterUnder13 --> col_user_age
+  fn_confirmAgeAfterUnder13 -->|"reads + writes"| col_users
+  fn_confirmAgeAfterUnder13 -.-> lib_functions_src_adultFeatureEligibility_ts
+  fn_confirmAgeAfterUnder13 -.->|"under13CorrectionEvidence, storeAgeBand, evaluateAgeEligibility"| shared_src_db_utils_age_eligibility_ts
   fn_dailyAgeMaintenance -->|"reads"| col_age_regions
   fn_dailyAgeMaintenance --> col_age_settings
   fn_dailyAgeMaintenance --> col_events
   fn_dailyAgeMaintenance -->|"reads"| col_user_age
   fn_dailyAgeMaintenance -->|"reads + writes"| col_users
   fn_dailyAgeMaintenance --> col_users_check_in_lookup
+  fn_dailyAgeMaintenance -->|"reads"| col_users_private_data
   fn_dailyAgeMaintenance -->|"reads"| col_users_session_records
   fn_dailyAgeMaintenance -->|"reads + writes"| col_users_training_months
   fn_dailyAgeMaintenance -->|"reads + writes"| col_users_training_ranks
   fn_dailyAgeMaintenance --> col_users_training_settings
   fn_dailyAgeMaintenance -->|"writes"| col_users_training_spots
   fn_dailyAgeMaintenance -.-> ext_Firebase_Authentication
+  fn_dailyAgeMaintenance -.-> ext_Resend_email
   fn_dailyAgeMaintenance -.-> lib_functions_src_adultFeatureEligibility_ts
+  fn_dailyAgeMaintenance -.-> lib_functions_src_ageAccountEmail_ts
+  fn_dailyAgeMaintenance -.-> lib_functions_src_ageAccountEmailFunctions_ts
+  fn_dailyAgeMaintenance -.-> secret_CONTACT_RESEND_API_KEY
   fn_dailyAgeMaintenance -.->|"restrictionLiftedDecision, adultFeaturesFlag, isResidenceLock"| shared_src_db_utils_age_eligibility_ts
   fn_externalAgeVerificationAvailability -.-> lib_functions_src_externalAgeVerificationTelemetry_ts
   fn_externalAgeVerificationStatus -.-> lib_functions_src_externalAgeVerificationTelemetry_ts
@@ -157,6 +180,13 @@ flowchart LR
   fn_onAgeSelfDeclarationSwitchWritten --> col_users
   fn_onAgeSelfDeclarationSwitchWritten -.-> lib_functions_src_adultFeatureEligibility_ts
   fn_onAgeSelfDeclarationSwitchWritten -.->|"hasVerifiedAdultAgePolicy"| shared_src_db_utils_age_eligibility_ts
+  fn_onUserAgeNotice --> col_user_age
+  fn_onUserAgeNotice -->|"reads"| col_users
+  fn_onUserAgeNotice -->|"reads"| col_users_private_data
+  fn_onUserAgeNotice -.-> ext_Firebase_Authentication
+  fn_onUserAgeNotice -.-> ext_Resend_email
+  fn_onUserAgeNotice -.-> lib_functions_src_ageAccountEmail_ts
+  fn_onUserAgeNotice -.-> secret_CONTACT_RESEND_API_KEY
   fn_oneIdAgeVerificationCallback -->|"writes"| col_age_assurance_records
   fn_oneIdAgeVerificationCallback -->|"reads + writes"| col_users
   fn_oneIdAgeVerificationCallback -.-> ext_OneID
@@ -205,6 +235,7 @@ flowchart LR
   fn_updateAgePolicyV3 -.->|"ageBandForRange"| shared_src_db_utils_age_eligibility_ts
   col_age_regions -.->|"on written"| fn_onAgeRegionWritten
   col_age_settings -.->|"on written"| fn_onAgeSelfDeclarationSwitchWritten
+  col_user_age -.->|"on written"| fn_onUserAgeNotice
   group_function_lib_functions_src_adultFeatureEligibility_ts -.-> lib_functions_src_adultFeatureEligibility_ts
   classDef component fill:#e8f0fe,stroke:#4a6fa5,color:#1d1d1b
   classDef service fill:#dfe9f9,stroke:#3c5f96,color:#1d1d1b
@@ -221,7 +252,7 @@ flowchart LR
 ```
 
 <details>
-<summary>Where each line comes from (95)</summary>
+<summary>Where each line comes from (115)</summary>
 
 | From | Relation | To | Found in |
 | --- | --- | --- | --- |
@@ -237,15 +268,27 @@ flowchart LR
 | beginExternalAgeVerification | secret | ONEID_CLIENT_SECRET | `functions/src/externalAgeVerificationFunctions.ts` |
 | beginExternalAgeVerification | read | users | `functions/src/externalAgeVerificationFunctions.ts` |
 | cleanupExternalAgeVerificationAttempts | lib | externalAgeVerificationTelemetry | `functions/src/externalAgeVerificationFunctions.ts` |
+| confirmAgeAfterUnder13 | lib | adultFeatureEligibility | `functions/src/ageEligibilityFunctions.ts` |
+| confirmAgeAfterUnder13 | read | age_regions | `functions/src/adultFeatureEligibility.ts` |
+| confirmAgeAfterUnder13 | uses | age_settings | `functions/src/adultFeatureEligibility.ts` |
+| confirmAgeAfterUnder13 | shared | age-eligibility | `functions/src/ageEligibilityFunctions.ts` |
+| confirmAgeAfterUnder13 | uses | events | `functions/src/communityEventUnlisting.ts` |
+| confirmAgeAfterUnder13 | uses | user_age | `functions/src/adultFeatureEligibility.ts` |
+| confirmAgeAfterUnder13 | read + write | users | `functions/src/ageEligibilityFunctions.ts` |
 | dailyAgeMaintenance | lib | adultFeatureEligibility | `functions/src/ageEligibilityFunctions.ts` |
 | dailyAgeMaintenance | read | age_regions | `functions/src/adultFeatureEligibility.ts` |
 | dailyAgeMaintenance | uses | age_settings | `functions/src/adultFeatureEligibility.ts` |
 | dailyAgeMaintenance | shared | age-eligibility | `functions/src/ageEligibilityFunctions.ts`<br>`functions/src/adultFeatureEligibility.ts` |
+| dailyAgeMaintenance | lib | ageAccountEmail | `functions/src/ageAccountEmailFunctions.ts` |
+| dailyAgeMaintenance | lib | ageAccountEmailFunctions | `functions/src/ageEligibilityFunctions.ts` |
+| dailyAgeMaintenance | secret | CONTACT_RESEND_API_KEY | `functions/src/ageAccountEmailFunctions.ts` |
 | dailyAgeMaintenance | uses | events | `functions/src/communityEventUnlisting.ts` |
 | dailyAgeMaintenance | ext | Firebase Authentication | `functions/src/ageEligibilityFunctions.ts` |
+| dailyAgeMaintenance | ext | Resend email | `functions/src/ageAccountEmailFunctions.ts` |
 | dailyAgeMaintenance | read | user_age | `functions/src/adultFeatureEligibility.ts` |
 | dailyAgeMaintenance | read + write | users | `functions/src/ageEligibilityFunctions.ts` |
 | dailyAgeMaintenance | uses | users/check_in_lookup | `functions/src/trainingSummaryFunctions.ts` |
+| dailyAgeMaintenance | read | users/private_data | `functions/src/ageAccountEmailFunctions.ts` |
 | dailyAgeMaintenance | read | users/session_records | `functions/src/trainingSummaryFunctions.ts` |
 | dailyAgeMaintenance | read + write | users/training_months | `functions/src/trainingSummaryFunctions.ts` |
 | dailyAgeMaintenance | read + write | users/training_ranks | `functions/src/trainingSummaryFunctions.ts` |
@@ -282,6 +325,13 @@ flowchart LR
 | oneIdAgeVerificationCallback | ext | OneID (sandbox) | `functions/src/externalAgeVerificationFunctions.ts` |
 | oneIdAgeVerificationCallback | secret | ONEID_CLIENT_SECRET | `functions/src/externalAgeVerificationFunctions.ts` |
 | oneIdAgeVerificationCallback | read + write | users | `functions/src/externalAgeVerificationFunctions.ts` |
+| onUserAgeNotice | lib | ageAccountEmail | `functions/src/ageAccountEmailFunctions.ts` |
+| onUserAgeNotice | secret | CONTACT_RESEND_API_KEY | `functions/src/ageAccountEmailFunctions.ts` |
+| onUserAgeNotice | ext | Firebase Authentication | `functions/src/ageAccountEmailFunctions.ts` |
+| onUserAgeNotice | ext | Resend email | `functions/src/ageAccountEmailFunctions.ts` |
+| onUserAgeNotice | uses | user_age | `functions/src/ageAccountEmailFunctions.ts` |
+| onUserAgeNotice | read | users | `functions/src/ageAccountEmailFunctions.ts` |
+| onUserAgeNotice | read | users/private_data | `functions/src/ageAccountEmailFunctions.ts` |
 | refreshAgeEligibility | lib | adultFeatureEligibility | `functions/src/ageEligibilityFunctions.ts` |
 | refreshAgeEligibility | read | age_regions | `functions/src/adultFeatureEligibility.ts` |
 | refreshAgeEligibility | uses | age_settings | `functions/src/adultFeatureEligibility.ts` |
@@ -320,5 +370,6 @@ flowchart LR
 | updateAgePolicyV3 | ext | Google Play Integrity | `functions/src/playIntegrity.ts` |
 | updateAgePolicyV3 | ext | Google service account auth | `functions/src/playIntegrity.ts` |
 | updateAgePolicyV3 | read + write | users | `functions/src/ageAssuranceFunctions.ts` |
+| user_age | trigger | onUserAgeNotice | `functions/src/ageAccountEmailFunctions.ts` |
 
 </details>

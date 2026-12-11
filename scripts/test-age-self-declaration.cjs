@@ -28,12 +28,15 @@ const {
   applyRestrictListSchedule,
   dueUnder13Accounts,
   holdPlatformUnder13Accounts,
+  confirmAgeAfterUnder13,
   reconcileAgeEligibility,
   revokeSelfDeclaredAdultFeatures,
   onAgeSelfDeclarationSwitchWritten,
 } = require(`${lib}/functions/src/ageEligibilityFunctions.js`);
 const {buildPublicUserProfile} =
   require(`${lib}/functions/src/userProfileProjection.js`);
+const {sendDeletionReminders} =
+  require(`${lib}/functions/src/ageAccountEmailFunctions.js`);
 const {sessionAdult} = require(`${lib}/functions/src/plannedSessionPolicy.js`);
 const {updateAgePolicy, updateAgePolicyV2} =
   require(`${lib}/functions/src/userFunctions.js`);
@@ -922,6 +925,126 @@ test("a declared under 13 is never lifted by a store signal", async () => {
   assert.equal(await reconcileAgeEligibility("declared-kid"), "none");
   assert.ok((await age("declared-kid")).deletion_due_raw_ms);
   assert.equal((await user("declared-kid")).moderation_state.status, "suspended");
+});
+
+const confirmAge = (uid) =>
+  confirmAgeAfterUnder13.run({auth: {uid}, app: ANDROID, data: {}});
+const freshReading = (age_band, evidence_strength, readAt = new Date()) => ({
+  source: "android_play_age_signals",
+  age_band,
+  participation_state: "allowed",
+  // The server marks 18+ verified only for checked evidence.
+  adult_eligibility: age_band === "18_plus" && evidence_strength !== "self_declared" ?
+    "verified" :
+    "not_verified",
+  assurance: {
+    status: "active",
+    client_integrity: "play_integrity_request_bound",
+    evidence_strength,
+    approval_basis: "tested",
+    evaluated_at: admin.firestore.Timestamp.fromDate(readAt),
+  },
+});
+
+test("a declared under 13 is undone only by fresh, parent-set or checked evidence", async () => {
+  await db.doc("users/mistap").set({display_name: "Mis-tap"});
+  await declare("mistap", "under_13");
+  const hold = await age("mistap");
+  assert.equal(hold.held_from_moderation_status, "active");
+  assert.ok(hold.held_at_raw_ms);
+
+  // No reading, a self-declared store range, or an old reading: refused.
+  assert.deepEqual(await confirmAge("mistap"), {ok: false, reason: "no_evidence"});
+  await db.doc("users/mistap").update({age_policy: freshReading("18_plus", "self_declared")});
+  assert.deepEqual(await confirmAge("mistap"), {ok: false, reason: "not_confirmed"});
+  await db.doc("users/mistap").update({
+    age_policy: freshReading("16_to_17", "guardian_managed", new Date(Date.now() - 60 * 60 * 1000)),
+  });
+  assert.deepEqual(await confirmAge("mistap"), {ok: false, reason: "stale"});
+  assert.equal((await user("mistap")).moderation_state.status, "suspended");
+
+  // A parent-set 16–17 read just now restores that range, not 18+.
+  await db.doc("users/mistap").update({age_policy: freshReading("16_to_17", "guardian_managed")});
+  assert.deepEqual(await confirmAge("mistap"), {ok: true, band: "16_to_17"});
+  const corrected = await age("mistap");
+  assert.equal(corrected.age_declaration.band, "16_to_17");
+  assert.equal(corrected.age_declaration.matches_store, true);
+  assert.equal(corrected.deletion_due_raw_ms, undefined);
+  assert.equal(corrected.deletion_reason, undefined);
+  assert.equal(corrected.under_13_correction.evidence, "android_play_age_signals");
+  assert.equal(
+    corrected.under_13_correction.declared_at_raw_ms,
+    hold.age_declaration.declared_at_raw_ms,
+  );
+  assert.equal((await user("mistap")).moderation_state.status, "active");
+  assert.equal((await dueUnder13Accounts(hold.deletion_due_raw_ms)).includes("mistap"), false);
+  // Nothing left to undo.
+  assert.deepEqual(await confirmAge("mistap"), {ok: false, reason: "not_held"});
+});
+
+test("undoing under 13 keeps a moderation suspension and needs checked 18+ for 18+", async () => {
+  await db.doc("users/mistap-adult").set({display_name: "Mis-tap adult"});
+  await declare("mistap-adult", "under_13");
+  await db.doc("users/mistap-adult").update({
+    moderation_state: {
+      status: "suspended",
+      case_id: "case-2",
+      applied_at: admin.firestore.Timestamp.now(),
+    },
+    age_policy: freshReading("18_plus", "independently_checked"),
+  });
+  assert.deepEqual(await confirmAge("mistap-adult"), {ok: true, band: "18_plus"});
+  assert.equal((await age("mistap-adult")).age_declaration.band, "18_plus");
+  const moderation = (await user("mistap-adult")).moderation_state;
+  assert.equal(moderation.status, "suspended");
+  assert.equal(moderation.case_id, "case-2");
+});
+
+test("a store hold is not undone this way; the store lifts it", async () => {
+  await db.doc("users/store-held").set({display_name: "Store held", age_policy: storeUnder13});
+  await reconcileAgeEligibility("store-held");
+  await db.doc("users/store-held").update({age_policy: {...storeUnder13, age_band: "under_13"}});
+  assert.deepEqual(await confirmAge("store-held"), {ok: false, reason: "not_held"});
+});
+
+test("one deletion reminder goes out 7 days before, to verified addresses only", async () => {
+  const now = Date.now();
+  await Promise.all([
+    db.doc("user_age/remind-me").set({deletion_due_raw_ms: now + 3 * DAY, deletion_reason: "declared_under_13"}),
+    db.doc("user_age/remind-unverified").set({deletion_due_raw_ms: now + 5 * DAY}),
+    db.doc("user_age/remind-later").set({deletion_due_raw_ms: now + 20 * DAY}),
+  ]);
+  const sent = [];
+  const deps = {
+    apiKey: "test-key",
+    recipientFor: async (uid) => uid === "remind-me" ? {to: "kid@example.org", locale: "de", name: "Sky"} : undefined,
+    send: async (url, init) => {
+      sent.push({url, headers: init.headers, body: JSON.parse(init.body)});
+      return {ok: true, status: 200};
+    },
+  };
+  assert.equal(await sendDeletionReminders(now, deps), 1);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].url, "https://api.resend.com/emails");
+  assert.deepEqual(sent[0].body.to, ["kid@example.org"]);
+  assert.equal(sent[0].body.subject, "Dein PK Spot-Konto wird in 7 Tagen gelöscht");
+  assert.match(sent[0].headers["Idempotency-Key"], /^age-deletion_reminder-remind-me-/);
+  // Both accounts in the window are marked; the later one is not yet.
+  assert.ok((await age("remind-me")).deletion_reminder_sent_raw_ms);
+  assert.ok((await age("remind-unverified")).deletion_reminder_sent_raw_ms);
+  assert.equal((await age("remind-later")).deletion_reminder_sent_raw_ms, undefined);
+  // The next day sends nothing again.
+  assert.equal(await sendDeletionReminders(now + DAY, deps), 0);
+  assert.equal(sent.length, 1);
+});
+
+test("lifting a hold clears the reminder mark for a later hold", async () => {
+  await db.doc("users/remind-lift").set({display_name: "Remind lift", age_policy: storeUnder13});
+  await reconcileAgeEligibility("remind-lift");
+  await db.doc("user_age/remind-lift").set({deletion_reminder_sent_raw_ms: Date.now()}, {merge: true});
+  await db.doc("users/remind-lift").update({age_policy: {...storeUnder13, age_band: "13_to_15"}});
+  assert.equal(await reconcileAgeEligibility("remind-lift"), "lift");
+  assert.equal((await age("remind-lift")).deletion_reminder_sent_raw_ms, undefined);
 });
 
 test("lifting a store hold keeps a suspension moderation applied in the meantime", async () => {

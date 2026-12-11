@@ -112,6 +112,7 @@ import { KeyboardService } from "./services/keyboard.service";
 import { AgeAssuranceService } from "./services/age-assurance.service";
 import { AgeEligibilityService } from "./services/age-eligibility.service";
 import { AgeDeclarationPromptService } from "./services/age-declaration-prompt.service";
+import { AccountLocaleService } from "./services/account-locale.service";
 import { AppUpdateService } from "./services/app-update.service";
 import { AppUpdateRequiredComponent } from "./components/app-update-required/app-update-required.component";
 import type { ContentType } from "./resolvers/content.resolver";
@@ -281,6 +282,8 @@ export class AppComponent implements OnInit, AfterViewInit {
   private _ageEligibility = inject(AgeEligibilityService);
   /** Asks for a missing age range once per sign-in. */
   private readonly _agePrompt = inject(AgeDeclarationPromptService);
+  // Saves the app language on the account for emails; starts with the app.
+  private readonly _accountLocale = inject(AccountLocaleService);
   /** Native builds only: newer-version notice and the minimum supported build. */
   readonly appUpdate = inject(AppUpdateService);
   private _appSettings = inject(AppSettingsService);

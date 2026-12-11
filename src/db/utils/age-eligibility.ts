@@ -322,6 +322,104 @@ export function platformSaysUnder13(
 }
 
 /**
+ * How recent the Apple, Google or OneID reading must be to undo a declared
+ * under 13: read on this device for this request, never an older copy.
+ */
+export const UNDER_13_CORRECTION_FRESH_MS = 15 * 60 * 1000;
+
+/** Platform evidence a parent set or that was checked; never self-declared. */
+const CORRECTION_EVIDENCE = new Set([
+  "guardian_managed",
+  "independently_checked",
+  "verified_identity",
+]);
+
+export type Under13CorrectionReason =
+  | "not_held"
+  | "expired"
+  | "no_evidence"
+  | "stale"
+  | "not_confirmed";
+
+export type Under13Correction =
+  | { ok: true; band: Exclude<DeclaredAgeBand, "under_13"> }
+  | { ok: false; reason: Under13CorrectionReason };
+
+function timeMs(value: unknown): number | undefined {
+  if (value instanceof Date) return value.getTime();
+  if (
+    value &&
+    typeof value === "object" &&
+    typeof (value as { toMillis?: unknown }).toMillis === "function"
+  ) {
+    return (value as { toMillis(): number }).toMillis();
+  }
+  return undefined;
+}
+
+/**
+ * Whether fresh evidence undoes a declared under 13 during its 30 days.
+ * Choosing a new range is never enough and nobody reviews ages by hand. It
+ * takes a reading from this device, bound to this request (Play Integrity
+ * or App Attest) or a OneID check, taken after the hold started and within
+ * {@link UNDER_13_CORRECTION_FRESH_MS}. A parent-set or checked range of
+ * 13–15 or 16–17 restores that range; 18+ needs checked 18+ evidence. A
+ * self-declared store range counts for nothing: on a parent's phone it would
+ * let a child through.
+ * @param age The hold.
+ * @param policy The account's latest platform or OneID reading.
+ * @param nowMs Current time.
+ * @param holdStartMs When the hold started.
+ */
+export function under13CorrectionEvidence(
+  age: Pick<UserAgeSchema, "deletion_due_raw_ms" | "deletion_reason">,
+  policy: UserAgePolicySchema | undefined,
+  nowMs: number,
+  holdStartMs: number,
+): Under13Correction {
+  const due = age.deletion_due_raw_ms;
+  if (due === undefined || age.deletion_reason === "platform_under_13") {
+    return { ok: false, reason: "not_held" };
+  }
+  if (nowMs >= due) return { ok: false, reason: "expired" };
+  if (!policy) return { ok: false, reason: "no_evidence" };
+
+  const oneId = hasApprovedOneIdAdultPolicy(policy);
+  const assurance = policy.assurance;
+  const storeBound =
+    (policy.source === "ios_declared_age_range" ||
+      policy.source === "android_play_age_signals") &&
+    assurance?.status === "active" &&
+    REQUEST_BOUND_INTEGRITY.has(assurance.client_integrity ?? "");
+  if (!oneId && !storeBound) return { ok: false, reason: "no_evidence" };
+
+  const readAtMs =
+    timeMs(assurance?.verified_at) ??
+    timeMs(assurance?.evaluated_at) ??
+    timeMs(policy.signal_updated_at);
+  if (
+    readAtMs === undefined ||
+    readAtMs < holdStartMs ||
+    nowMs - readAtMs > UNDER_13_CORRECTION_FRESH_MS
+  ) {
+    return { ok: false, reason: "stale" };
+  }
+
+  if (oneId || policy.age_band === "18_plus") {
+    return hasVerifiedAdultAgePolicy(policy)
+      ? { ok: true, band: "18_plus" }
+      : { ok: false, reason: "not_confirmed" };
+  }
+  if (
+    (policy.age_band === "13_to_15" || policy.age_band === "16_to_17") &&
+    CORRECTION_EVIDENCE.has(assurance?.evidence_strength ?? "")
+  ) {
+    return { ok: true, band: policy.age_band };
+  }
+  return { ok: false, reason: "not_confirmed" };
+}
+
+/**
  * What a platform under-13 signal does to the account. It is treated like a
  * declared under 13 (suspended, deleted after 30 days), because the signal
  * counts as knowing the person's age. Unlike a declared one it is lifted
