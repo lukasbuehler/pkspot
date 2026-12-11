@@ -16,8 +16,12 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   DestroyRef,
+  ElementRef,
+  Injector,
   PLATFORM_ID,
+  afterNextRender,
   effect,
+  inject,
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
@@ -165,6 +169,9 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
     $localize`:@@settings.profileAccess.public:Public`;
   readonly privateProfilePrivacyLabel =
     $localize`:@@settings.profileAccess.private:Private`;
+  @ViewChild("deleteAccountSection")
+  deleteAccountSection?: ElementRef<HTMLElement>;
+  private readonly _injector = inject(Injector);
   @ViewChild("editProfileComponent") editProfileComponent:
     | EditProfileComponent
     | undefined;
@@ -410,6 +417,16 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
         // authState$ re-emits the same mutated user object when the profile
         // loads, so no signal changes. Mark the OnPush view for the new fields.
         this.changeDetector.markForCheck();
+      });
+
+    // `?delete=1` (from the under-13 notice) opens the account deletion
+    // confirmation directly. Opening the section rewrites the URL without
+    // the parameter, so a reload does not reopen it.
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        if (params.get("delete") !== "1") return;
+        void this.openMenuPoint("account").then(() => this.openDeleteConfirmation());
       });
 
     // The component is reused between /settings/:tab URLs, so browser Back
@@ -747,6 +764,20 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
 
   confirmDeleteAccount() {
     this.showDeleteConfirmation = true;
+  }
+
+  /** Shows the deletion confirmation and scrolls it into view. */
+  openDeleteConfirmation(): void {
+    this.showDeleteConfirmation = true;
+    this.changeDetector.markForCheck();
+    afterNextRender(
+      () =>
+        this.deleteAccountSection?.nativeElement.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        }),
+      { injector: this._injector },
+    );
   }
 
   cancelDeleteAccount() {

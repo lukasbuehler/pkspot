@@ -16814,6 +16814,11 @@
         <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
       </segment>
     </unit>
+    <unit id="whatsNew.readOn">
+      <segment>
+        <source>Read on</source>
+      </segment>
+    </unit>
     <unit id="whatsNew.releaseNameTitle">
       <notes>
         <note category="description">The name is a month update, such as December Update</note>
@@ -17412,14 +17417,14 @@
         <source>Continue</source>
       </segment>
     </unit>
-    <unit id="age_band.cooldown.body">
+    <unit id="age_band.cooldown.wait_body">
       <segment>
-        <source> A higher age range can be chosen from <ph id="0" equiv="INTERPOLATION" disp="{{ retryAt() }}"/>. </source>
+        <source> Sorry, your age range was changed recently. To protect younger people, a higher age range can only be chosen 7 days after a change. You can choose it from <ph id="0" equiv="INTERPOLATION" disp="{{ retryDate() }}"/> at <ph id="1" equiv="INTERPOLATION_1" disp="{{ retryTime() }}"/>. If your age range is wrong, contact us. </source>
       </segment>
     </unit>
-    <unit id="age_band.cooldown.title">
+    <unit id="age_band.cooldown.wait_title">
       <segment>
-        <source>Not yet</source>
+        <source>Please wait a few days</source>
       </segment>
     </unit>
     <unit id="age_band.dialog.intro">

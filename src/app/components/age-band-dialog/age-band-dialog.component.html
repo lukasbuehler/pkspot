@@ -128,7 +128,7 @@
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <a matButton routerLink="/contact" mat-dialog-close i18n="@@age_band.under_13.contact">Contact us</a>
-      <a matButton="filled" routerLink="/settings/account" mat-dialog-close i18n="@@age_band.under_13.delete">Delete my account</a>
+      <a matButton="filled" routerLink="/settings/account" [queryParams]="{ delete: 1 }" mat-dialog-close i18n="@@age_band.under_13.delete">Delete my account</a>
     </mat-dialog-actions>
   }
   @case ("locked") {
@@ -145,13 +145,20 @@
     </mat-dialog-actions>
   }
   @case ("cooldown") {
-    <h2 mat-dialog-title i18n="@@age_band.cooldown.title">Not yet</h2>
+    <h2 mat-dialog-title i18n="@@age_band.cooldown.wait_title">Please wait a few days</h2>
     <mat-dialog-content>
-      <p class="mat-body-medium" i18n="@@age_band.cooldown.body">
-        A higher age range can be chosen from {{ retryAt() }}.
-      </p>
+      <div class="d-flex gap-3 align-items-start">
+        <mat-icon class="flex-shrink-0" aria-hidden="true">hourglass_top</mat-icon>
+        <p class="m-0 mat-body-medium" i18n="@@age_band.cooldown.wait_body">
+          Sorry, your age range was changed recently. To protect younger
+          people, a higher age range can only be chosen 7 days after a change.
+          You can choose it from {{ retryDate() }} at {{ retryTime() }}. If
+          your age range is wrong, contact us.
+        </p>
+      </div>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
+      <a matButton routerLink="/contact" mat-dialog-close i18n="@@age_band.under_13.contact">Contact us</a>
       <button matButton="filled" type="button" mat-dialog-close i18n="@@common.close">Close</button>
     </mat-dialog-actions>
   }

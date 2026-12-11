@@ -23,7 +23,7 @@
       <p class="mat-body-medium" i18n="@@whatsNew.privacy.ageRange">
         We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent.
       </p>
-      <p class="mat-body-small whats-new__legal" i18n="@@welcomeDialogButtonInfo">
+      <p #legal class="mat-body-small whats-new__legal" i18n="@@welcomeDialogButtonInfo">
         By choosing "Agree and Continue", you accept our
         <a routerLink="/terms-of-service">Terms of Service</a> and acknowledge our
         <a routerLink="/privacy-policy">Privacy Policy</a>. You confirm you are at
@@ -55,7 +55,13 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  @if (needsConsent) {
+  @if (needsConsent && !legalSeen()) {
+    <!-- Agreeing needs the terms note on screen first; this scrolls to it. -->
+    <button matButton="filled" type="button" (click)="showLegal()">
+      <mat-icon>arrow_downward</mat-icon>
+      <span i18n="@@whatsNew.readOn">Read on</span>
+    </button>
+  } @else if (needsConsent) {
     <button matButton="filled" type="button" (click)="continue()" i18n="@@agreeAndContinueLabel">Agree and Continue</button>
   } @else {
     <button matButton="filled" type="button" (click)="continue()" i18n="@@whatsNew.continue">Let's go</button>

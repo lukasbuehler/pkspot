@@ -85,6 +85,7 @@
   </section>
 
   <p
+    #legal
     class="mat-body-medium welcome-dialog__legal"
     i18n="@@welcomeDialogButtonInfo"
   >
@@ -104,6 +105,19 @@
     i18n="@@welcomeDialogAboutButton"
     >About us</a
   >
+  @if (!legalSeen() && !failed()) {
+    <!-- Agreeing needs the terms note on screen first; this scrolls to it. -->
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      (click)="showLegal()"
+      class="welcome-dialog__continue"
+    >
+      <mat-icon>arrow_downward</mat-icon>
+      <span i18n="@@whatsNew.readOn">Read on</span>
+    </button>
+  } @else {
   <button
     mat-flat-button
     color="primary"
@@ -117,4 +131,5 @@
       <span i18n="@@agreeAndContinueLabel">Agree and Continue</span>
     }
   </button>
+  }
 </mat-dialog-actions>

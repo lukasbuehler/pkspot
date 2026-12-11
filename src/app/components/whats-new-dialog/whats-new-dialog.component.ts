@@ -1,9 +1,19 @@
-import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  inject,
+  signal,
+  viewChild,
+} from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from "@angular/material/dialog";
 import { MatIconModule } from "@angular/material/icon";
 import { RouterLink } from "@angular/router";
 import { APP_LINKS } from "../../shared/app-links";
+import { watchSeenInView } from "../../shared/seen-in-view";
 import { AnalyticsService } from "../../services/analytics.service";
 import { ConsentService } from "../../services/consent.service";
 import { PlatformService } from "../../services/platform.service";
@@ -59,6 +69,28 @@ export class WhatsNewDialogComponent {
       : this.platform === "android"
         ? { url: APP_LINKS.googlePlayStoreUrl, store: "google" as const }
         : null;
+
+  private readonly legal = viewChild<ElementRef<HTMLElement>>("legal");
+  /**
+   * Whether the terms note under the highlights has been fully on screen.
+   * Until then the main button scrolls to it instead of agreeing, so nobody
+   * agrees to a note that is still cut off below the fold.
+   */
+  readonly legalSeen = signal(!this.needsConsent);
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const legal = this.legal()?.nativeElement;
+      if (!legal || this.legalSeen()) return;
+      destroyRef.onDestroy(watchSeenInView(legal, () => this.legalSeen.set(true)));
+    });
+  }
+
+  /** Scrolls the terms note into view; agreeing becomes possible once it shows. */
+  showLegal(): void {
+    this.legal()?.nativeElement.scrollIntoView({ behavior: "smooth", block: "end" });
+  }
 
   continue(): void {
     try {

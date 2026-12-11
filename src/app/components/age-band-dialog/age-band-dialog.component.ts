@@ -8,6 +8,7 @@ import {
 } from "@angular/core";
 import { formatDate } from "@angular/common";
 import { MatButtonModule } from "@angular/material/button";
+import { MatIcon } from "@angular/material/icon";
 import {
   MAT_DIALOG_DATA,
   MatDialogActions,
@@ -74,6 +75,7 @@ const RANK: Readonly<Record<AgeBandChoice, number>> = {
     MatDialogClose,
     MatDialogContent,
     MatDialogTitle,
+    MatIcon,
     MatRadioButton,
     MatRadioGroup,
     RouterLink,
@@ -102,7 +104,8 @@ export class AgeBandDialogComponent {
   );
   readonly saving = signal(false);
   readonly failed = signal(false);
-  readonly retryAt = signal("");
+  readonly retryDate = signal("");
+  readonly retryTime = signal("");
   readonly deletionDate = signal("");
   readonly suggestedLabel = computed(() => ageBandLabel(this.suggested()));
 
@@ -199,7 +202,8 @@ export class AgeBandDialogComponent {
       const result = await this.ageEligibility.declare(choice);
       if (!result.ok) {
         if (result.reason === "cooldown") {
-          this.retryAt.set(formatDate(result.retry_at_ms, "medium", this.locale));
+          this.retryDate.set(formatDate(result.retry_at_ms, "longDate", this.locale));
+          this.retryTime.set(formatDate(result.retry_at_ms, "shortTime", this.locale));
         }
         this.step.set(result.reason);
         return;

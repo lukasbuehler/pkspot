@@ -9138,6 +9138,12 @@
         <target> Hemos actualizado nuestros Términos del servicio y nuestra Política de privacidad. Ahora cada cuenta tiene una franja de edad; nunca te pedimos tu fecha de nacimiento. Los perfiles públicos y los eventos de la comunidad son para personas a partir de 18 años. Local Legend y que la analítica recuerde tu dispositivo son para personas a partir de 16 años, y ahora indicamos claramente que ambos se basan en tu consentimiento. </target>
       </segment>
     </unit>
+    <unit id="whatsNew.readOn">
+      <segment state="translated">
+        <source>Read on</source>
+        <target>Seguir leyendo</target>
+      </segment>
+    </unit>
     <unit id="whatsNew.releaseNameTitle">
       <notes>
         <note category="description">The name is a month update, such as December Update</note>
@@ -9357,16 +9363,16 @@
         <target>Continuar</target>
       </segment>
     </unit>
-    <unit id="age_band.cooldown.body">
+    <unit id="age_band.cooldown.wait_body">
       <segment state="translated">
-        <source> A higher age range can be chosen from <ph id="0" equiv="INTERPOLATION" disp="{{ retryAt() }}"/>. </source>
-        <target>Podrás elegir una franja de edad más alta a partir del <ph id="0" equiv="INTERPOLATION" disp="{{ retryAt() }}"/>.</target>
+        <source> Sorry, your age range was changed recently. To protect younger people, a higher age range can only be chosen 7 days after a change. You can choose it from <ph id="0" equiv="INTERPOLATION" disp="{{ retryDate() }}"/> at <ph id="1" equiv="INTERPOLATION_1" disp="{{ retryTime() }}"/>. If your age range is wrong, contact us. </source>
+        <target> Lo sentimos, tu franja de edad se cambió hace poco. Para proteger a las personas más jóvenes, una franja de edad más alta solo se puede elegir 7 días después de un cambio. Podrás elegirla a partir del <ph id="0" equiv="INTERPOLATION" disp="{{ retryDate() }}"/> a las <ph id="1" equiv="INTERPOLATION_1" disp="{{ retryTime() }}"/>. Si tu franja de edad no es correcta, contáctanos. </target>
       </segment>
     </unit>
-    <unit id="age_band.cooldown.title">
+    <unit id="age_band.cooldown.wait_title">
       <segment state="translated">
-        <source>Not yet</source>
-        <target>Todavía no</target>
+        <source>Please wait a few days</source>
+        <target>Espera unos días más</target>
       </segment>
     </unit>
     <unit id="age_band.dialog.intro">

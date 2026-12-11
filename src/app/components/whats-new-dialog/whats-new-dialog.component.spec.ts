@@ -77,4 +77,31 @@ describe("WhatsNewDialogComponent", () => {
     expect(element.textContent).toContain("Let's go");
     expect(element.querySelector<HTMLAnchorElement>(".whats-new__review a")?.href).toContain("apps.apple.com");
   });
+
+  it("asks to read on until the terms note has been on screen", async () => {
+    let seen: IntersectionObserverCallback | undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          seen = callback;
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    try {
+      const { element, fixture } = render("7", "web");
+      await fixture.whenStable();
+      const button = () =>
+        element.querySelector("mat-dialog-actions button")?.textContent?.trim();
+      expect(button()).toContain("Read on");
+
+      seen?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+      fixture.detectChanges();
+      expect(button()).toContain("Agree and Continue");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

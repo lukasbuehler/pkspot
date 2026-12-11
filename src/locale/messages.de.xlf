@@ -9138,6 +9138,12 @@
         <target> Wir haben unsere Nutzungsbedingungen und Datenschutzerklärung aktualisiert. Jedes Konto hat jetzt eine Altersgruppe; nach deinem Geburtsdatum fragen wir nie. Öffentliche Profile und Community-Events sind für Personen ab 18 Jahren. Local Legend und das Wiedererkennen deines Geräts für Analysen sind für Personen ab 16 Jahren, und wir sagen jetzt klar, dass beides auf deiner Einwilligung beruht. </target>
       </segment>
     </unit>
+    <unit id="whatsNew.readOn">
+      <segment state="translated">
+        <source>Read on</source>
+        <target>Weiterlesen</target>
+      </segment>
+    </unit>
     <unit id="whatsNew.releaseNameTitle">
       <notes>
         <note category="description">The name is a month update, such as December Update</note>
@@ -9357,16 +9363,16 @@
         <target>Weiter</target>
       </segment>
     </unit>
-    <unit id="age_band.cooldown.body">
+    <unit id="age_band.cooldown.wait_body">
       <segment state="translated">
-        <source> A higher age range can be chosen from <ph id="0" equiv="INTERPOLATION" disp="{{ retryAt() }}"/>. </source>
-        <target>Eine höhere Altersgruppe kannst du ab <ph id="0" equiv="INTERPOLATION" disp="{{ retryAt() }}"/> wählen.</target>
+        <source> Sorry, your age range was changed recently. To protect younger people, a higher age range can only be chosen 7 days after a change. You can choose it from <ph id="0" equiv="INTERPOLATION" disp="{{ retryDate() }}"/> at <ph id="1" equiv="INTERPOLATION_1" disp="{{ retryTime() }}"/>. If your age range is wrong, contact us. </source>
+        <target> Sorry, deine Altersgruppe wurde vor Kurzem geändert. Zum Schutz jüngerer Personen kannst du eine höhere Altersgruppe erst 7 Tage nach einer Änderung wählen. Das geht ab dem <ph id="0" equiv="INTERPOLATION" disp="{{ retryDate() }}"/> um <ph id="1" equiv="INTERPOLATION_1" disp="{{ retryTime() }}"/>. Wenn deine Altersgruppe falsch ist, melde dich bei uns. </target>
       </segment>
     </unit>
-    <unit id="age_band.cooldown.title">
+    <unit id="age_band.cooldown.wait_title">
       <segment state="translated">
-        <source>Not yet</source>
-        <target>Noch nicht</target>
+        <source>Please wait a few days</source>
+        <target>Bitte warte noch ein paar Tage</target>
       </segment>
     </unit>
     <unit id="age_band.dialog.intro">
