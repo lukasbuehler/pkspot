@@ -210,7 +210,7 @@ flowchart LR
 | AgeUpcomingNoticeComponent | inject | AgeEligibilityService | `src/app/components/age-upcoming-notice/age-upcoming-notice.component.ts` |
 | beginExternalAgeVerification | ext | OneID | `functions/src/externalAgeVerificationFunctions.ts` |
 | beginExternalAgeVerification | ext | OneID (sandbox) | `functions/src/externalAgeVerificationFunctions.ts` |
-| dailyAgeMaintenance | ext | Firebase Authentication | `functions/src/ageEligibilityFunctions.ts` |
+| dailyAgeMaintenance | ext | Firebase Authentication | `functions/src/ageAccountEmailFunctions.ts` |
 | dailyAgeMaintenance | ext | Resend email | `functions/src/ageAccountEmailFunctions.ts` |
 | oneIdAgeVerificationCallback | ext | OneID | `functions/src/externalAgeVerificationFunctions.ts` |
 | oneIdAgeVerificationCallback | ext | OneID (sandbox) | `functions/src/externalAgeVerificationFunctions.ts` |

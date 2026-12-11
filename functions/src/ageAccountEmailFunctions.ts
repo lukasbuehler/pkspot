@@ -74,6 +74,7 @@ export async function sendAgeAccountEmail(
     deletionDueMs?: number;
     region?: string;
     minimumAge?: number;
+    nowMs?: number;
   },
   idempotencyKey: string,
   deps: {apiKey?: string; send?: typeof fetch} = {},
@@ -143,9 +144,12 @@ export const onUserAgeNotice = onDocumentWritten(
 );
 
 /**
- * Sends the one reminder 7 days before an under-13 deletion. Each hold is
- * marked when it was handled, so the daily job reminds once, also when the
- * account has no verified email. Lifting a hold clears the mark.
+ * Sends the one reminder before a suspended account is deleted, from 7 days
+ * before. A hold is marked only once the provider accepted the email, or
+ * when the account has no verified address, so a failed attempt is tried
+ * again the next day (the idempotency key stays the same, so a repeat within
+ * 24 hours is not sent twice). The email states the days actually left.
+ * Lifting a hold clears the mark.
  * @param {number} nowMs Current time.
  * @param {object} deps Recipient lookup and sending, replaceable in tests.
  * @return {Promise<number>} Reminders the provider accepted.
@@ -167,16 +171,23 @@ export async function sendDeletionReminders(
   for (const document of snapshot.docs) {
     if (document.get("deletion_reminder_sent_raw_ms") !== undefined) continue;
     const due = document.get("deletion_due_raw_ms") as number;
-    await document.ref.set({deletion_reminder_sent_raw_ms: nowMs}, {merge: true});
     try {
       const recipient = await (deps.recipientFor ?? ageEmailRecipientFor)(document.id);
-      if (!recipient) continue;
-      const accepted = await sendAgeAccountEmail(
+      const accepted = recipient !== undefined && await sendAgeAccountEmail(
         recipient,
-        {kind: "deletion_reminder", deletionDueMs: due},
+        {kind: "deletion_reminder", deletionDueMs: due, nowMs},
         `age-deletion_reminder-${document.id}-${due}`,
         deps,
       );
+      if (recipient && !accepted) continue;
+      // Only while this hold still stands: lifting one clears its mark.
+      await admin.firestore().runTransaction(async (transaction) => {
+        const current = await transaction.get(document.ref);
+        if (current.get("deletion_due_raw_ms") !== due) return;
+        transaction.update(document.ref, {
+          deletion_reminder_sent_raw_ms: nowMs,
+        });
+      });
       if (accepted) sent++;
     } catch (error) {
       logger.error("Could not send a deletion reminder.", {uid: document.id, error});

@@ -90,6 +90,31 @@ describe("age account emails", () => {
       .toBeNull();
   });
 
+  it("states the days actually left in the reminder", () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const reminder = (daysLeft: number, locale?: string) =>
+      buildAgeAccountEmail({
+        kind: "deletion_reminder",
+        to: "a@example.org",
+        locale,
+        deletionDueMs: due,
+        nowMs: due - daysLeft * DAY,
+      })!;
+    expect(reminder(7).subject).toBe("Your PK Spot account will be deleted in 7 days");
+    expect(reminder(7).text).toContain("will be deleted on January 31, 2027, in 7 days.");
+    // A reminder that only got through later: a started day counts.
+    expect(reminder(2.5).subject).toBe("Your PK Spot account will be deleted in 3 days");
+    expect(reminder(2.5).text).toContain("in 3 days.");
+    expect(reminder(1).subject).toBe("Your PK Spot account will be deleted in 1 day");
+    expect(reminder(0.2).subject).toBe("Your PK Spot account will be deleted in 1 day");
+    expect(reminder(3, "de").subject).toBe("Dein PK Spot-Konto wird in 3 Tagen gelöscht");
+    expect(reminder(1, "de").text).toContain("also in 1 Tag.");
+    expect(reminder(3, "fr").subject).toBe("Ton compte PK Spot sera supprimé dans 3 jours");
+    expect(reminder(3, "it").subject).toBe("Il tuo account PK Spot verrà eliminato tra 3 giorni");
+    expect(reminder(3, "es").text).toContain("dentro de 3 días.");
+    expect(reminder(1, "nl").subject).toBe("Je PK Spot-account wordt over 1 dag verwijderd");
+  });
+
   it.each(["de", "fr", "it", "es", "nl"])("writes every email in %s, with the date in that language", (locale) => {
     for (const kind of kinds) {
       const english = buildAgeAccountEmail({ kind, to: "a@example.org", deletionDueMs: due, ...extra })!;

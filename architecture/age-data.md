@@ -291,7 +291,7 @@ flowchart LR
 | dailyAgeMaintenance | lib | ageAccountEmailFunctions | `functions/src/ageEligibilityFunctions.ts` |
 | dailyAgeMaintenance | secret | CONTACT_RESEND_API_KEY | `functions/src/ageAccountEmailFunctions.ts` |
 | dailyAgeMaintenance | uses | events | `functions/src/communityEventUnlisting.ts` |
-| dailyAgeMaintenance | ext | Firebase Authentication | `functions/src/ageEligibilityFunctions.ts` |
+| dailyAgeMaintenance | ext | Firebase Authentication | `functions/src/ageAccountEmailFunctions.ts` |
 | dailyAgeMaintenance | ext | Resend email | `functions/src/ageAccountEmailFunctions.ts` |
 | dailyAgeMaintenance | read | user_age | `functions/src/adultFeatureEligibility.ts` |
 | dailyAgeMaintenance | read + write | users | `functions/src/ageEligibilityFunctions.ts` |

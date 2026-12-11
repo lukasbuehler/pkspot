@@ -27,6 +27,8 @@ const {
   applyAgeRegionRestriction,
   applyRestrictListSchedule,
   dueAgeHoldAccounts,
+  claimAgeHoldDeletion,
+  deleteDueAgeHoldAccounts,
   holdPlatformUnder13Accounts,
   confirmAgeAfterHold,
   reconcileAgeEligibility,
@@ -198,6 +200,10 @@ before(async () => {
 });
 
 after(async () => {
+  // Other suites read the switch and the region list, so a suite run in the
+  // same emulator afterwards must not inherit this one's.
+  await db.doc(SWITCH).delete();
+  await db.recursiveDelete(db.collection("age_regions"));
   await db.terminate();
   await admin.app().delete();
 });
@@ -1147,7 +1153,8 @@ test("one deletion reminder goes out 7 days before, to verified addresses only",
   assert.equal(sent.length, 1);
   assert.equal(sent[0].url, "https://api.resend.com/emails");
   assert.deepEqual(sent[0].body.to, ["kid@example.org"]);
-  assert.equal(sent[0].body.subject, "Dein PK Spot-Konto wird in 7 Tagen gelöscht");
+  // The days actually left, not the 7 the reminder window starts at.
+  assert.equal(sent[0].body.subject, "Dein PK Spot-Konto wird in 3 Tagen gelöscht");
   assert.match(sent[0].headers["Idempotency-Key"], /^age-deletion_reminder-remind-me-/);
   // Both accounts in the window are marked; the later one is not yet.
   assert.ok((await age("remind-me")).deletion_reminder_sent_raw_ms);
@@ -1156,6 +1163,35 @@ test("one deletion reminder goes out 7 days before, to verified addresses only",
   // The next day sends nothing again.
   assert.equal(await sendDeletionReminders(now + DAY, deps), 0);
   assert.equal(sent.length, 1);
+});
+
+test("a reminder the provider refused is sent again the next day", async () => {
+  const now = Date.now();
+  await db.doc("user_age/remind-retry").set({deletion_due_raw_ms: now + 6.5 * DAY});
+  const sent = [];
+  let accept = false;
+  const deps = {
+    apiKey: "test-key",
+    recipientFor: async (uid) => uid === "remind-retry" ? {to: "kid@example.org"} : undefined,
+    send: async (url, init) => {
+      sent.push({headers: init.headers, body: JSON.parse(init.body)});
+      return accept ? {ok: true, status: 200} : {ok: false, status: 503};
+    },
+  };
+  assert.equal(await sendDeletionReminders(now, deps), 0);
+  assert.equal(sent.length, 1);
+  assert.equal((await age("remind-retry")).deletion_reminder_sent_raw_ms, undefined);
+
+  accept = true;
+  assert.equal(await sendDeletionReminders(now + DAY, deps), 1);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].body.subject, "Your PK Spot account will be deleted in 6 days");
+  // The same key, so a repeat within the provider's 24 hours is not doubled.
+  assert.equal(sent[1].headers["Idempotency-Key"], sent[0].headers["Idempotency-Key"]);
+  assert.ok((await age("remind-retry")).deletion_reminder_sent_raw_ms);
+
+  assert.equal(await sendDeletionReminders(now + 2 * DAY, deps), 0);
+  assert.equal(sent.length, 2);
 });
 
 test("lifting a hold clears the reminder mark for a later hold", async () => {
@@ -1313,6 +1349,50 @@ test("the one-off cleanup keeps bands, deletes raw store fields, leaves OneID", 
   assert.equal(record.assurance.age_range_declaration, undefined);
   assert.deepEqual((await user("oneid-adult")).age_policy.age_range, {lower: 18});
   assert.deepEqual(await minimiseStoreAgeData(db, {apply: false}), {users: 0, records: 0});
+});
+
+// Last of the hold tests: the job claims every account that is due.
+test("the nightly deletion and a recovery exclude each other", async () => {
+  await db.doc("users/au-race").set({display_name: "AU race"});
+  await declare("au-race", "13_to_15");
+  await appOpen("au-race", AU);
+  const first = (await age("au-race")).deletion_due_raw_ms;
+  assert.equal((await dueAgeHoldAccounts(first)).includes("au-race"), true);
+  // Not due yet: nothing to claim.
+  assert.equal(await claimAgeHoldDeletion("au-race", Date.now()), false);
+
+  // Recovered after the job's query and before its claim: not deleted.
+  await appOpen("au-race", CH);
+  assert.equal(await claimAgeHoldDeletion("au-race", first), false);
+  assert.equal((await age("au-race")).deletion_started_raw_ms, undefined);
+
+  // Claimed first: a recovery while the job deletes changes nothing.
+  await appOpen("au-race", AU);
+  const due = (await age("au-race")).deletion_due_raw_ms;
+  const deleted = [];
+  const emailed = [];
+  await deleteDueAgeHoldAccounts(due, {
+    recipientFor: async (uid) => {
+      if (uid !== "au-race") return undefined;
+      await appOpen("au-race", CH);
+      assert.deepEqual(await confirmAge("au-race"), {ok: false, reason: "expired"});
+      return {to: "teen@example.org"};
+    },
+    deleteUser: async (uid) => {
+      deleted.push(uid);
+    },
+    sendDeleted: async (recipient, uid) => {
+      emailed.push(uid);
+    },
+  });
+  assert.equal(deleted.includes("au-race"), true);
+  assert.deepEqual(emailed, ["au-race"]);
+  const claimed = await age("au-race");
+  assert.equal(claimed.deletion_due_raw_ms, due);
+  assert.ok(claimed.deletion_started_raw_ms);
+  assert.equal((await user("au-race")).moderation_state.status, "suspended");
+  // A run that failed after the claim deletes on the next one.
+  assert.equal(await claimAgeHoldDeletion("au-race", due + DAY), true);
 });
 
 test("no store country is ever written", async () => {

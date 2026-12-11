@@ -1,7 +1,7 @@
 /**
  * Account emails about age decisions: a suspension (declared or reported
  * under 13, or below the minimum account age where the person lives), one
- * reminder 7 days before deletion, the deletion, the end of a
+ * reminder in the 7 days before deletion, the deletion, the end of a
  * suspension, and 18+ features turned off by a residence lock.
  *
  * They are service messages about the account itself, so they are sent even
@@ -26,7 +26,11 @@ export type AgeEmailLanguage = "en" | "de" | "fr" | "it" | "es" | "nl";
 
 export const AGE_EMAIL_SENDER = "PK Spot <support@pkspot.app>";
 export const AGE_EMAIL_REPLY_TO = "support@pkspot.app";
-/** One reminder this long before deletion; legal advice was not more. */
+/**
+ * One reminder, from this long before deletion; legal advice was not more.
+ * It is sent later when an earlier attempt failed, so the email states the
+ * days actually left.
+ */
 export const AGE_DELETION_REMINDER_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface AgeEmailInput {
@@ -44,6 +48,8 @@ export interface AgeEmailInput {
   /** The youngest age allowed there, for `held_regional`. */
   minimumAge?: number;
   timeZone?: string;
+  /** Current time, for the days left in `deletion_reminder`. */
+  nowMs?: number;
 }
 
 export interface AgeEmail {
@@ -56,11 +62,14 @@ export interface AgeEmail {
 
 interface Copy {
   opening(name: string | undefined): string;
-  subjects: Record<AgeEmailKind, string>;
+  subjects: Record<Exclude<AgeEmailKind, "deletion_reminder">, string>;
+  /** "3 days", in the form the reminder's two sentences need. */
+  days(count: number): string;
+  reminderSubject(days: string): string;
   heldDeclared(date: string): string;
   heldPlatform(store: string, date: string): string;
   heldRegional(country: string, age: number, date: string): string;
-  reminder(date: string): string;
+  reminder(date: string, days: string): string;
   options(url: string): string;
   parent: string;
   deleted: string;
@@ -78,11 +87,13 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       held_declared: "Your PK Spot account is suspended",
       held_platform: "Your PK Spot account is suspended",
       held_regional: "Your PK Spot account is suspended",
-      deletion_reminder: "Your PK Spot account will be deleted in 7 days",
       deleted: "Your PK Spot account was deleted",
       lifted: "Your PK Spot account is active again",
       adult_features_off: "18+ features are off on your PK Spot account",
     },
+    days: (count) => count === 1 ? "1 day" : `${count} days`,
+    reminderSubject: (days) =>
+      `Your PK Spot account will be deleted in ${days}`,
     heldDeclared: (date) =>
       "The person using it said they are under 13. PK Spot is for people " +
       "aged 13 and over, so the account is suspended and will be deleted " +
@@ -99,8 +110,8 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       `${date}. If you are ${age} or older, you can confirm your age with ` +
       "Apple or Google Play in the PK Spot app. Otherwise, you are welcome " +
       `back once you are ${age}.`,
-    reminder: (date) =>
-      `The account is suspended and will be deleted on ${date}, in 7 days.`,
+    reminder: (date, days) =>
+      `The account is suspended and will be deleted on ${date}, in ${days}.`,
     options: (url) =>
       `You can download its data or delete it now in the app: ${url}`,
     parent:
@@ -130,11 +141,13 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       held_declared: "Dein PK Spot-Konto ist gesperrt",
       held_platform: "Dein PK Spot-Konto ist gesperrt",
       held_regional: "Dein PK Spot-Konto ist gesperrt",
-      deletion_reminder: "Dein PK Spot-Konto wird in 7 Tagen gelöscht",
       deleted: "Dein PK Spot-Konto wurde gelöscht",
       lifted: "Dein PK Spot-Konto ist wieder aktiv",
       adult_features_off: "Funktionen ab 18 sind für dein PK Spot-Konto aus",
     },
+    days: (count) => count === 1 ? "1 Tag" : `${count} Tagen`,
+    reminderSubject: (days) =>
+      `Dein PK Spot-Konto wird in ${days} gelöscht`,
     heldDeclared: (date) =>
       "Die Person, die es nutzt, hat angegeben, unter 13 zu sein. PK Spot " +
       "ist für Personen ab 13 Jahren, deshalb ist das Konto gesperrt und " +
@@ -151,8 +164,8 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       `${date} gelöscht. Wenn du ${age} oder älter bist, kannst du dein ` +
       "Alter in der PK Spot-App mit Apple oder Google Play bestätigen. " +
       `Sonst bist du ab ${age} gern wieder dabei.`,
-    reminder: (date) =>
-      `Das Konto ist gesperrt und wird am ${date} gelöscht, also in 7 Tagen.`,
+    reminder: (date, days) =>
+      `Das Konto ist gesperrt und wird am ${date} gelöscht, also in ${days}.`,
     options: (url) =>
       "Du kannst seine Daten herunterladen oder es jetzt in der App " +
       `löschen: ${url}`,
@@ -184,12 +197,14 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       held_declared: "Ton compte PK Spot est suspendu",
       held_platform: "Ton compte PK Spot est suspendu",
       held_regional: "Ton compte PK Spot est suspendu",
-      deletion_reminder: "Ton compte PK Spot sera supprimé dans 7 jours",
       deleted: "Ton compte PK Spot a été supprimé",
       lifted: "Ton compte PK Spot est de nouveau actif",
       adult_features_off:
         "Les fonctions 18+ sont désactivées sur ton compte PK Spot",
     },
+    days: (count) => count === 1 ? "1 jour" : `${count} jours`,
+    reminderSubject: (days) =>
+      `Ton compte PK Spot sera supprimé dans ${days}`,
     heldDeclared: (date) =>
       "La personne qui l’utilise a indiqué avoir moins de 13 ans. PK Spot " +
       "est destiné aux personnes de 13 ans et plus : le compte est donc " +
@@ -206,8 +221,8 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       `supprimé le ${date}. Si tu as ${age} ans ou plus, tu peux confirmer ` +
       "ton âge avec Apple ou Google Play dans l’app PK Spot. Sinon, tu " +
       `pourras revenir dès tes ${age} ans.`,
-    reminder: (date) =>
-      `Le compte est suspendu et sera supprimé le ${date}, dans 7 jours.`,
+    reminder: (date, days) =>
+      `Le compte est suspendu et sera supprimé le ${date}, dans ${days}.`,
     options: (url) =>
       "Tu peux télécharger ses données ou le supprimer dès maintenant dans " +
       `l’app : ${url}`,
@@ -239,12 +254,14 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       held_declared: "Il tuo account PK Spot è sospeso",
       held_platform: "Il tuo account PK Spot è sospeso",
       held_regional: "Il tuo account PK Spot è sospeso",
-      deletion_reminder: "Il tuo account PK Spot verrà eliminato tra 7 giorni",
       deleted: "Il tuo account PK Spot è stato eliminato",
       lifted: "Il tuo account PK Spot è di nuovo attivo",
       adult_features_off:
         "Le funzioni 18+ sono disattivate sul tuo account PK Spot",
     },
+    days: (count) => count === 1 ? "1 giorno" : `${count} giorni`,
+    reminderSubject: (days) =>
+      `Il tuo account PK Spot verrà eliminato tra ${days}`,
     heldDeclared: (date) =>
       "La persona che lo usa ha indicato di avere meno di 13 anni. PK Spot " +
       "è per persone dai 13 anni in su, quindi l’account è sospeso e verrà " +
@@ -261,8 +278,8 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       `${date}. Se hai ${age} anni o più, puoi confermare la tua età con ` +
       "Apple o Google Play nell’app PK Spot. Altrimenti, potrai tornare " +
       `quando avrai ${age} anni.`,
-    reminder: (date) =>
-      `L’account è sospeso e verrà eliminato il ${date}, tra 7 giorni.`,
+    reminder: (date, days) =>
+      `L’account è sospeso e verrà eliminato il ${date}, tra ${days}.`,
     options: (url) =>
       `Puoi scaricare i suoi dati o eliminarlo subito nell’app: ${url}`,
     parent:
@@ -291,13 +308,15 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       held_declared: "Tu cuenta de PK Spot está suspendida",
       held_platform: "Tu cuenta de PK Spot está suspendida",
       held_regional: "Tu cuenta de PK Spot está suspendida",
-      deletion_reminder: "Tu cuenta de PK Spot se eliminará en 7 días",
       deleted: "Tu cuenta de PK Spot se ha eliminado",
       lifted: "Tu cuenta de PK Spot vuelve a estar activa",
       adult_features_off:
         "Las funciones para mayores de 18 están desactivadas en tu cuenta " +
         "de PK Spot",
     },
+    days: (count) => count === 1 ? "1 día" : `${count} días`,
+    reminderSubject: (days) =>
+      `Tu cuenta de PK Spot se eliminará en ${days}`,
     heldDeclared: (date) =>
       "La persona que la usa indicó que tiene menos de 13 años. PK Spot es " +
       "para personas de 13 años o más, así que la cuenta está suspendida y " +
@@ -314,8 +333,8 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       `${date}. Si tienes ${age} años o más, puedes confirmar tu edad con ` +
       "Apple o Google Play en la app de PK Spot. Si no, podrás volver " +
       `cuando tengas ${age} años.`,
-    reminder: (date) =>
-      `La cuenta está suspendida y se eliminará el ${date}, dentro de 7 días.`,
+    reminder: (date, days) =>
+      `La cuenta está suspendida y se eliminará el ${date}, dentro de ${days}.`,
     options: (url) =>
       `Puedes descargar sus datos o eliminarla ahora en la app: ${url}`,
     parent:
@@ -346,11 +365,13 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       held_declared: "Je PK Spot-account is geschorst",
       held_platform: "Je PK Spot-account is geschorst",
       held_regional: "Je PK Spot-account is geschorst",
-      deletion_reminder: "Je PK Spot-account wordt over 7 dagen verwijderd",
       deleted: "Je PK Spot-account is verwijderd",
       lifted: "Je PK Spot-account is weer actief",
       adult_features_off: "18+-functies staan uit voor je PK Spot-account",
     },
+    days: (count) => count === 1 ? "1 dag" : `${count} dagen`,
+    reminderSubject: (days) =>
+      `Je PK Spot-account wordt over ${days} verwijderd`,
     heldDeclared: (date) =>
       "De persoon die het gebruikt, heeft aangegeven jonger dan 13 te " +
       "zijn. PK Spot is voor mensen vanaf 13 jaar, daarom is het account " +
@@ -367,8 +388,8 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       `${date} verwijderd. Ben je ${age} of ouder, dan kun je je leeftijd ` +
       "in de PK Spot-app bevestigen met Apple of Google Play. Anders ben je " +
       `vanaf ${age} weer welkom.`,
-    reminder: (date) =>
-      `Het account is geschorst en wordt op ${date} verwijderd, over 7 dagen.`,
+    reminder: (date, days) =>
+      `Het account is geschorst en wordt op ${date} verwijderd, over ${days}.`,
     options: (url) =>
       "Je kunt de gegevens downloaden of het account nu in de app " +
       `verwijderen: ${url}`,
@@ -473,6 +494,11 @@ export function buildAgeAccountEmail(input: AgeEmailInput): AgeEmail | null {
   const date = input.deletionDueMs === undefined ?
     "" :
     formatDate(input.deletionDueMs, language, input.timeZone);
+  // Whole days left, counting a started day, and never less than one.
+  const days = copy.days(Math.max(1, Math.ceil(
+    ((input.deletionDueMs ?? 0) - (input.nowMs ?? Date.now())) /
+      (24 * 60 * 60 * 1000),
+  )));
   const accountUrl = `https://pkspot.app/${language}/settings/account`;
 
   const paragraphs = [copy.opening(cleanName(input.name))];
@@ -499,7 +525,11 @@ export function buildAgeAccountEmail(input: AgeEmailInput): AgeEmail | null {
     );
     break;
   case "deletion_reminder":
-    paragraphs.push(copy.reminder(date), copy.options(accountUrl), copy.parent);
+    paragraphs.push(
+      copy.reminder(date, days),
+      copy.options(accountUrl),
+      copy.parent,
+    );
     break;
   case "deleted":
     paragraphs.push(copy.deleted);
@@ -516,7 +546,9 @@ export function buildAgeAccountEmail(input: AgeEmailInput): AgeEmail | null {
     from: AGE_EMAIL_SENDER,
     to: [input.to],
     reply_to: AGE_EMAIL_REPLY_TO,
-    subject: copy.subjects[input.kind],
+    subject: input.kind === "deletion_reminder" ?
+      copy.reminderSubject(days) :
+      copy.subjects[input.kind],
     text: paragraphs.join("\n\n"),
   };
 }

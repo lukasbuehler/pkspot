@@ -999,6 +999,29 @@ describe("ageHoldChange", () => {
     expect(ageHoldChange(platformHold, store("under_13"))).toEqual({ action: "none" });
   });
 
+  it("changes nothing once the nightly job started deleting the account", () => {
+    const deleting = { deletion_due_raw_ms: 1, deletion_started_raw_ms: 2 };
+    expect(ageHoldChange({ ...deleting, deletion_reason: "platform_under_13" }, store("13_to_15")))
+      .toEqual({ action: "none" });
+    expect(
+      ageHoldChange(
+        { ...deleting, deletion_reason: "regional_minimum_age", age_declaration: declared("13_to_15") },
+        undefined,
+      ),
+    ).toEqual({ action: "none" });
+    expect(
+      ageHoldChange(
+        {
+          ...deleting,
+          deletion_reason: "regional_minimum_age",
+          age_declaration: declared("13_to_15"),
+          minimum_age_check: australia,
+        },
+        store("under_13"),
+      ),
+    ).toEqual({ action: "none" });
+  });
+
   it("never lifts a declared hold, including older ones without a reason", () => {
     expect(
       ageHoldChange(
@@ -1228,6 +1251,9 @@ describe("holdCorrectionEvidence", () => {
       holdCorrectionEvidence({ ...held, deletion_reason: "platform_under_13" }, good, now, holdStart),
     ).toEqual({ ok: false, reason: "not_held" });
     expect(holdCorrectionEvidence(held, good, held.deletion_due_raw_ms, holdStart))
+      .toEqual({ ok: false, reason: "expired" });
+    // The nightly job started deleting the account: too late as well.
+    expect(holdCorrectionEvidence({ ...held, deletion_started_raw_ms: now }, good, now, holdStart))
       .toEqual({ ok: false, reason: "expired" });
   });
 });

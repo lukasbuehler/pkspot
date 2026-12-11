@@ -136,8 +136,18 @@ export interface UserAgeSchema {
    */
   held_at_raw_ms?: number;
   held_from_moderation_status?: UserModerationStatus;
-  /** The one deletion reminder email was handled (sent or not possible). */
+  /**
+   * The one deletion reminder email was handled: the provider accepted it,
+   * or the account has no verified address. Unset while it still has to be
+   * sent, so a failed attempt is tried again the next day.
+   */
   deletion_reminder_sent_raw_ms?: number;
+  /**
+   * Set by the daily job, in a transaction, when it starts deleting the
+   * account after its 30 days. From then on the hold cannot be lifted or
+   * undone, so recovery and deletion exclude each other.
+   */
+  deletion_started_raw_ms?: number;
   /**
    * A declared under 13 or a minimum-age hold undone with fresh, checked
    * Apple, Google or OneID evidence during its 30 days. Kept as a note while

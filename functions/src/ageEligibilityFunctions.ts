@@ -52,6 +52,7 @@ import {
 } from "./communityEventUnlisting";
 import {withdrawLocalLegend} from "./trainingSummaryFunctions";
 import {
+  AgeEmailRecipient,
   ageEmailKey,
   ageEmailRecipientFor,
   sendAgeAccountEmail,
@@ -622,6 +623,79 @@ export async function dueAgeHoldAccounts(nowMs: number): Promise<string[]> {
 }
 
 /**
+ * Marks that the daily job starts deleting a suspended account, unless the
+ * suspension ended since the job's query (the person recovered the account)
+ * or its 30 days are not over. The mark and every way of ending a
+ * suspension run in transactions on `user_age/{uid}`, and a marked
+ * suspension can no longer end (`ageHoldChange`, `holdCorrectionEvidence`),
+ * so one account is either recovered or deleted, never both. A mark from an
+ * earlier run that failed is kept, and the deletion is tried again.
+ * @param {string} uid Account.
+ * @param {number} nowMs Current time.
+ * @return {Promise<boolean>} Whether to delete the account now.
+ */
+export async function claimAgeHoldDeletion(
+  uid: string,
+  nowMs: number,
+): Promise<boolean> {
+  const ref = userAgeRef(uid);
+  return admin.firestore().runTransaction(async (transaction) => {
+    const age = (await transaction.get(ref)).data() as
+      UserAgeSchema | undefined;
+    const due = age?.deletion_due_raw_ms;
+    if (typeof due !== "number" || due > nowMs) return false;
+    if (age?.deletion_started_raw_ms === undefined) {
+      transaction.update(ref, {deletion_started_raw_ms: nowMs});
+    }
+    return true;
+  });
+}
+
+/**
+ * Deletes the accounts whose 30 days of suspension are over, and emails
+ * each verified address once afterwards. Each account is claimed first
+ * ({@link claimAgeHoldDeletion}); one recovered in the meantime is skipped.
+ * @param {number} nowMs Current time.
+ * @param {object} deps Auth deletion, recipient lookup and email,
+ *   replaceable in tests.
+ * @return {Promise<number>} Accounts deleted.
+ */
+export async function deleteDueAgeHoldAccounts(
+  nowMs: number,
+  deps: {
+    deleteUser?: (uid: string) => Promise<void>;
+    recipientFor?: (uid: string) => Promise<AgeEmailRecipient | undefined>;
+    sendDeleted?: (recipient: AgeEmailRecipient, uid: string) =>
+      Promise<unknown>;
+  } = {},
+): Promise<number> {
+  const deleteUser = deps.deleteUser ??
+    ((uid: string) => admin.auth().deleteUser(uid));
+  const sendDeleted = deps.sendDeleted ??
+    ((recipient: AgeEmailRecipient, uid: string) => sendAgeAccountEmail(
+      recipient, {kind: "deleted"}, `age-deleted-${uid}`,
+    ));
+  let deleted = 0;
+  for (const uid of await dueAgeHoldAccounts(nowMs)) {
+    try {
+      if (!(await claimAgeHoldDeletion(uid, nowMs))) continue;
+      // Read before deleting: the address is gone with the account, and
+      // nothing keeps it afterwards.
+      const recipient = await (deps.recipientFor ?? ageEmailRecipientFor)(uid)
+        .catch(() => undefined);
+      await deleteUser(uid);
+      deleted++;
+      if (!recipient) continue;
+      await sendDeleted(recipient, uid).catch((error) =>
+        logger.error("Could not send a deletion email.", {uid, error}));
+    } catch (error) {
+      logger.error("Could not delete a suspended account.", {uid, error});
+    }
+  }
+  return deleted;
+}
+
+/**
  * Clears 18+ access that rests only on a self-declared age. Run it only
  * while the release switch is off: then a self-declared age does not count
  * ("we don't know how old you are"). Every `users/{uid}` with
@@ -727,8 +801,9 @@ export const onAgeSelfDeclarationSwitchWritten = onDocumentWritten(
 );
 
 /**
- * Daily: deletes under-13 accounts whose grace period ended (the account
- * deletion cleanup removes their data), clears any self-declared 18+ access
+ * Daily: deletes accounts whose 30 days of age suspension ended (the
+ * account deletion cleanup removes their data), sends the deletion
+ * reminders, clears any self-declared 18+ access
  * left while the release switch is off (a backstop for
  * {@link onAgeSelfDeclarationSwitchWritten}), then applies the restrict list
  * by date. `onAgeRegionWritten` only runs when an entry is written, so the
@@ -739,22 +814,9 @@ export const dailyAgeMaintenance = onSchedule(
   {schedule: "41 2 * * *", timeZone: "Europe/Zurich", secrets: [ageEmailKey]},
   async () => {
     const nowMs = Date.now();
-    for (const uid of await dueAgeHoldAccounts(nowMs)) {
-      // Read before deleting: the address is gone with the account, and
-      // nothing keeps it afterwards.
-      const recipient = await ageEmailRecipientFor(uid).catch(() => undefined);
-      try {
-        await admin.auth().deleteUser(uid);
-      } catch (error) {
-        logger.error("Could not delete an under-13 account.", {uid, error});
-        continue;
-      }
-      if (!recipient) continue;
-      await sendAgeAccountEmail(recipient, {kind: "deleted"}, `age-deleted-${uid}`)
-        .catch((error) => logger.error("Could not send a deletion email.", {uid, error}));
-    }
+    await deleteDueAgeHoldAccounts(nowMs);
     const reminded = await sendDeletionReminders(nowMs);
-    if (reminded > 0) logger.info("Sent under-13 deletion reminders.", {reminded});
+    if (reminded > 0) logger.info("Sent deletion reminders.", {reminded});
     const held = await holdPlatformUnder13Accounts();
     if (held > 0) logger.info("Held accounts a store reports as under 13.", {held});
     if (!(await ageSelfDeclarationEnabled())) {

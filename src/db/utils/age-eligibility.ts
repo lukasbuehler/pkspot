@@ -508,7 +508,10 @@ export function ageHoldReason(
 export function holdCorrectionEvidence(
   age: Pick<
     UserAgeSchema,
-    "deletion_due_raw_ms" | "deletion_reason" | "minimum_age_check"
+    | "deletion_due_raw_ms"
+    | "deletion_reason"
+    | "deletion_started_raw_ms"
+    | "minimum_age_check"
   >,
   policy: UserAgePolicySchema | undefined,
   nowMs: number,
@@ -518,7 +521,10 @@ export function holdCorrectionEvidence(
   if (reason === undefined || reason === "platform_under_13") {
     return { ok: false, reason: "not_held" };
   }
-  if (nowMs >= (age.deletion_due_raw_ms ?? 0)) {
+  if (
+    nowMs >= (age.deletion_due_raw_ms ?? 0) ||
+    age.deletion_started_raw_ms !== undefined
+  ) {
     return { ok: false, reason: "expired" };
   }
   if (!policy) return { ok: false, reason: "no_evidence" };
@@ -586,13 +592,15 @@ export type AgeHoldChange =
  * store account on the device, which may not be the person's own. When one
  * cause replaces the other, the hold keeps its dates and switches reason.
  * A declared under 13 (or an older hold without a reason) is never lifted
- * here; see {@link holdCorrectionEvidence}.
+ * here; see {@link holdCorrectionEvidence}. Nothing changes once the daily
+ * job has started deleting the account (`deletion_started_raw_ms`).
  */
 export function ageHoldChange(
   age: Pick<
     UserAgeSchema,
     | "deletion_due_raw_ms"
     | "deletion_reason"
+    | "deletion_started_raw_ms"
     | "age_declaration"
     | "minimum_age_check"
   >,
@@ -600,6 +608,9 @@ export function ageHoldChange(
 ): AgeHoldChange {
   const held = ageHoldReason(age);
   if (held === "declared_under_13") return { action: "none" };
+  if (held && age.deletion_started_raw_ms !== undefined) {
+    return { action: "none" };
+  }
   const cause = platformSaysUnder13(policy)
     ? "platform_under_13"
     : belowMinimumAccountAge(age, policy)
