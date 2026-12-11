@@ -3,6 +3,9 @@ import { isKnownUiLocalePrefix } from "../config/ui-locales";
 export const ACCEPTANCE_FREE_PREFIXES = [
   "/about", "/shop", "/support", "/contact", "/terms-of-service", "/tos",
   "/privacy-policy", "/pp", "/impressum", "/releases", "/contribute",
+  // Data export and account deletion stay reachable without agreeing to
+  // updated terms (GDPR Art. 12(2)); "I don't agree" links here.
+  "/settings/account",
 ];
 
 export function withoutLocalePrefix(pathname: string): string {

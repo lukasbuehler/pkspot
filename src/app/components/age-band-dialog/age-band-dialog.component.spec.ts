@@ -120,6 +120,22 @@ describe("AgeBandDialogComponent", () => {
     expect(text()).not.toContain("community events");
   });
 
+  it("explains a hold Apple or Google placed and how it ends", async () => {
+    await create({
+      held: { hold: { kind: "platform", store: "apple" }, deletionDueMs: Date.UTC(2027, 0, 10) },
+    });
+    expect(fixture.componentInstance.step()).toBe("platform_under_13");
+    expect(text()).toContain("Apple reports that this account belongs to someone under 13");
+    expect(text()).toContain("2027");
+    expect(text()).toContain("as soon as Apple reports a different age");
+  });
+
+  it("shows a declared hold as the under-13 notice", async () => {
+    await create({ held: { hold: { kind: "declared" }, deletionDueMs: Date.UTC(2027, 0, 10) } });
+    expect(fixture.componentInstance.step()).toBe("under_13");
+    expect(text()).toContain("2027");
+  });
+
   it("shows when a higher range can be chosen again", async () => {
     await create({ current: "16_to_17" });
     declare.mockResolvedValue({ ok: false, reason: "cooldown", retry_at_ms: Date.UTC(2026, 10, 30) });

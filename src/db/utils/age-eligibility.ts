@@ -314,6 +314,30 @@ export function platformAgeRequirementApplies(
   );
 }
 
+/** Apple or Google report under 13 for this account. OneID never does. */
+export function platformSaysUnder13(
+  policy: UserAgePolicySchema | undefined,
+): boolean {
+  return policy?.age_band === "under_13" && policy.source !== "oneid_age_check";
+}
+
+/**
+ * What a platform under-13 signal does to the account. It is treated like a
+ * declared under 13 (suspended, deleted after 30 days), because the signal
+ * counts as knowing the person's age. Unlike a declared one it is lifted
+ * when Apple or Google no longer report under 13, since the signal belongs
+ * to the store account on the device, which may not be the person's own.
+ * A declared hold (or an older hold without a reason) is never lifted here.
+ */
+export function platformUnder13HoldChange(
+  age: Pick<UserAgeSchema, "deletion_due_raw_ms" | "deletion_reason">,
+  policy: UserAgePolicySchema | undefined,
+): "hold" | "lift" | "none" {
+  const says = platformSaysUnder13(policy);
+  if (age.deletion_due_raw_ms === undefined) return says ? "hold" : "none";
+  return age.deletion_reason === "platform_under_13" && !says ? "lift" : "none";
+}
+
 /** Any signal places the person under 18. The lower age always wins. */
 export function hasMinorAgeSignal(user: AgeEligibilityUser): boolean {
   const band = user.age_declaration?.band;

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { isBot } from "../../scripts/BrowserAgents";
 import { recordWelcomeAcceptance, WHATS_NEW_RELEASE, WHATS_NEW_STORAGE_KEY } from "../services/whats-new";
-import { isEmbeddedPath, shouldShowEarlyWelcome, withoutLocalePrefix } from "./welcome-policy";
+import { isAcceptanceFreePath, isEmbeddedPath, shouldShowEarlyWelcome, withoutLocalePrefix } from "./welcome-policy";
 
 const visitor = {
   pathname: "/en/map", acceptedVersion: null,
@@ -31,6 +31,13 @@ describe("early welcome policy", () => {
     expect(withoutLocalePrefix("/unknown/map")).toBe("/unknown/map");
     expect(withoutLocalePrefix("/")).toBe("/");
     expect(withoutLocalePrefix("")).toBe("/");
+  });
+
+  it("keeps data export and account deletion reachable without agreeing", () => {
+    expect(isAcceptanceFreePath("/settings/account")).toBe(true);
+    expect(isAcceptanceFreePath("/de/settings/account")).toBe(true);
+    expect(isAcceptanceFreePath("/settings/profile")).toBe(false);
+    expect(isAcceptanceFreePath("/settings/accounting")).toBe(false);
   });
 
   it.each(["Googlebot/2.1", "Bingbot", "Twitterbot", "ExampleCrawler"])("recognizes %s", agent => {

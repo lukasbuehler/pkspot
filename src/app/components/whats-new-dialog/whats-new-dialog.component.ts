@@ -16,6 +16,7 @@ import { APP_LINKS } from "../../shared/app-links";
 import { watchSeenInView } from "../../shared/seen-in-view";
 import { AnalyticsService } from "../../services/analytics.service";
 import { ConsentService } from "../../services/consent.service";
+import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { PlatformService } from "../../services/platform.service";
 import { WHATS_NEW_RELEASE, WHATS_NEW_STORAGE_KEY } from "../../services/whats-new";
 import { findRelease } from "../../releases/release-notes";
@@ -77,6 +78,23 @@ export class WhatsNewDialogComponent {
    * agrees to a note that is still cut off below the fold.
    */
   readonly legalSeen = signal(!this.needsConsent);
+  private readonly auth = inject(AuthenticationService);
+  /**
+   * "I don't agree": what is possible without agreeing (reading the terms,
+   * data export, deletion, signing out). Nothing is recorded.
+   */
+  readonly disagreeing = signal(false);
+  /** Data export, deletion and sign-out only apply to an account. */
+  readonly signedIn = signal(!!this.auth.user?.uid);
+
+  /**
+   * Signing out does not agree either: the terms also cover browsing, so the
+   * dialog stays and only reading the terms remains.
+   */
+  async signOut(): Promise<void> {
+    await this.auth.logUserOut();
+    this.signedIn.set(false);
+  }
 
   constructor() {
     const destroyRef = inject(DestroyRef);

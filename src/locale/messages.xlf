@@ -16794,6 +16794,41 @@
         <source>Let&apos;s go</source>
       </segment>
     </unit>
+    <unit id="whatsNew.disagree.body">
+      <segment>
+        <source> To keep using PK Spot, you need to agree to the updated Terms of Service. Nothing changes about your account or your data until you decide. You can still: </source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.delete">
+      <segment>
+        <source>Delete my account</source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.export">
+      <segment>
+        <source>Download my data</source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.open">
+      <segment>
+        <source>I don&apos;t agree</source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.read">
+      <segment>
+        <source>Read the Terms of Service</source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.signOut">
+      <segment>
+        <source>Sign out</source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.title">
+      <segment>
+        <source>If you don&apos;t agree</source>
+      </segment>
+    </unit>
     <unit id="whatsNew.feedback">
       <segment>
         <source>Send feedback</source>
@@ -17452,6 +17487,21 @@
         <source>Not set</source>
       </segment>
     </unit>
+    <unit id="age_band.platform_under_13.held">
+      <segment>
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> reports that this account belongs to someone under 13. PK Spot is for people aged 13 and over, so the account is suspended and will be deleted on <ph id="1" equiv="INTERPOLATION_1" disp="{{ deletionDate() }}"/>. You can delete it now, or download your data in Account settings first. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.platform_under_13.title">
+      <segment>
+        <source>Your app store says you are under 13</source>
+      </segment>
+    </unit>
+    <unit id="age_band.platform_under_13.wrong">
+      <segment>
+        <source> If this is wrong, correct the age of the <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> account on this device, or use PK Spot on your own device. The suspension ends as soon as <ph id="1" equiv="INTERPOLATION" disp="{{ storeName }}"/> reports a different age. You can also contact us. </source>
+      </segment>
+    </unit>
     <unit id="age_band.question">
       <segment>
         <source>How old are you?</source>
@@ -17475,6 +17525,11 @@
     <unit id="age_band.settings.held">
       <segment>
         <source> This account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. A parent or guardian can contact us if this was a mistake. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.held_platform">
+      <segment>
+        <source> Your app store reports that this account belongs to someone under 13. It is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>, unless the app store reports a different age before then. Contact us if this is wrong. </source>
       </segment>
     </unit>
     <unit id="age_band.suggest.body">

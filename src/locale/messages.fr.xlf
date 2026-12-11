@@ -9114,6 +9114,48 @@
         <target>C&apos;est parti</target>
       </segment>
     </unit>
+    <unit id="whatsNew.disagree.body">
+      <segment state="translated">
+        <source> To keep using PK Spot, you need to agree to the updated Terms of Service. Nothing changes about your account or your data until you decide. You can still: </source>
+        <target> Pour continuer à utiliser PK Spot, tu dois accepter les conditions d’utilisation mises à jour. Rien ne change pour ton compte ou tes données tant que tu n’as pas décidé. Tu peux toujours : </target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.delete">
+      <segment state="translated">
+        <source>Delete my account</source>
+        <target>Supprimer mon compte</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.export">
+      <segment state="translated">
+        <source>Download my data</source>
+        <target>Télécharger mes données</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.open">
+      <segment state="translated">
+        <source>I don&apos;t agree</source>
+        <target>Je ne suis pas d’accord</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.read">
+      <segment state="translated">
+        <source>Read the Terms of Service</source>
+        <target>Lire les conditions d’utilisation</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.signOut">
+      <segment state="translated">
+        <source>Sign out</source>
+        <target>Se déconnecter</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.title">
+      <segment state="translated">
+        <source>If you don&apos;t agree</source>
+        <target>Si tu n’es pas d’accord</target>
+      </segment>
+    </unit>
     <unit id="whatsNew.feedback">
       <segment state="translated">
         <source>Send feedback</source>
@@ -9405,6 +9447,24 @@
         <target>Non indiquée</target>
       </segment>
     </unit>
+    <unit id="age_band.platform_under_13.held">
+      <segment state="translated">
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> reports that this account belongs to someone under 13. PK Spot is for people aged 13 and over, so the account is suspended and will be deleted on <ph id="1" equiv="INTERPOLATION_1" disp="{{ deletionDate() }}"/>. You can delete it now, or download your data in Account settings first. </source>
+        <target> <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> indique que ce compte appartient à une personne de moins de 13 ans. PK Spot est destiné aux personnes de 13 ans et plus : le compte est donc suspendu et sera supprimé le <ph id="1" equiv="INTERPOLATION_1" disp="{{ deletionDate() }}"/>. Tu peux le supprimer maintenant, ou d’abord télécharger tes données dans les paramètres du compte. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.platform_under_13.title">
+      <segment state="translated">
+        <source>Your app store says you are under 13</source>
+        <target>Ta boutique d’applications indique que tu as moins de 13 ans</target>
+      </segment>
+    </unit>
+    <unit id="age_band.platform_under_13.wrong">
+      <segment state="translated">
+        <source> If this is wrong, correct the age of the <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> account on this device, or use PK Spot on your own device. The suspension ends as soon as <ph id="1" equiv="INTERPOLATION" disp="{{ storeName }}"/> reports a different age. You can also contact us. </source>
+        <target> Si c’est une erreur, corrige l’âge du compte <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> sur cet appareil, ou utilise PK Spot sur ton propre appareil. La suspension prend fin dès que <ph id="1" equiv="INTERPOLATION" disp="{{ storeName }}"/> indique un autre âge. Tu peux aussi nous contacter. </target>
+      </segment>
+    </unit>
     <unit id="age_band.question">
       <segment state="translated">
         <source>How old are you?</source>
@@ -9433,6 +9493,12 @@
       <segment state="translated">
         <source> This account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. A parent or guardian can contact us if this was a mistake. </source>
         <target> Ce compte est suspendu et sera supprimé le <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. Si c’est une erreur, un parent ou un tuteur peut nous contacter. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.held_platform">
+      <segment state="translated">
+        <source> Your app store reports that this account belongs to someone under 13. It is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>, unless the app store reports a different age before then. Contact us if this is wrong. </source>
+        <target> Ta boutique d’applications indique que ce compte appartient à une personne de moins de 13 ans. Il est suspendu et sera supprimé le <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>, sauf si la boutique indique un autre âge d’ici là. Contacte-nous si c’est une erreur. </target>
       </segment>
     </unit>
     <unit id="age_band.suggest.body">

@@ -125,6 +125,12 @@ flowchart LR
   fn_dailyAgeMaintenance --> col_events
   fn_dailyAgeMaintenance -->|"reads"| col_user_age
   fn_dailyAgeMaintenance -->|"reads + writes"| col_users
+  fn_dailyAgeMaintenance --> col_users_check_in_lookup
+  fn_dailyAgeMaintenance -->|"reads"| col_users_session_records
+  fn_dailyAgeMaintenance -->|"reads + writes"| col_users_training_months
+  fn_dailyAgeMaintenance -->|"reads + writes"| col_users_training_ranks
+  fn_dailyAgeMaintenance --> col_users_training_settings
+  fn_dailyAgeMaintenance -->|"writes"| col_users_training_spots
   fn_dailyAgeMaintenance -.-> ext_Firebase_Authentication
   fn_dailyAgeMaintenance -.-> lib_functions_src_adultFeatureEligibility_ts
   fn_dailyAgeMaintenance -.->|"restrictionLiftedDecision, adultFeaturesFlag, isResidenceLock"| shared_src_db_utils_age_eligibility_ts
@@ -215,7 +221,7 @@ flowchart LR
 ```
 
 <details>
-<summary>Where each line comes from (89)</summary>
+<summary>Where each line comes from (95)</summary>
 
 | From | Relation | To | Found in |
 | --- | --- | --- | --- |
@@ -239,6 +245,12 @@ flowchart LR
 | dailyAgeMaintenance | ext | Firebase Authentication | `functions/src/ageEligibilityFunctions.ts` |
 | dailyAgeMaintenance | read | user_age | `functions/src/adultFeatureEligibility.ts` |
 | dailyAgeMaintenance | read + write | users | `functions/src/ageEligibilityFunctions.ts` |
+| dailyAgeMaintenance | uses | users/check_in_lookup | `functions/src/trainingSummaryFunctions.ts` |
+| dailyAgeMaintenance | read | users/session_records | `functions/src/trainingSummaryFunctions.ts` |
+| dailyAgeMaintenance | read + write | users/training_months | `functions/src/trainingSummaryFunctions.ts` |
+| dailyAgeMaintenance | read + write | users/training_ranks | `functions/src/trainingSummaryFunctions.ts` |
+| dailyAgeMaintenance | uses | users/training_settings | `functions/src/trainingSummaryFunctions.ts` |
+| dailyAgeMaintenance | write | users/training_spots | `functions/src/trainingSummaryFunctions.ts` |
 | externalAgeVerificationAvailability | lib | externalAgeVerificationTelemetry | `functions/src/externalAgeVerificationFunctions.ts` |
 | externalAgeVerificationStatus | lib | externalAgeVerificationTelemetry | `functions/src/externalAgeVerificationFunctions.ts` |
 | finishAppleAgeAssurance | read + write | age_assurance_challenges | `functions/src/appleAgeAssuranceFunctions.ts` |

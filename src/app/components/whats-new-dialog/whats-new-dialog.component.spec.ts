@@ -4,14 +4,20 @@ import { MAT_DIALOG_DATA, MatDialogRef } from "@angular/material/dialog";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AnalyticsService } from "../../services/analytics.service";
 import { ConsentService } from "../../services/consent.service";
+import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { PlatformService } from "../../services/platform.service";
 import { WHATS_NEW_RELEASE, WHATS_NEW_STORAGE_KEY } from "../../services/whats-new";
 import { RELEASE_NAMES } from "../../releases/release-highlights";
 import { WhatsNewDialogComponent } from "./whats-new-dialog.component";
 
-function render(consentVersion: string | null, platform: "ios" | "android" | "web") {
+function render(
+  consentVersion: string | null,
+  platform: "ios" | "android" | "web",
+  uid: string | null = "user-1",
+) {
   const close = vi.fn();
   const grantConsent = vi.fn();
+  const logUserOut = vi.fn(async () => undefined);
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -20,11 +26,12 @@ function render(consentVersion: string | null, platform: "ios" | "android" | "we
       { provide: ConsentService, useValue: { grantConsent } },
       { provide: AnalyticsService, useValue: { trackEvent: vi.fn() } },
       { provide: PlatformService, useValue: { getPlatform: () => platform } },
+      { provide: AuthenticationService, useValue: { user: { uid }, logUserOut } },
     ],
   });
   const fixture = TestBed.createComponent(WhatsNewDialogComponent);
   fixture.detectChanges();
-  return { fixture, element: fixture.nativeElement as HTMLElement, close, grantConsent };
+  return { fixture, element: fixture.nativeElement as HTMLElement, close, grantConsent, logUserOut };
 }
 
 describe("WhatsNewDialogComponent", () => {
@@ -94,7 +101,7 @@ describe("WhatsNewDialogComponent", () => {
       const { element, fixture } = render("7", "web");
       await fixture.whenStable();
       const button = () =>
-        element.querySelector("mat-dialog-actions button")?.textContent?.trim();
+        element.querySelector("mat-dialog-actions button:last-child")?.textContent?.trim();
       expect(button()).toContain("Read on");
 
       seen?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
@@ -103,5 +110,60 @@ describe("WhatsNewDialogComponent", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  describe("I don't agree", () => {
+    const disagree = (element: HTMLElement) =>
+      [...element.querySelectorAll<HTMLButtonElement>("mat-dialog-actions button")]
+        .find((button) => button.textContent?.includes("I don't agree"));
+    const links = (element: HTMLElement) =>
+      [...element.querySelectorAll<HTMLAnchorElement>("mat-dialog-content a")].map((a) => a.getAttribute("href"));
+
+    it("explains the options without agreeing or closing", () => {
+      const { element, fixture, close, grantConsent } = render("7", "web");
+      disagree(element)!.click();
+      fixture.detectChanges();
+
+      expect(element.textContent).toContain("If you don't agree");
+      expect(links(element)).toEqual([
+        "/terms-of-service",
+        "/settings/account",
+        "/settings/account?delete=1",
+      ]);
+      expect(element.textContent).toContain("Sign out");
+      expect(close).not.toHaveBeenCalled();
+      expect(grantConsent).not.toHaveBeenCalled();
+      expect(localStorage.getItem("acceptedVersion")).toBeNull();
+
+      [...element.querySelectorAll<HTMLButtonElement>("mat-dialog-actions button")]
+        .find((button) => button.textContent?.includes("Back"))!.click();
+      fixture.detectChanges();
+      expect(element.textContent).toContain("We updated our Terms of Service and Privacy Policy");
+    });
+
+    it("signs out and keeps asking, with only the terms left to read", async () => {
+      const { element, fixture, close, logUserOut } = render("7", "web");
+      disagree(element)!.click();
+      fixture.detectChanges();
+      await fixture.componentInstance.signOut();
+      fixture.detectChanges();
+
+      expect(logUserOut).toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+      expect(links(element)).toEqual(["/terms-of-service"]);
+      expect(element.textContent).not.toContain("Sign out");
+    });
+
+    it("offers only the terms to signed-out visitors", () => {
+      const { element, fixture } = render("7", "web", null);
+      disagree(element)!.click();
+      fixture.detectChanges();
+      expect(links(element)).toEqual(["/terms-of-service"]);
+    });
+
+    it("is not offered when nothing needs agreeing", () => {
+      const { element } = render(null, "web");
+      expect(disagree(element)).toBeUndefined();
+    });
   });
 });

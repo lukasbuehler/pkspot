@@ -18,6 +18,7 @@ import {
   evaluateAgeEligibility,
   hasVerifiedAdultAgePolicy,
   isDeclaredAgeBand,
+  platformUnder13HoldChange,
   restrictListDecision,
   restrictionLiftedDecision,
   storeAgeBand,
@@ -180,7 +181,14 @@ export const setAgeDeclaration = onCall(
             {}),
         },
         ...writes.age,
-        ...(under13 ? {deletion_due_raw_ms: nowMs + UNDER_13_DELETION_MS} : {}),
+        ...(under13 ?
+          {
+            deletion_due_raw_ms: nowMs + UNDER_13_DELETION_MS,
+            // A declared range is permanent: a later store signal never
+            // lifts this hold, even if a platform signal started it.
+            deletion_reason: "declared_under_13",
+          } :
+          {}),
       };
       transaction.set(ageRef, ageUpdate, replaceAgeFields(ageUpdate));
       const moderation = user.moderation_state?.status ?? "active";
@@ -511,7 +519,8 @@ export const onAgeRegionWritten = onDocumentWritten(
 );
 
 /**
- * Accounts that declared under 13 and whose 30 days have passed.
+ * Accounts held as under 13 (declared, or reported by Apple or Google)
+ * whose 30 days have passed.
  * @param {number} nowMs Current time.
  * @return {Promise<string[]>} User ids to delete, at most 200 per run.
  */
@@ -648,6 +657,8 @@ export const dailyAgeMaintenance = onSchedule(
         logger.error("Could not delete an under-13 account.", {uid, error});
       }
     }
+    const held = await holdPlatformUnder13Accounts();
+    if (held > 0) logger.info("Held accounts a store reports as under 13.", {held});
     if (!(await ageSelfDeclarationEnabled())) {
       const result = await revokeSelfDeclaredAdultFeatures();
       if (result.revoked > 0) {
@@ -707,14 +718,16 @@ export async function applyRestrictListSchedule(
  * @param {string} uid User id.
  * @return {Promise<void>} Resolves when stored.
  */
-export async function reconcileAgeEligibility(uid: string): Promise<void> {
+export async function reconcileAgeEligibility(
+  uid: string,
+): Promise<"hold" | "lift" | "none"> {
   const userRef = admin.firestore().doc(`users/${uid}`);
   const ageRef = userAgeRef(uid);
   const nowMs = Date.now();
   const regions = await loadAgeRegions(nowMs);
-  await admin.firestore().runTransaction(async (transaction) => {
+  const change = await admin.firestore().runTransaction(async (transaction) => {
     const [snapshot, ageSnapshot] = await transaction.getAll(userRef, ageRef);
-    if (!snapshot.exists) return;
+    if (!snapshot.exists) return "none" as const;
     const user = snapshot.data() as UserSchema;
     const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
     const decision = evaluateAgeEligibility({
@@ -724,13 +737,114 @@ export async function reconcileAgeEligibility(uid: string): Promise<void> {
       regions,
       nowMs,
     });
+    const hold = platformUnder13HoldChange(age, user.age_policy);
     // For example verified evidence lapsed: the flag is cleared with the
     // same consequences as a residence lock (profile private, public
     // community events unlisted), and a resident whose last native refresh
     // saw a restricted store country, or who has a platform age-law signal,
     // is locked.
-    await stageAgeDecision(transaction, {uid, user, age, decision});
+    await stageAgeDecision(transaction, {
+      uid,
+      user,
+      age,
+      decision,
+      ...platformUnder13HoldWrites(hold, user, age, nowMs),
+    });
+    return hold;
   });
+  if (change === "hold") await withdrawLocalLegend(uid);
+  return change;
+}
+
+/**
+ * Writes for a platform under-13 hold or its lifting.
+ * A hold suspends the account like a declared under 13: private profile,
+ * no participation, deleted after {@link UNDER_13_DELETION_MS}; export and
+ * deletion stay available. Lifting restores the moderation status the hold
+ * replaced, unless moderation changed the account since (another
+ * suspension time or a case).
+ * @param {string} change From `platformUnder13HoldChange`.
+ * @param {UserSchema} user User document.
+ * @param {UserAgeSchema} age Age document.
+ * @param {number} nowMs Current time.
+ * @return {object} `userUpdate` and `ageUpdate` for `stageAgeDecision`.
+ */
+function platformUnder13HoldWrites(
+  change: "hold" | "lift" | "none",
+  user: UserSchema,
+  age: UserAgeSchema,
+  nowMs: number,
+): {userUpdate?: Record<string, unknown>; ageUpdate?: Record<string, unknown>} {
+  const moderation = user.moderation_state?.status ?? "active";
+  if (change === "hold") {
+    const holdable = HOLDABLE_MODERATION.has(moderation);
+    return {
+      ageUpdate: {
+        deletion_due_raw_ms: nowMs + UNDER_13_DELETION_MS,
+        deletion_reason: "platform_under_13",
+        held_at_raw_ms: nowMs,
+        held_from_moderation_status: holdable ?
+          moderation :
+          FieldValue.delete(),
+      },
+      userUpdate: {
+        ...profileAccessFieldsForPrivacy("private", false),
+        ...(holdable ?
+          {moderation_state: {
+            status: "suspended",
+            applied_at: Timestamp.fromMillis(nowMs),
+          }} :
+          {}),
+      },
+    };
+  }
+  if (change === "lift") {
+    const appliedAt = user.moderation_state?.applied_at;
+    const appliedAtMs = appliedAt instanceof Date ?
+      appliedAt.getTime() :
+      appliedAt?.toMillis();
+    const ours =
+      moderation === "suspended" &&
+      user.moderation_state?.case_id === undefined &&
+      appliedAtMs === age.held_at_raw_ms &&
+      age.held_from_moderation_status !== undefined;
+    return {
+      ageUpdate: {
+        deletion_due_raw_ms: FieldValue.delete(),
+        deletion_reason: FieldValue.delete(),
+        held_at_raw_ms: FieldValue.delete(),
+        held_from_moderation_status: FieldValue.delete(),
+      },
+      ...(ours ?
+        {userUpdate: {
+          moderation_state: {status: age.held_from_moderation_status},
+        }} :
+        {}),
+    };
+  }
+  return {};
+}
+
+/**
+ * Holds accounts whose stored store signal already says under 13, for
+ * example stored before platform holds existed. `reconcileAgeEligibility`
+ * holds new ones when the signal arrives. Held accounts are deleted after
+ * 30 days, so the set stays small.
+ * @return {Promise<number>} Accounts held in this run.
+ */
+export async function holdPlatformUnder13Accounts(): Promise<number> {
+  const snapshot = await admin.firestore().collection("users")
+    .where("age_policy.age_band", "==", "under_13")
+    .select()
+    .limit(200)
+    .get();
+  let held = 0;
+  for (const document of snapshot.docs) {
+    const age = (await userAgeRef(document.id).get()).data();
+    if (age?.["deletion_due_raw_ms"] !== undefined) continue;
+    if (await reconcileAgeEligibility(document.id) === "hold") held++;
+  }
+  return held;
 }
 
 /**

@@ -27,6 +27,7 @@ const {
   applyAgeRegionRestriction,
   applyRestrictListSchedule,
   dueUnder13Accounts,
+  holdPlatformUnder13Accounts,
   reconcileAgeEligibility,
   revokeSelfDeclaredAdultFeatures,
   onAgeSelfDeclarationSwitchWritten,
@@ -866,6 +867,93 @@ test("under 13 suspends the account, schedules deletion and locks the range", as
   assert.deepEqual(await declare("child", "18_plus"), {ok: false, reason: "locked"});
   assert.equal((await dueUnder13Accounts(Date.now())).includes("child"), false);
   assert.equal((await dueUnder13Accounts(due)).includes("child"), true);
+});
+
+const storeUnder13 = {
+  source: "android_play_age_signals",
+  platform: "android",
+  age_band: "under_13",
+  adult_eligibility: "not_verified",
+  participation_state: "read_only_age_restricted",
+};
+
+test("a store under-13 signal suspends like a declared one; a corrected signal lifts it", async () => {
+  await db.doc("users/store-kid").set({
+    display_name: "Store kid",
+    account_privacy: "public",
+    public_profile_enabled: true,
+  });
+  await declare("store-kid", "18_plus");
+  await db.doc("users/store-kid").update({age_policy: storeUnder13});
+  assert.equal(await reconcileAgeEligibility("store-kid"), "hold");
+
+  const held = await user("store-kid");
+  assert.equal(held.moderation_state.status, "suspended");
+  assert.equal(held.account_privacy, "private");
+  assert.equal(held.public_profile_enabled, false);
+  const hold = await age("store-kid");
+  assert.equal(hold.deletion_reason, "platform_under_13");
+  assert.equal(hold.held_from_moderation_status, "active");
+  assert.ok(hold.deletion_due_raw_ms > Date.now() + 29 * DAY);
+  assert.equal((await dueUnder13Accounts(hold.deletion_due_raw_ms)).includes("store-kid"), true);
+  // A second reconcile with the same signal changes nothing.
+  assert.equal(await reconcileAgeEligibility("store-kid"), "none");
+
+  await db.doc("users/store-kid").update({
+    age_policy: {...storeUnder13, age_band: "13_to_15", participation_state: "allowed"},
+  });
+  assert.equal(await reconcileAgeEligibility("store-kid"), "lift");
+  assert.equal((await user("store-kid")).moderation_state.status, "active");
+  const lifted = await age("store-kid");
+  assert.equal(lifted.deletion_due_raw_ms, undefined);
+  assert.equal(lifted.deletion_reason, undefined);
+  assert.equal(lifted.held_at_raw_ms, undefined);
+  // Access returns, but the profile stays private until they open it again.
+  assert.equal((await user("store-kid")).account_privacy, "private");
+});
+
+test("a declared under 13 is never lifted by a store signal", async () => {
+  await db.doc("users/declared-kid").set({display_name: "Declared kid"});
+  await declare("declared-kid", "under_13");
+  assert.equal((await age("declared-kid")).deletion_reason, "declared_under_13");
+  await db.doc("users/declared-kid").update({
+    age_policy: {...storeUnder13, age_band: "18_plus", participation_state: "allowed"},
+  });
+  assert.equal(await reconcileAgeEligibility("declared-kid"), "none");
+  assert.ok((await age("declared-kid")).deletion_due_raw_ms);
+  assert.equal((await user("declared-kid")).moderation_state.status, "suspended");
+});
+
+test("lifting a store hold keeps a suspension moderation applied in the meantime", async () => {
+  await db.doc("users/moderated-kid").set({display_name: "Moderated kid"});
+  await db.doc("users/moderated-kid").update({age_policy: storeUnder13});
+  await reconcileAgeEligibility("moderated-kid");
+  await db.doc("users/moderated-kid").update({
+    moderation_state: {
+      status: "suspended",
+      case_id: "case-1",
+      applied_at: admin.firestore.Timestamp.now(),
+    },
+  });
+  await db.doc("users/moderated-kid").update({
+    age_policy: admin.firestore.FieldValue.delete(),
+  });
+  assert.equal(await reconcileAgeEligibility("moderated-kid"), "lift");
+  const moderation = (await user("moderated-kid")).moderation_state;
+  assert.equal(moderation.status, "suspended");
+  assert.equal(moderation.case_id, "case-1");
+  assert.equal((await age("moderated-kid")).deletion_due_raw_ms, undefined);
+});
+
+test("the nightly job holds accounts that already had a store under-13 signal", async () => {
+  await db.doc("users/old-signal").set({display_name: "Old signal", age_policy: storeUnder13});
+  assert.ok((await holdPlatformUnder13Accounts()) >= 1);
+  assert.equal((await age("old-signal")).deletion_reason, "platform_under_13");
+  assert.equal((await user("old-signal")).moderation_state.status, "suspended");
+  // Already held: the next run skips it.
+  const before = (await age("old-signal")).deletion_due_raw_ms;
+  await holdPlatformUnder13Accounts();
+  assert.equal((await age("old-signal")).deletion_due_raw_ms, before);
 });
 
 test("declaring under 16 withdraws Local Legend and deletes all its data", async () => {

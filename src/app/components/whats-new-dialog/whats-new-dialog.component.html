@@ -1,10 +1,39 @@
-@if (showHighlights) {
+@if (disagreeing()) {
+  <h2 mat-dialog-title i18n="@@whatsNew.disagree.title">If you don't agree</h2>
+} @else if (showHighlights) {
   <h2 mat-dialog-title i18n="The name is a month update, such as December Update@@whatsNew.releaseNameTitle">Welcome back! The {{ releaseName }} is here</h2>
 } @else {
   <h2 mat-dialog-title i18n="@@whatsNew.termsTitle">Welcome back! We updated our terms</h2>
 }
 
 <mat-dialog-content class="whats-new__content">
+  @if (disagreeing()) {
+    <p class="mat-body-medium m-0" i18n="@@whatsNew.disagree.body">
+      To keep using PK Spot, you need to agree to the updated Terms of
+      Service. Nothing changes about your account or your data until you
+      decide. You can still:
+    </p>
+    <div class="whats-new__disagree-options">
+      <a matButton="outlined" routerLink="/terms-of-service">
+        <mat-icon>gavel</mat-icon>
+        <span i18n="@@whatsNew.disagree.read">Read the Terms of Service</span>
+      </a>
+      @if (signedIn()) {
+        <a matButton="outlined" routerLink="/settings/account">
+          <mat-icon>download</mat-icon>
+          <span i18n="@@whatsNew.disagree.export">Download my data</span>
+        </a>
+        <a matButton="outlined" routerLink="/settings/account" [queryParams]="{ delete: 1 }">
+          <mat-icon>delete</mat-icon>
+          <span i18n="@@whatsNew.disagree.delete">Delete my account</span>
+        </a>
+        <button matButton="outlined" type="button" (click)="signOut()">
+          <mat-icon>logout</mat-icon>
+          <span i18n="@@whatsNew.disagree.signOut">Sign out</span>
+        </button>
+      }
+    </div>
+  } @else {
   @if (showHighlights) {
     @if (release; as release) {
       <app-release-hero class="whats-new__hero" [hero]="release.hero" [tier]="release.tier" />
@@ -53,16 +82,21 @@
     </section>
   }
 
+  }
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  @if (needsConsent && !legalSeen()) {
+  @if (disagreeing()) {
+    <button matButton type="button" (click)="disagreeing.set(false)" i18n="@@age_band.back">Back</button>
+  } @else if (needsConsent && !legalSeen()) {
+    <button matButton type="button" (click)="disagreeing.set(true)" i18n="@@whatsNew.disagree.open">I don't agree</button>
     <!-- Agreeing needs the terms note on screen first; this scrolls to it. -->
     <button matButton="filled" type="button" (click)="showLegal()">
       <mat-icon>arrow_downward</mat-icon>
       <span i18n="@@whatsNew.readOn">Read on</span>
     </button>
   } @else if (needsConsent) {
+    <button matButton type="button" (click)="disagreeing.set(true)" i18n="@@whatsNew.disagree.open">I don't agree</button>
     <button matButton="filled" type="button" (click)="continue()" i18n="@@agreeAndContinueLabel">Agree and Continue</button>
   } @else {
     <button matButton="filled" type="button" (click)="continue()" i18n="@@whatsNew.continue">Let's go</button>

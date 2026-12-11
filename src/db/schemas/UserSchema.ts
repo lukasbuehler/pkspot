@@ -110,8 +110,20 @@ export interface UserAgeDeclarationSchema {
 export interface UserAgeSchema {
   age_declaration?: UserAgeDeclarationSchema;
   age_eligibility?: UserAgeEligibilitySchema;
-  /** Set when the account declared under 13: it is deleted at this time. */
+  /**
+   * Set when the account declared under 13, or Apple or Google reported
+   * under 13: it is suspended and deleted at this time.
+   */
   deletion_due_raw_ms?: number;
+  /** Why `deletion_due_raw_ms` is set. Missing on older holds: declared. */
+  deletion_reason?: "declared_under_13" | "platform_under_13";
+  /**
+   * For a platform hold: when it suspended the account, and the moderation
+   * status it replaced. A corrected signal lifts the hold and restores that
+   * status, unless moderation changed the account since.
+   */
+  held_at_raw_ms?: number;
+  held_from_moderation_status?: UserModerationStatus;
   // There is deliberately no store country here. Google Play Billing asks
   // apps not to cache or store it (Apple's storefront is treated the same):
   // it is used only during the native evaluation that receives it, and only

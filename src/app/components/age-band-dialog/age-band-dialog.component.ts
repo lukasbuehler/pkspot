@@ -24,6 +24,7 @@ import { AgeAssuranceService } from "../../services/age-assurance.service";
 import { EventsService } from "../../services/firebase/firestore/events.service";
 import {
   AgeEligibilityService,
+  AgeHold,
   SetAgeDeclarationResult,
 } from "../../services/age-eligibility.service";
 import { AgeBandChoice, ageBandLabel, ageBandOptions } from "./age-band-copy";
@@ -39,6 +40,11 @@ export interface AgeBandDialogData {
   askApple?: boolean;
   /** Signed out: Apple's answer stays on this device; nothing is saved. */
   signedOut?: boolean;
+  /**
+   * The account is held as under 13: show only the notice, with the date it
+   * will be deleted.
+   */
+  held?: { hold: AgeHold; deletionDueMs: number };
 }
 
 type Step =
@@ -47,6 +53,7 @@ type Step =
   | "choose"
   | "confirm"
   | "under_13"
+  | "platform_under_13"
   | "cooldown"
   | "locked";
 
@@ -100,13 +107,30 @@ export class AgeBandDialogComponent {
   readonly choice = signal<AgeBandChoice | null>(null);
   readonly suggested = signal<DeclaredAgeBand | undefined>(this.data.suggested);
   readonly step = signal<Step>(
-    this.data.askApple ? "apple" : this.data.suggested ? "suggest" : "choose",
+    this.data.held
+      ? this.data.held.hold.kind === "platform"
+        ? "platform_under_13"
+        : "under_13"
+      : this.data.askApple
+        ? "apple"
+        : this.data.suggested
+          ? "suggest"
+          : "choose",
   );
+  /** "Google Play" or "Apple", for a hold Apple or Google placed. */
+  readonly storeName =
+    this.data.held?.hold.kind === "platform" && this.data.held.hold.store === "apple"
+      ? "Apple"
+      : "Google Play";
   readonly saving = signal(false);
   readonly failed = signal(false);
   readonly retryDate = signal("");
   readonly retryTime = signal("");
-  readonly deletionDate = signal("");
+  readonly deletionDate = signal(
+    this.data.held
+      ? formatDate(this.data.held.deletionDueMs, "longDate", this.locale)
+      : "",
+  );
   readonly suggestedLabel = computed(() => ageBandLabel(this.suggested()));
 
   readonly choiceLabel = computed(() => ageBandLabel(this.choice() ?? undefined));

@@ -131,6 +131,27 @@
       <a matButton="filled" routerLink="/settings/account" [queryParams]="{ delete: 1 }" mat-dialog-close i18n="@@age_band.under_13.delete">Delete my account</a>
     </mat-dialog-actions>
   }
+  @case ("platform_under_13") {
+    <h2 mat-dialog-title i18n="@@age_band.platform_under_13.title">Your app store says you are under 13</h2>
+    <mat-dialog-content>
+      <p class="mat-body-medium" i18n="@@age_band.platform_under_13.held">
+        {{ storeName }} reports that this account belongs to someone under 13.
+        PK Spot is for people aged 13 and over, so the account is suspended
+        and will be deleted on {{ deletionDate() }}. You can delete it now, or
+        download your data in Account settings first.
+      </p>
+      <p class="mat-body-medium" i18n="@@age_band.platform_under_13.wrong">
+        If this is wrong, correct the age of the {{ storeName }} account on
+        this device, or use PK Spot on your own device. The suspension ends as
+        soon as {{ storeName }} reports a different age. You can also contact
+        us.
+      </p>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <a matButton routerLink="/contact" mat-dialog-close i18n="@@age_band.under_13.contact">Contact us</a>
+      <a matButton="filled" routerLink="/settings/account" [queryParams]="{ delete: 1 }" mat-dialog-close i18n="@@age_band.under_13.delete">Delete my account</a>
+    </mat-dialog-actions>
+  }
   @case ("locked") {
     <h2 mat-dialog-title i18n="@@age_band.locked.title">Contact us to change this</h2>
     <mat-dialog-content>

@@ -12,7 +12,8 @@ import { readDeviceAppleAgeRange } from "./device-age-range";
 import { AuthenticationService } from "./firebase/authentication.service";
 
 /**
- * Asks for an age range once per sign-in when the account has none, with a
+ * Shows a held account (under 13) its notice once per sign-in. Otherwise
+ * asks for an age range once per sign-in when the account has none, with a
  * platform range filled in when one exists. On iPhone, where Apple says age
  * rules apply and no Apple range is stored, it first explains and asks
  * Apple, also for accounts that already declared one. Signed out, it does
@@ -31,6 +32,7 @@ export class AgeDeclarationPromptService {
   private significantChangeAsked = false;
   private promptedUid: string | null = null;
   private promptedSignedOut = false;
+  private holdShownFor: string | null = null;
 
   constructor() {
     effect(() => {
@@ -43,6 +45,18 @@ export class AgeDeclarationPromptService {
       }
       this.promptedSignedOut = true;
       untracked(() => void this.promptSignedOut().then(() => this.askSignificantChange()));
+    });
+
+    // A hold Apple or Google places during the session (their signal is
+    // checked when the app opens). A declared hold needs no second notice:
+    // the dialog that declared it already shows one.
+    effect(() => {
+      const hold = this.ageEligibility.hold();
+      const deletionDueMs = this.ageEligibility.deletionDueMs();
+      if (hold?.kind !== "platform" || deletionDueMs === undefined) return;
+      const uid = untracked(() => this.auth.user.uid);
+      if (!uid || uid === this.holdShownFor || uid !== this.promptedUid) return;
+      untracked(() => void this.showHold(uid));
     });
 
     effect(() => {
@@ -71,6 +85,13 @@ export class AgeDeclarationPromptService {
   }
 
   private async prompt(uid: string): Promise<void> {
+    // A held account (under 13, declared or reported by Apple or Google)
+    // sees why and when it will be deleted, once per sign-in, instead of
+    // being asked for a range.
+    if (this.ageEligibility.hold()) {
+      await this.showHold(uid);
+      return;
+    }
     const current = this.ageEligibility.declaration()?.band;
     const askApple =
       !this.ageEligibility.hasAppleAgeResult() &&
@@ -87,6 +108,19 @@ export class AgeDeclarationPromptService {
       ...(current ? {} : { suggested: this.ageEligibility.suggestedBand() }),
     };
     await this.openAndWait(data);
+  }
+
+  /** The hold notice, at most once per account and launch. */
+  private async showHold(uid: string): Promise<void> {
+    if (this.holdShownFor === uid) return;
+    this.holdShownFor = uid;
+    if (this.dialog.openDialogs.length > 0) {
+      await firstValueFrom(this.dialog.afterAllClosed);
+    }
+    const hold = this.ageEligibility.hold();
+    const deletionDueMs = this.ageEligibility.deletionDueMs();
+    if (this.auth.user.uid !== uid || !hold || deletionDueMs === undefined) return;
+    await this.openAndWait({ held: { hold, deletionDueMs } });
   }
 
   private async openAndWait(data: AgeBandDialogData): Promise<void> {

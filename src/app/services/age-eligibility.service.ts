@@ -79,6 +79,11 @@ function writeUpcomingVerification(uid: string, value: number | null): void {
   }
 }
 
+/** Why an account is held as under 13, for the notice. */
+export type AgeHold =
+  | { kind: "declared" }
+  | { kind: "platform"; store: "apple" | "google" };
+
 export type SetAgeDeclarationResult =
   | (RefreshResponse & {
       ok: true;
@@ -233,8 +238,26 @@ export class AgeEligibilityService {
       (this.browser && this.uid() ? readDeviceAppleAgeRange()?.band : undefined),
   );
 
-  /** Under 13 was declared: the account is suspended until deleted. */
+  /**
+   * Under 13 was declared, or Apple or Google reported it: the account is
+   * suspended until deleted.
+   */
   readonly deletionDueMs = computed(() => this.record()?.deletion_due_raw_ms);
+
+  /**
+   * Who placed the hold: Apple or Google (lifted when their signal changes),
+   * or the person (only support can correct it). Older holds are declared.
+   */
+  readonly hold = computed((): AgeHold | undefined => {
+    const record = this.record();
+    if (record?.deletion_due_raw_ms === undefined) return undefined;
+    if (record.deletion_reason !== "platform_under_13") return { kind: "declared" };
+    const source = this.userData()?.age_policy?.source;
+    return {
+      kind: "platform",
+      store: source === "ios_declared_age_range" ? "apple" : "google",
+    };
+  });
 
   /** The stored decision, used to explain a gate. */
   readonly eligibility = computed(() => this.record()?.age_eligibility);

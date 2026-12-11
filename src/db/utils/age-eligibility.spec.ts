@@ -27,6 +27,7 @@ import {
   isAdultActionPause,
   isResidenceLock,
 } from "./age-eligibility";
+import { platformUnder13HoldChange } from "./age-eligibility";
 import {
   ISO_ALPHA2_COUNTRY_CODES,
   isoRegionLookupKeys,
@@ -943,5 +944,38 @@ describe("upcomingVerificationRequirement", () => {
     expect(
       upcomingVerificationRequirement(regions, { country: "US", subdivision: "US-OR" }, NOW),
     ).toBe(NOW + 10 * DAY);
+  });
+});
+
+describe("platformUnder13HoldChange", () => {
+  const store = (age_band: string, source = "android_play_age_signals") =>
+    ({ age_band, source }) as never;
+
+  it("holds an account a store reports as under 13", () => {
+    expect(platformUnder13HoldChange({}, store("under_13"))).toBe("hold");
+    expect(platformUnder13HoldChange({}, store("under_13", "ios_declared_age_range"))).toBe("hold");
+  });
+
+  it("ignores other bands and OneID", () => {
+    expect(platformUnder13HoldChange({}, store("13_to_15"))).toBe("none");
+    expect(platformUnder13HoldChange({}, store("under_13", "oneid_age_check"))).toBe("none");
+    expect(platformUnder13HoldChange({}, undefined)).toBe("none");
+  });
+
+  it("lifts only its own hold once the store no longer says under 13", () => {
+    const platformHold = { deletion_due_raw_ms: 1, deletion_reason: "platform_under_13" as const };
+    expect(platformUnder13HoldChange(platformHold, store("13_to_15"))).toBe("lift");
+    expect(platformUnder13HoldChange(platformHold, undefined)).toBe("lift");
+    expect(platformUnder13HoldChange(platformHold, store("under_13"))).toBe("none");
+  });
+
+  it("never lifts a declared hold, including older ones without a reason", () => {
+    expect(
+      platformUnder13HoldChange(
+        { deletion_due_raw_ms: 1, deletion_reason: "declared_under_13" },
+        store("18_plus"),
+      ),
+    ).toBe("none");
+    expect(platformUnder13HoldChange({ deletion_due_raw_ms: 1 }, undefined)).toBe("none");
   });
 });

@@ -280,7 +280,13 @@ const commands = {
       age_band: band,
       adult_eligibility: verified ? "verified" : "not_verified",
       signal_updated_at: admin.firestore.Timestamp.now(),
-      ...(supervised ? { participation_state: "needs_parental_consent" } : {}),
+      // As the real writers map it: supervision first, then a range below
+      // 13 makes the account read-only (participationStateForSignal).
+      ...(supervised
+        ? { participation_state: "needs_parental_consent" }
+        : band === "under_13"
+          ? { participation_state: "read_only_age_restricted" }
+          : {}),
       ...(requirement
         ? android
           ? { platform_age_requirement: "mandatory_sharing" }
@@ -345,18 +351,21 @@ const commands = {
     const lib = path.join(root, "functions/lib/functions/src/ageEligibilityFunctions.js");
     const {
       dueUnder13Accounts,
+      holdPlatformUnder13Accounts,
       revokeSelfDeclaredAdultFeatures,
       applyRestrictListSchedule,
     } = load(lib);
     // Same steps as dailyAgeMaintenance, at a chosen time.
     const due = await dueUnder13Accounts(nowMs);
     for (const uid of due) await admin.auth().deleteUser(uid);
+    const held = await holdPlatformUnder13Accounts();
     const switchDoc = await db.doc("age_settings/self_declaration").get();
     const revoked =
       switchDoc.data()?.enabled === true ? { revoked: 0 } : await revokeSelfDeclaredAdultFeatures();
     const schedule = await applyRestrictListSchedule(nowMs);
     console.log(
       `Nightly job at ${new Date(nowMs).toISOString()}: deleted ${due.length} under-13 account(s), ` +
+        `held ${held} more a store reports as under 13, ` +
         `cleared 18+ for ${revoked.revoked ?? 0}, restrict list ${JSON.stringify(schedule)}.`,
     );
   },
