@@ -3081,8 +3081,8 @@
     </unit>
     <unit id="signup.age_block.body">
       <segment state="translated">
-        <source> You can still look at Spots on the map without an account. No account was created and nothing about you was saved. </source>
-        <target>Je kunt Spots op de kaart nog steeds zonder account bekijken. Er is geen account aangemaakt en er is niets over jou opgeslagen.</target>
+        <source> You can still look at Spots on the map without an account. No account was created and nothing about you was sent to PK Spot. This device remembers your answer for 24 hours. </source>
+        <target>Je kunt Spots op de kaart nog steeds zonder account bekijken. Er is geen account aangemaakt en er is niets over jou naar PK Spot gestuurd. Dit apparaat onthoudt je antwoord 24 uur.</target>
       </segment>
     </unit>
     <unit id="signup.age_block.map">
@@ -9296,8 +9296,8 @@
     </unit>
     <unit id="whatsNew.privacy.ageRange">
       <segment state="translated">
-        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
-        <target> We hebben onze gebruiksvoorwaarden en ons privacybeleid bijgewerkt. Elk account heeft nu een leeftijdsgroep; we vragen nooit naar je geboortedatum. Openbare profielen en community-evenementen zijn voor mensen van 18 jaar en ouder. Local Legend en het onthouden van je apparaat voor analyses zijn voor mensen van 16 jaar en ouder, en we zeggen nu duidelijk dat beide op je toestemming berusten. </target>
+        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
+        <target> We hebben onze gebruiksvoorwaarden en ons privacybeleid bijgewerkt. Elk account heeft nu een leeftijdsgroep; we vragen nooit naar je geboortedatum. Openbare profielen en vermeldingen met naam op het klassement zijn voor mensen van 18 jaar en ouder. Local Legend en het onthouden van je apparaat voor analyses zijn voor mensen van 16 jaar en ouder, en we zeggen nu duidelijk dat beide op je toestemming berusten. </target>
       </segment>
     </unit>
     <unit id="whatsNew.readOn">
@@ -9713,8 +9713,8 @@
     </unit>
     <unit id="age_pause.text">
       <segment state="translated">
-        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public, joining the leaderboard or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
-        <target>Je bent in een regio die een geverifieerde leeftijd vereist voor nieuwe 18+-acties, zoals je profiel openbaar maken, op het klassement verschijnen of je deelname tonen. Wat je al hebt gedeeld, blijft zoals het is, en je kunt het nog steeds privé maken of annuleren. Verifieer je leeftijd via Apple of Google, of probeer het opnieuw vanuit een regio die een zelf opgegeven leeftijd toestaat. Klopt dit niet, neem dan contact op met support.</target>
+        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public or joining the leaderboard. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
+        <target>Je bent in een regio die een geverifieerde leeftijd vereist voor nieuwe 18+-acties, zoals je profiel openbaar maken of op het klassement verschijnen. Wat je al hebt gedeeld, blijft zoals het is, en je kunt het nog steeds privé maken of annuleren. Verifieer je leeftijd via Apple of Google, of probeer het opnieuw vanuit een regio die een zelf opgegeven leeftijd toestaat. Klopt dit niet, neem dan contact op met support.</target>
       </segment>
     </unit>
     <unit id="age_pause.title">

@@ -18,21 +18,7 @@
     </a>
   }
 
-  @if (needsConsent) {
-    <section class="whats-new__privacy">
-      <p class="mat-body-medium" i18n="@@whatsNew.privacy.ageRange">
-        We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent.
-      </p>
-      <p #legal class="mat-body-small whats-new__legal" i18n="@@welcomeDialogButtonInfo">
-        By choosing "Agree and Continue", you accept our
-        <a routerLink="/terms-of-service">Terms of Service</a> and acknowledge our
-        <a routerLink="/privacy-policy">Privacy Policy</a>. You confirm you are at
-        least 13 and old enough to consent under your local law, or that a parent or
-        guardian agrees for you.
-      </p>
-    </section>
-  }
-
+  <!-- The terms note comes last, so its acceptance sentence sits right above the button. -->
   @if (review; as review) {
     <section class="whats-new__review">
       <p class="mat-body-medium" i18n="@@whatsNew.review">Enjoying PK Spot? A review helps a lot, and feedback is always welcome.</p>
@@ -52,6 +38,21 @@
       </div>
     </section>
   }
+  @if (needsConsent) {
+    <section class="whats-new__privacy">
+      <p class="mat-body-medium" i18n="@@whatsNew.privacy.ageRange">
+        We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent.
+      </p>
+      <p #legal class="mat-body-small whats-new__legal" i18n="@@welcomeDialogButtonInfo">
+        By choosing "Agree and Continue", you accept our
+        <a routerLink="/terms-of-service">Terms of Service</a> and acknowledge our
+        <a routerLink="/privacy-policy">Privacy Policy</a>. You confirm you are at
+        least 13 and old enough to consent under your local law, or that a parent or
+        guardian agrees for you.
+      </p>
+    </section>
+  }
+
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">

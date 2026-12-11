@@ -11756,7 +11756,7 @@
     </unit>
     <unit id="signup.age_block.body">
       <segment>
-        <source> You can still look at Spots on the map without an account. No account was created and nothing about you was saved. </source>
+        <source> You can still look at Spots on the map without an account. No account was created and nothing about you was sent to PK Spot. This device remembers your answer for 24 hours. </source>
       </segment>
     </unit>
     <unit id="signup.age_block.map">
@@ -16811,7 +16811,7 @@
     </unit>
     <unit id="whatsNew.privacy.ageRange">
       <segment>
-        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
+        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
       </segment>
     </unit>
     <unit id="whatsNew.readOn">
@@ -17574,7 +17574,7 @@
     </unit>
     <unit id="age_pause.text">
       <segment>
-        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public, joining the leaderboard or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
+        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public or joining the leaderboard. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
       </segment>
     </unit>
     <unit id="age_pause.title">

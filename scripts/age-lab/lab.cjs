@@ -38,7 +38,7 @@ const HELP = `Age lab commands (npm run age-lab:do -- <command>):
 
   status [user]                     everyone, or one person in detail
   switch on|off                     the self-declaration switch
-  ip <region>|none                  the browser's IP region, e.g. CH, GB, US-TX
+  ip <region>|none                  the browser's IP region, e.g. CH, GB, US-TN
   restrict <region> [--from DATE] [--until DATE]
                                     restrict-list entry (verification required)
   allow <region>                    entry that explicitly allows self-declaration
@@ -168,10 +168,17 @@ const commands = {
           policy_version: 1,
           ...extra,
         });
-      await entry("GB", "Lab example: verified ages required");
-      await entry("US-TX", "Lab example: a US state");
-      await entry("FR", "Lab example: takes effect in 20 days", {
+      // The legal chat's draft for launch (2026-12-11), not yet decided:
+      // GB and BR verified-only, US-TN conservatively, CH recorded as allowed.
+      // US-MS is dated 20 days ahead here only to try a scheduled entry.
+      await entry("GB", "Lab example: Online Safety Act");
+      await entry("BR", "Lab example: Digital ECA");
+      await entry("US-TN", "Lab example: a US state, conservative");
+      await entry("US-MS", "Lab example: takes effect in 20 days", {
         effective_from_raw_ms: now + 20 * DAY_MS,
+      });
+      await entry("CH", "Lab example: self-declaration reviewed and allowed", {
+        status: "self_declaration_allowed",
       });
     }
     console.log("Self-declaration is on. Restrict list:");

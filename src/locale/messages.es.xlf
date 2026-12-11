@@ -2979,8 +2979,8 @@
     </unit>
     <unit id="signup.age_block.body">
       <segment state="translated">
-        <source> You can still look at Spots on the map without an account. No account was created and nothing about you was saved. </source>
-        <target>Puedes seguir viendo los Spots en el mapa sin una cuenta. No se ha creado ninguna cuenta ni se ha guardado nada sobre ti.</target>
+        <source> You can still look at Spots on the map without an account. No account was created and nothing about you was sent to PK Spot. This device remembers your answer for 24 hours. </source>
+        <target>Puedes seguir viendo los Spots en el mapa sin una cuenta. No se ha creado ninguna cuenta ni se ha enviado nada sobre ti a PK Spot. Este dispositivo recuerda tu respuesta durante 24 horas.</target>
       </segment>
     </unit>
     <unit id="signup.age_block.map">
@@ -9134,8 +9134,8 @@
     </unit>
     <unit id="whatsNew.privacy.ageRange">
       <segment state="translated">
-        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
-        <target> Hemos actualizado nuestros Términos del servicio y nuestra Política de privacidad. Ahora cada cuenta tiene una franja de edad; nunca te pedimos tu fecha de nacimiento. Los perfiles públicos y los eventos de la comunidad son para personas a partir de 18 años. Local Legend y que la analítica recuerde tu dispositivo son para personas a partir de 16 años, y ahora indicamos claramente que ambos se basan en tu consentimiento. </target>
+        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
+        <target> Hemos actualizado nuestros Términos del servicio y nuestra Política de privacidad. Ahora cada cuenta tiene una franja de edad; nunca te pedimos tu fecha de nacimiento. Los perfiles públicos y las entradas con nombre en la clasificación son para personas a partir de 18 años. Local Legend y que la analítica recuerde tu dispositivo son para personas a partir de 16 años, y ahora indicamos claramente que ambos se basan en tu consentimiento. </target>
       </segment>
     </unit>
     <unit id="whatsNew.readOn">
@@ -9551,8 +9551,8 @@
     </unit>
     <unit id="age_pause.text">
       <segment state="translated">
-        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public, joining the leaderboard or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
-        <target>Estás en una región que exige una edad verificada para nuevas acciones para mayores de 18, como hacer público tu perfil, aparecer en la clasificación o mostrar tu asistencia. Lo que ya compartiste se queda como está, y todavía puedes hacerlo privado o cancelarlo. Verifica tu edad con Apple o Google, o vuelve a intentarlo desde una región que acepte una edad declarada por ti. Si crees que es un error, contacta con soporte.</target>
+        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public or joining the leaderboard. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
+        <target>Estás en una región que exige una edad verificada para nuevas acciones para mayores de 18, como hacer público tu perfil o aparecer en la clasificación. Lo que ya compartiste se queda como está, y todavía puedes hacerlo privado o cancelarlo. Verifica tu edad con Apple o Google, o vuelve a intentarlo desde una región que acepte una edad declarada por ti. Si crees que es un error, contacta con soporte.</target>
       </segment>
     </unit>
     <unit id="age_pause.title">

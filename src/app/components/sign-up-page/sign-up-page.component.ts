@@ -285,7 +285,8 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
    */
   private _blockUnder13(): void {
     this.ageBlocked.set(true);
-    this._analytics.trackEvent("auth_sign_up_age_blocked");
+    // No analytics event: this may be a child, and even an anonymous event
+    // carries an IP address (a persistent identifier under COPPA).
     if (!isPlatformBrowser(this._platformId)) return;
     try {
       localStorage.setItem(SIGN_UP_AGE_BLOCK_STORAGE_KEY, String(Date.now()));
