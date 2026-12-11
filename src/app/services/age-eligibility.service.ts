@@ -20,18 +20,22 @@ import {
   switchMap,
   timeout,
 } from "rxjs";
+import type { AgeRegionSchema } from "../../db/schemas/AgeRegionSchema";
 import type {
+  AgeHoldReason,
   DeclaredAgeBand,
   UserAgeSchema,
   UserSchema,
 } from "../../db/schemas/UserSchema";
 import {
+  bandLowerAge,
   consentAgeConfirmed,
   hasAdultFeatureEligibility,
   hasVerifiedAdultAgePolicy,
   isAdultActionPause,
+  minimumAccountAgeRule,
   suggestedAgeBand,
-  type Under13CorrectionReason,
+  type HoldCorrectionReason,
 } from "../../db/utils/age-eligibility";
 import { AgeRegionSignalsService } from "./age-region-signals.service";
 import { AnalyticsService } from "./analytics.service";
@@ -83,23 +87,39 @@ function writeUpcomingVerification(uid: string, value: number | null): void {
 /** Why an account is held as under 13, for the notice. */
 export type AgeHold =
   | { kind: "declared" }
-  | { kind: "platform"; store: "apple" | "google" };
+  | { kind: "platform"; store: "apple" | "google" }
+  /** Below the minimum account age where the person lives. */
+  | { kind: "regional"; region: string; minimumAge: number };
+
+/** A minimum account age stricter than the general 13+ rule. */
+export interface MinimumAccountAge {
+  /** The lowest band allowed to hold an account there. */
+  band: DeclaredAgeBand;
+  /** The `age_regions` entry, such as `AU`. */
+  region: string;
+  /** The youngest age that band holds, for "aged 16 and over". */
+  age: number;
+}
 
 export type SetAgeDeclarationResult =
   | (RefreshResponse & {
       ok: true;
       change: "initial" | "up" | "down" | "same";
       declaration: { band: DeclaredAgeBand; declared_at_raw_ms: number };
-      /** Set when under 13 was declared: the account is deleted then. */
+      /**
+       * Set when the range put the account on hold (under 13, or below the
+       * minimum account age a stored region check found): deleted then.
+       */
       deletion_due_raw_ms?: number;
+      hold_reason?: AgeHoldReason;
     })
   | { ok: false; reason: "cooldown"; retry_at_ms: number }
   | { ok: false; reason: "locked" };
 
 /** Result of undoing a declared under 13 with fresh store evidence. */
-export type Under13CorrectionResult =
+export type HoldCorrectionResult =
   | { ok: true; band: Exclude<DeclaredAgeBand, "under_13"> }
-  | { ok: false; reason: Under13CorrectionReason };
+  | { ok: false; reason: HoldCorrectionReason };
 
 /** The age record a local screenshot run provides for its synthetic user. */
 function screenshotAgeRecord(): UserAgeSchema | undefined {
@@ -245,18 +265,29 @@ export class AgeEligibilityService {
   );
 
   /**
-   * Under 13 was declared, or Apple or Google reported it: the account is
-   * suspended until deleted.
+   * The account is held (under 13 declared or reported by Apple or Google,
+   * or below the minimum account age where the person lives): suspended
+   * until deleted at this time.
    */
   readonly deletionDueMs = computed(() => this.record()?.deletion_due_raw_ms);
 
   /**
-   * Who placed the hold: Apple or Google (lifted when their signal changes),
-   * or the person (only support can correct it). Older holds are declared.
+   * Why the account is held: Apple or Google (lifted when their signal
+   * changes), the minimum account age where the person lives (lifted when a
+   * later check finds none), or the person's own answer (only fresh, checked
+   * evidence undoes it). Older holds are declared.
    */
   readonly hold = computed((): AgeHold | undefined => {
     const record = this.record();
     if (record?.deletion_due_raw_ms === undefined) return undefined;
+    if (record.deletion_reason === "regional_minimum_age") {
+      const band = record.minimum_age_check?.minimum_band ?? "16_to_17";
+      return {
+        kind: "regional",
+        region: record.minimum_age_check?.region ?? "",
+        minimumAge: bandLowerAge(band),
+      };
+    }
     if (record.deletion_reason !== "platform_under_13") return { kind: "declared" };
     const source = this.userData()?.age_policy?.source;
     return {
@@ -264,6 +295,17 @@ export class AgeEligibilityService {
       store: source === "ios_declared_age_range" ? "apple" : "google",
     };
   });
+
+  /**
+   * The account a hold notice was shown for in this session, so a notice
+   * the age dialog already showed is not opened a second time.
+   */
+  readonly holdNoticeShownFor = signal<string | null>(null);
+
+  /** Called by the age dialog when it shows a hold notice. */
+  noteHoldNoticeShown(): void {
+    this.holdNoticeShownFor.set(this.uid());
+  }
 
   /** The stored decision, used to explain a gate. */
   readonly eligibility = computed(() => this.record()?.age_eligibility);
@@ -392,11 +434,17 @@ export class AgeEligibilityService {
       try {
         const probe = await this.callRefresh({});
         this.setEnabled(uid, probe.self_declaration_enabled);
-        if (!probe.self_declaration_enabled) return;
-        // Region evidence only matters for a declared 18+ range. The range
-        // is unknown until the first snapshot of the record arrives.
+        // Region evidence matters for 18+ features with a declared 18+
+        // range while the switch is on, and for the minimum account age
+        // with any range from 13 to 17, also while held, so moving away
+        // ends the hold. The range is unknown until the first snapshot of
+        // the record arrives.
         const band = savedBand ?? (await this.storedBand(uid));
-        if (band !== "18_plus" || this.auth.user.uid !== uid) return;
+        const needsEvidence =
+          band === "18_plus"
+            ? probe.self_declaration_enabled
+            : band !== undefined && band !== "under_13";
+        if (!needsEvidence || this.auth.user.uid !== uid) return;
         const result = await this.callRefresh(
           await this.regionSignals.collect(),
         );
@@ -461,8 +509,11 @@ export class AgeEligibilityService {
     >("setAgeDeclaration", { band, confirmed: true });
     if (result.ok) {
       this.setEnabled(uid, result.self_declaration_enabled);
-      // A new or higher band may be accepted right away with fresh signals.
-      if (result.change !== "down") void this.refresh(result.declaration.band);
+      // A new or higher band may be accepted right away with fresh signals,
+      // and a range under 18 is checked against the minimum account age.
+      if (result.change !== "down" || result.declaration.band !== "18_plus") {
+        void this.refresh(result.declaration.band);
+      }
     }
     return result;
   }
@@ -472,12 +523,51 @@ export class AgeEligibilityService {
    * fresh Apple or Google reading on this device; the server accepts only a
    * parent-set or checked range of 13 or older, never a chosen one.
    */
-  async confirmAgeAfterUnder13(): Promise<Under13CorrectionResult> {
+  async confirmAgeAfterHold(): Promise<HoldCorrectionResult> {
     if (!this.auth.user.uid) throw new Error("Sign in first.");
-    return this.functions.callAuthenticatedAppChecked<object, Under13CorrectionResult>(
-      "confirmAgeAfterUnder13",
+    return this.functions.callAuthenticatedAppChecked<object, HoldCorrectionResult>(
+      "confirmAgeAfterHold",
       {},
     );
+  }
+
+  /**
+   * The minimum account age where the person is, or undefined where only
+   * the general 13+ rule applies or nothing is known. The account's stored
+   * check comes first (the server's answer). Without one, the store country
+   * in the app, else the IP country, is compared with the public
+   * `age_regions` list as for a new account. It warns before a range is
+   * saved and refuses sign-up; the server decides after sign-up.
+   */
+  async minimumAccountAgeHere(): Promise<MinimumAccountAge | undefined> {
+    const stored = this.uid() ? this.record()?.minimum_age_check : undefined;
+    if (stored) {
+      return stored.minimum_band && stored.region
+        ? {
+            band: stored.minimum_band,
+            region: stored.region,
+            age: bandLowerAge(stored.minimum_band),
+          }
+        : undefined;
+    }
+    if (!this.browser) return undefined;
+    const [region, entries] = await Promise.all([
+      this.regionSignals.residenceRegion(),
+      this.firestore
+        .getCollection<AgeRegionSchema>("age_regions")
+        .catch((): AgeRegionSchema[] => []),
+    ]);
+    if (!region) return undefined;
+    const nowMs = Date.now();
+    const rule = minimumAccountAgeRule(
+      entries.filter(
+        (entry) => typeof entry?.code === "string" && typeof entry.status === "string",
+      ),
+      region,
+      nowMs,
+      nowMs,
+    );
+    return rule ? { ...rule, age: bandLowerAge(rule.band) } : undefined;
   }
 
   /**

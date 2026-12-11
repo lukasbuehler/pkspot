@@ -9,9 +9,11 @@ import {
 } from "../functions/src/ageAccountEmail";
 
 const due = Date.UTC(2027, 0, 31, 12);
+const extra = { store: "Apple" as const, region: "AU", minimumAge: 16 };
 const kinds: AgeEmailKind[] = [
   "held_declared",
   "held_platform",
+  "held_regional",
   "deletion_reminder",
   "deleted",
   "lifted",
@@ -38,12 +40,12 @@ describe("age account emails", () => {
     );
   });
 
-  it("links only to the in-app account page, and only in under-13 notices", () => {
+  it("links only to the in-app account page, and only in suspension notices", () => {
     for (const kind of kinds) {
-      const email = buildAgeAccountEmail({ kind, to: "a@example.org", deletionDueMs: due, store: "Apple" })!;
+      const email = buildAgeAccountEmail({ kind, to: "a@example.org", deletionDueMs: due, ...extra })!;
       const links = email.text.match(/https?:\/\/\S+/g) ?? [];
-      const under13 = kind === "held_declared" || kind === "held_platform" || kind === "deletion_reminder";
-      expect(links).toEqual(under13 ? ["https://pkspot.app/en/settings/account"] : []);
+      const held = kind.startsWith("held_") || kind === "deletion_reminder";
+      expect(links).toEqual(held ? ["https://pkspot.app/en/settings/account"] : []);
       expect(email.text).not.toMatch(/<img|utm_|unsubscribe/i);
     }
   });
@@ -59,10 +61,39 @@ describe("age account emails", () => {
     expect(email.text).toContain("If Google Play reports a different age before then, the suspension ends.");
   });
 
+  it("names the country and the minimum age for a minimum-age suspension", () => {
+    const email = buildAgeAccountEmail({
+      kind: "held_regional",
+      to: "a@example.org",
+      deletionDueMs: due,
+      region: "AU",
+      minimumAge: 16,
+    })!;
+    expect(email.subject).toBe("Your PK Spot account is suspended");
+    expect(email.text).toContain(
+      "Where you live (Australia), PK Spot accounts are for people aged 16 and over",
+    );
+    expect(email.text).toContain("If you are 16 or older, you can confirm your age");
+    expect(email.text).toContain("you are welcome back once you are 16.");
+    expect(email.text).toContain("support@pkspot.app");
+    const german = buildAgeAccountEmail({
+      kind: "held_regional",
+      to: "a@example.org",
+      locale: "de",
+      deletionDueMs: due,
+      region: "AU",
+      minimumAge: 16,
+    })!;
+    expect(german.text).toContain("Dort, wo du lebst (Australien)");
+    // Without the rule it cannot say which law applies, so nothing is sent.
+    expect(buildAgeAccountEmail({ kind: "held_regional", to: "a@example.org", deletionDueMs: due }))
+      .toBeNull();
+  });
+
   it.each(["de", "fr", "it", "es", "nl"])("writes every email in %s, with the date in that language", (locale) => {
     for (const kind of kinds) {
-      const english = buildAgeAccountEmail({ kind, to: "a@example.org", deletionDueMs: due, store: "Apple" })!;
-      const email = buildAgeAccountEmail({ kind, to: "a@example.org", locale, deletionDueMs: due, store: "Apple" })!;
+      const english = buildAgeAccountEmail({ kind, to: "a@example.org", deletionDueMs: due, ...extra })!;
+      const email = buildAgeAccountEmail({ kind, to: "a@example.org", locale, deletionDueMs: due, ...extra })!;
       expect(email.subject).not.toBe(english.subject);
       expect(email.text).not.toBe(english.text);
       if (kind === "held_declared") {
@@ -98,6 +129,15 @@ describe("age account emails", () => {
   it("picks the email from how the age record changed", () => {
     expect(ageNoticeKind({}, { deletion_due_raw_ms: due })).toBe("held_declared");
     expect(ageNoticeKind({}, { deletion_due_raw_ms: due, deletion_reason: "platform_under_13" })).toBe("held_platform");
+    expect(ageNoticeKind({}, { deletion_due_raw_ms: due, deletion_reason: "regional_minimum_age" }))
+      .toBe("held_regional");
+    // A hold that switches reason keeps its dates and sends nothing new.
+    expect(
+      ageNoticeKind(
+        { deletion_due_raw_ms: due, deletion_reason: "platform_under_13" },
+        { deletion_due_raw_ms: due, deletion_reason: "regional_minimum_age" },
+      ),
+    ).toBeNull();
     expect(ageNoticeKind({ deletion_due_raw_ms: due }, {})).toBe("lifted");
     expect(ageNoticeKind({ deletion_due_raw_ms: due }, undefined)).toBeNull();
     expect(ageNoticeKind({ deletion_due_raw_ms: due }, { deletion_due_raw_ms: due })).toBeNull();

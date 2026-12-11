@@ -278,7 +278,7 @@ export {
 } from "./ageAssuranceFunctions";
 export {onUserAgeNotice} from "./ageAccountEmailFunctions";
 export {
-  confirmAgeAfterUnder13,
+  confirmAgeAfterHold,
   onAgeRegionWritten,
   onAgeSelfDeclarationSwitchWritten,
   dailyAgeMaintenance,

@@ -47,13 +47,15 @@ export class AgeDeclarationPromptService {
       untracked(() => void this.promptSignedOut().then(() => this.askSignificantChange()));
     });
 
-    // A hold Apple or Google places during the session (their signal is
-    // checked when the app opens). A declared hold needs no second notice:
-    // the dialog that declared it already shows one.
+    // A hold placed during the session: Apple or Google report under 13, or
+    // the region check finds the range below the minimum account age (both
+    // are checked when the app opens, and after a range is saved). A
+    // declared hold needs no second notice: the dialog that declared it
+    // already shows one, and so does a dialog that saw a minimum-age hold.
     effect(() => {
       const hold = this.ageEligibility.hold();
       const deletionDueMs = this.ageEligibility.deletionDueMs();
-      if (hold?.kind !== "platform" || deletionDueMs === undefined) return;
+      if (!hold || hold.kind === "declared" || deletionDueMs === undefined) return;
       const uid = untracked(() => this.auth.user.uid);
       if (!uid || uid === this.holdShownFor || uid !== this.promptedUid) return;
       untracked(() => void this.showHold(uid));
@@ -85,8 +87,8 @@ export class AgeDeclarationPromptService {
   }
 
   private async prompt(uid: string): Promise<void> {
-    // A held account (under 13, declared or reported by Apple or Google)
-    // sees why and when it will be deleted, once per sign-in, instead of
+    // A held account (under 13, declared or reported by Apple or Google,
+    // or below the minimum account age) sees why and when it will be deleted, once per sign-in, instead of
     // being asked for a range.
     if (this.ageEligibility.hold()) {
       await this.showHold(uid);
@@ -112,7 +114,12 @@ export class AgeDeclarationPromptService {
 
   /** The hold notice, at most once per account and launch. */
   private async showHold(uid: string): Promise<void> {
-    if (this.holdShownFor === uid) return;
+    if (
+      this.holdShownFor === uid ||
+      this.ageEligibility.holdNoticeShownFor() === uid
+    ) {
+      return;
+    }
     this.holdShownFor = uid;
     if (this.dialog.openDialogs.length > 0) {
       await firstValueFrom(this.dialog.afterAllClosed);

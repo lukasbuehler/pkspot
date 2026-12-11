@@ -17,6 +17,7 @@ import {
 import {
   adultFeatureGateText,
   ageBandLabel,
+  regionName,
 } from "../age-band-dialog/age-band-copy";
 
 /**
@@ -41,6 +42,15 @@ export class AgeBandSettingsComponent {
   readonly gateText = computed(() =>
     adultFeatureGateText(this.ageEligibility.gate()),
   );
+  /** For a minimum-age hold: the country and its minimum age. */
+  readonly regionLabel = computed(() => {
+    const hold = this.ageEligibility.hold();
+    return hold?.kind === "regional" ? regionName(hold.region, this.locale) : "";
+  });
+  readonly minimumAge = computed(() => {
+    const hold = this.ageEligibility.hold();
+    return hold?.kind === "regional" ? hold.minimumAge : undefined;
+  });
   readonly deletionDate = computed(() => {
     const due = this.ageEligibility.deletionDueMs();
     return due === undefined ? "" : formatDate(due, "longDate", this.locale);

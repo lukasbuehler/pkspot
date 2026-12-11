@@ -43,6 +43,9 @@ const HELP = `Age lab commands (npm run age-lab:do -- <command>):
                                     restrict-list entry (verification required)
   allow <region>                    entry that explicitly allows self-declaration
   unrestrict <region>               end an entry now (as production would)
+  minimum <region> <age>|none [--from DATE] [--existing DATE]
+                                    a minimum account age, e.g. AU 16; --from
+                                    is for new accounts, --existing for all
   store <user> google|apple <band>|clear [--requirement] [--supervised] [--verified]
                                     a Play Age Signals or Apple Declared Age
                                     Range result arriving for this account
@@ -143,8 +146,11 @@ function describeUser(user, data, age) {
       ? `${policy.source ?? "?"}: ${policy.age_band}${policy.platform_age_requirement ? ` +${policy.platform_age_requirement}` : ""}`
       : "-",
     suspended: age?.deletion_due_raw_ms
-      ? `deletion ${new Date(age.deletion_due_raw_ms).toISOString().slice(0, 10)}`
+      ? `deletion ${new Date(age.deletion_due_raw_ms).toISOString().slice(0, 10)} (${age.deletion_reason ?? "declared_under_13"})`
       : "",
+    minimum_age: age?.minimum_age_check
+      ? `${age.minimum_age_check.minimum_band ?? "none"} by ${age.minimum_age_check.source}${age.minimum_age_check.region ? ` (${age.minimum_age_check.region})` : ""}`
+      : "-",
     public_profile: data?.public_profile_enabled === true,
   };
 }
@@ -180,6 +186,15 @@ const commands = {
       await entry("CH", "Lab example: self-declaration reviewed and allowed", {
         status: "self_declaration_allowed",
       });
+      // Australia's Social Media Minimum Age has applied since 10 December
+      // 2025, to new and existing accounts alike.
+      await entry("AU", "Lab example: Social Media Minimum Age (16)", {
+        status: "self_declaration_allowed",
+        minimum_account_age: {
+          age: 16,
+          new_accounts_from_raw_ms: Date.parse("2025-12-10T00:00:00+11:00"),
+        },
+      });
     }
     console.log("Self-declaration is on. Restrict list:");
     await commands.regions();
@@ -195,7 +210,10 @@ const commands = {
       const until = entry.effective_until_raw_ms
         ? ` until ${new Date(entry.effective_until_raw_ms).toISOString().slice(0, 10)}`
         : "";
-      console.log(`  ${doc.id}: ${entry.status}${from}${until}`);
+      const minimum = entry.minimum_account_age
+        ? `, accounts ${entry.minimum_account_age.age}+ (new from ${new Date(entry.minimum_account_age.new_accounts_from_raw_ms).toISOString().slice(0, 10)}${entry.minimum_account_age.existing_accounts_from_raw_ms ? `, existing from ${new Date(entry.minimum_account_age.existing_accounts_from_raw_ms).toISOString().slice(0, 10)}` : ""})`
+        : "";
+      console.log(`  ${doc.id}: ${entry.status}${from}${until}${minimum}`);
     }
     if (snapshot.empty) console.log("  (empty)");
   },
@@ -241,6 +259,42 @@ const commands = {
 
   async allow(args) {
     await commands.restrict(args, "self_declaration_allowed");
+  },
+
+  async minimum(args) {
+    const from = dateMs(flag(args, "from"), "--from") ?? Date.now();
+    const existing = dateMs(flag(args, "existing"), "--existing");
+    const code = regionCode(args[0]);
+    const ref = db.doc(`age_regions/${code}`);
+    const previous = (await ref.get()).data();
+    if (args[1] === "none") {
+      if (!previous) throw new Error(`${code} is not on the list`);
+      await ref.update({
+        minimum_account_age: admin.firestore.FieldValue.delete(),
+        policy_version: (previous.policy_version ?? 0) + 1,
+      });
+    } else {
+      const age = Number(args[1]);
+      if (!Number.isInteger(age) || age <= 13 || age > 18) {
+        throw new Error("minimum <region> <age 14-18>|none");
+      }
+      await ref.set({
+        code,
+        status: previous?.status ?? "self_declaration_allowed",
+        reason: previous?.reason ?? "Age lab entry",
+        sources: previous?.sources ?? ["age lab, not a legal review"],
+        reviewed_by: "age-lab",
+        reviewed_at_raw_ms: Date.now(),
+        policy_version: (previous?.policy_version ?? 0) + 1,
+        minimum_account_age: {
+          age,
+          new_accounts_from_raw_ms: from,
+          ...(existing !== undefined ? { existing_accounts_from_raw_ms: existing } : {}),
+        },
+      }, { merge: true });
+    }
+    console.log(`${code}: minimum account age ${args[1]}. Reopen the app to check it.`);
+    await commands.regions();
   },
 
   async unrestrict([value]) {
@@ -350,13 +404,13 @@ const commands = {
     const nowMs = Date.now() + days * DAY_MS;
     const lib = path.join(root, "functions/lib/functions/src/ageEligibilityFunctions.js");
     const {
-      dueUnder13Accounts,
+      dueAgeHoldAccounts,
       holdPlatformUnder13Accounts,
       revokeSelfDeclaredAdultFeatures,
       applyRestrictListSchedule,
     } = load(lib);
     // Same steps as dailyAgeMaintenance, at a chosen time.
-    const due = await dueUnder13Accounts(nowMs);
+    const due = await dueAgeHoldAccounts(nowMs);
     for (const uid of due) await admin.auth().deleteUser(uid);
     const held = await holdPlatformUnder13Accounts();
     const switchDoc = await db.doc("age_settings/self_declaration").get();

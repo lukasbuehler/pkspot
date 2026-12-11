@@ -65,7 +65,7 @@
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton type="button" mat-dialog-close i18n="@@common.cancel">Cancel</button>
-      <button matButton="filled" type="button" [disabled]="!choice()" (click)="continue()" i18n="@@age_band.continue">Continue</button>
+      <button matButton="filled" type="button" [disabled]="!choice() || saving()" (click)="continue()" i18n="@@age_band.continue">Continue</button>
     </mat-dialog-actions>
   }
   @case ("confirm") {
@@ -84,6 +84,13 @@
           suspended now and deleted after 30 days.
         </p>
       }
+      @if (belowMinimum()) {
+        <p class="mat-body-medium" i18n="@@age_band.confirm.regional">
+          Where you live ({{ regionLabel() }}), PK Spot accounts are for people
+          aged {{ minimum()?.age }} and over. Your account will be suspended
+          now and deleted after 30 days.
+        </p>
+      }
       @if (closesAdultFeatures()) {
         <p class="mat-body-medium" i18n="@@age_band.confirm.closes">
           Your public profile and other 18+ features turn off right away.
@@ -96,10 +103,12 @@
           them.
         </p>
       }
-      <p class="mat-body-medium" i18n="@@age_band.confirm.cooldown">
-        You can lower your age range at any time. A higher range can be chosen
-        7 days after this change.
-      </p>
+      @if (choice() !== "under_13" && !belowMinimum()) {
+        <p class="mat-body-medium" i18n="@@age_band.confirm.cooldown">
+          You can lower your age range at any time. A higher range can be chosen
+          7 days after this change.
+        </p>
+      }
       @if (raises()) {
         <p class="mat-body-medium" i18n="@@age_band.confirm.raise">
           Choose a higher range only if it is correct. Giving a false age
@@ -179,6 +188,51 @@
       </p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
+      <a matButton routerLink="/contact" mat-dialog-close i18n="@@age_band.under_13.contact">Contact us</a>
+      <a matButton="filled" routerLink="/settings/account" [queryParams]="{ delete: 1 }" mat-dialog-close i18n="@@age_band.under_13.delete">Delete my account</a>
+    </mat-dialog-actions>
+  }
+  @case ("regional_minimum") {
+    <h2 mat-dialog-title i18n="@@age_band.regional.title">Your account is suspended</h2>
+    <mat-dialog-content>
+      <p class="mat-body-medium" i18n="@@age_band.regional.held">
+        Where you live ({{ regionLabel() }}), PK Spot accounts are for people
+        aged {{ minimum()?.age }} and over, so this account is suspended and
+        will be deleted on {{ deletionDate() }}. You can delete it now, or
+        download your data in Account settings first. You're welcome back once
+        you are {{ minimum()?.age }}.
+      </p>
+      @if (deviceStore) {
+        <p class="mat-body-medium" i18n="@@age_band.regional.confirm_text">
+          If you are {{ minimum()?.age }} or older, you can confirm your age
+          with {{ deviceStore }}.
+        </p>
+      } @else {
+        <p class="mat-body-medium" i18n="@@age_band.regional.confirm_in_app">
+          If you are {{ minimum()?.age }} or older, you can confirm your age
+          with Apple or Google Play in the PK Spot app.
+        </p>
+      }
+      <p class="mat-body-medium" i18n="@@age_band.under_13.parent">
+        A parent or guardian can contact us at {{ supportEmail }} to see this
+        account's data or have it deleted sooner.
+      </p>
+      @if (notConfirmed()) {
+        <p class="age-band-error mat-body-medium" role="alert" i18n="@@age_band.regional.not_confirmed">
+          {{ deviceStore }} did not confirm an age of {{ minimum()?.age }} or
+          older, so the account stays suspended.
+        </p>
+      }
+      @if (failed()) {
+        <p class="age-band-error mat-body-medium" role="alert" i18n="@@age_band.under_13.confirm_failed">
+          Your age could not be checked. Check your connection and try again.
+        </p>
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      @if (deviceStore) {
+        <button matButton type="button" [disabled]="confirming()" (click)="confirmAge()" i18n="@@age_band.under_13.confirm_button">Confirm with {{ deviceStore }}</button>
+      }
       <a matButton routerLink="/contact" mat-dialog-close i18n="@@age_band.under_13.contact">Contact us</a>
       <a matButton="filled" routerLink="/settings/account" [queryParams]="{ delete: 1 }" mat-dialog-close i18n="@@age_band.under_13.delete">Delete my account</a>
     </mat-dialog-actions>

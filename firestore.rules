@@ -1006,9 +1006,9 @@ service cloud.firestore {
         );
     }
 
-    // A suspended account (a moderation suspension or an under-13 hold) is
-    // frozen: it can still read, download and delete its own data, but adds
-    // none, private data included. Private writes such as follows or
+    // A suspended account (a moderation suspension or an age hold) can
+    // still read, download and delete its own data, but adds none, private
+    // data included. Private writes such as follows or
     // training logs would otherwise keep collecting data and start
     // notifications.
     function accountNotSuspended() {
@@ -1702,7 +1702,7 @@ service cloud.firestore {
       match /private_data/{docId} {
         // Private to the user - stores bookmarks and visited_spots
         allow read, delete: if request.auth.uid != null && request.auth.uid == userId;
-        // A frozen account may still record its app language, so account
+        // A suspended account may still record its app language, so account
         // emails about the suspension reach it in that language.
         allow create, update: if request.auth.uid != null
           && request.auth.uid == userId
@@ -1717,7 +1717,7 @@ service cloud.firestore {
 
       match /notification_registrations/{registrationId} {
         allow read, delete: if request.auth.uid != null && request.auth.uid == userId;
-        // A frozen account receives no notifications; it can only switch a
+        // A suspended account receives no notifications; it can only switch a
         // device off, for example when signing out.
         allow create, update: if request.auth.uid != null
           && request.auth.uid == userId

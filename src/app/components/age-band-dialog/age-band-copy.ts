@@ -73,3 +73,17 @@ export function adultActionsPausedText(): string {
 export function upcomingVerificationText(date: string): string {
   return $localize`:@@age_upcoming.text:From ${date}:date:, 18+ features where you live need a verified age. Verify now to keep your public profile and events.`;
 }
+
+/**
+ * A country's name in the app language, such as "Australia" for `AU`, or
+ * the code when the browser cannot name it.
+ */
+export function regionName(code: string, locale: string): string {
+  const country = code.split("-")[0];
+  if (!country) return "";
+  try {
+    return new Intl.DisplayNames([locale], { type: "region" }).of(country) ?? country;
+  } catch {
+    return country;
+  }
+}

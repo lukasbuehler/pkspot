@@ -1,5 +1,10 @@
 import { isPlatformBrowser } from "@angular/common";
 import { Injectable, PLATFORM_ID, inject } from "@angular/core";
+import { readGeoRegionToken } from "../../db/utils/geo-region-token";
+import {
+  IsoRegion,
+  normalizeIsoRegion,
+} from "../../db/utils/iso-region-codes";
 import { GeolocationService } from "./geolocation.service";
 import { nativeAgeAssurancePlugin } from "./native-age-assurance-plugin";
 import { PlatformService } from "./platform.service";
@@ -115,6 +120,25 @@ export class AgeRegionSignalsService {
       return native?.ipToken || undefined;
     }
     return withTimeout(this.webIpToken(), undefined);
+  }
+
+  /**
+   * Where the person probably lives, for the minimum account age before an
+   * account exists: the app store country in the app, else the IP country.
+   * Read without verifying the token; the server verifies it before it
+   * decides anything. Undefined when neither is known.
+   */
+  async residenceRegion(): Promise<IsoRegion | undefined> {
+    if (!isPlatformBrowser(this.platformId)) return undefined;
+    if (this.platform.isNative()) {
+      const native = await withTimeout(
+        NativeAgeRegion.getRegionSignals({ geoTokenUrl: NATIVE_GEO_TOKEN_URL }),
+        undefined,
+      );
+      const store = normalizeIsoRegion(native?.storeCountry);
+      return store ? { country: store.country } : readGeoRegionToken(native?.ipToken);
+    }
+    return readGeoRegionToken(await withTimeout(this.webIpToken(), undefined));
   }
 
   /**

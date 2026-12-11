@@ -4,7 +4,13 @@
     <strong class="ms-1">{{ bandLabel() }}</strong>
   </p>
   @if (deletionDate(); as date) {
-    @if (ageEligibility.hold()?.kind === "platform") {
+    @if (ageEligibility.hold()?.kind === "regional") {
+      <p class="mat-body-small m-0" i18n="@@age_band.settings.held_regional">
+        Where you live ({{ regionLabel() }}), PK Spot accounts are for people
+        aged {{ minimumAge() }} and over. This account is suspended and will
+        be deleted on {{ date }}.
+      </p>
+    } @else if (ageEligibility.hold()?.kind === "platform") {
       <p class="mat-body-small m-0" i18n="@@age_band.settings.held_platform">
         Your app store reports that this account belongs to someone under 13.
         It is suspended and will be deleted on {{ date }}, unless the app

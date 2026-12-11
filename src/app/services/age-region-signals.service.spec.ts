@@ -109,6 +109,21 @@ describe("AgeRegionSignalsService", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("takes the store country as residence in the app, else the IP country", async () => {
+    const token = (country: string) =>
+      `${btoa(JSON.stringify({ v: 1, country, iat: 1, exp: 2 })).replace(/=+$/u, "")}.sig`;
+    isNative = true;
+    native.getRegionSignals.mockResolvedValue({ platform: "ios", storeCountry: "AU", ipToken: token("CH") });
+    await expect(create().residenceRegion()).resolves.toEqual({ country: "AU" });
+    TestBed.resetTestingModule();
+    native.getRegionSignals.mockResolvedValue({ platform: "ios", ipToken: token("CH") });
+    await expect(create().residenceRegion()).resolves.toEqual({ country: "CH" });
+    TestBed.resetTestingModule();
+    isNative = false;
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ token: token("AU") })));
+    await expect(create().residenceRegion()).resolves.toEqual({ country: "AU" });
+  });
+
   it("passes Apple age-law flags through", async () => {
     isNative = true;
     native.getRegionSignals.mockResolvedValue({

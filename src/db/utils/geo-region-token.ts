@@ -87,6 +87,27 @@ export async function signGeoRegionToken(
 }
 
 /**
+ * The region a token names, without checking its signature or age. Only for
+ * the app to explain or warn before it asks the server, which verifies the
+ * token with {@link verifyGeoRegionToken} before it decides anything.
+ */
+export function readGeoRegionToken(token: unknown): IsoRegion | undefined {
+  if (typeof token !== "string" || token.length > MAX_TOKEN_LENGTH) {
+    return undefined;
+  }
+  const bytes = base64UrlDecode(token.split(".")[0] ?? "");
+  if (!bytes) return undefined;
+  try {
+    const payload = JSON.parse(decoder.decode(bytes)) as
+      Partial<GeoRegionTokenPayload>;
+    const country = normalizeIsoCountryCode(payload.country);
+    return country ? { country } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Returns the signed region, or undefined for a missing, malformed, forged or
  * expired token. Never throws for untrusted input.
  */

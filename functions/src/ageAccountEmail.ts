@@ -1,6 +1,7 @@
 /**
  * Account emails about age decisions: a suspension (declared or reported
- * under 13), one reminder 7 days before deletion, the deletion, the end of a
+ * under 13, or below the minimum account age where the person lives), one
+ * reminder 7 days before deletion, the deletion, the end of a
  * suspension, and 18+ features turned off by a residence lock.
  *
  * They are service messages about the account itself, so they are sent even
@@ -15,6 +16,7 @@
 export type AgeEmailKind =
   | "held_declared"
   | "held_platform"
+  | "held_regional"
   | "deletion_reminder"
   | "deleted"
   | "lifted"
@@ -37,6 +39,10 @@ export interface AgeEmailInput {
   deletionDueMs?: number;
   /** Who reported under 13, for `held_platform`. */
   store?: "Apple" | "Google Play";
+  /** Country code of the minimum account age, for `held_regional`. */
+  region?: string;
+  /** The youngest age allowed there, for `held_regional`. */
+  minimumAge?: number;
   timeZone?: string;
 }
 
@@ -53,6 +59,7 @@ interface Copy {
   subjects: Record<AgeEmailKind, string>;
   heldDeclared(date: string): string;
   heldPlatform(store: string, date: string): string;
+  heldRegional(country: string, age: number, date: string): string;
   reminder(date: string): string;
   options(url: string): string;
   parent: string;
@@ -70,6 +77,7 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
     subjects: {
       held_declared: "Your PK Spot account is suspended",
       held_platform: "Your PK Spot account is suspended",
+      held_regional: "Your PK Spot account is suspended",
       deletion_reminder: "Your PK Spot account will be deleted in 7 days",
       deleted: "Your PK Spot account was deleted",
       lifted: "Your PK Spot account is active again",
@@ -84,6 +92,13 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       "PK Spot is for people aged 13 and over, so the account is suspended " +
       `and will be deleted on ${date}. If ${store} reports a different age ` +
       "before then, the suspension ends.",
+    heldRegional: (country, age, date) =>
+      `Where you live (${country}), PK Spot accounts are for people aged ` +
+      `${age} and over, and the age range given for this account is ` +
+      "younger. So the account is suspended and will be deleted on " +
+      `${date}. If you are ${age} or older, you can confirm your age with ` +
+      "Apple or Google Play in the PK Spot app. Otherwise, you are welcome " +
+      `back once you are ${age}.`,
     reminder: (date) =>
       `The account is suspended and will be deleted on ${date}, in 7 days.`,
     options: (url) =>
@@ -114,6 +129,7 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
     subjects: {
       held_declared: "Dein PK Spot-Konto ist gesperrt",
       held_platform: "Dein PK Spot-Konto ist gesperrt",
+      held_regional: "Dein PK Spot-Konto ist gesperrt",
       deletion_reminder: "Dein PK Spot-Konto wird in 7 Tagen gelöscht",
       deleted: "Dein PK Spot-Konto wurde gelöscht",
       lifted: "Dein PK Spot-Konto ist wieder aktiv",
@@ -128,6 +144,13 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       "PK Spot ist für Personen ab 13 Jahren, deshalb ist das Konto " +
       `gesperrt und wird am ${date} gelöscht. Meldet ${store} vorher ein ` +
       "anderes Alter, endet die Sperre.",
+    heldRegional: (country, age, date) =>
+      `Dort, wo du lebst (${country}), sind PK Spot-Konten für Personen ab ` +
+      `${age} Jahren, und die für dieses Konto angegebene Altersgruppe ist ` +
+      "jünger. Deshalb ist das Konto gesperrt und wird am " +
+      `${date} gelöscht. Wenn du ${age} oder älter bist, kannst du dein ` +
+      "Alter in der PK Spot-App mit Apple oder Google Play bestätigen. " +
+      `Sonst bist du ab ${age} gern wieder dabei.`,
     reminder: (date) =>
       `Das Konto ist gesperrt und wird am ${date} gelöscht, also in 7 Tagen.`,
     options: (url) =>
@@ -160,6 +183,7 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
     subjects: {
       held_declared: "Ton compte PK Spot est suspendu",
       held_platform: "Ton compte PK Spot est suspendu",
+      held_regional: "Ton compte PK Spot est suspendu",
       deletion_reminder: "Ton compte PK Spot sera supprimé dans 7 jours",
       deleted: "Ton compte PK Spot a été supprimé",
       lifted: "Ton compte PK Spot est de nouveau actif",
@@ -175,6 +199,13 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       "de 13 ans. PK Spot est destiné aux personnes de 13 ans et plus : le " +
       `compte est donc suspendu et sera supprimé le ${date}. Si ${store} ` +
       "indique un autre âge d’ici là, la suspension prend fin.",
+    heldRegional: (country, age, date) =>
+      `Là où tu vis (${country}), les comptes PK Spot sont réservés aux ` +
+      `personnes de ${age} ans et plus, et la tranche d’âge indiquée pour ` +
+      "ce compte est plus jeune. Le compte est donc suspendu et sera " +
+      `supprimé le ${date}. Si tu as ${age} ans ou plus, tu peux confirmer ` +
+      "ton âge avec Apple ou Google Play dans l’app PK Spot. Sinon, tu " +
+      `pourras revenir dès tes ${age} ans.`,
     reminder: (date) =>
       `Le compte est suspendu et sera supprimé le ${date}, dans 7 jours.`,
     options: (url) =>
@@ -207,6 +238,7 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
     subjects: {
       held_declared: "Il tuo account PK Spot è sospeso",
       held_platform: "Il tuo account PK Spot è sospeso",
+      held_regional: "Il tuo account PK Spot è sospeso",
       deletion_reminder: "Il tuo account PK Spot verrà eliminato tra 7 giorni",
       deleted: "Il tuo account PK Spot è stato eliminato",
       lifted: "Il tuo account PK Spot è di nuovo attivo",
@@ -222,6 +254,13 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       "13 anni. PK Spot è per persone dai 13 anni in su, quindi l’account è " +
       `sospeso e verrà eliminato il ${date}. Se ${store} indica un’altra ` +
       "età prima di allora, la sospensione termina.",
+    heldRegional: (country, age, date) =>
+      `Dove vivi (${country}), gli account PK Spot sono per persone dai ` +
+      `${age} anni in su, e la fascia d’età indicata per questo account è ` +
+      "più giovane. Per questo l’account è sospeso e verrà eliminato il " +
+      `${date}. Se hai ${age} anni o più, puoi confermare la tua età con ` +
+      "Apple o Google Play nell’app PK Spot. Altrimenti, potrai tornare " +
+      `quando avrai ${age} anni.`,
     reminder: (date) =>
       `L’account è sospeso e verrà eliminato il ${date}, tra 7 giorni.`,
     options: (url) =>
@@ -251,6 +290,7 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
     subjects: {
       held_declared: "Tu cuenta de PK Spot está suspendida",
       held_platform: "Tu cuenta de PK Spot está suspendida",
+      held_regional: "Tu cuenta de PK Spot está suspendida",
       deletion_reminder: "Tu cuenta de PK Spot se eliminará en 7 días",
       deleted: "Tu cuenta de PK Spot se ha eliminado",
       lifted: "Tu cuenta de PK Spot vuelve a estar activa",
@@ -267,6 +307,13 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       "años. PK Spot es para personas de 13 años o más, así que la cuenta " +
       `está suspendida y se eliminará el ${date}. Si ${store} indica otra ` +
       "edad antes, la suspensión termina.",
+    heldRegional: (country, age, date) =>
+      `Donde vives (${country}), las cuentas de PK Spot son para personas ` +
+      `de ${age} años o más, y la franja de edad indicada para esta cuenta ` +
+      "es menor. Por eso la cuenta está suspendida y se eliminará el " +
+      `${date}. Si tienes ${age} años o más, puedes confirmar tu edad con ` +
+      "Apple o Google Play en la app de PK Spot. Si no, podrás volver " +
+      `cuando tengas ${age} años.`,
     reminder: (date) =>
       `La cuenta está suspendida y se eliminará el ${date}, dentro de 7 días.`,
     options: (url) =>
@@ -298,6 +345,7 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
     subjects: {
       held_declared: "Je PK Spot-account is geschorst",
       held_platform: "Je PK Spot-account is geschorst",
+      held_regional: "Je PK Spot-account is geschorst",
       deletion_reminder: "Je PK Spot-account wordt over 7 dagen verwijderd",
       deleted: "Je PK Spot-account is verwijderd",
       lifted: "Je PK Spot-account is weer actief",
@@ -312,6 +360,13 @@ const COPY: Record<AgeEmailLanguage, Copy> = {
       "PK Spot is voor mensen vanaf 13 jaar, daarom is het account " +
       `geschorst en wordt het op ${date} verwijderd. Als ${store} daarvoor ` +
       "een andere leeftijd doorgeeft, eindigt de schorsing.",
+    heldRegional: (country, age, date) =>
+      `Waar je woont (${country}) zijn PK Spot-accounts voor mensen vanaf ` +
+      `${age} jaar, en de leeftijdsgroep die voor dit account is opgegeven ` +
+      "is jonger. Daarom is het account geschorst en wordt het op " +
+      `${date} verwijderd. Ben je ${age} of ouder, dan kun je je leeftijd ` +
+      "in de PK Spot-app bevestigen met Apple of Google Play. Anders ben je " +
+      `vanaf ${age} weer welkom.`,
     reminder: (date) =>
       `Het account is geschorst en wordt op ${date} verwijderd, over 7 dagen.`,
     options: (url) =>
@@ -365,6 +420,20 @@ export function ageEmailRecipient(
   return email;
 }
 
+/**
+ * A country's name in the email's language, or the code if unknown.
+ * @param {string} code ISO 3166-1 alpha-2 code.
+ * @param {AgeEmailLanguage} language Language.
+ * @return {string} Name.
+ */
+function countryName(code: string, language: AgeEmailLanguage): string {
+  try {
+    return new Intl.DisplayNames([language], {type: "region"}).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 function formatDate(ms: number, language: AgeEmailLanguage, timeZone?: string): string {
   const options: Intl.DateTimeFormatOptions = {dateStyle: "long"};
   try {
@@ -392,8 +461,15 @@ export function buildAgeAccountEmail(input: AgeEmailInput): AgeEmail | null {
   const language = ageEmailLanguage(input.locale);
   const copy = COPY[language];
   const needsDate = input.kind === "held_declared" ||
-    input.kind === "held_platform" || input.kind === "deletion_reminder";
+    input.kind === "held_platform" || input.kind === "held_regional" ||
+    input.kind === "deletion_reminder";
   if (needsDate && input.deletionDueMs === undefined) return null;
+  if (
+    input.kind === "held_regional" &&
+    (!input.region || input.minimumAge === undefined)
+  ) {
+    return null;
+  }
   const date = input.deletionDueMs === undefined ?
     "" :
     formatDate(input.deletionDueMs, language, input.timeZone);
@@ -407,6 +483,17 @@ export function buildAgeAccountEmail(input: AgeEmailInput): AgeEmail | null {
   case "held_platform":
     paragraphs.push(
       copy.heldPlatform(input.store ?? "Apple", date),
+      copy.options(accountUrl),
+      copy.parent,
+    );
+    break;
+  case "held_regional":
+    paragraphs.push(
+      copy.heldRegional(
+        countryName(input.region ?? "", language),
+        input.minimumAge ?? 16,
+        date,
+      ),
       copy.options(accountUrl),
       copy.parent,
     );
@@ -456,9 +543,9 @@ export function ageNoticeKind(
   const wasHeld = before?.deletion_due_raw_ms !== undefined;
   const isHeld = after.deletion_due_raw_ms !== undefined;
   if (!wasHeld && isHeld) {
-    return after.deletion_reason === "platform_under_13" ?
-      "held_platform" :
-      "held_declared";
+    if (after.deletion_reason === "platform_under_13") return "held_platform";
+    if (after.deletion_reason === "regional_minimum_age") return "held_regional";
+    return "held_declared";
   }
   if (wasHeld && !isHeld) return "lifted";
   if (

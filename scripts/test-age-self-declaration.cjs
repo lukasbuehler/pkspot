@@ -26,9 +26,9 @@ const {
   refreshAgeEligibility,
   applyAgeRegionRestriction,
   applyRestrictListSchedule,
-  dueUnder13Accounts,
+  dueAgeHoldAccounts,
   holdPlatformUnder13Accounts,
-  confirmAgeAfterUnder13,
+  confirmAgeAfterHold,
   reconcileAgeEligibility,
   revokeSelfDeclaredAdultFeatures,
   onAgeSelfDeclarationSwitchWritten,
@@ -189,6 +189,12 @@ before(async () => {
   await db.recursiveDelete(db.collection("spot_legend_tallies"));
   await setSwitch(true);
   await restrict("GB");
+  // Australia's minimum account age, written before the first region read
+  // (Functions cache the list for a minute).
+  await restrict("AU", {
+    status: "self_declaration_allowed",
+    minimum_account_age: {age: 16, new_accounts_from_raw_ms: Date.UTC(2025, 11, 9, 13)},
+  });
 });
 
 after(async () => {
@@ -680,13 +686,18 @@ test("moving down unlists the person's public community events at once", async (
   assert.deepEqual(await event("down-planned"), unlisted);
 });
 
-test("region evidence is ignored unless the declared range is 18+", async () => {
+test("below 18, region evidence only checks the minimum account age", async () => {
   await db.doc("users/teen").set({display_name: "Teen"});
   await declare("teen", "16_to_17");
   const before = await age("teen");
   await nativeRefresh("teen", GB);
-  assert.deepEqual(await age("teen"), before);
+  const after = await age("teen");
+  assert.deepEqual(after.age_eligibility, before.age_eligibility);
   assert.equal(before.age_eligibility.region, undefined);
+  // No minimum in GB: the result is kept without any region.
+  assert.equal(after.minimum_age_check.source, "app_store");
+  assert.equal("minimum_band" in after.minimum_age_check, false);
+  assert.equal("region" in after.minimum_age_check, false);
 });
 
 test("verified evidence needs a declared range, and the lower range wins", async () => {
@@ -868,8 +879,8 @@ test("under 13 suspends the account, schedules deletion and locks the range", as
   assert.ok(due > Date.now() + 29 * 24 * 60 * 60 * 1000);
 
   assert.deepEqual(await declare("child", "18_plus"), {ok: false, reason: "locked"});
-  assert.equal((await dueUnder13Accounts(Date.now())).includes("child"), false);
-  assert.equal((await dueUnder13Accounts(due)).includes("child"), true);
+  assert.equal((await dueAgeHoldAccounts(Date.now())).includes("child"), false);
+  assert.equal((await dueAgeHoldAccounts(due)).includes("child"), true);
 });
 
 const storeUnder13 = {
@@ -898,7 +909,7 @@ test("a store under-13 signal suspends like a declared one; a corrected signal l
   assert.equal(hold.deletion_reason, "platform_under_13");
   assert.equal(hold.held_from_moderation_status, "active");
   assert.ok(hold.deletion_due_raw_ms > Date.now() + 29 * DAY);
-  assert.equal((await dueUnder13Accounts(hold.deletion_due_raw_ms)).includes("store-kid"), true);
+  assert.equal((await dueAgeHoldAccounts(hold.deletion_due_raw_ms)).includes("store-kid"), true);
   // A second reconcile with the same signal changes nothing.
   assert.equal(await reconcileAgeEligibility("store-kid"), "none");
 
@@ -928,7 +939,7 @@ test("a declared under 13 is never lifted by a store signal", async () => {
 });
 
 const confirmAge = (uid) =>
-  confirmAgeAfterUnder13.run({auth: {uid}, app: ANDROID, data: {}});
+  confirmAgeAfterHold.run({auth: {uid}, app: ANDROID, data: {}});
 const freshReading = (age_band, evidence_strength, readAt = new Date()) => ({
   source: "android_play_age_signals",
   age_band,
@@ -971,13 +982,13 @@ test("a declared under 13 is undone only by fresh, parent-set or checked evidenc
   assert.equal(corrected.age_declaration.matches_store, true);
   assert.equal(corrected.deletion_due_raw_ms, undefined);
   assert.equal(corrected.deletion_reason, undefined);
-  assert.equal(corrected.under_13_correction.evidence, "android_play_age_signals");
+  assert.equal(corrected.hold_correction.evidence, "android_play_age_signals");
   assert.equal(
-    corrected.under_13_correction.declared_at_raw_ms,
+    corrected.hold_correction.declared_at_raw_ms,
     hold.age_declaration.declared_at_raw_ms,
   );
   assert.equal((await user("mistap")).moderation_state.status, "active");
-  assert.equal((await dueUnder13Accounts(hold.deletion_due_raw_ms)).includes("mistap"), false);
+  assert.equal((await dueAgeHoldAccounts(hold.deletion_due_raw_ms)).includes("mistap"), false);
   // Nothing left to undo.
   assert.deepEqual(await confirmAge("mistap"), {ok: false, reason: "not_held"});
 });
@@ -1005,6 +1016,115 @@ test("a store hold is not undone this way; the store lifts it", async () => {
   await reconcileAgeEligibility("store-held");
   await db.doc("users/store-held").update({age_policy: {...storeUnder13, age_band: "under_13"}});
   assert.deepEqual(await confirmAge("store-held"), {ok: false, reason: "not_held"});
+});
+
+const AU = {country: "AU"};
+// An app open with this store country (and IP region).
+const appOpen = async (uid, store, ip = store) => refresh(uid, ANDROID, {
+  ipToken: await token(ip),
+  storeCountry: store.country,
+  platform: {mandatorySharing: false},
+});
+
+test("a range under the minimum account age is suspended where the person lives", async () => {
+  await db.doc("users/au-teen").set({display_name: "AU teen"});
+  await declare("au-teen", "13_to_15");
+  assert.equal((await age("au-teen")).deletion_due_raw_ms, undefined);
+
+  // Travelling: the Swiss store account decides over the Australian IP.
+  await appOpen("au-teen", CH, AU);
+  assert.equal((await age("au-teen")).deletion_due_raw_ms, undefined);
+
+  // An Australian store account: suspended and deleted after 30 days.
+  await appOpen("au-teen", AU, CH);
+  const held = await age("au-teen");
+  assert.equal(held.deletion_reason, "regional_minimum_age");
+  assert.ok(held.deletion_due_raw_ms > Date.now() + 29 * DAY);
+  assert.equal(held.minimum_age_check.source, "app_store");
+  assert.equal(held.minimum_age_check.minimum_band, "16_to_17");
+  assert.equal(held.minimum_age_check.region, "AU");
+  assert.equal((await user("au-teen")).moderation_state.status, "suspended");
+  assert.equal((await user("au-teen")).account_privacy, "private");
+  assert.equal((await dueAgeHoldAccounts(held.deletion_due_raw_ms)).includes("au-teen"), true);
+
+  // The range cannot be raised while suspended, not even after the cooldown.
+  assert.deepEqual(await declare("au-teen", "16_to_17"), {ok: false, reason: "locked"});
+
+  // A later app open with a store account elsewhere ends it.
+  await appOpen("au-teen", CH);
+  const lifted = await age("au-teen");
+  assert.equal(lifted.deletion_due_raw_ms, undefined);
+  assert.equal(lifted.deletion_reason, undefined);
+  assert.equal("region" in lifted.minimum_age_check, false);
+  assert.equal((await user("au-teen")).moderation_state.status, "active");
+});
+
+test("a web-only account is checked by its IP country until the app sees its store", async () => {
+  await db.doc("users/au-web").set({display_name: "AU web"});
+  await declare("au-web", "13_to_15");
+  // The web cannot claim a store country.
+  await refresh("au-web", WEB, {ipToken: await token(AU), storeCountry: "CH"});
+  const held = await age("au-web");
+  assert.equal(held.deletion_reason, "regional_minimum_age");
+  assert.equal(held.minimum_age_check.source, "ip");
+
+  // The app sees a Swiss store account: it decides, and the suspension ends.
+  await appOpen("au-web", CH, AU);
+  assert.equal((await age("au-web")).deletion_due_raw_ms, undefined);
+  // Later web visits from Australia do not override the store country.
+  await refresh("au-web", WEB, {ipToken: await token(AU)});
+  assert.equal((await age("au-web")).deletion_due_raw_ms, undefined);
+  assert.equal((await age("au-web")).minimum_age_check.source, "app_store");
+});
+
+test("after an Australian check, declaring 13 to 15 suspends at once", async () => {
+  await db.doc("users/au-down").set({display_name: "AU down"});
+  await declare("au-down", "16_to_17");
+  await appOpen("au-down", AU);
+  assert.equal((await age("au-down")).deletion_due_raw_ms, undefined);
+  assert.equal((await age("au-down")).minimum_age_check.minimum_band, "16_to_17");
+
+  const result = await declare("au-down", "13_to_15");
+  assert.equal(result.ok, true);
+  assert.equal(result.hold_reason, "regional_minimum_age");
+  assert.ok(result.deletion_due_raw_ms > Date.now() + 29 * DAY);
+  assert.equal((await age("au-down")).deletion_reason, "regional_minimum_age");
+  assert.equal((await user("au-down")).moderation_state.status, "suspended");
+});
+
+test("a store range under 16 counts against a declared 18+ in Australia", async () => {
+  await db.doc("users/au-adult").set({display_name: "AU adult"});
+  await declare("au-adult", "18_plus");
+  await appOpen("au-adult", AU);
+  assert.equal((await age("au-adult")).deletion_due_raw_ms, undefined);
+  assert.equal((await age("au-adult")).minimum_age_check.minimum_band, "16_to_17");
+
+  await db.doc("users/au-adult").update({age_policy: freshReading("13_to_15", "self_declared")});
+  assert.equal(await reconcileAgeEligibility("au-adult"), "hold");
+  assert.equal((await age("au-adult")).deletion_reason, "regional_minimum_age");
+});
+
+test("a minimum-age suspension is undone only by checked evidence of 16 or older", async () => {
+  await db.doc("users/au-fix").set({display_name: "AU fix"});
+  await declare("au-fix", "13_to_15");
+  await appOpen("au-fix", AU);
+  assert.equal((await age("au-fix")).deletion_reason, "regional_minimum_age");
+
+  await db.doc("users/au-fix").update({age_policy: freshReading("13_to_15", "guardian_managed")});
+  assert.deepEqual(await confirmAge("au-fix"), {ok: false, reason: "not_confirmed"});
+  await db.doc("users/au-fix").update({age_policy: freshReading("16_to_17", "self_declared")});
+  assert.deepEqual(await confirmAge("au-fix"), {ok: false, reason: "not_confirmed"});
+
+  await db.doc("users/au-fix").update({age_policy: freshReading("16_to_17", "guardian_managed")});
+  assert.deepEqual(await confirmAge("au-fix"), {ok: true, band: "16_to_17"});
+  const fixed = await age("au-fix");
+  assert.equal(fixed.deletion_due_raw_ms, undefined);
+  assert.equal(fixed.hold_correction.reason, "regional_minimum_age");
+  assert.equal(fixed.age_declaration.band, "16_to_17");
+  assert.equal((await user("au-fix")).moderation_state.status, "active");
+  // The next app open in Australia keeps it: 16 to 17 is old enough.
+  await appOpen("au-fix", AU);
+  assert.equal((await age("au-fix")).deletion_due_raw_ms, undefined);
 });
 
 test("one deletion reminder goes out 7 days before, to verified addresses only", async () => {

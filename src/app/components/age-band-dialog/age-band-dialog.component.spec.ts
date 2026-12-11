@@ -5,7 +5,11 @@ import { provideRouter } from "@angular/router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeclaredAgeBand } from "../../../db/schemas/UserSchema";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
-import { AgeEligibilityService } from "../../services/age-eligibility.service";
+import {
+  AgeEligibilityService,
+  AgeHold,
+  MinimumAccountAge,
+} from "../../services/age-eligibility.service";
 import { EventsService } from "../../services/firebase/firestore/events.service";
 import { PlatformService } from "../../services/platform.service";
 import {
@@ -21,15 +25,19 @@ describe("AgeBandDialogComponent", () => {
   let deviceRequest: ReturnType<typeof vi.fn>;
   let suggestedBand: ReturnType<typeof signal<DeclaredAgeBand | undefined>>;
   let hasMyPublicCommunityEvents: ReturnType<typeof vi.fn>;
-  let confirmAgeAfterUnder13: ReturnType<typeof vi.fn>;
+  let confirmAgeAfterHold: ReturnType<typeof vi.fn>;
   let deletionDueMs: ReturnType<typeof signal<number | undefined>>;
+  let minimumAccountAgeHere: ReturnType<typeof vi.fn>;
+  const australia: MinimumAccountAge = { band: "16_to_17", region: "AU", age: 16 };
 
   const create = async (
     data: AgeBandDialogData,
     communityEvents: Promise<boolean> = Promise.resolve(false),
     platform: "ios" | "android" | "web" = "web",
+    minimum?: MinimumAccountAge,
   ) => {
-    confirmAgeAfterUnder13 = vi.fn(async () => ({ ok: true, band: "16_to_17" }));
+    minimumAccountAgeHere = vi.fn(async () => minimum);
+    confirmAgeAfterHold = vi.fn(async () => ({ ok: true, band: "16_to_17" }));
     deletionDueMs = signal<number | undefined>(undefined);
     hasMyPublicCommunityEvents = vi.fn(() => communityEvents);
     declare = vi.fn(async () => ({ ok: true, change: "down" }));
@@ -46,7 +54,15 @@ describe("AgeBandDialogComponent", () => {
         provideRouter([]),
         {
           provide: AgeEligibilityService,
-          useValue: { declare, suggestedBand, deletionDueMs, confirmAgeAfterUnder13 },
+          useValue: {
+            declare,
+            suggestedBand,
+            deletionDueMs,
+            confirmAgeAfterHold,
+            minimumAccountAgeHere,
+            hold: signal<AgeHold | undefined>(undefined),
+            noteHoldNoticeShown: vi.fn(),
+          },
         },
         { provide: PlatformService, useValue: { getPlatform: () => platform } },
         {
@@ -75,7 +91,7 @@ describe("AgeBandDialogComponent", () => {
     expect(component.choice()).toBeNull();
 
     component.choice.set("18_plus");
-    component.continue();
+    await component.continue();
     await fixture.whenStable();
     expect(text()).toContain("Set your age range to 18 or older?");
     expect(declare).not.toHaveBeenCalled();
@@ -88,7 +104,7 @@ describe("AgeBandDialogComponent", () => {
   it("warns that moving down closes 18+ features", async () => {
     await create({ current: "18_plus" });
     fixture.componentInstance.choice.set("16_to_17");
-    fixture.componentInstance.continue();
+    await fixture.componentInstance.continue();
     await fixture.whenStable();
     expect(text()).toContain("Change from 18 or older to 16 or 17?");
     expect(text()).toContain("turn off right away");
@@ -98,7 +114,7 @@ describe("AgeBandDialogComponent", () => {
     await create({ current: "18_plus" }, communityEvents);
     await communityEvents.catch(() => undefined);
     fixture.componentInstance.choice.set("16_to_17");
-    fixture.componentInstance.continue();
+    await fixture.componentInstance.continue();
     await fixture.whenStable();
   };
 
@@ -124,7 +140,7 @@ describe("AgeBandDialogComponent", () => {
   it("does not check community events below 18", async () => {
     await create({ current: "16_to_17" });
     fixture.componentInstance.choice.set("13_to_15");
-    fixture.componentInstance.continue();
+    await fixture.componentInstance.continue();
     await fixture.whenStable();
     expect(hasMyPublicCommunityEvents).not.toHaveBeenCalled();
     expect(text()).not.toContain("community events");
@@ -150,7 +166,7 @@ describe("AgeBandDialogComponent", () => {
     await create({ current: "16_to_17" });
     declare.mockResolvedValue({ ok: false, reason: "cooldown", retry_at_ms: Date.UTC(2026, 10, 30) });
     fixture.componentInstance.choice.set("18_plus");
-    fixture.componentInstance.continue();
+    await fixture.componentInstance.continue();
     await fixture.componentInstance.confirm();
     await fixture.whenStable();
     expect(fixture.componentInstance.step()).toBe("cooldown");
@@ -166,7 +182,7 @@ describe("AgeBandDialogComponent", () => {
       deletion_due_raw_ms: Date.UTC(2026, 11, 24),
     });
     fixture.componentInstance.choice.set("under_13");
-    fixture.componentInstance.continue();
+    await fixture.componentInstance.continue();
     await fixture.whenStable();
     expect(text()).toContain("deleted after 30 days");
 
@@ -183,7 +199,7 @@ describe("AgeBandDialogComponent", () => {
     await create({ current: "under_13" });
     declare.mockResolvedValue({ ok: false, reason: "locked" });
     fixture.componentInstance.choice.set("18_plus");
-    fixture.componentInstance.continue();
+    await fixture.componentInstance.continue();
     await fixture.componentInstance.confirm();
     await fixture.whenStable();
     expect(fixture.componentInstance.step()).toBe("locked");
@@ -196,7 +212,7 @@ describe("AgeBandDialogComponent", () => {
     deletionDueMs.set(Date.UTC(2027, 0, 10));
     declare.mockResolvedValue({ ok: false, reason: "locked" });
     fixture.componentInstance.choice.set("18_plus");
-    fixture.componentInstance.continue();
+    await fixture.componentInstance.continue();
     await fixture.componentInstance.confirm();
     await fixture.whenStable();
     expect(fixture.componentInstance.step()).toBe("under_13");
@@ -216,9 +232,9 @@ describe("AgeBandDialogComponent", () => {
       confirmButton()!.click();
       await fixture.whenStable();
       expect(recheck).toHaveBeenCalled();
-      expect(confirmAgeAfterUnder13).toHaveBeenCalled();
+      expect(confirmAgeAfterHold).toHaveBeenCalled();
       expect(recheck.mock.invocationCallOrder[0]).toBeLessThan(
-        confirmAgeAfterUnder13.mock.invocationCallOrder[0],
+        confirmAgeAfterHold.mock.invocationCallOrder[0],
       );
       expect(fixture.componentInstance.step()).toBe("corrected");
       expect(text()).toContain("Apple confirmed your age range: 16 or 17");
@@ -226,7 +242,7 @@ describe("AgeBandDialogComponent", () => {
 
     it("keeps the hold and says so when the store does not confirm", async () => {
       await create(held, undefined, "android");
-      confirmAgeAfterUnder13.mockResolvedValue({ ok: false, reason: "not_confirmed" });
+      confirmAgeAfterHold.mockResolvedValue({ ok: false, reason: "not_confirmed" });
       confirmButton()!.click();
       await fixture.whenStable();
       expect(fixture.componentInstance.step()).toBe("under_13");
@@ -244,9 +260,82 @@ describe("AgeBandDialogComponent", () => {
     await create({ suggested: "16_to_17" });
     expect(text()).toContain("Is this your age range?");
     expect(text()).toContain("16 or 17");
-    fixture.componentInstance.acceptSuggestion();
+    await fixture.componentInstance.acceptSuggestion();
     await fixture.whenStable();
     expect(declare).toHaveBeenCalledWith("16_to_17");
+  });
+
+  describe("a minimum account age where the person lives", () => {
+    it("warns before saving a range below it, then shows the suspension", async () => {
+      await create({}, undefined, "web", australia);
+      declare.mockResolvedValue({
+        ok: true,
+        change: "initial",
+        deletion_due_raw_ms: Date.UTC(2027, 0, 10),
+        hold_reason: "regional_minimum_age",
+      });
+      fixture.componentInstance.choice.set("13_to_15");
+      await fixture.componentInstance.continue();
+      await fixture.whenStable();
+      expect(text()).toContain(
+        "Where you live (Australia), PK Spot accounts are for people aged 16 and over",
+      );
+      expect(text()).toContain("deleted after 30 days");
+      expect(text()).not.toContain("A higher range can be chosen");
+
+      await fixture.componentInstance.confirm();
+      await fixture.whenStable();
+      expect(fixture.componentInstance.step()).toBe("regional_minimum");
+      expect(text()).toContain("2027");
+      expect(text()).toContain("welcome back once you are 16");
+    });
+
+    it("says nothing extra for a range that is old enough, or where there is no minimum", async () => {
+      await create({}, undefined, "web", australia);
+      fixture.componentInstance.choice.set("16_to_17");
+      await fixture.componentInstance.continue();
+      await fixture.whenStable();
+      expect(text()).not.toContain("Where you live");
+
+      TestBed.resetTestingModule();
+      await create({});
+      fixture.componentInstance.choice.set("13_to_15");
+      await fixture.componentInstance.continue();
+      await fixture.whenStable();
+      expect(minimumAccountAgeHere).toHaveBeenCalledTimes(1);
+      expect(text()).not.toContain("Where you live");
+    });
+
+    it("does not save a suggested range below it without the warning", async () => {
+      await create({ suggested: "13_to_15" }, undefined, "web", australia);
+      await fixture.componentInstance.acceptSuggestion();
+      await fixture.whenStable();
+      expect(declare).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.step()).toBe("confirm");
+      expect(text()).toContain("aged 16 and over");
+    });
+
+    it("explains the suspension, with the store check on a phone", async () => {
+      await create(
+        {
+          held: {
+            hold: { kind: "regional", region: "AU", minimumAge: 16 },
+            deletionDueMs: Date.UTC(2027, 0, 10),
+          },
+        },
+        undefined,
+        "android",
+      );
+      expect(fixture.componentInstance.step()).toBe("regional_minimum");
+      expect(text()).toContain("Where you live (Australia)");
+      expect(text()).toContain("If you are 16 or older, you can confirm your age with Google Play");
+      confirmAgeAfterHold.mockResolvedValue({ ok: false, reason: "not_confirmed" });
+      const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll("button")]
+        .find((candidate) => candidate.textContent?.includes("Confirm with"));
+      button!.click();
+      await fixture.whenStable();
+      expect(text()).toContain("Google Play did not confirm an age of 16 or older");
+    });
   });
 
   it("explains before asking Apple, then offers Apple's range", async () => {
@@ -276,7 +365,7 @@ describe("AgeBandDialogComponent", () => {
   it("closes without saving when the same range is chosen", async () => {
     await create({ current: "16_to_17" });
     fixture.componentInstance.choice.set("16_to_17");
-    fixture.componentInstance.continue();
+    await fixture.componentInstance.continue();
     expect(close).toHaveBeenCalledWith(undefined);
     expect(declare).not.toHaveBeenCalled();
   });

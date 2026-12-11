@@ -2,6 +2,17 @@
 <div class="auth-page-narrow keyboard-padding">
   @if (ageBlocked()) {
   <section class="auth-card" role="status" aria-labelledby="sign-up-age-block-title">
+    @if (ageBlockRegion(); as region) {
+    <h2 id="sign-up-age-block-title" class="mat-headline-small" i18n="@@signup.age_block.regional_title">
+      PK Spot accounts here are for people aged {{ region.age }} and over
+    </h2>
+    <p class="mat-body-medium" i18n="@@signup.age_block.regional_body">
+      The law where you are ({{ region.label }}) sets this minimum age. You
+      can still look at Spots on the map without an account. No account was
+      created and nothing about you was sent to PK Spot. This device
+      remembers your answer for 24 hours.
+    </p>
+    } @else {
     <h2 id="sign-up-age-block-title" class="mat-headline-small" i18n="@@signup.age_block.title">
       PK Spot is for people aged 13 and over
     </h2>
@@ -10,6 +21,7 @@
       was created and nothing about you was sent to PK Spot. This device
       remembers your answer for 24 hours.
     </p>
+    }
     <a matButton="filled" routerLink="/map" i18n="@@signup.age_block.map">Go to the map</a>
   </section>
   } @else if (unsavedAgeBand()) {

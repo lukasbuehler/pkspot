@@ -9,7 +9,7 @@ import { UsersService } from "./firebase/firestore/users.service";
 /**
  * Keeps the app language on the signed-in account (`private_data/main`
  * `ui_locale`), so account emails, such as age notices, and other server
- * messages use it. Written only when it changed. Frozen accounts may still
+ * messages use it. Written only when it changed. Suspended accounts may still
  * write it (Firestore rules allow this one field), so a suspension notice
  * reaches them in their language.
  */

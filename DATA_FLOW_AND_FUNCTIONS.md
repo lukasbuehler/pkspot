@@ -700,6 +700,16 @@ pause stored self-declared decisions whose last IP region became restricted
 expires. A native refresh returns the start date of an entry for the store
 country within 90 days, without storing it. An account that declares under 13 is suspended through
 `moderation_state` and deleted by `dailyAgeMaintenance` after 30 days.
+An `age_regions` entry can also carry `minimum_account_age` (a minimum
+above 13 set by law where a person lives, for new accounts from one date and
+for existing accounts from an optional later one). For every band from 13 up,
+`refreshAgeEligibility` checks the residence (the store country, or the IP
+region for accounts the app never checked) and stores only the result in
+`user_age/{uid}.minimum_age_check`: the source, the lowest allowed band and,
+while a minimum applies, the entry code. An account whose declared or store
+band is below it gets the same 30-day suspension, with
+`deletion_reason: "regional_minimum_age"`; sign-up refuses such a band before
+creating an account.
 Declaring under 16 withdraws Local Legend and deletes its data. The
 admin-only switch document `age_settings/self_declaration` (`enabled: true`;
 missing means off) keeps self-declared access off until release; while it is
@@ -1240,13 +1250,13 @@ Source modules: [`spotReportFunctions.ts`](functions/src/spotReportFunctions.ts)
 | `cleanupExternalAgeVerificationAttempts` | daily schedule | Deletes bounded expired external attempts, including temporary nonce and PKCE verifier material. |
 | `invalidateAgeAssuranceApprovals` | admin callable | Dry-run/apply scan of affected users; conditional policy writes. |
 | `cleanupAgeAssuranceChallenges` | daily schedule | Reads bounded expired challenges and deletes them. |
-| `setAgeDeclaration` | App Check authenticated callable | Transaction: reads `users/{uid}`, `user_age/{uid}` and the restrict list (cached); writes `user_age/{uid}` and, when the flag changes or for a minor band, `users/{uid}` (`2 R + 1–2 W`). |
-| `refreshAgeEligibility` | App Check authenticated callable | Returns at once while switched off or without evidence. Otherwise verifies the IP token, reads both user documents (`2 R`), and writes only when the decision or platform flag changed (`0–2 W`). |
+| `setAgeDeclaration` | App Check authenticated callable | Transaction: reads `users/{uid}`, `user_age/{uid}` and the restrict list (cached); writes `user_age/{uid}` and, when the flag changes, for a minor band or when a stored minimum-age check puts the new band below the minimum (suspension), `users/{uid}` (`2 R + 1–2 W`). A suspended account cannot change its band. |
+| `refreshAgeEligibility` | App Check authenticated callable | Returns at once without evidence; the client sends evidence for bands 13 to 17 always and for 18+ only while switched on. Verifies the IP token, reads the restrict list (cached), both user documents (`2 R`) and, only while an entry's minimum applies to new accounts but not yet to existing ones, the Auth creation time. Checks the minimum account age for every band from 13 up and starts, switches or lifts a minimum-age suspension; for 18+ while switched on it also evaluates location evidence. Writes only when the decision, platform flag, minimum-age check or hold changed (`0–2 W`). |
 | `onAgeRegionWritten` | write `age_regions/{code}` | For an effective `verification_required` entry, pages through matching self-declared `user_age` records (`N R`) and suspends them, skipping any changed since the read (`≤ 2N W`). |
 | `onAgeSelfDeclarationSwitchWritten` | write `age_settings/self_declaration` | Only when the switch goes from on to off: pages through `users` with `adult_features` (`N R`, plus `1 R` for the switch per page), and for each without verified evidence clears the flag, makes the profile private and unlists its public community events (`1 W` plus one per event). Retries until no changed account is skipped. |
-| `confirmAgeAfterUnder13` | App Check authenticated callable | Undoes a declared under 13 during its 30 days with fresh, request-bound evidence (a parent-set or checked Apple or Google range of 13+, or OneID), never a chosen range. Transaction: reads `users/{uid}`, `user_age/{uid}` and the restrict list (cached); writes `user_age/{uid}` (new declaration, correction note, hold cleared) and `users/{uid}` (moderation restored) (`2 R + 2 W`). |
-| `dailyAgeMaintenance` | daily schedule | Deletes accounts whose under-13 grace period ended (`user_age` query, then Auth deletion and the usual cleanup) and emails each verified address once after deletion; sends the one reminder 7 days before deletion (`user_age` range query, marks `deletion_reminder_sent_raw_ms`); holds accounts whose stored store signal says under 13; repeats the self-declared revocation while the switch is off, then the restrict-list pass for every effective entry, catching entries whose start date has passed. |
-| `onUserAgeNotice` | write `user_age/{uid}` | Emails the verified login address when an under-13 hold starts or ends, or a residence lock turns 18+ features off. Reads the Auth record, `users/{uid}` and `users/{uid}/private_data/main` (`ui_locale`, `time_zone`) (`2 R`); sends plain text through Resend with an idempotency key; stores nothing. |
+| `confirmAgeAfterHold` | App Check authenticated callable | Undoes a declared under 13 or a minimum-age suspension during its 30 days with fresh, request-bound evidence (a parent-set or checked Apple or Google range of 13+, or of the regional minimum, or OneID), never a chosen range. Transaction: reads `users/{uid}`, `user_age/{uid}` and the restrict list (cached); writes `user_age/{uid}` (new declaration, correction note, hold cleared) and `users/{uid}` (moderation restored) (`2 R + 2 W`). |
+| `dailyAgeMaintenance` | daily schedule | Deletes accounts whose 30-day age suspension (under 13 or below a regional minimum) ended (`user_age` query, then Auth deletion and the usual cleanup) and emails each verified address once after deletion; sends the one reminder 7 days before deletion (`user_age` range query, marks `deletion_reminder_sent_raw_ms`); holds accounts whose stored store signal says under 13; repeats the self-declared revocation while the switch is off, then the restrict-list pass for every effective entry, catching entries whose start date has passed. |
+| `onUserAgeNotice` | write `user_age/{uid}` | Emails the verified login address when an under-13 or minimum-age suspension starts or ends, or a residence lock turns 18+ features off. Reads the Auth record, `users/{uid}` and `users/{uid}/private_data/main` (`ui_locale`, `time_zone`) (`2 R`); sends plain text through Resend with an idempotency key; stores nothing. |
 | `fixSpotLocations` | create legacy fix doc | Full Spot repair migration for coordinate shape; writes affected Spots. |
 | `fixLocaleMaps` | create legacy fix doc | Full Spot locale-map migration; writes affected Spots. |
 | `backfillSignupNumbers` | create legacy fix doc | Reads users/counter and assigns missing sequence numbers. |

@@ -11764,6 +11764,16 @@
         <source>Go to the map</source>
       </segment>
     </unit>
+    <unit id="signup.age_block.regional_body">
+      <segment>
+        <source> The law where you are (<ph id="0" equiv="INTERPOLATION" disp="{{ region.label }}"/>) sets this minimum age. You can still look at Spots on the map without an account. No account was created and nothing about you was sent to PK Spot. This device remembers your answer for 24 hours. </source>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.regional_title">
+      <segment>
+        <source> PK Spot accounts here are for people aged <ph id="0" equiv="INTERPOLATION" disp="{{ region.age }}"/> and over </source>
+      </segment>
+    </unit>
     <unit id="signup.age_block.title">
       <segment>
         <source> PK Spot is for people aged 13 and over </source>
@@ -17432,6 +17442,11 @@
         <source> Choose a higher range only if it is correct. Giving a false age breaks the Terms of Service. </source>
       </segment>
     </unit>
+    <unit id="age_band.confirm.regional">
+      <segment>
+        <source> Where you live (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), PK Spot accounts are for people aged <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> and over. Your account will be suspended now and deleted after 30 days. </source>
+      </segment>
+    </unit>
     <unit id="age_band.confirm.save">
       <segment>
         <source>Confirm</source>
@@ -17522,6 +17537,31 @@
         <source>How old are you?</source>
       </segment>
     </unit>
+    <unit id="age_band.regional.confirm_in_app">
+      <segment>
+        <source> If you are <ph id="0" equiv="INTERPOLATION" disp="{{ minimum()?.age }}"/> or older, you can confirm your age with Apple or Google Play in the PK Spot app. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.confirm_text">
+      <segment>
+        <source> If you are <ph id="0" equiv="INTERPOLATION" disp="{{ minimum()?.age }}"/> or older, you can confirm your age with <ph id="1" equiv="INTERPOLATION_1" disp="{{ deviceStore }}"/>. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.held">
+      <segment>
+        <source> Where you live (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), PK Spot accounts are for people aged <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> and over, so this account is suspended and will be deleted on <ph id="2" equiv="INTERPOLATION_2" disp="{{ deletionDate() }}"/>. You can delete it now, or download your data in Account settings first. You&apos;re welcome back once you are <ph id="3" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/>. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.not_confirmed">
+      <segment>
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> did not confirm an age of <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> or older, so the account stays suspended. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.title">
+      <segment>
+        <source>Your account is suspended</source>
+      </segment>
+    </unit>
     <unit id="age_band.settings.add">
       <segment>
         <source>Add age range</source>
@@ -17545,6 +17585,11 @@
     <unit id="age_band.settings.held_platform">
       <segment>
         <source> Your app store reports that this account belongs to someone under 13. It is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>, unless the app store reports a different age before then. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.held_regional">
+      <segment>
+        <source> Where you live (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), PK Spot accounts are for people aged <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimumAge() }}"/> and over. This account is suspended and will be deleted on <ph id="2" equiv="INTERPOLATION_2" disp="{{ date }}"/>. </source>
       </segment>
     </unit>
     <unit id="age_band.settings.hold_details">

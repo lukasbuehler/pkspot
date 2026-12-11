@@ -60,7 +60,7 @@ flowchart LR
       fn_oneIdAgeVerificationCallback[["oneIdAgeVerificationCallback<br/><small>HTTP</small>"]]:::function
     end
     subgraph f_ageEligibilityFunctions["ageEligibilityFunctions.ts"]
-      fn_confirmAgeAfterUnder13[["confirmAgeAfterUnder13<br/><small>App Check</small>"]]:::function
+      fn_confirmAgeAfterHold[["confirmAgeAfterHold<br/><small>App Check</small>"]]:::function
       fn_dailyAgeMaintenance[["dailyAgeMaintenance<br/><small>schedule</small>"]]:::function
       fn_onAgeRegionWritten[["onAgeRegionWritten<br/><small>Firestore trigger</small>"]]:::function
       fn_onAgeSelfDeclarationSwitchWritten[["onAgeSelfDeclarationSwitchWritten<br/><small>Firestore trigger</small>"]]:::function
@@ -131,13 +131,13 @@ flowchart LR
   fn_beginExternalAgeVerification -.-> secret_ONEID_CLIENT_SECRET
   fn_beginExternalAgeVerification -.->|"ONEID_PRODUCTS"| shared_src_db_utils_external_age_policy_ts
   fn_cleanupExternalAgeVerificationAttempts -.-> lib_functions_src_externalAgeVerificationTelemetry_ts
-  fn_confirmAgeAfterUnder13 -->|"reads"| col_age_regions
-  fn_confirmAgeAfterUnder13 --> col_age_settings
-  fn_confirmAgeAfterUnder13 --> col_events
-  fn_confirmAgeAfterUnder13 --> col_user_age
-  fn_confirmAgeAfterUnder13 -->|"reads + writes"| col_users
-  fn_confirmAgeAfterUnder13 -.-> lib_functions_src_adultFeatureEligibility_ts
-  fn_confirmAgeAfterUnder13 -.->|"under13CorrectionEvidence, storeAgeBand, evaluateAgeEligibility"| shared_src_db_utils_age_eligibility_ts
+  fn_confirmAgeAfterHold -->|"reads"| col_age_regions
+  fn_confirmAgeAfterHold --> col_age_settings
+  fn_confirmAgeAfterHold --> col_events
+  fn_confirmAgeAfterHold --> col_user_age
+  fn_confirmAgeAfterHold -->|"reads + writes"| col_users
+  fn_confirmAgeAfterHold -.-> lib_functions_src_adultFeatureEligibility_ts
+  fn_confirmAgeAfterHold -.->|"holdCorrectionEvidence, storeAgeBand, evaluateAgeEligibility"| shared_src_db_utils_age_eligibility_ts
   fn_dailyAgeMaintenance -->|"reads"| col_age_regions
   fn_dailyAgeMaintenance --> col_age_settings
   fn_dailyAgeMaintenance --> col_events
@@ -187,6 +187,7 @@ flowchart LR
   fn_onUserAgeNotice -.-> ext_Resend_email
   fn_onUserAgeNotice -.-> lib_functions_src_ageAccountEmail_ts
   fn_onUserAgeNotice -.-> secret_CONTACT_RESEND_API_KEY
+  fn_onUserAgeNotice -.->|"isDeclaredAgeBand, bandLowerAge"| shared_src_db_utils_age_eligibility_ts
   fn_oneIdAgeVerificationCallback -->|"writes"| col_age_assurance_records
   fn_oneIdAgeVerificationCallback -->|"reads + writes"| col_users
   fn_oneIdAgeVerificationCallback -.-> ext_OneID
@@ -200,12 +201,19 @@ flowchart LR
   fn_refreshAgeEligibility --> col_events
   fn_refreshAgeEligibility --> col_user_age
   fn_refreshAgeEligibility -->|"reads + writes"| col_users
+  fn_refreshAgeEligibility --> col_users_check_in_lookup
+  fn_refreshAgeEligibility -->|"reads"| col_users_session_records
+  fn_refreshAgeEligibility -->|"reads + writes"| col_users_training_months
+  fn_refreshAgeEligibility -->|"reads + writes"| col_users_training_ranks
+  fn_refreshAgeEligibility --> col_users_training_settings
+  fn_refreshAgeEligibility -->|"writes"| col_users_training_spots
+  fn_refreshAgeEligibility -.-> ext_Firebase_Authentication
   fn_refreshAgeEligibility -.-> lib_functions_src_adultFeatureEligibility_ts
   fn_refreshAgeEligibility -.-> lib_functions_src_ageLocationSignals_ts
   fn_refreshAgeEligibility -.-> lib_functions_src_ageRegionLookup_ts
   fn_refreshAgeEligibility -.-> lib_functions_src_appleAgeBinding_ts
   fn_refreshAgeEligibility -.-> secret_PKSPOT_GEO_TOKEN_SECRET
-  fn_refreshAgeEligibility -.->|"evaluateAgeEligibility, upcomingVerificationRequirement, adultFeaturesFlag"| shared_src_db_utils_age_eligibility_ts
+  fn_refreshAgeEligibility -.->|"minimumAgeCheck, ageHoldChange, evaluateAgeEligibility"| shared_src_db_utils_age_eligibility_ts
   fn_refreshAgeEligibility -.->|"verifyGeoRegionToken"| shared_src_db_utils_geo_region_token_ts
   fn_setAgeDeclaration -->|"reads"| col_age_regions
   fn_setAgeDeclaration --> col_age_settings
@@ -219,7 +227,7 @@ flowchart LR
   fn_setAgeDeclaration --> col_users_training_settings
   fn_setAgeDeclaration -->|"writes"| col_users_training_spots
   fn_setAgeDeclaration -.-> lib_functions_src_adultFeatureEligibility_ts
-  fn_setAgeDeclaration -.->|"isDeclaredAgeBand, ageDeclarationChange, evaluateAgeEligibility"| shared_src_db_utils_age_eligibility_ts
+  fn_setAgeDeclaration -.->|"isDeclaredAgeBand, ageDeclarationChange, ageHoldReason"| shared_src_db_utils_age_eligibility_ts
   fn_updateAgePolicy -->|"writes"| col_users
   fn_updateAgePolicy -.->|"ageBandForRange"| shared_src_db_utils_age_eligibility_ts
   fn_updateAgePolicyV2 -->|"writes"| col_age_assurance_records
@@ -252,7 +260,7 @@ flowchart LR
 ```
 
 <details>
-<summary>Where each line comes from (115)</summary>
+<summary>Where each line comes from (123)</summary>
 
 | From | Relation | To | Found in |
 | --- | --- | --- | --- |
@@ -268,13 +276,13 @@ flowchart LR
 | beginExternalAgeVerification | secret | ONEID_CLIENT_SECRET | `functions/src/externalAgeVerificationFunctions.ts` |
 | beginExternalAgeVerification | read | users | `functions/src/externalAgeVerificationFunctions.ts` |
 | cleanupExternalAgeVerificationAttempts | lib | externalAgeVerificationTelemetry | `functions/src/externalAgeVerificationFunctions.ts` |
-| confirmAgeAfterUnder13 | lib | adultFeatureEligibility | `functions/src/ageEligibilityFunctions.ts` |
-| confirmAgeAfterUnder13 | read | age_regions | `functions/src/adultFeatureEligibility.ts` |
-| confirmAgeAfterUnder13 | uses | age_settings | `functions/src/adultFeatureEligibility.ts` |
-| confirmAgeAfterUnder13 | shared | age-eligibility | `functions/src/ageEligibilityFunctions.ts` |
-| confirmAgeAfterUnder13 | uses | events | `functions/src/communityEventUnlisting.ts` |
-| confirmAgeAfterUnder13 | uses | user_age | `functions/src/adultFeatureEligibility.ts` |
-| confirmAgeAfterUnder13 | read + write | users | `functions/src/ageEligibilityFunctions.ts` |
+| confirmAgeAfterHold | lib | adultFeatureEligibility | `functions/src/ageEligibilityFunctions.ts` |
+| confirmAgeAfterHold | read | age_regions | `functions/src/adultFeatureEligibility.ts` |
+| confirmAgeAfterHold | uses | age_settings | `functions/src/adultFeatureEligibility.ts` |
+| confirmAgeAfterHold | shared | age-eligibility | `functions/src/ageEligibilityFunctions.ts` |
+| confirmAgeAfterHold | uses | events | `functions/src/communityEventUnlisting.ts` |
+| confirmAgeAfterHold | uses | user_age | `functions/src/adultFeatureEligibility.ts` |
+| confirmAgeAfterHold | read + write | users | `functions/src/ageEligibilityFunctions.ts` |
 | dailyAgeMaintenance | lib | adultFeatureEligibility | `functions/src/ageEligibilityFunctions.ts` |
 | dailyAgeMaintenance | read | age_regions | `functions/src/adultFeatureEligibility.ts` |
 | dailyAgeMaintenance | uses | age_settings | `functions/src/adultFeatureEligibility.ts` |
@@ -325,6 +333,7 @@ flowchart LR
 | oneIdAgeVerificationCallback | ext | OneID (sandbox) | `functions/src/externalAgeVerificationFunctions.ts` |
 | oneIdAgeVerificationCallback | secret | ONEID_CLIENT_SECRET | `functions/src/externalAgeVerificationFunctions.ts` |
 | oneIdAgeVerificationCallback | read + write | users | `functions/src/externalAgeVerificationFunctions.ts` |
+| onUserAgeNotice | shared | age-eligibility | `functions/src/ageAccountEmailFunctions.ts` |
 | onUserAgeNotice | lib | ageAccountEmail | `functions/src/ageAccountEmailFunctions.ts` |
 | onUserAgeNotice | secret | CONTACT_RESEND_API_KEY | `functions/src/ageAccountEmailFunctions.ts` |
 | onUserAgeNotice | ext | Firebase Authentication | `functions/src/ageAccountEmailFunctions.ts` |
@@ -335,15 +344,22 @@ flowchart LR
 | refreshAgeEligibility | lib | adultFeatureEligibility | `functions/src/ageEligibilityFunctions.ts` |
 | refreshAgeEligibility | read | age_regions | `functions/src/adultFeatureEligibility.ts` |
 | refreshAgeEligibility | uses | age_settings | `functions/src/adultFeatureEligibility.ts` |
-| refreshAgeEligibility | shared | age-eligibility | `functions/src/ageEligibilityFunctions.ts`<br>`functions/src/adultFeatureEligibility.ts` |
+| refreshAgeEligibility | shared | age-eligibility | `functions/src/ageEligibilityFunctions.ts` |
 | refreshAgeEligibility | lib | ageLocationSignals | `functions/src/ageEligibilityFunctions.ts` |
 | refreshAgeEligibility | lib | ageRegionLookup | `functions/src/ageLocationSignals.ts` |
 | refreshAgeEligibility | lib | appleAgeBinding | `functions/src/ageEligibilityFunctions.ts` |
 | refreshAgeEligibility | uses | events | `functions/src/communityEventUnlisting.ts` |
+| refreshAgeEligibility | ext | Firebase Authentication | `functions/src/ageEligibilityFunctions.ts` |
 | refreshAgeEligibility | shared | geo-region-token | `functions/src/ageLocationSignals.ts` |
 | refreshAgeEligibility | secret | PKSPOT_GEO_TOKEN_SECRET | `functions/src/adultFeatureEligibility.ts` |
 | refreshAgeEligibility | uses | user_age | `functions/src/adultFeatureEligibility.ts` |
 | refreshAgeEligibility | read + write | users | `functions/src/ageEligibilityFunctions.ts` |
+| refreshAgeEligibility | uses | users/check_in_lookup | `functions/src/trainingSummaryFunctions.ts` |
+| refreshAgeEligibility | read | users/session_records | `functions/src/trainingSummaryFunctions.ts` |
+| refreshAgeEligibility | read + write | users/training_months | `functions/src/trainingSummaryFunctions.ts` |
+| refreshAgeEligibility | read + write | users/training_ranks | `functions/src/trainingSummaryFunctions.ts` |
+| refreshAgeEligibility | uses | users/training_settings | `functions/src/trainingSummaryFunctions.ts` |
+| refreshAgeEligibility | write | users/training_spots | `functions/src/trainingSummaryFunctions.ts` |
 | setAgeDeclaration | lib | adultFeatureEligibility | `functions/src/ageEligibilityFunctions.ts` |
 | setAgeDeclaration | read | age_regions | `functions/src/adultFeatureEligibility.ts` |
 | setAgeDeclaration | uses | age_settings | `functions/src/adultFeatureEligibility.ts` |

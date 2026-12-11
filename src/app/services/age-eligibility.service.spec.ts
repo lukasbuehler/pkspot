@@ -99,9 +99,24 @@ describe("AgeEligibilityService", () => {
     expect(collect).not.toHaveBeenCalled();
   });
 
-  it("collects no region evidence unless the declared range is 18+", async () => {
+  it("collects region evidence for a range from 13 to 17, also while the switch is off", async () => {
+    // The minimum account age where the person lives does not depend on
+    // the 18+ release switch.
     signIn({}, {
-      age_declaration: { ...declaredAdult.age_declaration!, band: "16_to_17" },
+      age_declaration: { ...declaredAdult.age_declaration!, band: "13_to_15" },
+    });
+    call.mockResolvedValue({ self_declaration_enabled: false });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(collect).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenLastCalledWith("refreshAgeEligibility", { context: "native", ipToken: "t" });
+  });
+
+  it("collects no region evidence without a range or for under 13", async () => {
+    signIn({}, {
+      age_declaration: { ...declaredAdult.age_declaration!, band: "under_13" },
     });
     call.mockResolvedValue({ self_declaration_enabled: true });
     const service = TestBed.inject(AgeEligibilityService);
@@ -109,6 +124,21 @@ describe("AgeEligibilityService", () => {
     await service.refresh();
     expect(call).toHaveBeenCalledTimes(1);
     expect(collect).not.toHaveBeenCalled();
+  });
+
+  it("names the minimum account age the server stored, without asking again", async () => {
+    signIn({}, {
+      age_declaration: { ...declaredAdult.age_declaration!, band: "16_to_17" },
+      minimum_age_check: { source: "app_store", minimum_band: "16_to_17", region: "AU", checked_at_raw_ms: 1 },
+    });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh().catch(() => undefined);
+    await expect(service.minimumAccountAgeHere()).resolves.toEqual({
+      band: "16_to_17",
+      region: "AU",
+      age: 16,
+    });
   });
 
   it("reads the range and decision from the owner-only record", async () => {
@@ -307,18 +337,18 @@ describe("AgeEligibilityService", () => {
     expect(setPersistentAnalytics).toHaveBeenCalledWith(false);
   });
 
-  it("moving down needs no new evidence; a cooldown passes through", async () => {
+  it("moving down to 18+ needs no new evidence; a cooldown passes through", async () => {
     signIn({});
     call.mockResolvedValueOnce({
       ok: true,
       change: "down",
-      declaration: { band: "13_to_15", declared_at_raw_ms: 2 },
+      declaration: { band: "18_plus", declared_at_raw_ms: 2 },
       self_declaration_enabled: true,
     });
     const service = TestBed.inject(AgeEligibilityService);
-    const result = await service.declare("13_to_15");
+    const result = await service.declare("18_plus");
     expect(result.ok).toBe(true);
-    expect(call).toHaveBeenCalledWith("setAgeDeclaration", { band: "13_to_15", confirmed: true });
+    expect(call).toHaveBeenCalledWith("setAgeDeclaration", { band: "18_plus", confirmed: true });
     expect(call).toHaveBeenCalledTimes(1);
 
     call.mockResolvedValueOnce({ ok: false, reason: "cooldown", retry_at_ms: 99 });

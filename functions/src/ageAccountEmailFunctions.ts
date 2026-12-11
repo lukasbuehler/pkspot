@@ -9,6 +9,7 @@ import {
   ageNoticeKind,
   buildAgeAccountEmail,
 } from "./ageAccountEmail";
+import {bandLowerAge, isDeclaredAgeBand} from "../../src/db/utils/age-eligibility";
 
 /** The Resend key the support receipts use; same sender domain. */
 export const ageEmailKey = defineSecret("CONTACT_RESEND_API_KEY");
@@ -68,7 +69,12 @@ export async function ageEmailRecipientFor(
  */
 export async function sendAgeAccountEmail(
   recipient: AgeEmailRecipient,
-  notice: {kind: AgeEmailKind; deletionDueMs?: number},
+  notice: {
+    kind: AgeEmailKind;
+    deletionDueMs?: number;
+    region?: string;
+    minimumAge?: number;
+  },
   idempotencyKey: string,
   deps: {apiKey?: string; send?: typeof fetch} = {},
 ): Promise<boolean> {
@@ -100,9 +106,10 @@ export async function sendAgeAccountEmail(
 }
 
 /**
- * Emails a suspension (declared or reported under 13), its end, and 18+
- * features turned off by a residence lock, as `user_age/{uid}` changes. The
- * reminder and the deletion email come from the daily age job.
+ * Emails a suspension (declared or reported under 13, or below the minimum
+ * account age where the person lives), its end, and 18+ features turned off
+ * by a residence lock, as `user_age/{uid}` changes. The reminder and the
+ * deletion email come from the daily age job.
  */
 export const onUserAgeNotice = onDocumentWritten(
   {document: "user_age/{uid}", secrets: [ageEmailKey], retry: false},
@@ -115,9 +122,21 @@ export const onUserAgeNotice = onDocumentWritten(
     const recipient = await ageEmailRecipientFor(uid);
     if (!recipient) return;
     const due = after?.["deletion_due_raw_ms"] ?? before?.["deletion_due_raw_ms"];
+    // The rule the minimum-age check found names the country and the age.
+    const check = after?.["minimum_age_check"];
+    const minimumBand = check?.["minimum_band"];
     await sendAgeAccountEmail(
       recipient,
-      {kind, deletionDueMs: after?.["deletion_due_raw_ms"]},
+      {
+        kind,
+        deletionDueMs: after?.["deletion_due_raw_ms"],
+        ...(typeof check?.["region"] === "string" ?
+          {region: check["region"].split("-")[0]} :
+          {}),
+        ...(isDeclaredAgeBand(minimumBand) ?
+          {minimumAge: bandLowerAge(minimumBand)} :
+          {}),
+      },
       `age-${kind}-${uid}-${due ?? event.id}`,
     );
   },

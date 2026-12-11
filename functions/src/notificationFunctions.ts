@@ -749,7 +749,7 @@ export const onCommunityInfoNotificationWrite = onDocumentWritten(
 
 /**
  * A suspended account (a moderation suspension or an under-13 hold) is
- * frozen and gets no notifications, in the feed or as push. Account notices
+ * fully suspended and gets no notifications, in the feed or as push. Account notices
  * about the suspension itself go by email.
  * @param {string} uid Recipient.
  * @return {Promise<boolean>} Whether the account is suspended.

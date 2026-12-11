@@ -26,9 +26,15 @@ import { EventsService } from "../../services/firebase/firestore/events.service"
 import {
   AgeEligibilityService,
   AgeHold,
+  MinimumAccountAge,
   SetAgeDeclarationResult,
 } from "../../services/age-eligibility.service";
-import { AgeBandChoice, ageBandLabel, ageBandOptions } from "./age-band-copy";
+import {
+  AgeBandChoice,
+  ageBandLabel,
+  ageBandOptions,
+  regionName,
+} from "./age-band-copy";
 
 export interface AgeBandDialogData {
   current?: DeclaredAgeBand;
@@ -42,8 +48,9 @@ export interface AgeBandDialogData {
   /** Signed out: Apple's answer stays on this device; nothing is saved. */
   signedOut?: boolean;
   /**
-   * The account is held as under 13: show only the notice, with the date it
-   * will be deleted.
+   * The account is held (under 13, or below the minimum account age where
+   * the person lives): show only the notice, with the date it will be
+   * deleted.
    */
   held?: { hold: AgeHold; deletionDueMs: number };
 }
@@ -55,6 +62,7 @@ type Step =
   | "confirm"
   | "under_13"
   | "platform_under_13"
+  | "regional_minimum"
   | "cooldown"
   | "corrected"
   | "locked";
@@ -74,7 +82,9 @@ const RANK: Readonly<Record<AgeBandChoice, number>> = {
  * cannot change it: choose, then confirm a summary of the effect. With a
  * platform age signal, its range is offered first ("Is this correct?"), and
  * where Apple's age rules apply, Apple is asked after a short explanation.
- * Under 13 suspends the account; it is deleted after 30 days.
+ * Under 13 suspends the account; it is deleted after 30 days. So does a
+ * range below the minimum account age where the person lives, which the
+ * confirmation names before saving.
  */
 @Component({
   selector: "app-age-band-dialog",
@@ -110,9 +120,7 @@ export class AgeBandDialogComponent {
   readonly suggested = signal<DeclaredAgeBand | undefined>(this.data.suggested);
   readonly step = signal<Step>(
     this.data.held
-      ? this.data.held.hold.kind === "platform"
-        ? "platform_under_13"
-        : "under_13"
+      ? holdStep(this.data.held.hold)
       : this.data.askApple
         ? "apple"
         : this.data.suggested
@@ -133,6 +141,34 @@ export class AgeBandDialogComponent {
     return platform === "ios" ? "Apple" : platform === "android" ? "Google Play" : null;
   })();
   readonly supportEmail = "support@pkspot.app";
+  /**
+   * The minimum account age where the person is, once looked up: for a
+   * minimum-age hold, or to warn before a range below it is saved.
+   */
+  readonly minimum = signal<MinimumAccountAge | undefined>(
+    this.data.held?.hold.kind === "regional"
+      ? {
+          band: "16_to_17",
+          region: this.data.held.hold.region,
+          age: this.data.held.hold.minimumAge,
+        }
+      : undefined,
+  );
+  private minimumLookup: Promise<MinimumAccountAge | undefined> | undefined;
+  readonly regionLabel = computed(() =>
+    regionName(this.minimum()?.region ?? "", this.locale),
+  );
+  /** The chosen range is below the minimum account age where the person is. */
+  readonly belowMinimum = computed(() => {
+    const choice = this.choice();
+    const minimum = this.minimum();
+    return (
+      !!choice &&
+      !!minimum &&
+      choice !== "under_13" &&
+      RANK[choice] < RANK[minimum.band]
+    );
+  });
   readonly saving = signal(false);
   readonly confirming = signal(false);
   readonly notConfirmed = signal(false);
@@ -173,6 +209,7 @@ export class AgeBandDialogComponent {
   });
 
   constructor() {
+    if (this.data.held) this.ageEligibility.noteHoldNoticeShown();
     if (this.data.current === "18_plus" && !this.data.signedOut) {
       this.events.hasMyPublicCommunityEvents().then(
         (has) => this.hasPublicCommunityEvents.set(has),
@@ -213,22 +250,70 @@ export class AgeBandDialogComponent {
     this.step.set(suggestion ? "suggest" : "choose");
   }
 
-  /** "Yes, that's correct": the confirmation itself, so it saves at once. */
-  acceptSuggestion(): void {
+  /**
+   * "Yes, that's correct": the confirmation itself, so it saves at once,
+   * unless the range is below the minimum account age where the person is;
+   * then the confirmation says what happens first.
+   */
+  async acceptSuggestion(): Promise<void> {
     const suggestion = this.suggested();
-    if (!suggestion) return;
+    if (!suggestion || this.saving()) return;
     this.choice.set(suggestion);
+    await this.lookUpMinimum(suggestion);
+    if (this.belowMinimum()) {
+      this.step.set("confirm");
+      return;
+    }
     void this.confirm();
   }
 
-  continue(): void {
+  async continue(): Promise<void> {
     const choice = this.choice();
-    if (!choice) return;
+    if (!choice || this.saving()) return;
     if (choice === this.data.current) {
       this.dialogRef.close(undefined);
       return;
     }
+    await this.lookUpMinimum(choice);
     this.step.set("confirm");
+  }
+
+  /**
+   * Looks up the minimum account age once, only for a range it can affect
+   * (13 to 17). A failed lookup warns about nothing; the server decides.
+   */
+  private async lookUpMinimum(choice: AgeBandChoice): Promise<void> {
+    if (
+      this.data.signedOut ||
+      choice === "under_13" ||
+      choice === "18_plus" ||
+      this.minimum()
+    ) {
+      return;
+    }
+    this.saving.set(true);
+    try {
+      this.minimumLookup ??= this.ageEligibility
+        .minimumAccountAgeHere()
+        .catch(() => undefined);
+      this.minimum.set(await this.minimumLookup);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /** Shows the notice for the account's hold. */
+  private showHold(deletionDueMs: number, hold: AgeHold | undefined): void {
+    this.deletionDate.set(formatDate(deletionDueMs, "longDate", this.locale));
+    if (hold?.kind === "regional") {
+      this.minimum.set({
+        band: this.minimum()?.band ?? "16_to_17",
+        region: hold.region || this.minimum()?.region || "",
+        age: hold.minimumAge,
+      });
+    }
+    this.step.set(holdStep(hold ?? { kind: "declared" }));
+    this.ageEligibility.noteHoldNoticeShown();
   }
 
   async confirm(): Promise<void> {
@@ -248,18 +333,24 @@ export class AgeBandDialogComponent {
         const due =
           result.reason === "locked" ? this.ageEligibility.deletionDueMs() : undefined;
         if (due !== undefined) {
-          this.deletionDate.set(formatDate(due, "longDate", this.locale));
-          this.step.set("under_13");
+          this.showHold(due, this.ageEligibility.hold());
           return;
         }
         this.step.set(result.reason);
         return;
       }
       if (result.deletion_due_raw_ms !== undefined) {
-        this.deletionDate.set(
-          formatDate(result.deletion_due_raw_ms, "longDate", this.locale),
+        const minimum = this.minimum();
+        this.showHold(
+          result.deletion_due_raw_ms,
+          result.hold_reason === "regional_minimum_age"
+            ? {
+                kind: "regional",
+                region: minimum?.region ?? "",
+                minimumAge: minimum?.age ?? 16,
+              }
+            : { kind: "declared" },
         );
-        this.step.set("under_13");
         return;
       }
       this.dialogRef.close(result);
@@ -272,9 +363,10 @@ export class AgeBandDialogComponent {
   }
 
   /**
-   * Undoes a declared under 13: reads the age range again from Apple or
-   * Google on this device, then asks the server, which accepts only a
-   * parent-set or checked range of 13 or older read just now.
+   * Undoes a declared under 13 or a minimum-age hold: reads the age range
+   * again from Apple or Google on this device, then asks the server, which
+   * accepts only a parent-set or checked range that is old enough, read just
+   * now.
    */
   async confirmAge(): Promise<void> {
     if (this.confirming() || !this.deviceStore) return;
@@ -283,7 +375,7 @@ export class AgeBandDialogComponent {
     this.failed.set(false);
     try {
       await this.ageAssurance.recheckNativeAgePolicyForCurrentUser();
-      const result = await this.ageEligibility.confirmAgeAfterUnder13();
+      const result = await this.ageEligibility.confirmAgeAfterHold();
       if (result.ok) {
         this.correctedLabel.set(ageBandLabel(result.band));
         this.step.set("corrected");
@@ -297,4 +389,11 @@ export class AgeBandDialogComponent {
       this.confirming.set(false);
     }
   }
+}
+
+/** The notice step for a hold. */
+function holdStep(hold: AgeHold): Step {
+  if (hold.kind === "platform") return "platform_under_13";
+  if (hold.kind === "regional") return "regional_minimum";
+  return "under_13";
 }

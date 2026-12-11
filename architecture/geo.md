@@ -63,6 +63,7 @@ flowchart LR
   ng_AgeEligibilityService --> ng_AgeRegionSignalsService
   ng_AgeRegionSignalsService -->|"native call"| plugin_AgeAssurance
   ng_AgeRegionSignalsService -->|"GET"| route__api_geo_token
+  ng_AgeRegionSignalsService -.->|"readGeoRegionToken"| shared_src_db_utils_geo_region_token_ts
   ng_EventAuthoringService ==>|"auth + App Check"| fn_cancelCommunityEvent
   ng_EventAuthoringService ==>|"auth + App Check"| fn_createCommunityEvent
   ng_EventAuthoringService ==>|"auth + App Check"| fn_createFormalEvent
@@ -107,7 +108,7 @@ flowchart LR
 ```
 
 <details>
-<summary>Where each line comes from (32)</summary>
+<summary>Where each line comes from (33)</summary>
 
 | From | Relation | To | Found in |
 | --- | --- | --- | --- |
@@ -119,6 +120,7 @@ flowchart LR
 | AgeEligibilityService | call | refreshAgeEligibility | `src/app/services/age-eligibility.service.ts` |
 | AgeRegionSignalsService | fetch | /api/geo-token | `src/app/services/age-region-signals.service.ts` |
 | AgeRegionSignalsService | native | AgeAssurance | `src/app/services/native-age-assurance-plugin.ts` |
+| AgeRegionSignalsService | shared | geo-region-token | `src/app/services/age-region-signals.service.ts` |
 | cancelCommunityEvent | secret | PKSPOT_GEO_TOKEN_SECRET | `functions/src/adultFeatureEligibility.ts` |
 | createCommunityEvent | shared | geo-region-token | `functions/src/adultFeatureEligibility.ts` |
 | createCommunityEvent | secret | PKSPOT_GEO_TOKEN_SECRET | `functions/src/adultFeatureEligibility.ts` |

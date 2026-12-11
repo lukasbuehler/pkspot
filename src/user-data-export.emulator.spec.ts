@@ -107,7 +107,7 @@ async function seedPerson(uid: string, marker: string, options: { suspended?: bo
       {}),
   });
   await firestore.doc(`users/${uid}/private_data/main`).set({ bookmarks: [`spot-${marker}`] });
-  // As written by the age self-declaration Functions; a frozen under-13
+  // As written by the age self-declaration Functions; a suspended under-13
   // account also has a scheduled deletion.
   await firestore.doc(`user_age/${uid}`).set({
     age_declaration: {
@@ -223,7 +223,7 @@ runWithEmulator("exportMyUserData", () => {
     adminApp = undefined;
   });
 
-  it("exports only the caller's data, also for a frozen under-13 account, and rate-limits rebuilds", async () => {
+  it("exports only the caller's data, also for a suspended under-13 account, and rate-limits rebuilds", async () => {
     const alice = await signedInClient();
     const bob = await signedInClient();
     await seedPerson(alice.uid, "ALICE", { suspended: true });

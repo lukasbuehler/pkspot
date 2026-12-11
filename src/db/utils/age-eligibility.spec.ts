@@ -28,9 +28,13 @@ import {
   isResidenceLock,
 } from "./age-eligibility";
 import {
-  platformUnder13HoldChange,
-  under13CorrectionEvidence,
-  UNDER_13_CORRECTION_FRESH_MS,
+  accountAgeBand,
+  ageHoldChange,
+  belowMinimumAccountAge,
+  holdCorrectionEvidence,
+  HOLD_CORRECTION_FRESH_MS,
+  minimumAccountAgeRule,
+  minimumAgeCheck,
 } from "./age-eligibility";
 import {
   ISO_ALPHA2_COUNTRY_CODES,
@@ -787,6 +791,15 @@ describe("ageDeclarationChange", () => {
       reason: "locked",
     });
     expect(ageDeclarationChange(previous, "under_13", NOW).allowed).toBe(true);
+    // A held account cannot change its range, not even after the cooldown.
+    expect(ageDeclarationChange(previous, "16_to_17", NOW + 365 * DAY, true)).toEqual({
+      allowed: false,
+      reason: "locked",
+    });
+    expect(ageDeclarationChange(undefined, "16_to_17", NOW, true)).toEqual({
+      allowed: false,
+      reason: "locked",
+    });
   });
 
   it("allows moving up only after the cooldown", () => {
@@ -951,40 +964,175 @@ describe("upcomingVerificationRequirement", () => {
   });
 });
 
-describe("platformUnder13HoldChange", () => {
+describe("ageHoldChange", () => {
   const store = (age_band: string, source = "android_play_age_signals") =>
     ({ age_band, source }) as never;
+  const australia = {
+    source: "app_store" as const,
+    minimum_band: "16_to_17" as const,
+    region: "AU",
+    checked_at_raw_ms: 1,
+  };
+  const declared = (band: "13_to_15" | "16_to_17" | "18_plus") => ({
+    band,
+    source: "pkspot_self_declaration" as const,
+    declared_at_raw_ms: 1,
+    version: 1 as const,
+  });
 
   it("holds an account a store reports as under 13", () => {
-    expect(platformUnder13HoldChange({}, store("under_13"))).toBe("hold");
-    expect(platformUnder13HoldChange({}, store("under_13", "ios_declared_age_range"))).toBe("hold");
+    expect(ageHoldChange({}, store("under_13"))).toEqual({ action: "hold", reason: "platform_under_13" });
+    expect(ageHoldChange({}, store("under_13", "ios_declared_age_range")))
+      .toEqual({ action: "hold", reason: "platform_under_13" });
   });
 
   it("ignores other bands and OneID", () => {
-    expect(platformUnder13HoldChange({}, store("13_to_15"))).toBe("none");
-    expect(platformUnder13HoldChange({}, store("under_13", "oneid_age_check"))).toBe("none");
-    expect(platformUnder13HoldChange({}, undefined)).toBe("none");
+    expect(ageHoldChange({}, store("13_to_15"))).toEqual({ action: "none" });
+    expect(ageHoldChange({}, store("under_13", "oneid_age_check"))).toEqual({ action: "none" });
+    expect(ageHoldChange({}, undefined)).toEqual({ action: "none" });
   });
 
-  it("lifts only its own hold once the store no longer says under 13", () => {
+  it("lifts a store hold once the store no longer says under 13", () => {
     const platformHold = { deletion_due_raw_ms: 1, deletion_reason: "platform_under_13" as const };
-    expect(platformUnder13HoldChange(platformHold, store("13_to_15"))).toBe("lift");
-    expect(platformUnder13HoldChange(platformHold, undefined)).toBe("lift");
-    expect(platformUnder13HoldChange(platformHold, store("under_13"))).toBe("none");
+    expect(ageHoldChange(platformHold, store("13_to_15"))).toEqual({ action: "lift" });
+    expect(ageHoldChange(platformHold, undefined)).toEqual({ action: "lift" });
+    expect(ageHoldChange(platformHold, store("under_13"))).toEqual({ action: "none" });
   });
 
   it("never lifts a declared hold, including older ones without a reason", () => {
     expect(
-      platformUnder13HoldChange(
+      ageHoldChange(
         { deletion_due_raw_ms: 1, deletion_reason: "declared_under_13" },
         store("18_plus"),
       ),
-    ).toBe("none");
-    expect(platformUnder13HoldChange({ deletion_due_raw_ms: 1 }, undefined)).toBe("none");
+    ).toEqual({ action: "none" });
+    expect(ageHoldChange({ deletion_due_raw_ms: 1 }, undefined)).toEqual({ action: "none" });
+  });
+
+  it("holds a range below the minimum account age where the person lives", () => {
+    expect(ageHoldChange({ age_declaration: declared("13_to_15"), minimum_age_check: australia }, undefined))
+      .toEqual({ action: "hold", reason: "regional_minimum_age" });
+    expect(ageHoldChange({ age_declaration: declared("16_to_17"), minimum_age_check: australia }, undefined))
+      .toEqual({ action: "none" });
+    // The lower age wins: a store range of 13–15 counts against a declared 18+.
+    expect(ageHoldChange({ age_declaration: declared("18_plus"), minimum_age_check: australia }, store("13_to_15")))
+      .toEqual({ action: "hold", reason: "regional_minimum_age" });
+    // No minimum where the person lives.
+    expect(
+      ageHoldChange(
+        { age_declaration: declared("13_to_15"), minimum_age_check: { source: "app_store", checked_at_raw_ms: 1 } },
+        undefined,
+      ),
+    ).toEqual({ action: "none" });
+  });
+
+  it("lifts a minimum-age hold once a check finds no minimum, and switches between reasons", () => {
+    const regionalHold = {
+      deletion_due_raw_ms: 1,
+      deletion_reason: "regional_minimum_age" as const,
+      age_declaration: declared("13_to_15"),
+    };
+    expect(ageHoldChange({ ...regionalHold, minimum_age_check: australia }, undefined)).toEqual({ action: "none" });
+    expect(
+      ageHoldChange(
+        { ...regionalHold, minimum_age_check: { source: "app_store", checked_at_raw_ms: 2 } },
+        undefined,
+      ),
+    ).toEqual({ action: "lift" });
+    expect(ageHoldChange({ ...regionalHold, minimum_age_check: australia }, store("under_13")))
+      .toEqual({ action: "switch", reason: "platform_under_13" });
+    expect(
+      ageHoldChange(
+        { ...regionalHold, deletion_reason: "platform_under_13", minimum_age_check: australia },
+        store("13_to_15"),
+      ),
+    ).toEqual({ action: "switch", reason: "regional_minimum_age" });
   });
 });
 
-describe("under13CorrectionEvidence", () => {
+describe("minimum account age", () => {
+  const start = Date.UTC(2025, 11, 9, 13);
+  const au = entry("AU", "self_declaration_allowed", {
+    minimum_account_age: { age: 16, new_accounts_from_raw_ms: start },
+  });
+  const split = entry("FR", "self_declaration_allowed", {
+    minimum_account_age: {
+      age: 15,
+      new_accounts_from_raw_ms: Date.UTC(2026, 8, 1),
+      existing_accounts_from_raw_ms: Date.UTC(2027, 0, 1),
+    },
+  });
+
+  it("names the lowest band that is old enough as a whole", () => {
+    expect(minimumAccountAgeRule([au], { country: "AU" }, NOW, 0))
+      .toEqual({ band: "16_to_17", region: "AU" });
+    // A minimum of 15 also excludes 15-year-olds, who share the 13–15 band.
+    expect(minimumAccountAgeRule([split], { country: "FR" }, Date.UTC(2027, 0, 2), 0))
+      .toEqual({ band: "16_to_17", region: "FR" });
+    expect(minimumAccountAgeRule([au], { country: "NZ" }, NOW, 0)).toBeUndefined();
+    expect(minimumAccountAgeRule([au], { country: "AU" }, start - 1, start - 1)).toBeUndefined();
+  });
+
+  it("applies to new accounts first and to every account from the second date", () => {
+    const between = Date.UTC(2026, 10, 1);
+    expect(minimumAccountAgeRule([split], { country: "FR" }, between, Date.UTC(2026, 9, 1)))
+      .toEqual({ band: "16_to_17", region: "FR" });
+    expect(minimumAccountAgeRule([split], { country: "FR" }, between, Date.UTC(2026, 0, 1)))
+      .toBeUndefined();
+  });
+
+  it("ignores the minimum when another entry overrides the region", () => {
+    const state = entry("US-CA", "self_declaration_allowed");
+    const us = entry("US", "self_declaration_allowed", {
+      minimum_account_age: { age: 16, new_accounts_from_raw_ms: 0 },
+    });
+    expect(minimumAccountAgeRule([us, state], { country: "US", subdivision: "US-CA" }, NOW, 0))
+      .toBeUndefined();
+    expect(minimumAccountAgeRule([us, state], { country: "US", subdivision: "US-TX" }, NOW, 0))
+      .toEqual({ band: "16_to_17", region: "US" });
+  });
+
+  it("checks the lower of the declared and the store band", () => {
+    const policy = { source: "ios_declared_age_range", age_band: "13_to_15" } as never;
+    expect(accountAgeBand("18_plus", policy)).toBe("13_to_15");
+    expect(accountAgeBand("13_to_15", { source: "ios_declared_age_range", age_band: "18_plus" } as never))
+      .toBe("13_to_15");
+    expect(accountAgeBand(undefined, policy)).toBe("13_to_15");
+    expect(accountAgeBand("16_to_17", { source: "oneid_age_check", age_band: "18_plus" } as never))
+      .toBe("16_to_17");
+    expect(
+      belowMinimumAccountAge(
+        {
+          age_declaration: { band: "16_to_17", source: "pkspot_self_declaration", declared_at_raw_ms: 1, version: 1 },
+          minimum_age_check: { source: "ip", minimum_band: "16_to_17", region: "AU", checked_at_raw_ms: 1 },
+        },
+        policy,
+      ),
+    ).toBe(true);
+  });
+
+  it("lets the store country decide over the IP country, and keeps unchanged results", () => {
+    const store = minimumAgeCheck(undefined, { store: { country: "CH" }, ip: { country: "AU" } }, [au], NOW, 0);
+    expect(store).toEqual({ source: "app_store", checked_at_raw_ms: NOW });
+    // A web visit from Australia does not override the app store country.
+    expect(minimumAgeCheck(store, { ip: { country: "AU" } }, [au], NOW + 1, 0)).toBeUndefined();
+    // A web-only account is checked by its IP country.
+    expect(minimumAgeCheck(undefined, { ip: { country: "AU" } }, [au], NOW, 0)).toEqual({
+      source: "ip",
+      minimum_band: "16_to_17",
+      region: "AU",
+      checked_at_raw_ms: NOW,
+    });
+    // Moving to an Australian store account replaces an IP result.
+    const ip = minimumAgeCheck(undefined, { ip: { country: "CH" } }, [au], NOW, 0);
+    expect(minimumAgeCheck(ip, { store: { country: "AU" } }, [au], NOW + 1, 0)?.minimum_band).toBe("16_to_17");
+    // The same result is not rewritten.
+    expect(minimumAgeCheck(store, { store: { country: "CH" } }, [au], NOW + 1, 0)).toBeUndefined();
+    expect(minimumAgeCheck(undefined, {}, [au], NOW, 0)).toBeUndefined();
+  });
+});
+
+describe("holdCorrectionEvidence", () => {
   const now = Date.UTC(2027, 0, 5);
   const holdStart = Date.UTC(2027, 0, 1);
   const held = { deletion_due_raw_ms: Date.UTC(2027, 0, 31), deletion_reason: "declared_under_13" as const };
@@ -1008,34 +1156,34 @@ describe("under13CorrectionEvidence", () => {
     }) as never;
 
   it("restores a parent-set or checked range of 13 or older", () => {
-    expect(under13CorrectionEvidence(held, reading("13_to_15", "guardian_managed"), now, holdStart))
+    expect(holdCorrectionEvidence(held, reading("13_to_15", "guardian_managed"), now, holdStart))
       .toEqual({ ok: true, band: "13_to_15" });
-    expect(under13CorrectionEvidence(held, reading("16_to_17", "independently_checked"), now, holdStart))
+    expect(holdCorrectionEvidence(held, reading("16_to_17", "independently_checked"), now, holdStart))
       .toEqual({ ok: true, band: "16_to_17" });
-    expect(under13CorrectionEvidence(held, reading("18_plus", "independently_checked"), now, holdStart))
+    expect(holdCorrectionEvidence(held, reading("18_plus", "independently_checked"), now, holdStart))
       .toEqual({ ok: true, band: "18_plus" });
   });
 
   it("never accepts a self-declared store range, which may be a parent's account", () => {
-    expect(under13CorrectionEvidence(held, reading("18_plus", "self_declared"), now, holdStart))
+    expect(holdCorrectionEvidence(held, reading("18_plus", "self_declared"), now, holdStart))
       .toEqual({ ok: false, reason: "not_confirmed" });
-    expect(under13CorrectionEvidence(held, reading("16_to_17", "self_declared"), now, holdStart))
+    expect(holdCorrectionEvidence(held, reading("16_to_17", "self_declared"), now, holdStart))
       .toEqual({ ok: false, reason: "not_confirmed" });
-    expect(under13CorrectionEvidence(held, reading("under_13", "guardian_managed"), now, holdStart))
+    expect(holdCorrectionEvidence(held, reading("under_13", "guardian_managed"), now, holdStart))
       .toEqual({ ok: false, reason: "not_confirmed" });
   });
 
   it("needs a fresh reading bound to this request, taken after the hold started", () => {
     expect(
-      under13CorrectionEvidence(
+      holdCorrectionEvidence(
         held,
-        reading("16_to_17", "guardian_managed", { evaluated_at: new Date(now - UNDER_13_CORRECTION_FRESH_MS - 1) }),
+        reading("16_to_17", "guardian_managed", { evaluated_at: new Date(now - HOLD_CORRECTION_FRESH_MS - 1) }),
         now,
         holdStart,
       ),
     ).toEqual({ ok: false, reason: "stale" });
     expect(
-      under13CorrectionEvidence(
+      holdCorrectionEvidence(
         held,
         reading("16_to_17", "guardian_managed", { evaluated_at: new Date(holdStart - 1) }),
         holdStart + 60_000,
@@ -1043,24 +1191,43 @@ describe("under13CorrectionEvidence", () => {
       ),
     ).toEqual({ ok: false, reason: "stale" });
     expect(
-      under13CorrectionEvidence(
+      holdCorrectionEvidence(
         held,
         reading("16_to_17", "guardian_managed", { client_integrity: "firebase_app_check" }),
         now,
         holdStart,
       ),
     ).toEqual({ ok: false, reason: "no_evidence" });
-    expect(under13CorrectionEvidence(held, undefined, now, holdStart))
+    expect(holdCorrectionEvidence(held, undefined, now, holdStart))
       .toEqual({ ok: false, reason: "no_evidence" });
+  });
+
+  it("undoes a minimum-age hold only with checked evidence that is old enough", () => {
+    const regional = {
+      deletion_due_raw_ms: Date.UTC(2027, 0, 31),
+      deletion_reason: "regional_minimum_age" as const,
+      minimum_age_check: {
+        source: "app_store" as const,
+        minimum_band: "16_to_17" as const,
+        region: "AU",
+        checked_at_raw_ms: holdStart,
+      },
+    };
+    expect(holdCorrectionEvidence(regional, reading("16_to_17", "guardian_managed"), now, holdStart))
+      .toEqual({ ok: true, band: "16_to_17" });
+    expect(holdCorrectionEvidence(regional, reading("13_to_15", "guardian_managed"), now, holdStart))
+      .toEqual({ ok: false, reason: "not_confirmed" });
+    expect(holdCorrectionEvidence(regional, reading("18_plus", "independently_checked"), now, holdStart))
+      .toEqual({ ok: true, band: "18_plus" });
   });
 
   it("only applies to a declared hold that has not run out", () => {
     const good = reading("16_to_17", "guardian_managed");
-    expect(under13CorrectionEvidence({}, good, now, holdStart)).toEqual({ ok: false, reason: "not_held" });
+    expect(holdCorrectionEvidence({}, good, now, holdStart)).toEqual({ ok: false, reason: "not_held" });
     expect(
-      under13CorrectionEvidence({ ...held, deletion_reason: "platform_under_13" }, good, now, holdStart),
+      holdCorrectionEvidence({ ...held, deletion_reason: "platform_under_13" }, good, now, holdStart),
     ).toEqual({ ok: false, reason: "not_held" });
-    expect(under13CorrectionEvidence(held, good, held.deletion_due_raw_ms, holdStart))
+    expect(holdCorrectionEvidence(held, good, held.deletion_due_raw_ms, holdStart))
       .toEqual({ ok: false, reason: "expired" });
   });
 });

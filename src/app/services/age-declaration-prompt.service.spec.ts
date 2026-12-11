@@ -44,6 +44,7 @@ describe("AgeDeclarationPromptService signed out", () => {
             declarationPromptPaused: signal(false),
             hold: signal(undefined),
             deletionDueMs: signal(undefined),
+            holdNoticeShownFor: signal(null),
           },
         },
         {
@@ -134,6 +135,7 @@ describe("AgeDeclarationPromptService for a held account", () => {
             suggestedBand: signal(undefined),
             hold,
             deletionDueMs,
+            holdNoticeShownFor: signal(null),
           },
         },
         {

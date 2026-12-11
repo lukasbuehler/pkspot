@@ -6,20 +6,24 @@ import {onSchedule} from "firebase-functions/v2/scheduler";
 import * as logger from "firebase-functions/logger";
 import type {AgeRegionSchema} from "../../src/db/schemas/AgeRegionSchema";
 import type {
+  AgeHoldReason,
   UserAgeDeclarationSchema,
   UserAgeSchema,
   UserSchema,
 } from "../../src/db/schemas/UserSchema";
 import {
   AgeEligibilityDecision,
+  AgeHoldChange,
   activeAgeRegionEntry,
   ageDeclarationChange,
+  ageHoldChange,
+  ageHoldReason,
   consentAgeConfirmed,
   evaluateAgeEligibility,
   hasVerifiedAdultAgePolicy,
   isDeclaredAgeBand,
-  platformUnder13HoldChange,
-  under13CorrectionEvidence,
+  holdCorrectionEvidence,
+  minimumAgeCheck,
   restrictListDecision,
   restrictionLiftedDecision,
   storeAgeBand,
@@ -98,8 +102,11 @@ const profileMissing = (): HttpsError =>
  * up is possible one cooldown after the last declaration.
  * The app blocks sign-up for under 13. An existing account that declares
  * under 13 is suspended at once (private, no participation), can still
- * export or delete its data, and is deleted after 30 days; only support can
- * correct the range. Declaring under 16 also withdraws Local Legend.
+ * export or delete its data, and is deleted after 30 days. So is one whose
+ * range is below the minimum account age its last region check found
+ * (`refreshAgeEligibility`). A held account cannot change its range; only
+ * fresh, checked evidence undoes a hold (`confirmAgeAfterHold`). Declaring
+ * under 16 also withdraws Local Legend.
  */
 export const setAgeDeclaration = onCall(
   {enforceAppCheck: true, cors: true},
@@ -129,7 +136,12 @@ export const setAgeDeclaration = onCall(
       const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
       const enabled = selfDeclarationSwitchOn(switchSnapshot.data());
       const nowMs = Date.now();
-      const change = ageDeclarationChange(age.age_declaration, band, nowMs);
+      const change = ageDeclarationChange(
+        age.age_declaration,
+        band,
+        nowMs,
+        ageHoldReason(age) !== undefined,
+      );
       if (!change.allowed) {
         // A normal result, not an error: the app explains it.
         return change.reason === "cooldown" ?
@@ -169,7 +181,15 @@ export const setAgeDeclaration = onCall(
         await transaction.get(publicCommunityEventsQuery(uid)) :
         undefined;
 
-      const under13 = band === "under_13" && change.direction !== "same";
+      // A declared under 13 is held at once. So is a range below the
+      // minimum account age where the person lives, or an account Apple or
+      // Google report as under 13. A held account cannot get here: its range
+      // is locked.
+      const hold: AgeHoldStart | AgeHoldChange =
+        band === "under_13" && change.direction !== "same" ?
+          {action: "hold", reason: "declared_under_13"} :
+          ageHoldChange({...age, age_declaration: declaration}, user.age_policy);
+      const holdWrites = ageHoldWrites(hold, user, age, nowMs);
       const writes =
         ageEligibilityWrites(decision, user.adult_features, enabled);
       const ageUpdate = {
@@ -188,25 +208,9 @@ export const setAgeDeclaration = onCall(
             {}),
         },
         ...writes.age,
-        ...(under13 ?
-          {
-            deletion_due_raw_ms: nowMs + UNDER_13_DELETION_MS,
-            // A later store signal never lifts a declared hold, even if a
-            // platform signal started it. Only fresh, checked evidence the
-            // person asks for does (`confirmAgeAfterUnder13`).
-            deletion_reason: "declared_under_13",
-            held_at_raw_ms: nowMs,
-            held_from_moderation_status:
-              HOLDABLE_MODERATION.has(
-                user.moderation_state?.status ?? "active",
-              ) ?
-                user.moderation_state?.status ?? "active" :
-                FieldValue.delete(),
-          } :
-          {}),
+        ...holdWrites.ageUpdate,
       };
       transaction.set(ageRef, ageUpdate, replaceAgeFields(ageUpdate));
-      const moderation = user.moderation_state?.status ?? "active";
       const userUpdate = {
         ...writes.user,
         // Same default as an unverified platform result: a minor's account
@@ -214,14 +218,7 @@ export const setAgeDeclaration = onCall(
         ...(becameMinor || locked ?
           profileAccessFieldsForPrivacy("private", false) :
           {}),
-        // The existing suspension already stops participation and hides
-        // the profile everywhere.
-        ...(under13 && HOLDABLE_MODERATION.has(moderation) ?
-          {moderation_state: {
-            status: "suspended",
-            applied_at: Timestamp.fromMillis(nowMs),
-          }} :
-          {}),
+        ...holdWrites.userUpdate,
       };
       if (Object.keys(userUpdate).length > 0) {
         transaction.update(userRef, userUpdate);
@@ -237,8 +234,11 @@ export const setAgeDeclaration = onCall(
         },
         change: change.direction,
         self_declaration_enabled: enabled,
-        ...(under13 ?
-          {deletion_due_raw_ms: nowMs + UNDER_13_DELETION_MS} :
+        ...(hold.action === "hold" ?
+          {
+            deletion_due_raw_ms: nowMs + UNDER_13_DELETION_MS,
+            hold_reason: hold.reason,
+          } :
           {}),
       };
     });
@@ -252,18 +252,28 @@ export const setAgeDeclaration = onCall(
 );
 
 /**
- * Re-evaluates 18+ access from fresh location evidence. The native app calls
- * it on open with a signed IP region, the store country, optional coarse GPS
- * and Apple/Google age-law flags; the web calls it with the IP region only.
- * Whether a call is native is decided by its App Check app id, never by the
- * payload, so a browser cannot supply a store country or platform flags.
+ * Re-evaluates 18+ access and the minimum account age from fresh location
+ * evidence. The native app calls it on open with a signed IP region, the
+ * store country, optional coarse GPS and Apple/Google age-law flags; the web
+ * calls it with the IP region only. Whether a call is native is decided by
+ * its App Check app id, never by the payload, so a browser cannot supply a
+ * store country or platform flags.
  *
- * The store country stands for where the person lives: a restricted one
- * locks 18+ features (residents), while a restricted IP or GPS region alone
- * only pauses new 18+ actions (travellers). It is used only in this
- * evaluation and never stored, as Google Play Billing asks (Apple's
- * storefront is treated the same); only the decision is kept, and web and
- * action checks keep a lock until a native refresh sees the store clear.
+ * Minimum account age: for every declared range except under 13, the store
+ * country (or, for accounts the app never checked, the IP country) is
+ * compared with the `age_regions` minimum account ages, also while the
+ * release switch is off. A range below it holds the account like a
+ * declared under 13: suspended, deleted after 30 days. A later check that
+ * finds no minimum lifts the hold. Only the rule that applies is stored
+ * (`minimum_age_check`), never another store country.
+ *
+ * 18+ features, only for a declared 18+ range: the store country stands for
+ * where the person lives, so a restricted one locks 18+ features
+ * (residents), while a restricted IP or GPS region alone only pauses new
+ * 18+ actions (travellers). It is used only in this evaluation and never
+ * stored, as Google Play Billing asks (Apple's storefront is treated the
+ * same); only the decision is kept, and web and action checks keep a lock
+ * until a native refresh sees the store clear.
  *
  * Advance notice: when the store country will require verified ages within
  * {@link AGE_REGION_NOTICE_WINDOW_MS} and the person relies on a
@@ -274,21 +284,18 @@ export const setAgeDeclaration = onCall(
  *
  * A call without evidence only reports the release switch and changes
  * nothing; the app makes it first and collects evidence only when the switch
- * is on. While the switch is off, nothing is evaluated or written;
- * `onAgeSelfDeclarationSwitchWritten` cleared self-declared flags when it
- * went off. After the switch is on
- * again, the next call with evidence restores the flag from the kept
- * decision.
+ * is on or the range is under 18. While the switch is off, no 18+ decision
+ * is evaluated or written; `onAgeSelfDeclarationSwitchWritten` cleared
+ * self-declared flags when it went off. After the switch is on again, the
+ * next call with evidence restores the flag from the kept decision.
  */
 export const refreshAgeEligibility = onCall(
   {enforceAppCheck: true, cors: true, secrets: [geoTokenSecret]},
   async (request) => {
     const uid = requireUid(request);
-    // Only an early exit: the decision below re-reads the switch in its
-    // transaction before it writes the flag.
-    if (!(await ageSelfDeclarationEnabled())) {
-      return {self_declaration_enabled: false};
-    }
+    // Only for the answer and the early exit: the 18+ decision below
+    // re-reads the switch in its transaction before it writes the flag.
+    const enabled = await ageSelfDeclarationEnabled();
     const native = NATIVE_APP_IDS.has(request.app?.appId ?? "");
     const nowMs = Date.now();
     const parsed = await parseAgeLocationSignals(
@@ -302,21 +309,51 @@ export const refreshAgeEligibility = onCall(
     const reportedPlatform = native && isRecord(platform) &&
       PLATFORM_FLAGS.some((flag) => flag in platform);
     if (!parsed.ip && !parsed.store && !parsed.gps && !reportedPlatform) {
-      return {self_declaration_enabled: true};
+      return {self_declaration_enabled: enabled};
     }
     const regions = await loadAgeRegions(nowMs);
+    const createdAtMs = await accountCreatedMs(uid, regions, nowMs);
     const userRef = admin.firestore().doc(`users/${uid}`);
     const ageRef = userAgeRef(uid);
+    const store = native ? parsed.store : undefined;
 
-    return admin.firestore().runTransaction(async (transaction) => {
+    const result = await admin.firestore().runTransaction(async (transaction) => {
       const [snapshot, ageSnapshot] = await transaction.getAll(userRef, ageRef);
       if (!snapshot.exists) throw profileMissing();
       const user = snapshot.data() as UserSchema;
       const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
-      // Region evidence only matters for a declared 18+ range; for anyone
-      // else it can change nothing, so it is neither evaluated nor stored.
-      if (age.age_declaration?.band !== "18_plus") {
-        return {self_declaration_enabled: true};
+      const band = age.age_declaration?.band;
+
+      // Minimum account age, for every range but under 13 (already held).
+      const check = band && band !== "under_13" ?
+        minimumAgeCheck(
+          age.minimum_age_check,
+          {ip: parsed.ip, ...(store ? {store} : {})},
+          regions,
+          nowMs,
+          createdAtMs,
+        ) :
+        undefined;
+      const hold = ageHoldChange(
+        check ? {...age, minimum_age_check: check} : age,
+        user.age_policy,
+      );
+      const holdWrites = ageHoldWrites(hold, user, age, nowMs);
+      const ageUpdate = {
+        ...(check ? {minimum_age_check: check} : {}),
+        ...holdWrites.ageUpdate,
+      };
+
+      // Region evidence only matters for 18+ features with a declared 18+
+      // range, and only while the switch is on.
+      if (!enabled || band !== "18_plus") {
+        if (Object.keys(ageUpdate).length > 0) {
+          transaction.set(ageRef, ageUpdate, replaceAgeFields(ageUpdate));
+        }
+        if (holdWrites.userUpdate) {
+          transaction.update(userRef, holdWrites.userUpdate);
+        }
+        return {hold: hold.action, response: {self_declaration_enabled: enabled}};
       }
       const policy = user.age_policy ?? {};
       const requirement = reportedPlatform ?
@@ -328,7 +365,6 @@ export const refreshAgeEligibility = onCall(
       } else {
         delete agePolicy.platform_age_requirement;
       }
-      const store = native ? parsed.store : undefined;
       const decision = evaluateAgeEligibility({
         user: {...user, ...age, age_policy: agePolicy},
         context: native ? "native" : "web",
@@ -341,7 +377,7 @@ export const refreshAgeEligibility = onCall(
         nowMs,
       });
 
-      const userUpdate: Record<string, unknown> = {};
+      const userUpdate: Record<string, unknown> = {...holdWrites.userUpdate};
       if (
         reportedPlatform &&
         requirement !== policy.platform_age_requirement
@@ -356,8 +392,11 @@ export const refreshAgeEligibility = onCall(
         age,
         decision,
         userUpdate,
+        ageUpdate,
       });
-      if (!store) return {self_declaration_enabled: true};
+      if (!store) {
+        return {hold: hold.action, response: {self_declaration_enabled: true}};
+      }
       const selfDeclared = decision.basis === "self_declared" &&
         (decision.adult_features === "allowed" ||
           decision.adult_features === "paused");
@@ -365,12 +404,46 @@ export const refreshAgeEligibility = onCall(
         upcomingVerificationRequirement(regions, store, nowMs) :
         undefined;
       return {
-        self_declaration_enabled: true,
-        upcoming_verification: from !== undefined ? {from_raw_ms: from} : null,
+        hold: hold.action,
+        response: {
+          self_declaration_enabled: true,
+          upcoming_verification: from !== undefined ?
+            {from_raw_ms: from} :
+            null,
+        },
       };
     });
+    // Local Legend is consent-based and 16+; a held account takes no part.
+    if (result.hold === "hold") await withdrawLocalLegend(uid);
+    return result.response;
   },
 );
+
+/**
+ * When the account was created, read only while a minimum account age
+ * applies to new accounts but not yet to existing ones; otherwise the
+ * answer does not depend on it. An unknown time counts as new (stricter).
+ * @param {string} uid User id.
+ * @param {AgeRegionSchema[]} regions The `age_regions` list.
+ * @param {number} nowMs Current time.
+ * @return {Promise<number>} Creation time, or 0 when it does not matter.
+ */
+async function accountCreatedMs(
+  uid: string,
+  regions: readonly AgeRegionSchema[],
+  nowMs: number,
+): Promise<number> {
+  const matters = regions.some((entry) => {
+    const rule = entry.minimum_account_age;
+    return rule !== undefined && nowMs >= rule.new_accounts_from_raw_ms &&
+      nowMs < (rule.existing_accounts_from_raw_ms ??
+        rule.new_accounts_from_raw_ms);
+  });
+  if (!matters) return 0;
+  const record = await admin.auth().getUser(uid).catch(() => undefined);
+  const created = Date.parse(record?.metadata.creationTime ?? "");
+  return Number.isFinite(created) ? created : nowMs;
+}
 
 /**
  * Applies one restricted region to stored self-declared decisions.
@@ -534,12 +607,13 @@ export const onAgeRegionWritten = onDocumentWritten(
 );
 
 /**
- * Accounts held as under 13 (declared, or reported by Apple or Google)
- * whose 30 days have passed.
+ * Accounts suspended for their age (a declared under 13, an under 13
+ * reported by Apple or Google, or a range below the minimum account age
+ * where the person lives) whose 30 days have passed.
  * @param {number} nowMs Current time.
  * @return {Promise<string[]>} User ids to delete, at most 200 per run.
  */
-export async function dueUnder13Accounts(nowMs: number): Promise<string[]> {
+export async function dueAgeHoldAccounts(nowMs: number): Promise<string[]> {
   const snapshot = await admin.firestore().collection("user_age")
     .where("deletion_due_raw_ms", "<=", nowMs)
     .limit(200)
@@ -665,7 +739,7 @@ export const dailyAgeMaintenance = onSchedule(
   {schedule: "41 2 * * *", timeZone: "Europe/Zurich", secrets: [ageEmailKey]},
   async () => {
     const nowMs = Date.now();
-    for (const uid of await dueUnder13Accounts(nowMs)) {
+    for (const uid of await dueAgeHoldAccounts(nowMs)) {
       // Read before deleting: the address is gone with the account, and
       // nothing keeps it afterwards.
       const recipient = await ageEmailRecipientFor(uid).catch(() => undefined);
@@ -738,20 +812,21 @@ export async function applyRestrictListSchedule(
 /**
  * Re-evaluates the stored decision without new location evidence after
  * `age_policy` changed (for example after Apple, Google or OneID
- * verification), so `users/{uid}.adult_features` matches the evidence.
+ * verification), so `users/{uid}.adult_features` matches the evidence, and
+ * starts, switches or lifts a hold the new signal causes or ends.
  * @param {string} uid User id.
- * @return {Promise<void>} Resolves when stored.
+ * @return {Promise<string>} What happened to the hold.
  */
 export async function reconcileAgeEligibility(
   uid: string,
-): Promise<"hold" | "lift" | "none"> {
+): Promise<AgeHoldChange["action"]> {
   const userRef = admin.firestore().doc(`users/${uid}`);
   const ageRef = userAgeRef(uid);
   const nowMs = Date.now();
   const regions = await loadAgeRegions(nowMs);
   const change = await admin.firestore().runTransaction(async (transaction) => {
     const [snapshot, ageSnapshot] = await transaction.getAll(userRef, ageRef);
-    if (!snapshot.exists) return "none" as const;
+    if (!snapshot.exists) return "none";
     const user = snapshot.data() as UserSchema;
     const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
     const decision = evaluateAgeEligibility({
@@ -761,7 +836,9 @@ export async function reconcileAgeEligibility(
       regions,
       nowMs,
     });
-    const hold = platformUnder13HoldChange(age, user.age_policy);
+    // Apple or Google now report under 13, or a band below the minimum
+    // account age the last region check found; or no longer do.
+    const hold = ageHoldChange(age, user.age_policy);
     // For example verified evidence lapsed: the flag is cleared with the
     // same consequences as a residence lock (profile private, public
     // community events unlisted), and a resident whose last native refresh
@@ -772,40 +849,45 @@ export async function reconcileAgeEligibility(
       user,
       age,
       decision,
-      ...platformUnder13HoldWrites(hold, user, age, nowMs),
+      ...ageHoldWrites(hold, user, age, nowMs),
     });
-    return hold;
+    return hold.action;
   });
   if (change === "hold") await withdrawLocalLegend(uid);
   return change;
 }
 
+/** Starting a hold for any reason, including a declared under 13. */
+type AgeHoldStart = {action: "hold"; reason: AgeHoldReason};
+
 /**
- * Writes for a platform under-13 hold or its lifting.
- * A hold suspends the account like a declared under 13: private profile,
- * no participation, deleted after {@link UNDER_13_DELETION_MS}; export and
- * deletion stay available. Lifting restores the moderation status the hold
- * replaced, unless moderation changed the account since (another
- * suspension time or a case).
- * @param {string} change From `platformUnder13HoldChange`.
+ * Writes for starting, switching or lifting a hold.
+ * A hold suspends the account: private profile, no participation, deleted
+ * after {@link UNDER_13_DELETION_MS}; export and deletion stay available.
+ * The existing moderation suspension stops participation and hides the
+ * profile everywhere, and stronger moderation states stay. A switch keeps
+ * the dates and changes only the reason. Lifting restores the moderation
+ * status the hold replaced, unless moderation changed the account since
+ * (another suspension time or a case).
+ * @param {object} change From `ageHoldChange`, or a declared under 13.
  * @param {UserSchema} user User document.
  * @param {UserAgeSchema} age Age document.
  * @param {number} nowMs Current time.
  * @return {object} `userUpdate` and `ageUpdate` for `stageAgeDecision`.
  */
-function platformUnder13HoldWrites(
-  change: "hold" | "lift" | "none",
+function ageHoldWrites(
+  change: AgeHoldStart | AgeHoldChange,
   user: UserSchema,
   age: UserAgeSchema,
   nowMs: number,
 ): {userUpdate?: Record<string, unknown>; ageUpdate?: Record<string, unknown>} {
   const moderation = user.moderation_state?.status ?? "active";
-  if (change === "hold") {
+  if (change.action === "hold") {
     const holdable = HOLDABLE_MODERATION.has(moderation);
     return {
       ageUpdate: {
         deletion_due_raw_ms: nowMs + UNDER_13_DELETION_MS,
-        deletion_reason: "platform_under_13",
+        deletion_reason: change.reason,
         held_at_raw_ms: nowMs,
         held_from_moderation_status: holdable ?
           moderation :
@@ -822,19 +904,22 @@ function platformUnder13HoldWrites(
       },
     };
   }
-  if (change === "lift") return liftUnder13HoldWrites(user, age);
+  if (change.action === "switch") {
+    return {ageUpdate: {deletion_reason: change.reason}};
+  }
+  if (change.action === "lift") return liftAgeHoldWrites(user, age);
   return {};
 }
 
 /**
- * Writes that end an under-13 hold (platform or declared): the deletion is
+ * Writes that end a hold (any reason): the deletion is
  * cancelled and the moderation status the hold replaced comes back, unless
  * moderation changed the account since (another suspension time or a case).
  * @param {UserSchema} user User document.
  * @param {UserAgeSchema} age Age document.
  * @return {object} `userUpdate` and `ageUpdate` for `stageAgeDecision`.
  */
-function liftUnder13HoldWrites(
+function liftAgeHoldWrites(
   user: UserSchema,
   age: UserAgeSchema,
 ): {userUpdate?: Record<string, unknown>; ageUpdate: Record<string, unknown>} {
@@ -865,15 +950,16 @@ function liftUnder13HoldWrites(
 }
 
 /**
- * Undoes a declared under 13 during its 30 days with fresh evidence the
- * person asks for: the app first reads the Apple or Google age range again
- * on this device (or OneID was just completed), then calls this. The range
- * the evidence shows becomes the declared range; 18+ needs checked 18+
- * evidence. Choosing a new range is not enough, and nobody reviews ages by
- * hand. The earlier under-13 answer is kept as a note while the account
- * exists. A refused attempt is a normal result the app explains.
+ * Undoes a hold during its 30 days with fresh evidence the person asks for:
+ * a declared under 13, or a range below the minimum account age where the
+ * person lives. The app first reads the Apple or Google age range again on
+ * this device (or OneID was just completed), then calls this. The range the
+ * evidence shows becomes the declared range when it is old enough; 18+
+ * needs checked 18+ evidence. Choosing a new range is not enough, and nobody
+ * reviews ages by hand. The earlier answer is kept as a note while the
+ * account exists. A refused attempt is a normal result the app explains.
  */
-export const confirmAgeAfterUnder13 = onCall(
+export const confirmAgeAfterHold = onCall(
   {enforceAppCheck: true, cors: true},
   async (request) => {
     const uid = requireUid(request);
@@ -887,7 +973,7 @@ export const confirmAgeAfterUnder13 = onCall(
       const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
       const nowMs = Date.now();
       const due = age.deletion_due_raw_ms;
-      const evidence = under13CorrectionEvidence(
+      const evidence = holdCorrectionEvidence(
         age,
         user.age_policy,
         nowMs,
@@ -912,7 +998,8 @@ export const confirmAgeAfterUnder13 = onCall(
         regions,
         nowMs,
       });
-      const lift = liftUnder13HoldWrites(user, age);
+      const lift = liftAgeHoldWrites(user, age);
+      const reason = ageHoldReason(age) ?? "declared_under_13";
       await stageAgeDecision(transaction, {
         uid,
         user,
@@ -925,7 +1012,8 @@ export const confirmAgeAfterUnder13 = onCall(
             ...declaration,
             declared_at: Timestamp.fromMillis(nowMs),
           },
-          under_13_correction: {
+          hold_correction: {
+            reason,
             ...(age.age_declaration ?
               {declared_at_raw_ms: age.age_declaration.declared_at_raw_ms} :
               {}),

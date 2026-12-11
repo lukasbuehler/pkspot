@@ -3091,6 +3091,18 @@
         <target>Naar de kaart</target>
       </segment>
     </unit>
+    <unit id="signup.age_block.regional_body">
+      <segment state="translated">
+        <source> The law where you are (<ph id="0" equiv="INTERPOLATION" disp="{{ region.label }}"/>) sets this minimum age. You can still look at Spots on the map without an account. No account was created and nothing about you was sent to PK Spot. This device remembers your answer for 24 hours. </source>
+        <target>De wet waar je bent (<ph id="0" equiv="INTERPOLATION" disp="{{ region.label }}"/>) bepaalt deze minimumleeftijd. Je kunt Spots op de kaart nog steeds zonder account bekijken. Er is geen account aangemaakt en er is niets over jou naar PK Spot gestuurd. Dit apparaat onthoudt je antwoord 24 uur.</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.regional_title">
+      <segment state="translated">
+        <source> PK Spot accounts here are for people aged <ph id="0" equiv="INTERPOLATION" disp="{{ region.age }}"/> and over </source>
+        <target>PK Spot-accounts zijn hier voor mensen van <ph id="0" equiv="INTERPOLATION" disp="{{ region.age }}"/> jaar en ouder</target>
+      </segment>
+    </unit>
     <unit id="signup.age_block.title">
       <segment state="translated">
         <source> PK Spot is for people aged 13 and over </source>
@@ -9543,6 +9555,12 @@
         <target>Kies alleen een hogere groep als die klopt. Een onjuiste leeftijd opgeven is in strijd met de Servicevoorwaarden.</target>
       </segment>
     </unit>
+    <unit id="age_band.confirm.regional">
+      <segment state="translated">
+        <source> Where you live (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), PK Spot accounts are for people aged <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> and over. Your account will be suspended now and deleted after 30 days. </source>
+        <target>Waar je woont (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>) zijn PK Spot-accounts voor mensen van <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> jaar en ouder. Je account wordt nu geschorst en na 30 dagen verwijderd.</target>
+      </segment>
+    </unit>
     <unit id="age_band.confirm.save">
       <segment state="translated">
         <source>Confirm</source>
@@ -9651,6 +9669,36 @@
         <target>Hoe oud ben je?</target>
       </segment>
     </unit>
+    <unit id="age_band.regional.confirm_in_app">
+      <segment state="translated">
+        <source> If you are <ph id="0" equiv="INTERPOLATION" disp="{{ minimum()?.age }}"/> or older, you can confirm your age with Apple or Google Play in the PK Spot app. </source>
+        <target>Ben je <ph id="0" equiv="INTERPOLATION" disp="{{ minimum()?.age }}"/> of ouder, dan kun je je leeftijd in de PK Spot-app bevestigen met Apple of Google Play.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.confirm_text">
+      <segment state="translated">
+        <source> If you are <ph id="0" equiv="INTERPOLATION" disp="{{ minimum()?.age }}"/> or older, you can confirm your age with <ph id="1" equiv="INTERPOLATION_1" disp="{{ deviceStore }}"/>. </source>
+        <target>Ben je <ph id="0" equiv="INTERPOLATION" disp="{{ minimum()?.age }}"/> of ouder, dan kun je je leeftijd bevestigen met <ph id="1" equiv="INTERPOLATION_1" disp="{{ deviceStore }}"/>.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.held">
+      <segment state="translated">
+        <source> Where you live (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), PK Spot accounts are for people aged <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> and over, so this account is suspended and will be deleted on <ph id="2" equiv="INTERPOLATION_2" disp="{{ deletionDate() }}"/>. You can delete it now, or download your data in Account settings first. You&apos;re welcome back once you are <ph id="3" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/>. </source>
+        <target>Waar je woont (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>) zijn PK Spot-accounts voor mensen van <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> jaar en ouder, daarom is dit account geschorst en wordt het op <ph id="2" equiv="INTERPOLATION_2" disp="{{ deletionDate() }}"/> verwijderd. Je kunt het nu verwijderen, of eerst je gegevens downloaden in de accountinstellingen. Vanaf <ph id="3" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> jaar ben je weer welkom.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.not_confirmed">
+      <segment state="translated">
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> did not confirm an age of <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> or older, so the account stays suspended. </source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> heeft geen leeftijd van <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> jaar of ouder bevestigd, daarom blijft het account geschorst.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.title">
+      <segment state="translated">
+        <source>Your account is suspended</source>
+        <target>Je account is geschorst</target>
+      </segment>
+    </unit>
     <unit id="age_band.settings.add">
       <segment state="translated">
         <source>Add age range</source>
@@ -9679,6 +9727,12 @@
       <segment state="translated">
         <source> Your app store reports that this account belongs to someone under 13. It is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>, unless the app store reports a different age before then. </source>
         <target> Je app store geeft aan dat dit account van iemand onder de 13 is. Het is geschorst en wordt op <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/> verwijderd, tenzij de app store eerder een andere leeftijd doorgeeft. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.held_regional">
+      <segment state="translated">
+        <source> Where you live (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), PK Spot accounts are for people aged <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimumAge() }}"/> and over. This account is suspended and will be deleted on <ph id="2" equiv="INTERPOLATION_2" disp="{{ date }}"/>. </source>
+        <target>Waar je woont (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>) zijn PK Spot-accounts voor mensen van <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimumAge() }}"/> jaar en ouder. Dit account is geschorst en wordt op <ph id="2" equiv="INTERPOLATION_2" disp="{{ date }}"/> verwijderd.</target>
       </segment>
     </unit>
     <unit id="age_band.settings.hold_details">
