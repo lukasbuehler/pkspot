@@ -43,12 +43,33 @@ export function verifyAppleAgeAttestation(attestation: Buffer, payload: string, 
   return {publicKey: result["publicKey"]};
 }
 
+/**
+ * The shape of an assertion that failed the envelope check, for the log:
+ * item count, keys and byte lengths only, never the bytes themselves.
+ */
+export function appleAssertionShape(assertion: Buffer): string {
+  try {
+    const envelopes: unknown[] = decodeAllSync(assertion);
+    return JSON.stringify(envelopes.map((envelope) => record(envelope) ?
+      Object.fromEntries(Object.entries(envelope).map(([key, value]) =>
+        [key, Buffer.isBuffer(value) ? `bytes:${value.length}` : typeof value])) :
+      typeof envelope));
+  } catch {
+    return "undecodable";
+  }
+}
+
 export function verifyAppleAgeAssertion(assertion: Buffer, payload: string, publicKey: string, signCount: number) {
   const envelopes: unknown[] = decodeAllSync(assertion);
   const envelope = envelopes[0];
+  // The authenticator data is at least the RP ID hash, flags and counter
+  // (37 bytes); Apple may append more. All of it is covered by the
+  // signature, so a longer one is accepted.
   if (envelopes.length !== 1 || !record(envelope) ||
-      !Buffer.isBuffer(envelope["authenticatorData"]) || envelope["authenticatorData"].length !== 37 ||
-      !Buffer.isBuffer(envelope["signature"])) throw new Error("Invalid Apple assertion envelope");
+      !Buffer.isBuffer(envelope["authenticatorData"]) || envelope["authenticatorData"].length < 37 ||
+      !Buffer.isBuffer(envelope["signature"])) {
+    throw new Error(`Invalid Apple assertion envelope ${appleAssertionShape(assertion)}`.slice(0, 300));
+  }
   const result: unknown = verifyAssertion({assertion, payload, publicKey, signCount, ...identity});
   if (!record(result) || typeof result["signCount"] !== "number" ||
       !Number.isSafeInteger(result["signCount"]) || result["signCount"] <= signCount) {

@@ -79,7 +79,7 @@ export const finishAppleAgeAssurance = onCall({enforceAppCheck: true, timeoutSec
       }
     } catch (error) {
       // Which check failed, never the age values, the payload or who asked.
-      logger.warn("Apple age proof rejected", {step, reason: error instanceof Error ? error.message.slice(0, 120) : "unknown",
+      logger.warn("Apple age proof rejected", {step, reason: error instanceof Error ? error.message.slice(0, 300) : "unknown",
         proof_bytes: proof.length, stored_counter: key.exists ? key.data()?.counter ?? null : null});
       throw new HttpsError("permission-denied", "Apple age proof could not be verified");
     }
