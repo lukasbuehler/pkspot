@@ -47,6 +47,7 @@ Read them with highlights at [pkspot.app/releases](https://pkspot.app/releases).
   - Community links on Spot and event pages, and communities that cover nearby suburbs
   - Activity dots on Spots are back on the map
 - Fixes for profiles, follow requests, search, check-ins and share cards
+- PK Spot is run by Lukas Bühler and is planned to move to his company, LMB Technologies GmbH, on 1 January 2027. The Terms of Service and the Privacy Policy explain the change.
 
 ### Version 1.2.3 - 28.11.2026 "Event Hosts & Communities" (web)
 

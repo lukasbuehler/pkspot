@@ -9194,8 +9194,17 @@
     </unit>
     <unit id="whatsNew.privacy.ageRange">
       <segment state="translated">
-        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Following other members is for people aged 16 or older. Local Legend and letting analytics remember your device are also for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
-        <target> Abbiamo aggiornato i Termini di servizio e l’Informativa sulla privacy. Ora ogni account ha una fascia d’età; non chiediamo mai la tua data di nascita. I profili pubblici e le voci con nome in classifica sono per persone dai 18 anni in su. Seguire altri membri è per persone dai 16 anni in su. Anche Local Legend e la memorizzazione del tuo dispositivo per le statistiche sono per persone dai 16 anni in su, e ora diciamo chiaramente che entrambi si basano sul tuo consenso. </target>
+        <source> We updated our Terms of Service and Privacy Policy. PK Spot now asks every account for an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Following other members is for people aged 16 or older. Local Legend and letting analytics remember your device are also for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
+        <target> Abbiamo aggiornato i Termini di servizio e l’Informativa sulla privacy. Ora PK Spot chiede una fascia d’età per ogni account; non chiediamo mai la tua data di nascita. I profili pubblici e le voci con nome in classifica sono per persone dai 18 anni in su. Seguire altri membri è per persone dai 16 anni in su. Anche Local Legend e la memorizzazione del tuo dispositivo per le statistiche sono per persone dai 16 anni in su, e ora diciamo chiaramente che entrambi si basano sul tuo consenso. </target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.privacy.operator">
+      <notes>
+        <note category="description">The company name stays as it is in every language</note>
+      </notes>
+      <segment state="translated">
+        <source> PK Spot is run by Lukas Bühler and is planned to move to his company, LMB Technologies GmbH, on 1 January 2027. The Terms of Service and the Privacy Policy explain the change. </source>
+        <target> PK Spot è gestito da Lukas Bühler e il passaggio alla sua azienda, LMB Technologies GmbH, è previsto per il 1° gennaio 2027. I Termini di servizio e l’Informativa sulla privacy spiegano il cambiamento. </target>
       </segment>
     </unit>
     <unit id="whatsNew.readOn">

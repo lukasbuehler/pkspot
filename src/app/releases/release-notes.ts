@@ -108,6 +108,7 @@ export const RELEASES: readonly Release[] = [
         ],
       },
       "Fixes for profiles, follow requests, search, check-ins and share cards",
+      "PK Spot is run by Lukas Bühler and is planned to move to his company, LMB Technologies GmbH, on 1 January 2027. The Terms of Service and the Privacy Policy explain the change.",
     ],
   },
   {
