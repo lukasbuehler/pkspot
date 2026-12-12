@@ -8,6 +8,9 @@
 //
 // Run it from the branch that is deployed there (main for production,
 // development for staging): the checks describe what that branch ships.
+// Run it from a home or office connection, not from a CI runner: the
+// firewall challenges requests from datacenters, and every page check then
+// fails with status 403.
 
 import { fileURLToPath } from "node:url";
 

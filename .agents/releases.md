@@ -37,9 +37,12 @@ deploy step.
   after backend deploys and before a release PR; a known, intended difference
   goes into its expected list with a reason.
 - `npm run smoke` (or `-- --target staging`) requests a dozen live pages and
-  endpoints without writing anything. The "Live checks" workflow runs it after
-  every push to `main` or `development` and daily. Run it from the branch that
-  is deployed to the target.
+  endpoints without writing anything. Run it from your own machine, about ten
+  minutes after a push to `main` or `development` (Workers Builds needs that
+  long to deploy), and from the branch that is deployed to the target. It
+  cannot run on GitHub: the firewall challenges requests from datacenters,
+  which GitHub's runners are, and answers them with status 403. The uptime
+  monitor covers the daily "is it up" check.
 
 ## Deployment checklists
 
