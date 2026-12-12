@@ -44,7 +44,9 @@ public class AgeAssurancePlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Asks for what Apple requires for a significant app update (Texas Bus. &
     /// Com. Code s. 121.053): a parent's approval for a supervised child, or a
-    /// one-time notice for an adult. Asks once per `updateId`. Resolves
+    /// one-time notice for an adult. Asks once per `updateId`, unless
+    /// `askAgain` is true (a tap on "Ask a parent again" after a declined or
+    /// unanswered request): then the stored answer is dropped first. Resolves
     /// `status`: "not_required", "acknowledged", "pending", "approved",
     /// "declined" or "unavailable".
     @objc func requestSignificantChangeApproval(_ call: CAPPluginCall) {
@@ -59,6 +61,10 @@ public class AgeAssurancePlugin: CAPPlugin, CAPBridgedPlugin {
                 defaults.set(updateId, forKey: SignificantChangeStore.updateId)
                 defaults.removeObject(forKey: SignificantChangeStore.status)
                 defaults.removeObject(forKey: SignificantChangeStore.acknowledged)
+            }
+            if call.getBool("askAgain") ?? false,
+               defaults.string(forKey: SignificantChangeStore.status) != "approved" {
+                defaults.removeObject(forKey: SignificantChangeStore.status)
             }
             call.resolve(["status": await significantChangeStatus(description: description)])
         }

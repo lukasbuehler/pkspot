@@ -9720,6 +9720,36 @@
         <target>PK Spot est destiné aux personnes de 13 ans et plus</target>
       </segment>
     </unit>
+    <unit id="age_card.ask_parent">
+      <segment state="translated">
+        <source>Ask a parent again</source>
+        <target>Redemander à un parent</target>
+      </segment>
+    </unit>
+    <unit id="age_card.confirm.body">
+      <segment state="translated">
+        <source> Apple asks whether it may share your age range with PK Spot. PK Spot gets only the range, never your birthday. </source>
+        <target> Apple demande si ta tranche d’âge peut être partagée avec PK Spot. PK Spot ne reçoit que la tranche, jamais ta date de naissance. </target>
+      </segment>
+    </unit>
+    <unit id="age_card.confirm.title">
+      <segment state="translated">
+        <source>Check your age range</source>
+        <target>Vérifier ta tranche d’âge</target>
+      </segment>
+    </unit>
+    <unit id="age_card.parent_asked">
+      <segment state="translated">
+        <source> Apple sent the request to your parent. When they have answered, tap Check again. </source>
+        <target> Apple a envoyé la demande à ton parent. Une fois qu’il a répondu, touche Vérifier à nouveau. </target>
+      </segment>
+    </unit>
+    <unit id="age_card.report">
+      <segment state="translated">
+        <source>Report a wrong result</source>
+        <target>Signaler un résultat erroné</target>
+      </segment>
+    </unit>
     <unit id="age_check.play_unrecognized">
       <segment state="translated">
         <source>Google Play does not recognise this copy of PK Spot, so it cannot check your age here. Age checks work only in PK Spot installed from Google Play.</source>
@@ -17542,12 +17572,6 @@
         <target>Mot de passe actuel</target>
       </segment>
     </unit>
-    <unit id="5353526426392827566">
-      <segment state="initial">
-        <source> Report an incorrect age-assurance decision </source>
-        <target>Signaler une décision incorrecte de vérification de l’âge</target>
-      </segment>
-    </unit>
     <unit id="5354481455147566182">
       <notes>
         <note category="description">Label of the button to report the spot</note>
@@ -17956,12 +17980,6 @@
       <segment state="initial">
         <source> People subscribed to this event will receive a live notification. </source>
         <target> Les personnes abonnées à cet événement recevront une notification en direct. </target>
-      </segment>
-    </unit>
-    <unit id="6110205464196820998">
-      <segment state="initial">
-        <source>Continue to age range request</source>
-        <target>Continuer vers la demande de tranche d’âge</target>
       </segment>
     </unit>
     <unit id="6111352634912339440">

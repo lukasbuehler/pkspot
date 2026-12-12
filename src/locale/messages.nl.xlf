@@ -9882,6 +9882,36 @@
         <target>PK Spot is voor mensen van 13 jaar en ouder</target>
       </segment>
     </unit>
+    <unit id="age_card.ask_parent">
+      <segment state="translated">
+        <source>Ask a parent again</source>
+        <target>Een ouder opnieuw vragen</target>
+      </segment>
+    </unit>
+    <unit id="age_card.confirm.body">
+      <segment state="translated">
+        <source> Apple asks whether it may share your age range with PK Spot. PK Spot gets only the range, never your birthday. </source>
+        <target> Apple vraagt of je leeftijdsgroep met PK Spot gedeeld mag worden. PK Spot krijgt alleen de groep, nooit je geboortedatum. </target>
+      </segment>
+    </unit>
+    <unit id="age_card.confirm.title">
+      <segment state="translated">
+        <source>Check your age range</source>
+        <target>Je leeftijdsgroep controleren</target>
+      </segment>
+    </unit>
+    <unit id="age_card.parent_asked">
+      <segment state="translated">
+        <source> Apple sent the request to your parent. When they have answered, tap Check again. </source>
+        <target> Apple heeft het verzoek naar je ouder gestuurd. Tik op Opnieuw controleren zodra die heeft geantwoord. </target>
+      </segment>
+    </unit>
+    <unit id="age_card.report">
+      <segment state="translated">
+        <source>Report a wrong result</source>
+        <target>Een fout resultaat melden</target>
+      </segment>
+    </unit>
     <unit id="age_check.play_unrecognized">
       <segment state="translated">
         <source>Google Play does not recognise this copy of PK Spot, so it cannot check your age here. Age checks work only in PK Spot installed from Google Play.</source>
@@ -17758,12 +17788,6 @@
         <target>Huidig wachtwoord</target>
       </segment>
     </unit>
-    <unit id="5353526426392827566">
-      <segment state="initial">
-        <source> Report an incorrect age-assurance decision </source>
-        <target>Onjuist besluit over leeftijdscontrole melden</target>
-      </segment>
-    </unit>
     <unit id="5354481455147566182">
       <notes>
         <note category="description">Label of the button to report the spot</note>
@@ -18172,12 +18196,6 @@
       <segment state="initial">
         <source> People subscribed to this event will receive a live notification. </source>
         <target> Mensen die dit evenement volgen, ontvangen een live-melding. </target>
-      </segment>
-    </unit>
-    <unit id="6110205464196820998">
-      <segment state="initial">
-        <source>Continue to age range request</source>
-        <target>Doorgaan naar verzoek om leeftijdscategorie</target>
       </segment>
     </unit>
     <unit id="6111352634912339440">

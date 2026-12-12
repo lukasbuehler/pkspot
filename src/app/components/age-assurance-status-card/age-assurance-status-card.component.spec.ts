@@ -22,13 +22,20 @@ describe("AgeAssuranceStatusCardComponent", () => {
     adultEvidenceStrength: ReturnType<typeof vi.fn>;
     recheckNativeAgePolicyForCurrentUser: ReturnType<typeof vi.fn>;
     openPlayStoreListing: ReturnType<typeof vi.fn>;
+    requestSignificantChangeApproval: ReturnType<typeof vi.fn>;
   };
   let platform: "android" | "ios";
+  let native: boolean;
+  let storeBand: WritableSignal<string | undefined>;
+  let waitsForParent: WritableSignal<boolean>;
   let dialog: { open: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     checkState = signal<AgeAssuranceCheckState>({ status: "idle" });
     platform = "android";
+    native = true;
+    storeBand = signal<string | undefined>(undefined);
+    waitsForParent = signal(false);
     ageAssurance = {
       isProviderEnabled: vi.fn(() => true),
       checkState,
@@ -38,6 +45,7 @@ describe("AgeAssuranceStatusCardComponent", () => {
         status: "not_shared" as const,
       })),
       openPlayStoreListing: vi.fn(async () => undefined),
+      requestSignificantChangeApproval: vi.fn(async () => "pending"),
     };
     dialog = {
       open: vi.fn(() => ({ afterClosed: () => of(true) })),
@@ -60,16 +68,16 @@ describe("AgeAssuranceStatusCardComponent", () => {
             suggestedBand: signal(undefined),
             followsOff: signal(undefined),
             recordLoaded: signal(false),
-            storeBand: signal(undefined),
+            storeBand,
             effectiveBand: signal(undefined),
-            waitsForParent: signal(false),
+            waitsForParent,
             storeSource: signal(undefined),
           },
         },
         {
           provide: PlatformService,
           useValue: {
-            isNative: () => true,
+            isNative: () => native,
             getPlatform: () => platform,
           },
         },
@@ -87,7 +95,51 @@ describe("AgeAssuranceStatusCardComponent", () => {
     await createComponent();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector("h4")?.textContent).toContain("Age verification");
-    expect(element.querySelector('a[href="/contact"]')?.textContent).toContain("Report an incorrect age-assurance decision");
+    const report = element.querySelector('a[href="/contact"]');
+    expect(report?.textContent).toContain("Report a wrong result");
+    // Outlined and in the same left-aligned row as the other actions.
+    expect(report?.classList).toContain("mat-mdc-outlined-button");
+    expect(report?.parentElement?.classList).toContain("age-assurance-card__actions");
+  });
+
+  it("always offers the store check in the app, also after a range under 18", async () => {
+    storeBand.set("13_to_15");
+    checkState.set({ status: "not_verified", platform: "android" });
+    await createComponent();
+    const element = fixture.nativeElement as HTMLElement;
+    const labels = [...element.querySelectorAll("button")].map((button) => button.textContent ?? "");
+    expect(labels.some((label) => label.includes("Check again"))).toBe(true);
+    // Checking with the store is the verification in the app: no second button.
+    expect(labels.some((label) => label.includes("Verify my age"))).toBe(false);
+    // The range line explains a store range under 18; no 18+ status sentence.
+    expect(element.textContent).not.toContain("does not establish independently checked 18+");
+  });
+
+  it("offers Verify my age on the web", async () => {
+    native = false;
+    await createComponent();
+    const labels = [...(fixture.nativeElement as HTMLElement).querySelectorAll("button")].map((b) => b.textContent ?? "");
+    expect(labels.some((label) => label.includes("Verify my age"))).toBe(true);
+    expect(labels.some((label) => label.includes("Check again"))).toBe(false);
+  });
+
+  it("lets an iPhone ask a parent again while the update waits for approval", async () => {
+    platform = "ios";
+    waitsForParent.set(true);
+    await createComponent();
+    const element = fixture.nativeElement as HTMLElement;
+    const ask = [...element.querySelectorAll("button")].find((b) => b.textContent?.includes("Ask a parent again"));
+    expect(ask).toBeDefined();
+    ask!.click();
+    await fixture.whenStable();
+    expect(ageAssurance.requestSignificantChangeApproval).toHaveBeenCalledWith({ askAgain: true });
+    expect(element.textContent).toContain("Apple sent the request to your parent.");
+  });
+
+  it("offers no parent request on Android or without a pending approval", async () => {
+    waitsForParent.set(true);
+    await createComponent();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain("Ask a parent again");
   });
 
   it("explains how to recover when Google Play is not sharing", async () => {

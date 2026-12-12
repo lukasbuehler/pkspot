@@ -14280,11 +14280,6 @@
         <source>Edit History</source>
       </segment>
     </unit>
-    <unit id="5353526426392827566">
-      <segment>
-        <source> Report an incorrect age-assurance decision </source>
-      </segment>
-    </unit>
     <unit id="5354481455147566182">
       <notes>
         <note category="description">Label of the button to report the spot</note>
@@ -17760,6 +17755,31 @@
         <source>PK Spot is for people aged 13 and over</source>
       </segment>
     </unit>
+    <unit id="age_card.ask_parent">
+      <segment>
+        <source>Ask a parent again</source>
+      </segment>
+    </unit>
+    <unit id="age_card.confirm.body">
+      <segment>
+        <source> Apple asks whether it may share your age range with PK Spot. PK Spot gets only the range, never your birthday. </source>
+      </segment>
+    </unit>
+    <unit id="age_card.confirm.title">
+      <segment>
+        <source>Check your age range</source>
+      </segment>
+    </unit>
+    <unit id="age_card.parent_asked">
+      <segment>
+        <source> Apple sent the request to your parent. When they have answered, tap Check again. </source>
+      </segment>
+    </unit>
+    <unit id="age_card.report">
+      <segment>
+        <source>Report a wrong result</source>
+      </segment>
+    </unit>
     <unit id="age_check.play_unrecognized">
       <segment>
         <source>Google Play does not recognise this copy of PK Spot, so it cannot check your age here. Age checks work only in PK Spot installed from Google Play.</source>
@@ -18101,11 +18121,6 @@
     <unit id="3942730300546294278">
       <segment>
         <source> People subscribed to this event will receive a live notification. </source>
-      </segment>
-    </unit>
-    <unit id="6110205464196820998">
-      <segment>
-        <source>Continue to age range request</source>
       </segment>
     </unit>
     <unit id="6111352634912339440">

@@ -56,6 +56,7 @@ interface AgeAssurancePlugin {
   requestSignificantChangeApproval(input: {
     updateId: string;
     description: string;
+    askAgain?: boolean;
   }): Promise<{ status: string }>;
   openPlayStoreListing(): Promise<void>;
 }
@@ -261,13 +262,21 @@ export class AgeAssuranceService {
    * asks once per update and does nothing where Apple requires neither.
    * Android needs no code: the change is declared in Play Console.
    */
-  async requestSignificantChangeApproval(): Promise<string | undefined> {
+  /**
+   * `askAgain`: the person tapped "Ask a parent again". The iPhone keeps a
+   * parent's answer per update and asks only once, so a declined or
+   * unanswered request is dropped and Apple asks the parent again.
+   */
+  async requestSignificantChangeApproval(
+    options: { askAgain?: boolean } = {},
+  ): Promise<string | undefined> {
     if (!isPlatformBrowser(this._platformId) || Capacitor.getPlatform() !== "ios") {
       return undefined;
     }
     try {
       const { status } = await NativeAgeAssurance.requestSignificantChangeApproval({
         updateId: SIGNIFICANT_CHANGE_UPDATE_ID,
+        ...(options.askAgain ? { askAgain: true } : {}),
         description: $localize`:@@age.significant_change.description:PK Spot now asks for an age range, checks the region before opening features for people aged 18 or older, and has new Terms of Service.`,
       });
       // iPhone does not re-send its age signal on its own. A parent's answer

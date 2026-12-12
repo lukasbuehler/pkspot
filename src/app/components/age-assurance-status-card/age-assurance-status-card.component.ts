@@ -56,11 +56,15 @@ export class AgeAssuranceStatusCardComponent {
     );
   });
   readonly statusText = computed(() => {
-    const message = nativeAgeCheckMessage(this.ageAssurance.checkState(), this.isAndroidApp);
-    if (message !== null) return message;
+    const state = this.ageAssurance.checkState();
     // Apple or Google report a range under 18: the range line below says
-    // so, and there is no 18+ result to describe.
-    if (this.storeReportsMinor()) return "";
+    // so, and there is no 18+ result to describe. A running or failed
+    // check is still reported.
+    if (this.storeReportsMinor() && state.status !== "checking" && state.status !== "error") {
+      return "";
+    }
+    const message = nativeAgeCheckMessage(state, this.isAndroidApp);
+    if (message !== null) return message;
     if (this.ageAssurance.hasVerifiedAdultEligibility()) {
       return $localize`Independently checked 18+ eligibility is available.`;
     }
@@ -76,6 +80,13 @@ export class AgeAssuranceStatusCardComponent {
         return $localize`No independently checked 18+ result is stored.`;
     }
   });
+  /** Apple or Google report that a parent has not approved this update. */
+  readonly waitsForParent = computed(() => this._ageEligibility.waitsForParent());
+  private readonly _askingParent = signal(false);
+  readonly askingParent = this._askingParent.asReadonly();
+  private readonly _parentAsked = signal(false);
+  readonly parentAsked = this._parentAsked.asReadonly();
+
   /** Apple or Google report an age range under 18 for this account. */
   readonly storeReportsMinor = computed(() => {
     const band = this._ageEligibility.storeBand();
@@ -110,6 +121,22 @@ export class AgeAssuranceStatusCardComponent {
     }
 
     await this.ageAssurance.recheckNativeAgePolicyForCurrentUser();
+  }
+
+  /**
+   * iPhone: asks Apple to send the update approval to a parent again, after
+   * a declined or unanswered request. The answer arrives later; Check again
+   * sends it to PK Spot.
+   */
+  async askParent(): Promise<void> {
+    if (!this.isIosApp || this._askingParent()) return;
+    this._askingParent.set(true);
+    try {
+      const status = await this.ageAssurance.requestSignificantChangeApproval({ askAgain: true });
+      this._parentAsked.set(status === "pending");
+    } finally {
+      this._askingParent.set(false);
+    }
   }
 
   async openPlayStore(): Promise<void> {
