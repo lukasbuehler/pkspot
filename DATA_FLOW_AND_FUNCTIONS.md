@@ -1059,7 +1059,7 @@ Source modules: [`spotFunctions.ts`](functions/src/spotFunctions.ts),
 | `recordSpotCreateGuardBlock` | authenticated callable | Transaction reads/writes claim and writes one hourly metric. |
 | `getSpotCreationDiagnostics` | admin callable | Reads hourly metrics plus two bounded claim queries. |
 | `cleanupSpotCreateSubmissions` | daily schedule | Reads at most 400 expired claims and 100 metrics; deletes all results. |
-| `applySpotEditOnCreate` | create `spots/{spotId}/edits/{editId}` | Validates/applies eligible create/update edits, writes Spot/edit/user statistics/metrics as needed; source- and review-policy-dependent. |
+| `applySpotEditOnCreate` | create `spots/{spotId}/edits/{editId}` | Validates/applies eligible create/update edits, writes Spot/edit/user statistics/metrics as needed; source- and review-policy-dependent. Never lets an edit change `source_posts` (admin-written Instagram post links), and keeps the stored credit fields (`attribution`, `source_page_url`, `attribution_text`) of every media item an edit keeps. |
 | `reviewVerifiedSpotEdit` | organization/admin callable | Reads edit/Spot/reviewer relationship and writes decision plus applied Spot changes where approved. |
 | `setSpotOrganizationRelationship` | organization/admin callable | Transactionally updates Spot relationship and organization index documents. |
 | `evaluateSpotEditVotesOnVoteWrite` | write edit vote | Reads edit/votes/eligibility as needed; finalizes and may apply the Spot edit. |
