@@ -3364,12 +3364,6 @@
         <target> Google Play primero pregunta si puede compartir un intervalo de edad con PK Spot. Una fecha de nacimiento introducida en una cuenta de Google es una declaración propia y no pasa a estar verificada de forma independiente solo por compartirla. Google decide cuándo ofrece opciones de verificación de edad mediante identidad, tarjeta, selfie u otros métodos. </target>
       </segment>
     </unit>
-    <unit id="773524594392048440">
-      <segment state="initial">
-        <source> Ask us to review this restriction </source>
-        <target> Pídenos que revisemos esta restricción </target>
-      </segment>
-    </unit>
     <unit id="7740572490638436380">
       <segment state="initial">
         <source>What happened, and what would you like us to do?</source>

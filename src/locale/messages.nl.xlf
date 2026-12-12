@@ -3466,12 +3466,6 @@
         <target> Google Play vraagt eerst of het een leeftijdscategorie met PK Spot mag delen. Een geboortedatum die in een Google-account is ingevoerd, is zelf opgegeven en wordt niet onafhankelijk gecontroleerd alleen doordat deze wordt gedeeld. Google bepaalt wanneer leeftijdsverificatie via identiteit, kaart, selfie of andere methoden wordt aangeboden. </target>
       </segment>
     </unit>
-    <unit id="773524594392048440">
-      <segment state="initial">
-        <source> Ask us to review this restriction </source>
-        <target> Vraag ons deze beperking te beoordelen </target>
-      </segment>
-    </unit>
     <unit id="7740572490638436380">
       <segment state="initial">
         <source>What happened, and what would you like us to do?</source>

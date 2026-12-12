@@ -3364,12 +3364,6 @@
         <target> Google Play fragt zuerst, ob es eine Altersspanne mit PK Spot teilen darf. Ein in einem Google-Konto eingetragenes Geburtsdatum ist eine Selbstauskunft und wird nicht allein durch die Freigabe unabhängig geprüft. Google entscheidet, wann Optionen zur Altersverifizierung per Ausweis, Karte, Selfie oder auf andere Weise angeboten werden. </target>
       </segment>
     </unit>
-    <unit id="773524594392048440">
-      <segment state="initial">
-        <source> Ask us to review this restriction </source>
-        <target> Bitte uns, diese Einschränkung zu überprüfen </target>
-      </segment>
-    </unit>
     <unit id="7740572490638436380">
       <segment state="initial">
         <source>What happened, and what would you like us to do?</source>

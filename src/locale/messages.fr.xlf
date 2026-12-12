@@ -3364,12 +3364,6 @@
         <target> Google Play demande d’abord l’autorisation de partager une tranche d’âge avec PK Spot. Une date de naissance saisie dans un compte Google est autodéclarée et ne devient pas vérifiée de façon indépendante simplement parce qu’elle est partagée. Google décide quand proposer une vérification de l’âge par pièce d’identité, carte, selfie ou autre méthode. </target>
       </segment>
     </unit>
-    <unit id="773524594392048440">
-      <segment state="initial">
-        <source> Ask us to review this restriction </source>
-        <target> Demande-nous de réexaminer cette restriction </target>
-      </segment>
-    </unit>
     <unit id="7740572490638436380">
       <segment state="initial">
         <source>What happened, and what would you like us to do?</source>
