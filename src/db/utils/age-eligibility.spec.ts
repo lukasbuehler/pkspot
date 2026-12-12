@@ -14,6 +14,7 @@ import {
   evaluateAgeEligibility,
   hasAdultFeatureEligibility,
   adultFeaturesFlag,
+  consentAgeAllowed,
   consentAgeConfirmed,
   suggestedAgeBand,
   hasVerifiedAdultAgePolicy,
@@ -751,6 +752,23 @@ describe("hasAdultFeatureEligibility", () => {
     expect(consentAgeConfirmed("18_plus")).toBe(true);
     expect(consentAgeConfirmed("13_to_15")).toBe(false);
     expect(consentAgeConfirmed(undefined)).toBe(false);
+  });
+
+  it("allows consent features only when no store range says or may mean under 16", () => {
+    const apple = (age_band: string) =>
+      ({ source: "ios_declared_age_range", age_band }) as UserAgePolicySchema;
+    expect(consentAgeAllowed("18_plus", undefined)).toBe(true);
+    expect(consentAgeAllowed(undefined, apple("18_plus"))).toBe(false);
+    expect(consentAgeAllowed("13_to_15", apple("18_plus"))).toBe(false);
+    expect(consentAgeAllowed("18_plus", apple("16_to_17"))).toBe(true);
+    expect(consentAgeAllowed("18_plus", apple("13_to_15"))).toBe(false);
+    expect(consentAgeAllowed("18_plus", apple("under_13"))).toBe(false);
+    expect(consentAgeAllowed("18_plus", apple("under_18"))).toBe(false);
+    expect(consentAgeAllowed("18_plus", apple("unknown"))).toBe(true);
+    // Only Apple and Google ranges count; another source changes nothing.
+    expect(
+      consentAgeAllowed("18_plus", { source: "oneid_age_check", age_band: "13_to_15" } as UserAgePolicySchema),
+    ).toBe(true);
   });
 
   it("never treats a declaration as verified", () => {

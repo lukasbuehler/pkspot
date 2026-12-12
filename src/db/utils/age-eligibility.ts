@@ -120,6 +120,29 @@ export function consentAgeConfirmed(
   return band === "16_to_17" || band === "18_plus";
 }
 
+/**
+ * Consent-based features (persistent analytics, Local Legend): a declared
+ * 16 or older, and no Apple or Google range that says or may mean younger.
+ * The lower age always wins, so choosing 18+ cannot override a store range
+ * of 13 to 15. A store range of "under 18" may mean 13 to 15, so it also
+ * blocks; a store answer without a range ("unknown") changes nothing.
+ */
+export function consentAgeAllowed(
+  declared: DeclaredAgeBand | undefined,
+  policy: UserAgePolicySchema | undefined,
+): boolean {
+  if (!consentAgeConfirmed(declared)) return false;
+  if (
+    policy?.source !== "android_play_age_signals" &&
+    policy?.source !== "ios_declared_age_range"
+  ) {
+    return true;
+  }
+  if (policy.age_band === "under_18") return false;
+  const store = storeAgeBand(policy);
+  return store === undefined || consentAgeConfirmed(store);
+}
+
 /** The band an Apple or Google age signal reported, if any. */
 export function storeAgeBand(
   policy: UserAgePolicySchema | undefined,

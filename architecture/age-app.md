@@ -96,6 +96,7 @@ flowchart LR
   ng_AgeAssuranceStatusCardComponent --> ng_AgeAssuranceInfoDialogComponent
   ng_AgeAssuranceStatusCardComponent --> ng_AgeAssuranceService
   ng_AgeAssuranceStatusCardComponent --> ng_AgeBandSettingsComponent
+  ng_AgeAssuranceStatusCardComponent --> ng_AgeEligibilityService
   ng_AgeAssuranceStatusCardComponent --> ng_AgeUpcomingNoticeComponent
   ng_AgeBandDialogComponent --> ng_AgeAssuranceService
   ng_AgeBandDialogComponent --> ng_AgeEligibilityService
@@ -112,6 +113,7 @@ flowchart LR
   ng_AgeAssuranceService ==>|"auth + App Check"| fn_updateAgePolicyV2
   ng_AgeAssuranceService ==>|"auth + App Check"| fn_updateAgePolicyV3
   ng_AgeAssuranceService --> ng_AgeEligibilityService
+  ng_AgeAssuranceService --> ng_AgeRegionSignalsService
   ng_AgeAssuranceService -->|"native call"| plugin_AgeAssurance
   ng_AgeDeclarationPromptService --> ng_AgeAssuranceService
   ng_AgeDeclarationPromptService --> ng_AgeBandDialogComponent
@@ -163,7 +165,7 @@ flowchart LR
 ```
 
 <details>
-<summary>Where each line comes from (53)</summary>
+<summary>Where each line comes from (55)</summary>
 
 | From | Relation | To | Found in |
 | --- | --- | --- | --- |
@@ -180,6 +182,7 @@ flowchart LR
 | AgeAssuranceAdminService | call | invalidateAgeAssuranceApprovals | `src/app/services/age-assurance-admin.service.ts` |
 | AgeAssuranceService | native | AgeAssurance | `src/app/services/native-age-assurance-plugin.ts` |
 | AgeAssuranceService | inject | AgeEligibilityService | `src/app/services/age-assurance.service.ts` |
+| AgeAssuranceService | inject | AgeRegionSignalsService | `src/app/services/age-assurance.service.ts` |
 | AgeAssuranceService | call | beginAgeAssuranceV3 | `src/app/services/age-assurance.service.ts` |
 | AgeAssuranceService | call | beginAppleAgeAssurance | `src/app/services/age-assurance.service.ts` |
 | AgeAssuranceService | call | beginExternalAgeVerification | `src/app/services/age-assurance.service.ts` |
@@ -192,6 +195,7 @@ flowchart LR
 | AgeAssuranceStatusCardComponent | inject | AgeAssuranceInfoDialogComponent | `src/app/components/age-assurance-status-card/age-assurance-status-card.component.ts` |
 | AgeAssuranceStatusCardComponent | inject | AgeAssuranceService | `src/app/components/age-assurance-status-card/age-assurance-status-card.component.ts` |
 | AgeAssuranceStatusCardComponent | inject | AgeBandSettingsComponent | `src/app/components/age-assurance-status-card/age-assurance-status-card.component.ts` |
+| AgeAssuranceStatusCardComponent | inject | AgeEligibilityService | `src/app/components/age-assurance-status-card/age-assurance-status-card.component.ts` |
 | AgeAssuranceStatusCardComponent | inject | AgeUpcomingNoticeComponent | `src/app/components/age-assurance-status-card/age-assurance-status-card.component.ts` |
 | AgeBandDialogComponent | inject | AgeAssuranceService | `src/app/components/age-band-dialog/age-band-dialog.component.ts` |
 | AgeBandDialogComponent | inject | AgeEligibilityService | `src/app/components/age-band-dialog/age-band-dialog.component.ts` |

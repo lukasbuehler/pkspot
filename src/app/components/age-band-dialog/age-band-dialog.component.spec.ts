@@ -36,6 +36,7 @@ describe("AgeBandDialogComponent", () => {
     communityEvents: Promise<boolean> = Promise.resolve(false),
     platform: "ios" | "android" | "web" = "web",
     minimum?: MinimumAccountAge,
+    store?: { band: DeclaredAgeBand; source: "apple" | "google" },
   ) => {
     minimumAccountAgeHere = vi.fn(async () => minimum);
     hasFollows = signal(false);
@@ -65,6 +66,8 @@ describe("AgeBandDialogComponent", () => {
             hasFollows,
             hold: signal<AgeHold | undefined>(undefined),
             noteHoldNoticeShown: vi.fn(),
+            storeBand: signal(store?.band),
+            storeSource: signal(store?.source),
           },
         },
         { provide: PlatformService, useValue: { getPlatform: () => platform } },
@@ -87,6 +90,81 @@ describe("AgeBandDialogComponent", () => {
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? "";
 
   beforeEach(() => TestBed.resetTestingModule());
+
+  describe("with an Apple or Google range", () => {
+    const radios = () =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll("mat-radio-button")].map((radio) => ({
+        label: radio.textContent?.trim(),
+        disabled: radio.classList.contains("mat-mdc-radio-disabled") ||
+          !!radio.querySelector("input")?.disabled,
+      }));
+
+    it("turns off ranges above the store's and says why", async () => {
+      await create({ current: "18_plus" }, undefined, "ios", undefined, { band: "16_to_17", source: "apple" });
+      fixture.detectChanges();
+      expect(radios()).toEqual([
+        { label: "Under 13", disabled: false },
+        { label: "13 to 15", disabled: false },
+        { label: "16 or 17", disabled: false },
+        { label: "18 or older", disabled: true },
+      ]);
+      expect(text().replace(/\s+/g, " ")).toContain(
+        "Apple reports 16 or 17 for your account. You can choose this range or a lower one.",
+      );
+      // A choice above the store's range never reaches the confirmation.
+      fixture.componentInstance.choice.set("18_plus");
+      await fixture.componentInstance.continue();
+      expect(fixture.componentInstance.step()).toBe("choose");
+      expect(declare).not.toHaveBeenCalled();
+    });
+
+    it("measures a lower choice from the assumed range, not the chosen one", async () => {
+      await create({ current: "18_plus" }, Promise.resolve(true), "ios", undefined, { band: "16_to_17", source: "apple" });
+      const component = fixture.componentInstance;
+      component.choice.set("13_to_15");
+      await component.continue();
+      await fixture.whenStable();
+      const shown = text().replace(/\s+/g, " ");
+      expect(shown).toContain("Change from 16 or 17 to 13 to 15?");
+      // 18+ features were never open, so nothing closes or gets unlisted.
+      expect(shown).not.toContain("turn off right away");
+      expect(shown).not.toContain("hidden from lists");
+      expect(hasMyPublicCommunityEvents).not.toHaveBeenCalled();
+    });
+
+    it("saves nothing when the choice is the assumed range", async () => {
+      await create({ current: "18_plus" }, undefined, "ios", undefined, { band: "16_to_17", source: "apple" });
+      fixture.componentInstance.choice.set("16_to_17");
+      await fixture.componentInstance.continue();
+      expect(close).toHaveBeenCalledWith(undefined);
+      expect(declare).not.toHaveBeenCalled();
+    });
+
+    it("allows raising up to a higher store range, with the raise warning", async () => {
+      await create({ current: "16_to_17" }, undefined, "android", undefined, { band: "18_plus", source: "google" });
+      fixture.detectChanges();
+      expect(radios().every((radio) => !radio.disabled)).toBe(true);
+      expect(text()).not.toContain("for your account. You can choose");
+      fixture.componentInstance.choice.set("18_plus");
+      await fixture.componentInstance.continue();
+      await fixture.whenStable();
+      const shown = text().replace(/\s+/g, " ");
+      expect(shown).toContain("Change from 16 or 17 to 18 or older?");
+      expect(shown).toContain("Choose a higher range only if it is correct.");
+    });
+
+    it("names Google Play when the range came from Google", async () => {
+      await create({ current: "18_plus" }, undefined, "android", undefined, { band: "13_to_15", source: "google" });
+      fixture.detectChanges();
+      expect(text().replace(/\s+/g, " ")).toContain("Google Play reports 13 to 15 for your account.");
+    });
+
+    it("ignores the store range when signed out", async () => {
+      await create({ signedOut: true }, undefined, "ios", undefined, { band: "13_to_15", source: "apple" });
+      fixture.detectChanges();
+      expect(radios().every((radio) => !radio.disabled)).toBe(true);
+    });
+  });
 
   it("preselects nothing and needs a confirmation step before saving", async () => {
     await create({});

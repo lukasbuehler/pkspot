@@ -19,7 +19,7 @@ flowchart LR
     ng_EventAuthoringService("EventAuthoring service"):::service
     ng_EventSuggestionsService("EventSuggestions service"):::service
     ng_PlannedSessionsService("PlannedSessions service"):::service
-    group_ui_ng_AgeRegionSignalsService["1 other app class<br/><small>AgeDeclarationPrompt</small>"]:::group
+    group_ui_ng_AgeRegionSignalsService["2 other app classes<br/><small>AgeAssurance, AgeDeclarationPrompt</small>"]:::group
   end
   subgraph native["Native code"]
     direction TB

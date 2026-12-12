@@ -17460,6 +17460,11 @@
         <source>Back</source>
       </segment>
     </unit>
+    <unit id="age_band.choose.store_limit">
+      <segment>
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ reportingStore }}"/> reports <ph id="1" equiv="INTERPOLATION_1" disp="{{ storeLabel }}"/> for your account. You can choose this range or a lower one. </source>
+      </segment>
+    </unit>
     <unit id="age_band.confirm.change">
       <segment>
         <source>Change from <ph id="0" equiv="INTERPOLATION" disp="{{ currentLabel }}"/> to <ph id="1" equiv="INTERPOLATION_1" disp="{{ choiceLabel() }}"/>?</source>

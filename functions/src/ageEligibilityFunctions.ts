@@ -18,7 +18,7 @@ import {
   ageDeclarationChange,
   ageHoldChange,
   ageHoldReason,
-  consentAgeConfirmed,
+  consentAgeAllowed,
   evaluateAgeEligibility,
   followsAllowed,
   hasVerifiedAdultAgePolicy,
@@ -247,7 +247,7 @@ export const setAgeDeclaration = onCall(
           {}),
       };
     });
-    if (result.ok && !consentAgeConfirmed(band) &&
+    if (result.ok && !consentAgeAllowed(band, storePolicy) &&
       (result.change === "initial" || result.change === "down")) {
       // Local Legend is consent-based: under 16 cannot take part.
       await withdrawLocalLegend(uid);

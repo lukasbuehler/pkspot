@@ -12,7 +12,7 @@ import {
   publicProfileSyncAction,
 } from "./userProfileProjection";
 import type { UserAgePolicySchema } from "../../src/db/schemas/UserSchema";
-import { followsAllowed } from "../../src/db/utils/age-eligibility";
+import { consentAgeAllowed, followsAllowed } from "../../src/db/utils/age-eligibility";
 
 const db = admin.firestore();
 const PUBLIC_PROFILE_COLLECTION = "public_user_profiles";
@@ -141,6 +141,14 @@ export const syncPublicUserProfileOnWrite = onDocumentWritten(
         !followsAllowed(undefined, agePolicyAfter)) {
         const {removeAllFollowsOf} = await import("./followEdgeFunctions");
         await removeAllFollowsOf(userId);
+      }
+      // Apple or Google newly report an age that is, or may be, under 16:
+      // Local Legend is consent-based and ends. A declared range under 16
+      // is handled when it is declared.
+      if (consentAgeAllowed("18_plus", agePolicyBefore) &&
+        !consentAgeAllowed("18_plus", agePolicyAfter)) {
+        const {withdrawLocalLegend} = await import("./trainingSummaryFunctions");
+        await withdrawLocalLegend(userId);
       }
     }
     const userRef = db.doc(`users/${userId}`);

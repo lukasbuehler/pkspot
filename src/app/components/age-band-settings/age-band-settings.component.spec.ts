@@ -26,7 +26,7 @@ function render(
           suggestedBand: signal(undefined),
           followsOff: signal(followsOff),
           storeBand: signal(store?.band),
-          accountBand: signal(store?.band ?? (hold ? "under_13" : "18_plus")),
+          effectiveBand: signal(store?.band ?? (hold ? "under_13" : "18_plus")),
           waitsForParent: signal(store?.waitsForParent ?? false),
           storeSource: signal(store?.source),
         },

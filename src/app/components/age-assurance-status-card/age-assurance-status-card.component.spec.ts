@@ -61,7 +61,7 @@ describe("AgeAssuranceStatusCardComponent", () => {
             followsOff: signal(undefined),
             recordLoaded: signal(false),
             storeBand: signal(undefined),
-            accountBand: signal(undefined),
+            effectiveBand: signal(undefined),
             waitsForParent: signal(false),
             storeSource: signal(undefined),
           },

@@ -77,6 +77,15 @@ const RANK: Readonly<Record<AgeBandChoice, number>> = {
   "18_plus": 2,
 };
 
+/** The lower of two ranges; either may be missing. */
+function lowerBand(
+  a: DeclaredAgeBand | undefined,
+  b: DeclaredAgeBand | undefined,
+): DeclaredAgeBand | undefined {
+  if (!a || !b) return a ?? b;
+  return RANK[b] < RANK[a] ? b : a;
+}
+
 /**
  * Sets or changes the self-declared age band in two steps, so a misclick
  * cannot change it: choose, then confirm a summary of the effect. With a
@@ -118,6 +127,28 @@ export class AgeBandDialogComponent {
   readonly options = ageBandOptions();
   readonly choice = signal<AgeBandChoice | null>(null);
   readonly suggested = signal<DeclaredAgeBand | undefined>(this.data.suggested);
+  /**
+   * The range Apple or Google report for the account. The lower age always
+   * wins, so a range above it would change nothing: those choices are off.
+   * Signed out there is no account range.
+   */
+  readonly storeBand: DeclaredAgeBand | undefined = this.data.signedOut
+    ? undefined
+    : this.ageEligibility.storeBand();
+  /** "Apple" or "Google Play", for the line that explains the limit. */
+  readonly reportingStore =
+    this.ageEligibility.storeSource() === "google" ? "Google Play" : "Apple";
+  /**
+   * The range PK Spot assumes now: the lower of the chosen one and the
+   * store's. Changes and their warnings are measured from this one.
+   */
+  readonly current: DeclaredAgeBand | undefined = lowerBand(
+    this.data.current,
+    this.storeBand,
+  );
+  /** Choices above the store's range are off (see `storeBand`). */
+  readonly limitedByStore =
+    this.storeBand !== undefined && this.storeBand !== "18_plus";
   readonly step = signal<Step>(
     this.data.held
       ? holdStep(this.data.held.hold)
@@ -184,11 +215,12 @@ export class AgeBandDialogComponent {
   readonly suggestedLabel = computed(() => ageBandLabel(this.suggested()));
 
   readonly choiceLabel = computed(() => ageBandLabel(this.choice() ?? undefined));
-  readonly currentLabel = ageBandLabel(this.data.current);
+  readonly currentLabel = ageBandLabel(this.current);
+  readonly storeLabel = ageBandLabel(this.storeBand);
   /** The change closes 18+ features that are open now. */
   readonly closesAdultFeatures = computed(() => {
     const choice = this.choice();
-    return this.data.current === "18_plus" && !!choice && choice !== "18_plus";
+    return this.current === "18_plus" && !!choice && choice !== "18_plus";
   });
   /**
    * Whether the person has public community events, which a lower range
@@ -213,14 +245,14 @@ export class AgeBandDialogComponent {
     const choice = this.choice();
     return (
       !!choice &&
-      !!this.data.current &&
-      RANK[choice] > RANK[this.data.current]
+      !!this.current &&
+      RANK[choice] > RANK[this.current]
     );
   });
 
   constructor() {
     if (this.data.held) this.ageEligibility.noteHoldNoticeShown();
-    if (this.data.current === "18_plus" && !this.data.signedOut) {
+    if (this.current === "18_plus" && !this.data.signedOut) {
       this.events.hasMyPublicCommunityEvents().then(
         (has) => this.hasPublicCommunityEvents.set(has),
         (error: unknown) => {
@@ -280,12 +312,20 @@ export class AgeBandDialogComponent {
   async continue(): Promise<void> {
     const choice = this.choice();
     if (!choice || this.saving()) return;
-    if (choice === this.data.current) {
+    if (this.aboveStore(choice)) return;
+    if (choice === this.current) {
       this.dialogRef.close(undefined);
       return;
     }
     await this.lookUpMinimum(choice);
     this.step.set("confirm");
+  }
+
+  /** A range above the one Apple or Google report: not selectable. */
+  aboveStore(choice: AgeBandChoice): boolean {
+    return (
+      this.storeBand !== undefined && RANK[choice] > RANK[this.storeBand]
+    );
   }
 
   /**

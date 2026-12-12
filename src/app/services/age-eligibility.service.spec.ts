@@ -433,6 +433,48 @@ describe("AgeEligibilityService", () => {
     expect(setPersistentAnalytics).toHaveBeenCalledWith(false);
   });
 
+  it("assumes the lower range when Apple reports one below the chosen range", () => {
+    persistent.set(true);
+    const service = TestBed.inject(AgeEligibilityService);
+    signIn(
+      { age_policy: { source: "ios_declared_age_range", age_band: "13_to_15", participation_state: "allowed" } },
+      {
+        age_declaration: {
+          band: "18_plus",
+          source: "pkspot_self_declaration",
+          declared_at_raw_ms: 1,
+          version: 1,
+        },
+      },
+    );
+    TestBed.tick();
+    expect(service.storeBand()).toBe("13_to_15");
+    expect(service.effectiveBand()).toBe("13_to_15");
+    expect(service.storeSource()).toBe("apple");
+    // Local Legend and the analytics opt-in follow the lower range.
+    expect(service.consentFeaturesAllowed()).toBe(false);
+    expect(setPersistentAnalytics).toHaveBeenCalledWith(false);
+  });
+
+  it("keeps the chosen range when the store range is higher", () => {
+    const service = TestBed.inject(AgeEligibilityService);
+    signIn(
+      { age_policy: { source: "android_play_age_signals", age_band: "18_plus", participation_state: "allowed" } },
+      {
+        age_declaration: {
+          band: "16_to_17",
+          source: "pkspot_self_declaration",
+          declared_at_raw_ms: 1,
+          version: 1,
+        },
+      },
+    );
+    TestBed.tick();
+    expect(service.effectiveBand()).toBe("16_to_17");
+    expect(service.storeSource()).toBe("google");
+    expect(service.consentFeaturesAllowed()).toBe(true);
+  });
+
   it("moving down to 18+ needs no new evidence; a cooldown passes through", async () => {
     signIn({});
     call.mockResolvedValueOnce({

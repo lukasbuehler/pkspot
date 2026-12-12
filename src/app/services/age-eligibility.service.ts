@@ -29,7 +29,7 @@ import type {
 } from "../../db/schemas/UserSchema";
 import {
   bandLowerAge,
-  consentAgeConfirmed,
+  consentAgeAllowed,
   accountAgeBand,
   followsAllowed,
   storeAgeBand,
@@ -244,7 +244,7 @@ export class AgeEligibilityService {
    * declared 16 or older; an account without a range counts as younger.
    */
   readonly consentFeaturesAllowed = computed(() =>
-    consentAgeConfirmed(this.declaration()?.band),
+    consentAgeAllowed(this.declaration()?.band, this.userData()?.age_policy),
   );
 
   /**
@@ -288,10 +288,11 @@ export class AgeEligibilityService {
   readonly storeBand = computed(() => storeAgeBand(this.userData()?.age_policy));
 
   /**
-   * The band PK Spot applies: the lower of the declared band and the Apple
-   * or Google band, the same rule the server uses.
+   * The range PK Spot assumes the person is in: the lower of the declared
+   * band and the Apple or Google band, the same rule the server uses. Every
+   * screen shows this one; the declared band appears only where it differs.
    */
-  readonly accountBand = computed(() =>
+  readonly effectiveBand = computed(() =>
     accountAgeBand(this.declaration()?.band, this.userData()?.age_policy),
   );
 

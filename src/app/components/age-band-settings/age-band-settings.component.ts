@@ -38,7 +38,7 @@ export class AgeBandSettingsComponent {
 
   /** The band that applies: the lower of the chosen and the store band. */
   readonly bandLabel = computed(() =>
-    ageBandLabel(this.ageEligibility.accountBand()),
+    ageBandLabel(this.ageEligibility.effectiveBand()),
   );
   /**
    * The chosen band, shown when Apple or Google report a lower one, so the
@@ -47,7 +47,7 @@ export class AgeBandSettingsComponent {
   readonly overriddenDeclaredLabel = computed(() => {
     const declared = this.ageEligibility.declaration()?.band;
     const store = this.ageEligibility.storeBand();
-    return declared && store && this.ageEligibility.accountBand() === store && store !== declared
+    return declared && store && this.ageEligibility.effectiveBand() === store && store !== declared
       ? ageBandLabel(declared)
       : null;
   });

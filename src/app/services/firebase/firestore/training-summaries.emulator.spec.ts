@@ -186,6 +186,34 @@ runWithEmulator("private training summaries and Spot ranks", () => {
     ).toBe(false);
   }, 120_000);
 
+  it("ends Local Legend when Apple or Google newly report an age under 16", async () => {
+    const person = await signedInClient();
+    await db().doc(`user_age/${person.uid}`).set({
+      age_declaration: { band: "18_plus", source: "pkspot_self_declaration", declared_at_raw_ms: Date.now(), version: 1 },
+    });
+    await person.setLegend({ enabled: true });
+    const settingsRef = db().doc(`users/${person.uid}/training_settings/local_legend`);
+    expect((await settingsRef.get()).data()).toMatchObject({ enabled: true });
+
+    // A store range of 16 or 17 keeps it.
+    await db().doc(`users/${person.uid}`).set(
+      { age_policy: { participation_state: "allowed", source: "android_play_age_signals", age_band: "16_to_17" } },
+      { merge: true },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    expect((await settingsRef.get()).data()).toMatchObject({ enabled: true });
+
+    // "Under 18" may mean 13 to 15, so it ends Local Legend.
+    await db().doc(`users/${person.uid}`).set(
+      { age_policy: { participation_state: "allowed", source: "android_play_age_signals", age_band: "under_18" } },
+      { merge: true },
+    );
+    await eventually(
+      async () => (await settingsRef.get()).data(),
+      (value) => value?.["enabled"] === false,
+    );
+  });
+
   it("compares only Local Legend participants and keeps ranks private", async () => {
     const regular = await signedInClient();
     const spotId = `rank-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -227,6 +255,18 @@ runWithEmulator("private training summaries and Spot ranks", () => {
         version: 1,
       },
     });
+
+    // The lower age wins: an Apple or Google range under 16 blocks joining,
+    // even with a declared 18+.
+    await db().doc(`users/${regular.uid}`).set(
+      { age_policy: { participation_state: "allowed", source: "ios_declared_age_range", age_band: "13_to_15" } },
+      { merge: true },
+    );
+    await expect(regular.setLegend({ enabled: true })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    await db().doc(`users/${regular.uid}`).update({ age_policy: { participation_state: "allowed" } });
+    // Both writes run the user trigger, which ends Local Legend for a store
+    // range under 16. Let them finish so they cannot end the join below.
+    await new Promise((resolve) => setTimeout(resolve, 3000));
 
     // Joining never imports earlier check-ins.
     await regular.setLegend({ enabled: true });

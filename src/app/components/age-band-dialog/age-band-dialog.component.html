@@ -59,9 +59,15 @@
       >
         <span id="age-band-question" class="cdk-visually-hidden" i18n="@@age_band.question">How old are you?</span>
         @for (option of options; track option.value) {
-          <mat-radio-button [value]="option.value">{{ option.label }}</mat-radio-button>
+          <mat-radio-button [value]="option.value" [disabled]="aboveStore(option.value)">{{ option.label }}</mat-radio-button>
         }
       </mat-radio-group>
+      @if (limitedByStore) {
+        <p class="mat-body-medium" i18n="@@age_band.choose.store_limit">
+          {{ reportingStore }} reports {{ storeLabel }} for your account. You
+          can choose this range or a lower one.
+        </p>
+      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton type="button" mat-dialog-close i18n="@@common.cancel">Cancel</button>
@@ -72,7 +78,7 @@
     <h2 mat-dialog-title i18n="@@age_band.confirm.title">Confirm your age range</h2>
     <mat-dialog-content>
       <p class="mat-body-medium">
-        @if (data.current) {
+        @if (current) {
           <span i18n="@@age_band.confirm.change">Change from {{ currentLabel }} to {{ choiceLabel() }}?</span>
         } @else {
           <span i18n="@@age_band.confirm.set">Set your age range to {{ choiceLabel() }}?</span>

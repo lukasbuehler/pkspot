@@ -9522,6 +9522,12 @@
         <target>Terug</target>
       </segment>
     </unit>
+    <unit id="age_band.choose.store_limit">
+      <segment state="translated">
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ reportingStore }}"/> reports <ph id="1" equiv="INTERPOLATION_1" disp="{{ storeLabel }}"/> for your account. You can choose this range or a lower one. </source>
+        <target> <ph id="0" equiv="INTERPOLATION" disp="{{ reportingStore }}"/> geeft de leeftijdsgroep <ph id="1" equiv="INTERPOLATION_1" disp="{{ storeLabel }}"/> door voor je account. Je kunt deze groep kiezen of een lagere. </target>
+      </segment>
+    </unit>
     <unit id="age_band.confirm.change">
       <segment state="translated">
         <source>Change from <ph id="0" equiv="INTERPOLATION" disp="{{ currentLabel }}"/> to <ph id="1" equiv="INTERPOLATION_1" disp="{{ choiceLabel() }}"/>?</source>
