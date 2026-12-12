@@ -1,5 +1,6 @@
 import {createHash, randomBytes, randomUUID} from "node:crypto";
 import * as admin from "firebase-admin";
+import * as logger from "firebase-functions/logger";
 import {defineBoolean} from "firebase-functions/params";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {buildServerAgePolicy, storeAgePolicyWrite} from "./agePolicy";
@@ -64,16 +65,24 @@ export const finishAppleAgeAssurance = onCall({enforceAppCheck: true, timeoutSec
     let signal;
     let publicKey: string;
     let counter: number;
+    let step = "payload";
     try {
       signal = parseAppleAgePayload(payload, uid, challengeId, body.nonce);
       if (key.exists) {
+        step = "assertion";
         publicKey = key.data()!.public_key;
         counter = verifyAppleAgeAssertion(proof, payload, publicKey, key.data()!.counter).signCount;
       } else {
+        step = "attestation";
         publicKey = verifyAppleAgeAttestation(proof, payload, keyId).publicKey;
         counter = 0;
       }
-    } catch { throw new HttpsError("permission-denied", "Apple age proof could not be verified"); }
+    } catch (error) {
+      // Which check failed, never the age values, the payload or who asked.
+      logger.warn("Apple age proof rejected", {step, reason: error instanceof Error ? error.message.slice(0, 120) : "unknown",
+        proof_bytes: proof.length, stored_counter: key.exists ? key.data()?.counter ?? null : null});
+      throw new HttpsError("permission-denied", "Apple age proof could not be verified");
+    }
     const policy = buildServerAgePolicy(signal, {appId: APPLE_AGE_APP_ID, signalVersion: 3,
       clientIntegrity: "apple_app_attest_request_bound", cryptographicallyBound: true});
     const assurance = {...policy.assurance, verification_id: verificationId, status: "active", evaluated_at: evaluatedAt,
