@@ -31,17 +31,13 @@ Read them with highlights at [pkspot.app/releases](https://pkspot.app/releases).
 ### Version 1.3 - 15.12.2026 "December Update"
 
 - Add a Spot step by step: a guide with optional photos and a rating that points out toilets and drinking water nearby
-- A new Spot that starts its town's community gets a celebration
-- Event calendars by country: subscribe in Google, Apple or Outlook Calendar, or embed one on your website
-- Every event belongs to its local community
-- Tap a Spot and the sheet opens halfway while the map glides to its pin
-- A faster map: vector maps by default and fewer, clearer Spot dots when zoomed out
-- Download all your data from Settings
-- Every account has an age range for the new age laws; we never ask for your birthday
+- Subscribe to event calendars in Google, Apple or Outlook Calendar, for a country or a community, or embed one on your website
+- Tap a Spot for a quick look: it opens halfway and the map stays in view, centred on its pin
+- A faster and richer map: fewer, clearer Spot dots when zoomed out, and vector maps by default on iPhone and the web
+- PK Spot asks every account for an age range for the new age laws; we never ask for your birthday
 - Event reminders 1 day and 2 hours before
 - Push notifications in Spanish, French, Italian and Dutch
-- Blocked users in Settings, where you can unblock them
-- Street View shows again where a Spot has no photos
+- See the users you blocked in Settings, and unblock them there
 - Release notes in the app and a How to help page
 - New in the apps from the 1.2.2 and 1.2.3 web updates:
   - Sticker badges: tap one to see its levels and your progress

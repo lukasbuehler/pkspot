@@ -58,7 +58,7 @@ export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly ReleaseHighlig
     },
     {
       icon: "map",
-      title: $localize`:@@release.1_3.map.title:A faster map`,
+      title: $localize`:@@release.1_3.map.title:A faster and richer map`,
       body: $localize`:@@release.1_3.map.body:Tap a Spot and it opens halfway, with its pin in view.`,
     },
   ],

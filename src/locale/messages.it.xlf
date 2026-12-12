@@ -7835,8 +7835,8 @@
     </unit>
     <unit id="release.1_3.map.title">
       <segment state="translated">
-        <source>A faster map</source>
-        <target>Una mappa più veloce</target>
+        <source>A faster and richer map</source>
+        <target>Una mappa più veloce e più ricca</target>
       </segment>
     </unit>
     <unit id="release.1_3.name">
