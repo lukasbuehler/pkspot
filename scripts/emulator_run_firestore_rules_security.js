@@ -721,6 +721,26 @@ async function testSpotWriteGuards(anon, owner, other, adminUser) {
     })
   );
 
+  // Reviews name their author, so only the author and admins read them.
+  await assertAllowed("author reads own review", () =>
+    getDoc(doc(owner.db, "spots/public-spot/reviews/owner"))
+  );
+  await assertAllowed("a person without a review reads their own empty slot", () =>
+    getDoc(doc(other.db, "spots/public-spot/reviews/other"))
+  );
+  await assertAllowed("admin lists a Spot's reviews", () =>
+    getDocs(collection(adminUser.db, "spots/public-spot/reviews"))
+  );
+  await assertDenied("another member cannot read a review", () =>
+    getDoc(doc(other.db, "spots/public-spot/reviews/owner"))
+  );
+  await assertDenied("signed-out visitor cannot read a review", () =>
+    getDoc(doc(anon.db, "spots/public-spot/reviews/owner"))
+  );
+  await assertDenied("a member cannot list a Spot's reviews", () =>
+    getDocs(collection(other.db, "spots/public-spot/reviews"))
+  );
+
   await assertAllowed("owner spot edit create", () =>
     setDoc(doc(owner.db, "spots/public-spot/edits/owner-edit"), {
       type: "UPDATE",
@@ -833,6 +853,23 @@ async function testSpotWriteGuards(anon, owner, other, adminUser) {
       user: { uid: "owner" },
     })
   );
+  // Votes name the voter, so only the voter and admins read them.
+  await assertAllowed("voter reads own vote", () =>
+    getDoc(doc(owner.db, "spots/public-spot/edits/public-edit/votes/owner"))
+  );
+  await assertAllowed("admin lists an edit's votes", () =>
+    getDocs(collection(adminUser.db, "spots/public-spot/edits/public-edit/votes"))
+  );
+  await assertDenied("another member cannot read a vote", () =>
+    getDoc(doc(other.db, "spots/public-spot/edits/public-edit/votes/owner"))
+  );
+  await assertDenied("signed-out visitor cannot read a vote", () =>
+    getDoc(doc(anon.db, "spots/public-spot/edits/public-edit/votes/owner"))
+  );
+  await assertDenied("a member cannot list an edit's votes", () =>
+    getDocs(collection(other.db, "spots/public-spot/edits/public-edit/votes"))
+  );
+
   await assertDenied("cannot vote on private organization review", () =>
     setDoc(doc(owner.db, "spots/verified-spot/edits/private-pending/votes/owner"), {
       value: 1,
@@ -2961,6 +2998,131 @@ async function testSuspendedAccount() {
   );
 }
 
+/**
+ * Following and being followed are for people aged 16 and over. A known age
+ * under 16 (declared, or from Apple or Google) blocks follows and follow
+ * requests in both directions; an account without a known range keeps them.
+ */
+async function testFollowsNeedSixteen() {
+  const teen = await createClient("teen-15");
+  const storeTeen = await createClient("store-teen");
+  const older = await createClient("teen-16");
+  const undeclared = await createClient("undeclared");
+  const adultPrivate = await createClient("adult-private");
+
+  const declared = (band) => ({
+    age_declaration: { band, source: "pkspot_self_declaration", declared_at_raw_ms: 1, version: 1 },
+  });
+  await Promise.all([
+    adminDb.doc("users/teen-15").set({ display_name: "Teen", account_privacy: "private" }),
+    adminDb.doc("user_age/teen-15").set(declared("13_to_15")),
+    // A profile from before the private default: only the age stops a follow.
+    adminDb.doc("users/teen-open").set({ display_name: "Teen open" }),
+    adminDb.doc("user_age/teen-open").set(declared("13_to_15")),
+    adminDb.doc("users/store-teen").set({
+      display_name: "Store teen",
+      age_policy: { source: "android_play_age_signals", age_band: "13_to_15" },
+    }),
+    adminDb.doc("user_age/store-teen").set(declared("18_plus")),
+    adminDb.doc("users/teen-16").set({ display_name: "Sixteen" }),
+    adminDb.doc("user_age/teen-16").set(declared("16_to_17")),
+    adminDb.doc("users/undeclared").set({ display_name: "Undeclared" }),
+    adminDb.doc("users/adult-public").set({ display_name: "Adult public" }),
+    adminDb.doc("user_age/adult-public").set(declared("18_plus")),
+    adminDb.doc("users/adult-private").set({ display_name: "Adult private", account_privacy: "private" }),
+    adminDb.doc("user_age/adult-private").set(declared("18_plus")),
+    // Follows and requests from before the range was declared.
+    adminDb.doc("users/teen-15/following/adult-public").set({ display_name: "Adult public" }),
+    adminDb.doc("users/adult-public/followers/teen-15").set({ display_name: "Teen" }),
+    adminDb.doc("users/adult-private/follow_requests/teen-15").set({ display_name: "Teen" }),
+    adminDb.doc("users/teen-15/follow_requests/teen-16").set({ display_name: "Sixteen" }),
+    adminDb.doc("users/adult-private/follow_requests/teen-16").set({ display_name: "Sixteen" }),
+  ]);
+
+  const edge = (display_name) => ({
+    display_name,
+    start_following: Timestamp.now(),
+    start_following_raw_ms: Date.now(),
+  });
+  const request = (display_name) => ({
+    display_name,
+    requested_at: Timestamp.now(),
+    requested_at_raw_ms: Date.now(),
+  });
+
+  await assertAllowed("a 16 to 17 account follows a public account", () =>
+    setDoc(doc(older.db, "users/teen-16/following/adult-public"), edge("Adult public"))
+  );
+  await assertAllowed("a 16 to 17 account writes its follower edge", () =>
+    setDoc(doc(older.db, "users/adult-public/followers/teen-16"), edge("Sixteen"))
+  );
+  await assertAllowed("an account without a range still follows (older apps)", () =>
+    setDoc(doc(undeclared.db, "users/undeclared/following/adult-public"), edge("Adult public"))
+  );
+  await assertAllowed("an account without a range writes its follower edge", () =>
+    setDoc(doc(undeclared.db, "users/adult-public/followers/undeclared"), edge("Undeclared"))
+  );
+
+  for (const [client, uid, label] of [
+    [teen, "teen-15", "a declared 13 to 15 account"],
+    [storeTeen, "store-teen", "an account a store reports as 13 to 15"],
+  ]) {
+    await assertDenied(`${label} cannot follow a public account`, () =>
+      setDoc(doc(client.db, `users/${uid}/following/adult-public`), edge("Adult public"))
+    );
+    await assertDenied(`${label} cannot write a follower edge`, () =>
+      setDoc(doc(client.db, `users/adult-public/followers/${uid}`), edge("Teen"))
+    );
+    await assertDenied(`${label} cannot request to follow a private account`, () =>
+      setDoc(doc(client.db, `users/adult-private/follow_requests/${uid}`), request("Teen"))
+    );
+  }
+
+  await assertDenied("nobody can request to follow an under-16 account", () =>
+    setDoc(doc(older.db, "users/teen-15/follow_requests/teen-16"), request("Sixteen"))
+  );
+  await assertDenied("nobody can follow an under-16 account whose profile is not private", () =>
+    setDoc(doc(older.db, "users/teen-16/following/teen-open"), edge("Teen open"))
+  );
+  await assertDenied("nobody can write a follower edge on an under-16 account", () =>
+    setDoc(doc(older.db, "users/teen-open/followers/teen-16"), edge("Sixteen"))
+  );
+
+  // Requests from before the range was declared cannot be approved.
+  await assertDenied("an under-16 account cannot approve a follow request (following edge)", () =>
+    setDoc(doc(teen.db, "users/teen-16/following/teen-15"), edge("Teen"))
+  );
+  await assertDenied("an under-16 account cannot approve a follow request (follower edge)", () =>
+    setDoc(doc(teen.db, "users/teen-15/followers/teen-16"), edge("Sixteen"))
+  );
+  await assertDenied("a request an under-16 account sent cannot be approved (following edge)", () =>
+    setDoc(doc(adultPrivate.db, "users/teen-15/following/adult-private"), edge("Adult private"))
+  );
+  await assertDenied("a request an under-16 account sent cannot be approved (follower edge)", () =>
+    setDoc(doc(adultPrivate.db, "users/adult-private/followers/teen-15"), edge("Teen"))
+  );
+  await assertAllowed("a request from a 16 to 17 account is approved (following edge)", () =>
+    setDoc(doc(adultPrivate.db, "users/teen-16/following/adult-private"), edge("Adult private"))
+  );
+  await assertAllowed("a request from a 16 to 17 account is approved (follower edge)", () =>
+    setDoc(doc(adultPrivate.db, "users/adult-private/followers/teen-16"), edge("Sixteen"))
+  );
+
+  // Removing is always allowed.
+  await assertAllowed("an under-16 account unfollows", () =>
+    deleteDoc(doc(teen.db, "users/teen-15/following/adult-public"))
+  );
+  await assertAllowed("an under-16 account removes its follower edge", () =>
+    deleteDoc(doc(teen.db, "users/adult-public/followers/teen-15"))
+  );
+  await assertAllowed("an under-16 account withdraws its follow request", () =>
+    deleteDoc(doc(teen.db, "users/adult-private/follow_requests/teen-15"))
+  );
+  await assertAllowed("an under-16 account rejects a follow request", () =>
+    deleteDoc(doc(teen.db, "users/teen-15/follow_requests/teen-16"))
+  );
+}
+
 async function main() {
   console.log("Resetting Firestore emulator for rules security tests...");
   await resetEmulatorFirestore();
@@ -3008,6 +3170,7 @@ async function main() {
   await testNotificationRegistrationGuards(anon, owner, other, adminUser);
   await testUserProfilePrivacyCutover(anon, owner, other, adminUser);
   await testSuspendedAccount();
+  await testFollowsNeedSixteen();
 
   console.log("Firestore rules security tests passed.");
 }

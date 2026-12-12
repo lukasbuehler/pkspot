@@ -16861,7 +16861,7 @@
     </unit>
     <unit id="whatsNew.privacy.ageRange">
       <segment>
-        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
+        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Following other members is for people aged 16 or older. Local Legend and letting analytics remember your device are also for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
       </segment>
     </unit>
     <unit id="whatsNew.readOn">
@@ -17437,6 +17437,11 @@
         <source> Your age range could not be saved. Check your connection and try again. </source>
       </segment>
     </unit>
+    <unit id="age_band.confirm.follows">
+      <segment>
+        <source> Following is for people aged 16 and over. You will stop following everyone, and your followers and follow requests are removed. </source>
+      </segment>
+    </unit>
     <unit id="age_band.confirm.raise">
       <segment>
         <source> Choose a higher range only if it is correct. Giving a false age breaks the Terms of Service. </source>
@@ -17575,6 +17580,16 @@
     <unit id="age_band.settings.current">
       <segment>
         <source>Age range:</source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.follows_off">
+      <segment>
+        <source> Following is for people aged 16 and over, so this account cannot follow anyone or be followed. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.follows_off_store">
+      <segment>
+        <source> Your app store reports an age range under 16. Following is for people aged 16 and over, so your follows, followers and follow requests were removed. </source>
       </segment>
     </unit>
     <unit id="age_band.settings.held">

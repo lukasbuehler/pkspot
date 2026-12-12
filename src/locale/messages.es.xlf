@@ -9194,8 +9194,8 @@
     </unit>
     <unit id="whatsNew.privacy.ageRange">
       <segment state="translated">
-        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
-        <target> Hemos actualizado nuestros Términos del servicio y nuestra Política de privacidad. Ahora cada cuenta tiene una franja de edad; nunca te pedimos tu fecha de nacimiento. Los perfiles públicos y las entradas con nombre en la clasificación son para personas a partir de 18 años. Local Legend y que la analítica recuerde tu dispositivo son para personas a partir de 16 años, y ahora indicamos claramente que ambos se basan en tu consentimiento. </target>
+        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Following other members is for people aged 16 or older. Local Legend and letting analytics remember your device are also for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
+        <target> Hemos actualizado nuestros Términos del servicio y nuestra Política de privacidad. Ahora cada cuenta tiene una franja de edad; nunca te pedimos tu fecha de nacimiento. Los perfiles públicos y las entradas con nombre en la clasificación son para personas a partir de 18 años. Seguir a otros miembros es para personas a partir de 16 años. Local Legend y que la analítica recuerde tu dispositivo también son para personas a partir de 16 años, y ahora indicamos claramente que ambos se basan en tu consentimiento. </target>
       </segment>
     </unit>
     <unit id="whatsNew.readOn">
@@ -9387,6 +9387,12 @@
         <target>No se ha podido guardar tu franja de edad. Comprueba tu conexión e inténtalo de nuevo.</target>
       </segment>
     </unit>
+    <unit id="age_band.confirm.follows">
+      <segment state="translated">
+        <source> Following is for people aged 16 and over. You will stop following everyone, and your followers and follow requests are removed. </source>
+        <target> Seguir a otras personas es para personas a partir de 16 años. Dejarás de seguir a todo el mundo, y tus seguidores y solicitudes de seguimiento se eliminarán. </target>
+      </segment>
+    </unit>
     <unit id="age_band.confirm.raise">
       <segment state="translated">
         <source> Choose a higher range only if it is correct. Giving a false age breaks the Terms of Service. </source>
@@ -9553,6 +9559,18 @@
       <segment state="translated">
         <source>Age range:</source>
         <target>Franja de edad:</target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.follows_off">
+      <segment state="translated">
+        <source> Following is for people aged 16 and over, so this account cannot follow anyone or be followed. </source>
+        <target> Seguir a otras personas es para personas a partir de 16 años, así que esta cuenta no puede seguir a nadie ni tener seguidores. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.follows_off_store">
+      <segment state="translated">
+        <source> Your app store reports an age range under 16. Following is for people aged 16 and over, so your follows, followers and follow requests were removed. </source>
+        <target> Tu tienda de aplicaciones indica una franja de edad menor de 16 años. Seguir a otras personas es para personas a partir de 16 años, así que se han eliminado las cuentas que seguías, tus seguidores y tus solicitudes de seguimiento. </target>
       </segment>
     </unit>
     <unit id="age_band.settings.held">

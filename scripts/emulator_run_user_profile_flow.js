@@ -198,13 +198,70 @@ async function main() {
     db.doc("users/private-adult/followers/viewer").set({
       display_name: "Viewer",
     }),
+    // A known age under 16: no follows, and no profile card for others.
+    db.doc("users/teen").set({
+      display_name: "Teen",
+      account_privacy: "private",
+      profile_visibility: "followers",
+    }),
+    db.doc("user_age/teen").set({
+      age_declaration: {
+        band: "13_to_15",
+        source: "pkspot_self_declaration",
+        declared_at_raw_ms: Date.now(),
+        version: 1,
+      },
+    }),
+    db.doc("users/store-switch").set({ display_name: "Store switch" }),
+    db.doc("users/store-switch/following/private-adult").set({
+      display_name: "Private Adult",
+    }),
+    db.doc("users/private-adult/followers/store-switch").set({
+      display_name: "Store switch",
+    }),
   ]);
 
-  const [anonymous, viewer, moderator] = await Promise.all([
+  const [anonymous, viewer, moderator, teen] = await Promise.all([
     createCallableClient(),
     createCallableClient("viewer"),
     createCallableClient("admin"),
+    createCallableClient("teen"),
   ]);
+
+  // An under-16 account answers like a profile that does not exist, to
+  // everyone but its owner and moderators.
+  await assertCallableRejected(
+    () => anonymous.getProfile({ user_id: "teen" }),
+    "functions/not-found"
+  );
+  await assertCallableRejected(
+    () => viewer.getProfile({ user_id: "teen" }),
+    "functions/not-found"
+  );
+  assert.equal(
+    (await teen.getProfile({ user_id: "teen" })).data.profile_access,
+    "full"
+  );
+  assert.equal(
+    (await moderator.getProfile({ user_id: "teen" })).data.profile_access,
+    "full"
+  );
+
+  // Apple or Google newly reporting an age under 16 ends the follows.
+  await db.doc("users/store-switch").update({
+    age_policy: {
+      participation_state: "allowed",
+      source: "ios_declared_age_range",
+      platform: "ios",
+      age_band: "13_to_15",
+    },
+  });
+  await waitForDocument("users/store-switch/following/private-adult", false);
+  await waitForDocument("users/private-adult/followers/store-switch", false);
+  assert.equal(
+    (await db.doc("users/private-adult/followers/viewer").get()).exists,
+    true
+  );
 
   const publicResult = await anonymous.getProfile({
     user_id: "public-adult",

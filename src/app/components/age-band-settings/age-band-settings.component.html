@@ -29,6 +29,18 @@
     </div>
   } @else {
   <p class="mat-body-small m-0" aria-live="polite">{{ gateText() }}</p>
+  @if (ageEligibility.followsOff() === "store") {
+    <p class="mat-body-small m-0" i18n="@@age_band.settings.follows_off_store">
+      Your app store reports an age range under 16. Following is for people
+      aged 16 and over, so your follows, followers and follow requests were
+      removed.
+    </p>
+  } @else if (ageEligibility.followsOff() === "declared") {
+    <p class="mat-body-small m-0" i18n="@@age_band.settings.follows_off">
+      Following is for people aged 16 and over, so this account cannot follow
+      anyone or be followed.
+    </p>
+  }
   <div>
     <button matButton="outlined" type="button" (click)="openDialog()">
       <mat-icon>edit</mat-icon>

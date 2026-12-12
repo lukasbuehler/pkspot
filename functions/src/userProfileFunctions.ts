@@ -11,6 +11,8 @@ import {
   profileAudienceForUser,
   publicProfileSyncAction,
 } from "./userProfileProjection";
+import type { UserAgePolicySchema } from "../../src/db/schemas/UserSchema";
+import { followsAllowed } from "../../src/db/utils/age-eligibility";
 
 const db = admin.firestore();
 const PUBLIC_PROFILE_COLLECTION = "public_user_profiles";
@@ -99,6 +101,18 @@ export const getUserProfile = onCall<UserProfileRequest>(
       userId,
       userData
     );
+    if (!canReadFull) {
+      // An account whose known age is under 16 takes no part in follows, so
+      // nobody else has a use for its profile card. It answers like a
+      // profile that does not exist, which also keeps its age range private.
+      const age = await db.doc(`user_age/${userId}`).get();
+      if (!followsAllowed(
+        age.get("age_declaration.band"),
+        userData["age_policy"] as UserAgePolicySchema | undefined
+      )) {
+        throw new HttpsError("not-found", "User profile not found.");
+      }
+    }
     return {
       uid: userId,
       ...(canReadFull
@@ -120,6 +134,14 @@ export const syncPublicUserProfileOnWrite = onDocumentWritten(
       // a changed adult_features flag runs this trigger again.
       const {reconcileAgeEligibility} = await import("./ageEligibilityFunctions");
       await reconcileAgeEligibility(userId);
+      // Apple or Google newly report an age under 16: following and being
+      // followed are for 16 and over, so the follows from before go. A
+      // declared range under 16 is handled when it is declared.
+      if (followsAllowed(undefined, agePolicyBefore) &&
+        !followsAllowed(undefined, agePolicyAfter)) {
+        const {removeAllFollowsOf} = await import("./followEdgeFunctions");
+        await removeAllFollowsOf(userId);
+      }
     }
     const userRef = db.doc(`users/${userId}`);
     const publicProfileRef = db.doc(

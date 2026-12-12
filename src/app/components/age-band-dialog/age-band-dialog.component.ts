@@ -199,6 +199,16 @@ export class AgeBandDialogComponent {
   readonly unlistsCommunityEvents = computed(
     () => this.closesAdultFeatures() && this.hasPublicCommunityEvents(),
   );
+  /**
+   * A range under 16 ends the person's follows: following and being
+   * followed are for 16 and over. Said only when there are some to lose.
+   */
+  readonly removesFollows = computed(
+    () =>
+      this.choice() === "13_to_15" &&
+      !this.belowMinimum() &&
+      this.ageEligibility.hasFollows(),
+  );
   readonly raises = computed(() => {
     const choice = this.choice();
     return (
@@ -252,15 +262,15 @@ export class AgeBandDialogComponent {
 
   /**
    * "Yes, that's correct": the confirmation itself, so it saves at once,
-   * unless the range is below the minimum account age where the person is;
-   * then the confirmation says what happens first.
+   * unless the range is below the minimum account age where the person is
+   * or ends their follows; then the confirmation says what happens first.
    */
   async acceptSuggestion(): Promise<void> {
     const suggestion = this.suggested();
     if (!suggestion || this.saving()) return;
     this.choice.set(suggestion);
     await this.lookUpMinimum(suggestion);
-    if (this.belowMinimum()) {
+    if (this.belowMinimum() || this.removesFollows()) {
       this.step.set("confirm");
       return;
     }

@@ -247,7 +247,12 @@ test("the app establishes a self-declared adult; age data stays off the user doc
 
 test("an evidence-free probe changes nothing and keeps the region", async () => {
   const before = await age("adult");
-  assert.deepEqual(await refresh("adult", WEB, {}), {self_declaration_enabled: true});
+  // It also says that a region has a minimum account age (this suite's
+  // Australia entry); only then does the app send where a 13 to 17 account is.
+  assert.deepEqual(await refresh("adult", WEB, {}), {
+    self_declaration_enabled: true,
+    minimum_account_age_rules: true,
+  });
   assert.deepEqual(await age("adult"), before);
 });
 
@@ -262,7 +267,7 @@ test("with the switch off nothing is evaluated or written", async () => {
   await db.doc(SWITCH).delete();
   try {
     assert.deepEqual(await refresh("adult", WEB, {}),
-      {self_declaration_enabled: false});
+      {self_declaration_enabled: false, minimum_account_age_rules: true});
   } finally {
     await setSwitch(true);
   }
@@ -1253,6 +1258,57 @@ test("declaring under 16 withdraws Local Legend and deletes all its data", async
     setLocalLegendParticipation.run({auth: {uid: "legend"}, data: {enabled: true}}),
     "failed-precondition",
   );
+});
+
+test("a known age under 16 removes follows, followers and requests, both ways", async () => {
+  const exists = async (path) => (await db.doc(path).get()).exists;
+  const seedFollows = async (uid) => {
+    const edge = {display_name: "x"};
+    await Promise.all([
+      db.doc(`users/${uid}/following/friend`).set(edge),
+      db.doc(`users/friend/followers/${uid}`).set(edge),
+      db.doc(`users/${uid}/followers/fan`).set(edge),
+      db.doc(`users/fan/following/${uid}`).set(edge),
+      db.doc(`users/${uid}/follow_requests/asker`).set(edge),
+      db.doc(`users/private-friend/follow_requests/${uid}`).set(edge),
+    ]);
+    return [
+      `users/${uid}/following/friend`,
+      `users/friend/followers/${uid}`,
+      `users/${uid}/followers/fan`,
+      `users/fan/following/${uid}`,
+      `users/${uid}/follow_requests/asker`,
+      `users/private-friend/follow_requests/${uid}`,
+    ];
+  };
+  // Somebody else's follow and request, which must stay.
+  await db.doc("users/fan/following/friend").set({display_name: "Friend"});
+  await db.doc("users/private-friend/follow_requests/fan").set({display_name: "Fan"});
+
+  // 16 or older keeps them.
+  await db.doc("users/follow-16").set({display_name: "Sixteen"});
+  const kept = await seedFollows("follow-16");
+  await declare("follow-16", "16_to_17");
+  for (const path of kept) assert.equal(await exists(path), true, path);
+
+  // A declared 13 to 15 loses them.
+  await db.doc("users/follow-15").set({display_name: "Fifteen"});
+  const removed = await seedFollows("follow-15");
+  await declare("follow-15", "13_to_15");
+  for (const path of removed) assert.equal(await exists(path), false, path);
+
+  // So does a declared 18+ that a store range under 16 contradicts.
+  await db.doc("users/follow-store").set({
+    display_name: "Store",
+    age_policy: {source: "ios_declared_age_range", age_band: "13_to_15"},
+  });
+  const storeRemoved = await seedFollows("follow-store");
+  await declare("follow-store", "18_plus");
+  for (const path of storeRemoved) assert.equal(await exists(path), false, path);
+
+  assert.equal(await exists("users/fan/following/friend"), true);
+  assert.equal(await exists("users/private-friend/follow_requests/fan"), true);
+  for (const path of kept) assert.equal(await exists(path), true, path);
 });
 
 test("a declaration records whether it matches the store's band", async () => {

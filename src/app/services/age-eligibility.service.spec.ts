@@ -99,19 +99,85 @@ describe("AgeEligibilityService", () => {
     expect(collect).not.toHaveBeenCalled();
   });
 
-  it("collects region evidence for a range from 13 to 17, also while the switch is off", async () => {
+  it("collects region evidence for a range from 13 to 17 while a region has a minimum account age, also while the switch is off", async () => {
     // The minimum account age where the person lives does not depend on
     // the 18+ release switch.
     signIn({}, {
       age_declaration: { ...declaredAdult.age_declaration!, band: "13_to_15" },
     });
-    call.mockResolvedValue({ self_declaration_enabled: false });
+    call.mockResolvedValue({
+      self_declaration_enabled: false,
+      minimum_account_age_rules: true,
+    });
     const service = TestBed.inject(AgeEligibilityService);
     TestBed.tick();
     await service.refresh();
     expect(call).toHaveBeenCalledTimes(2);
     expect(collect).toHaveBeenCalledTimes(1);
     expect(call).toHaveBeenLastCalledWith("refreshAgeEligibility", { context: "native", ipToken: "t" });
+  });
+
+  it.each(["13_to_15", "16_to_17"] as const)(
+    "collects no region evidence for %s while no region has a minimum account age",
+    async (band) => {
+      signIn({}, {
+        age_declaration: { ...declaredAdult.age_declaration!, band },
+        // An earlier check that found no rule.
+        minimum_age_check: { source: "app_store", checked_at_raw_ms: 1 },
+      });
+      call.mockResolvedValue({
+        self_declaration_enabled: true,
+        minimum_account_age_rules: false,
+      });
+      const service = TestBed.inject(AgeEligibilityService);
+      TestBed.tick();
+      await service.refresh();
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(collect).not.toHaveBeenCalled();
+    },
+  );
+
+  it("still checks an account held under a rule that no longer exists, so the hold can end", async () => {
+    signIn({}, {
+      age_declaration: { ...declaredAdult.age_declaration!, band: "13_to_15" },
+      minimum_age_check: { source: "app_store", minimum_band: "16_to_17", region: "AU", checked_at_raw_ms: 1 },
+    });
+    call.mockResolvedValue({ self_declaration_enabled: false });
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    await service.refresh();
+    expect(collect).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not look up where a person is while no region has a minimum account age", async () => {
+    const residenceRegion = vi.fn(async () => ({ country: "AU" }));
+    const getCollection = vi.fn(async () => [
+      { code: "GB", status: "verification_required" },
+    ]);
+    TestBed.overrideProvider(AgeRegionSignalsService, {
+      useValue: { collect, ipToken, residenceRegion },
+    });
+    TestBed.overrideProvider(FirestoreAdapterService, {
+      useValue: { documentSnapshots, getCollection },
+    });
+    const service = TestBed.inject(AgeEligibilityService);
+
+    await expect(service.minimumAccountAgeHere()).resolves.toBeUndefined();
+    expect(residenceRegion).not.toHaveBeenCalled();
+
+    getCollection.mockResolvedValue([
+      {
+        code: "AU",
+        status: "verification_required",
+        minimum_account_age: { age: 16, new_accounts_from_raw_ms: 1 },
+      } as never,
+    ]);
+    await expect(service.minimumAccountAgeHere()).resolves.toEqual({
+      band: "16_to_17",
+      region: "AU",
+      age: 16,
+    });
+    expect(residenceRegion).toHaveBeenCalledTimes(1);
   });
 
   it("collects no region evidence without a range or for under 13", async () => {
@@ -124,6 +190,36 @@ describe("AgeEligibilityService", () => {
     await service.refresh();
     expect(call).toHaveBeenCalledTimes(1);
     expect(collect).not.toHaveBeenCalled();
+  });
+
+  it("says whether the chosen range or the store's range turned following off", () => {
+    const band = (value: "13_to_15" | "16_to_17") => ({
+      age_declaration: { ...declaredAdult.age_declaration!, band: value },
+    });
+    signIn({}, band("16_to_17"));
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    expect(service.followsAllowed()).toBe(true);
+    expect(service.followsOff()).toBeUndefined();
+
+    ageRecord$.next(band("13_to_15"));
+    TestBed.tick();
+    expect(service.followsOff()).toBe("declared");
+  });
+
+  it("names the store as the reason when it reports under 16 for an older chosen range", () => {
+    signIn(
+      {
+        age_policy: {
+          age_band: "13_to_15",
+          source: "ios_declared_age_range",
+        } as UserSchema["age_policy"],
+      },
+      declaredAdult,
+    );
+    const service = TestBed.inject(AgeEligibilityService);
+    TestBed.tick();
+    expect(service.followsOff()).toBe("store");
   });
 
   it("names the minimum account age the server stored, without asking again", async () => {

@@ -58,6 +58,7 @@ describe("AgeAssuranceStatusCardComponent", () => {
             consentFeaturesAllowed: signal(true),
             deletionDueMs: signal(undefined),
             suggestedBand: signal(undefined),
+            followsOff: signal(undefined),
             recordLoaded: signal(false),
           },
         },

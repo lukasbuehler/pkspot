@@ -30,6 +30,7 @@ import type {
 import {
   bandLowerAge,
   consentAgeConfirmed,
+  followsAllowed,
   hasAdultFeatureEligibility,
   hasVerifiedAdultAgePolicy,
   isAdultActionPause,
@@ -51,6 +52,11 @@ const RECORD_WAIT_MS = 10_000;
 
 interface RefreshResponse {
   self_declaration_enabled: boolean;
+  /**
+   * Calls without evidence only: some region has a minimum account age, so
+   * a range from 13 to 17 is checked against where the person lives.
+   */
+  minimum_account_age_rules?: boolean;
   /**
    * Native refreshes only: when the app store country will require verified
    * ages soon, its start date; `null` when the store was checked and nothing
@@ -238,6 +244,33 @@ export class AgeEligibilityService {
   readonly consentFeaturesAllowed = computed(() =>
     consentAgeConfirmed(this.declaration()?.band),
   );
+
+  /**
+   * Following and being followed are for people aged 16 and over: off when
+   * the declared range, or an Apple or Google range, is under 16. The
+   * Firestore rules enforce it; this only hides what cannot work.
+   */
+  readonly followsAllowed = computed(() =>
+    followsAllowed(this.declaration()?.band, this.userData()?.age_policy),
+  );
+
+  /**
+   * Why following is off: the chosen range is under 16 (`declared`), or
+   * Apple or Google report a range under 16 for an account that chose an
+   * older one or none (`store`). Undefined while following is allowed.
+   */
+  readonly followsOff = computed((): "declared" | "store" | undefined => {
+    if (this.followsAllowed()) return undefined;
+    return followsAllowed(this.declaration()?.band, undefined)
+      ? "store"
+      : "declared";
+  });
+
+  /** The person follows someone or has followers (the server's counts). */
+  readonly hasFollows = computed(() => {
+    const user = this.userData();
+    return (user?.follower_count ?? 0) > 0 || (user?.following_count ?? 0) > 0;
+  });
 
   /** Signed in and no range declared yet: the app asks for one. */
   readonly needsDeclaration = computed(
@@ -435,15 +468,21 @@ export class AgeEligibilityService {
         const probe = await this.callRefresh({});
         this.setEnabled(uid, probe.self_declaration_enabled);
         // Region evidence matters for 18+ features with a declared 18+
-        // range while the switch is on, and for the minimum account age
-        // with any range from 13 to 17, also while held, so moving away
-        // ends the hold. The range is unknown until the first snapshot of
-        // the record arrives.
-        const band = savedBand ?? (await this.storedBand(uid));
+        // range while the switch is on. A range from 13 to 17 sends it only
+        // for the minimum account age: while some region has one, or while
+        // the account is held under one, so moving away or the rule's end
+        // lifts the hold. Otherwise nothing about where a 13 to 17 account
+        // is gets collected. The range is unknown until the first snapshot
+        // of the record arrives.
+        const stored = await this.storedRecord(uid);
+        const band = savedBand ?? stored?.age_declaration?.band;
         const needsEvidence =
           band === "18_plus"
             ? probe.self_declaration_enabled
-            : band !== undefined && band !== "under_13";
+            : band !== undefined &&
+              band !== "under_13" &&
+              (probe.minimum_account_age_rules === true ||
+                stored?.minimum_age_check?.minimum_band !== undefined);
         if (!needsEvidence || this.auth.user.uid !== uid) return;
         const result = await this.callRefresh(
           await this.regionSignals.collect(),
@@ -461,14 +500,14 @@ export class AgeEligibilityService {
   }
 
   /**
-   * The declared range once `user_age/{uid}` has been read; undefined when
-   * it has no range or the read does not arrive in time.
+   * `user_age/{uid}` once it has been read; undefined when it does not
+   * exist or the read does not arrive in time.
    */
-  private storedBand(uid: string): Promise<DeclaredAgeBand | undefined> {
+  private storedRecord(uid: string): Promise<UserAgeSchema | undefined> {
     return firstValueFrom(
       this.ageRecord$.pipe(
         filter((record) => record?.uid === uid),
-        map((record) => record?.data?.age_declaration?.band),
+        map((record) => record?.data ?? undefined),
         timeout({ first: RECORD_WAIT_MS, with: () => of(undefined) }),
       ),
     );
@@ -534,9 +573,10 @@ export class AgeEligibilityService {
   /**
    * The minimum account age where the person is, or undefined where only
    * the general 13+ rule applies or nothing is known. The account's stored
-   * check comes first (the server's answer). Without one, the store country
-   * in the app, else the IP country, is compared with the public
-   * `age_regions` list as for a new account. It warns before a range is
+   * check comes first (the server's answer). Without one, and only while
+   * some region has such a rule, the store country in the app, else the IP
+   * country, is compared with the public `age_regions` list as for a new
+   * account. It warns before a range is
    * saved and refuses sign-up; the server decides after sign-up.
    */
   async minimumAccountAgeHere(): Promise<MinimumAccountAge | undefined> {
@@ -551,22 +591,21 @@ export class AgeEligibilityService {
         : undefined;
     }
     if (!this.browser) return undefined;
-    const [region, entries] = await Promise.all([
-      this.regionSignals.residenceRegion(),
-      this.firestore
+    const entries = (
+      await this.firestore
         .getCollection<AgeRegionSchema>("age_regions")
-        .catch((): AgeRegionSchema[] => []),
-    ]);
+        .catch((): AgeRegionSchema[] => [])
+    ).filter(
+      (entry) => typeof entry?.code === "string" && typeof entry.status === "string",
+    );
+    // Where the person is only matters while some region has such a rule.
+    if (!entries.some((entry) => entry.minimum_account_age !== undefined)) {
+      return undefined;
+    }
+    const region = await this.regionSignals.residenceRegion();
     if (!region) return undefined;
     const nowMs = Date.now();
-    const rule = minimumAccountAgeRule(
-      entries.filter(
-        (entry) => typeof entry?.code === "string" && typeof entry.status === "string",
-      ),
-      region,
-      nowMs,
-      nowMs,
-    );
+    const rule = minimumAccountAgeRule(entries, region, nowMs, nowMs);
     return rule ? { ...rule, age: bandLowerAge(rule.band) } : undefined;
   }
 

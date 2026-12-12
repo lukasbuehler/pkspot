@@ -1006,6 +1006,28 @@ service cloud.firestore {
         );
     }
 
+    // Following and being followed are for people aged 16 and over: an
+    // account whose known age is under 16 (its declared range, or an Apple
+    // or Google range) takes no part in follows or follow requests, in
+    // either direction. An account without a known range keeps them, because
+    // apps before 1.3 cannot ask for one. Same test as `followsAllowed` in
+    // src/db/utils/age-eligibility.ts.
+    function knownUnder16(uid) {
+      return (
+          exists(/databases/$(database)/documents/user_age/$(uid))
+          && get(/databases/$(database)/documents/user_age/$(uid)).data.get('age_declaration', {}).get('band', '') in ['under_13', '13_to_15']
+        )
+        || (
+          exists(/databases/$(database)/documents/users/$(uid))
+          && get(/databases/$(database)/documents/users/$(uid)).data.get('age_policy', {}).get('source', '') in ['android_play_age_signals', 'ios_declared_age_range']
+          && get(/databases/$(database)/documents/users/$(uid)).data.get('age_policy', {}).get('age_band', '') in ['under_13', '13_to_15']
+        );
+    }
+
+    function followAgesAllowed(userId, otherUserId) {
+      return !knownUnder16(userId) && !knownUnder16(otherUserId);
+    }
+
     // A suspended account (a moderation suspension or an age hold) can
     // still read, download and delete its own data, but adds none, private
     // data included. Private writes such as follows or
@@ -1236,7 +1258,11 @@ service cloud.firestore {
       //      && (request.resource.data.keys().hasAny(['slug']) ? exists(/databases/$(database)/documents/spot_slugs/$(request.resource.data.slug)) : true);
 
       match /reviews/{userId} {
-        allow read: if true;
+        // A review carries its author's uid and, from older apps, a display
+        // name. The app only ever reads the signed-in person's own review;
+        // the Spot shows the rating that the server aggregates.
+        allow read: if isAdmin()
+          || (request.auth.uid != null && request.auth.uid == userId);
         allow create: if request.auth.uid != null 
           && agePolicyAllowsPublicParticipation()
           && request.auth.uid == userId
@@ -1304,7 +1330,10 @@ service cloud.firestore {
 
         match /votes/{userId}
         {
-          allow read: if true;
+          // Who voted how stays between the voter and the server, which
+          // counts the votes. The app only reads the person's own vote.
+          allow read: if isAdmin()
+            || (request.auth.uid != null && request.auth.uid == userId);
           allow create, update: if request.auth.uid != null 
             && agePolicyAllowsPublicParticipation()
             && request.auth.uid == userId
@@ -1505,6 +1534,7 @@ service cloud.firestore {
         // A user can only see and update his own following
         allow read: if request.auth.uid != null && request.auth.uid == userId;
         allow create, update: if request.auth.uid != null
+        && followAgesAllowed(userId, otherUserId)
         && (
           (
             agePolicyAllowsPublicParticipation()
@@ -1527,6 +1557,7 @@ service cloud.firestore {
         allow read: if request.auth.uid != null && request.auth.uid == userId;
         // TODO write cloud function to handle updating followers and remove this permission to write.
         allow create, update: if request.auth.uid != null
+        && followAgesAllowed(userId, otherUserId)
         && (
           (
             agePolicyAllowsPublicParticipation()
@@ -1551,6 +1582,7 @@ service cloud.firestore {
         allow create, update: if request.auth.uid != null
           && agePolicyAllowsPublicParticipation()
           && request.auth.uid == requesterId
+          && followAgesAllowed(userId, requesterId)
           && validFollowRequest(userId, requesterId);
         allow delete: if request.auth.uid != null
           && (request.auth.uid == userId || request.auth.uid == requesterId);

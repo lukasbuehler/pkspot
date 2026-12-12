@@ -307,6 +307,23 @@ export function accountAgeBand(
   return BAND_RANK[store] < BAND_RANK[declared] ? store : declared;
 }
 
+/**
+ * Following people and being followed are for people aged 16 and over,
+ * everywhere: an account whose known age is under 16 has no follows, no
+ * followers and no follow requests, in either direction. The known age is
+ * the lower of the declared band and an Apple or Google band (see
+ * {@link accountAgeBand}). An account without a known band keeps follows:
+ * apps before 1.3 cannot ask for one, and 1.3 asks at the next open. The
+ * Firestore rules apply the same test (`knownUnder16`).
+ */
+export function followsAllowed(
+  declared: DeclaredAgeBand | undefined,
+  policy: UserAgePolicySchema | undefined,
+): boolean {
+  const band = accountAgeBand(declared, policy);
+  return band !== "under_13" && band !== "13_to_15";
+}
+
 export type MinimumAgeCheck = NonNullable<UserAgeSchema["minimum_age_check"]>;
 
 /**

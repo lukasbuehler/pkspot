@@ -30,6 +30,7 @@ import {
 import {
   accountAgeBand,
   ageHoldChange,
+  followsAllowed,
   belowMinimumAccountAge,
   holdCorrectionEvidence,
   HOLD_CORRECTION_FRESH_MS,
@@ -961,6 +962,29 @@ describe("upcomingVerificationRequirement", () => {
     expect(
       upcomingVerificationRequirement(regions, { country: "US", subdivision: "US-OR" }, NOW),
     ).toBe(NOW + 10 * DAY);
+  });
+});
+
+describe("followsAllowed", () => {
+  const store = (age_band: string, source = "ios_declared_age_range") =>
+    ({ age_band, source }) as never;
+
+  it("needs a known age of 16 or older, and the lower of declared and store wins", () => {
+    expect(followsAllowed("16_to_17", undefined)).toBe(true);
+    expect(followsAllowed("18_plus", undefined)).toBe(true);
+    expect(followsAllowed("13_to_15", undefined)).toBe(false);
+    expect(followsAllowed("under_13", undefined)).toBe(false);
+    expect(followsAllowed("18_plus", store("13_to_15"))).toBe(false);
+    expect(followsAllowed("13_to_15", store("18_plus"))).toBe(false);
+    expect(followsAllowed(undefined, store("under_13", "android_play_age_signals"))).toBe(false);
+  });
+
+  it("stays on without a known range, and for a store range that only says under 18", () => {
+    // Apps before 1.3 cannot ask for a range.
+    expect(followsAllowed(undefined, undefined)).toBe(true);
+    expect(followsAllowed("16_to_17", store("under_18"))).toBe(true);
+    // OneID is not a store reading of the account's age range.
+    expect(followsAllowed(undefined, store("13_to_15", "oneid_age_check"))).toBe(true);
   });
 });
 

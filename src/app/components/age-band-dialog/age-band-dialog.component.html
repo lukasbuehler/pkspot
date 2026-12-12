@@ -103,6 +103,12 @@
           them.
         </p>
       }
+      @if (removesFollows()) {
+        <p class="mat-body-medium" i18n="@@age_band.confirm.follows">
+          Following is for people aged 16 and over. You will stop following
+          everyone, and your followers and follow requests are removed.
+        </p>
+      }
       @if (choice() !== "under_13" && !belowMinimum()) {
         <p class="mat-body-medium" i18n="@@age_band.confirm.cooldown">
           You can lower your age range at any time. A higher range can be chosen

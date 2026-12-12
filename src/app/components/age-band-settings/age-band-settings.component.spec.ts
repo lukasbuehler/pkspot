@@ -6,7 +6,10 @@ import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import { AgeBandDialogComponent } from "../age-band-dialog/age-band-dialog.component";
 import { AgeBandSettingsComponent } from "./age-band-settings.component";
 
-function render(hold: { kind: "declared" } | { kind: "platform"; store: "apple" } | undefined) {
+function render(
+  hold: { kind: "declared" } | { kind: "platform"; store: "apple" } | undefined,
+  followsOff?: "declared" | "store",
+) {
   const open = vi.fn();
   TestBed.configureTestingModule({
     imports: [AgeBandSettingsComponent],
@@ -20,6 +23,7 @@ function render(hold: { kind: "declared" } | { kind: "platform"; store: "apple" 
           hold: signal(hold),
           deletionDueMs: signal(hold ? Date.UTC(2027, 0, 10) : undefined),
           suggestedBand: signal(undefined),
+          followsOff: signal(followsOff),
         },
       },
     ],
@@ -41,6 +45,18 @@ describe("AgeBandSettingsComponent", () => {
         data: { held: { hold: { kind: "declared" }, deletionDueMs: Date.UTC(2027, 0, 10) } },
       }),
     );
+  });
+
+  it("says why following is off for a known age under 16", () => {
+    expect(render(undefined).element.textContent).not.toContain("Following is for people");
+    TestBed.resetTestingModule();
+    expect(render(undefined, "declared").element.textContent).toContain(
+      "cannot follow anyone or be followed",
+    );
+    TestBed.resetTestingModule();
+    const store = render(undefined, "store").element.textContent;
+    expect(store).toContain("Your app store reports an age range under 16");
+    expect(store).toContain("were removed");
   });
 
   it("offers no hold notice when the account is not held", () => {

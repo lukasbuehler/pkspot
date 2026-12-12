@@ -20,6 +20,7 @@ import {
   ageHoldReason,
   consentAgeConfirmed,
   evaluateAgeEligibility,
+  followsAllowed,
   hasVerifiedAdultAgePolicy,
   isDeclaredAgeBand,
   holdCorrectionEvidence,
@@ -51,6 +52,7 @@ import {
   unlistedCommunityEventFields,
 } from "./communityEventUnlisting";
 import {withdrawLocalLegend} from "./trainingSummaryFunctions";
+import {removeAllFollowsOf} from "./followEdgeFunctions";
 import {
   AgeEmailRecipient,
   ageEmailKey,
@@ -126,6 +128,7 @@ export const setAgeDeclaration = onCall(
     const ageRef = userAgeRef(uid);
     const regions = await loadAgeRegions(Date.now());
     const db = admin.firestore();
+    let storePolicy: UserSchema["age_policy"];
     const result = await db.runTransaction(async (transaction) => {
       const [snapshot, ageSnapshot, switchSnapshot] = await transaction.getAll(
         userRef,
@@ -134,6 +137,7 @@ export const setAgeDeclaration = onCall(
       );
       if (!snapshot.exists) throw profileMissing();
       const user = snapshot.data() as UserSchema;
+      storePolicy = user.age_policy;
       const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
       const enabled = selfDeclarationSwitchOn(switchSnapshot.data());
       const nowMs = Date.now();
@@ -248,6 +252,14 @@ export const setAgeDeclaration = onCall(
       // Local Legend is consent-based: under 16 cannot take part.
       await withdrawLocalLegend(uid);
     }
+    if (result.ok && !followsAllowed(band, storePolicy) &&
+      (result.change === "initial" || result.change === "down")) {
+      // Following and being followed are for 16 and over; the rules stop
+      // new follows, and the ones from before go here.
+      await removeAllFollowsOf(uid).catch((error) =>
+        logger.error("Could not remove an under-16 account's follows.",
+          {uid, error}));
+    }
     return result;
   },
 );
@@ -283,12 +295,16 @@ export const setAgeDeclaration = onCall(
  * nothing is coming). Nothing about it is written: the region would reveal
  * the store country.
  *
- * A call without evidence only reports the release switch and changes
- * nothing; the app makes it first and collects evidence only when the switch
- * is on or the range is under 18. While the switch is off, no 18+ decision
- * is evaluated or written; `onAgeSelfDeclarationSwitchWritten` cleared
- * self-declared flags when it went off. After the switch is on again, the
- * next call with evidence restores the flag from the kept decision.
+ * A call without evidence changes nothing. It reports the release switch
+ * and whether any region has a minimum account age
+ * (`minimum_account_age_rules`); the app makes it first and collects
+ * evidence only for a declared 18+ range while the switch is on, or for a
+ * range from 13 to 17 while such a rule exists. Without one, no region data
+ * of a 13 to 17 account is collected at all. While the switch is off, no
+ * 18+ decision is evaluated or written; `onAgeSelfDeclarationSwitchWritten`
+ * cleared self-declared flags when it went off. After the switch is on
+ * again, the next call with evidence restores the flag from the kept
+ * decision.
  */
 export const refreshAgeEligibility = onCall(
   {enforceAppCheck: true, cors: true, secrets: [geoTokenSecret]},
@@ -309,10 +325,14 @@ export const refreshAgeEligibility = onCall(
     const platform = isRecord(request.data) ? request.data["platform"] : null;
     const reportedPlatform = native && isRecord(platform) &&
       PLATFORM_FLAGS.some((flag) => flag in platform);
-    if (!parsed.ip && !parsed.store && !parsed.gps && !reportedPlatform) {
-      return {self_declaration_enabled: enabled};
-    }
     const regions = await loadAgeRegions(nowMs);
+    if (!parsed.ip && !parsed.store && !parsed.gps && !reportedPlatform) {
+      return {
+        self_declaration_enabled: enabled,
+        minimum_account_age_rules: regions.some((entry) =>
+          entry.minimum_account_age !== undefined),
+      };
+    }
     const createdAtMs = await accountCreatedMs(uid, regions, nowMs);
     const userRef = admin.firestore().doc(`users/${uid}`);
     const ageRef = userAgeRef(uid);

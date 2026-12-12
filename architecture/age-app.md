@@ -27,7 +27,7 @@ flowchart LR
     ng_AgeRegionSignalsService("AgeRegionSignals service"):::service
     ng_AgeUpcomingNoticeComponent["AgeUpcomingNotice"]:::component
     group_ui_ng_AgeAssuranceService["14 other app classes<br/><small>App, CommunityEventCreatePage, ContributionStatusNote, EditProfile, EventCreatePage, EventsPage, MapPage, NativePhotoShare<br/>… and 6 more</small>"]:::group
-    group_ui_ng_AgeEligibilityService["9 other app classes<br/><small>App, CommunityEventCreatePage, EventAuthoring, EventCreatePage, LocalLegend, PlannedSessions, SessionPlannerPage, SettingsPage<br/>… and 1 more</small>"]:::group
+    group_ui_ng_AgeEligibilityService["10 other app classes<br/><small>App, CommunityEventCreatePage, EventAuthoring, EventCreatePage, LocalLegend, PlannedSessions, ProfilePage, SessionPlannerPage<br/>… and 2 more</small>"]:::group
     group_ui_ng_AgeDeclarationPromptService["1 other app class<br/><small>App</small>"]:::group
     group_ui_ng_AgeAssuranceAdminService["1 other app class<br/><small>ModerationDashboardPage</small>"]:::group
   end

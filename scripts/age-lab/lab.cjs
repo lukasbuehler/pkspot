@@ -186,15 +186,11 @@ const commands = {
       await entry("CH", "Lab example: self-declaration reviewed and allowed", {
         status: "self_declaration_allowed",
       });
-      // Australia's Social Media Minimum Age has applied since 10 December
-      // 2025, to new and existing accounts alike.
-      await entry("AU", "Lab example: Social Media Minimum Age (16)", {
-        status: "self_declaration_allowed",
-        minimum_account_age: {
-          age: 16,
-          new_accounts_from_raw_ms: Date.parse("2025-12-10T00:00:00+11:00"),
-        },
-      });
+      // Australia needs verified ages for 18+ features. Its minimum account
+      // age is not applied: the block exists but stays off, and following is
+      // for 16 and over everywhere instead. Try the block with
+      // `minimum AU 16`.
+      await entry("AU", "Lab example: verified ages for 18+ features");
     }
     console.log("Self-declaration is on. Restrict list:");
     await commands.regions();

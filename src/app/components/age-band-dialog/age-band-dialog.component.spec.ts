@@ -28,6 +28,7 @@ describe("AgeBandDialogComponent", () => {
   let confirmAgeAfterHold: ReturnType<typeof vi.fn>;
   let deletionDueMs: ReturnType<typeof signal<number | undefined>>;
   let minimumAccountAgeHere: ReturnType<typeof vi.fn>;
+  let hasFollows: ReturnType<typeof signal<boolean>>;
   const australia: MinimumAccountAge = { band: "16_to_17", region: "AU", age: 16 };
 
   const create = async (
@@ -37,6 +38,7 @@ describe("AgeBandDialogComponent", () => {
     minimum?: MinimumAccountAge,
   ) => {
     minimumAccountAgeHere = vi.fn(async () => minimum);
+    hasFollows = signal(false);
     confirmAgeAfterHold = vi.fn(async () => ({ ok: true, band: "16_to_17" }));
     deletionDueMs = signal<number | undefined>(undefined);
     hasMyPublicCommunityEvents = vi.fn(() => communityEvents);
@@ -60,6 +62,7 @@ describe("AgeBandDialogComponent", () => {
             deletionDueMs,
             confirmAgeAfterHold,
             minimumAccountAgeHere,
+            hasFollows,
             hold: signal<AgeHold | undefined>(undefined),
             noteHoldNoticeShown: vi.fn(),
           },
@@ -263,6 +266,46 @@ describe("AgeBandDialogComponent", () => {
     await fixture.componentInstance.acceptSuggestion();
     await fixture.whenStable();
     expect(declare).toHaveBeenCalledWith("16_to_17");
+  });
+
+  describe("follows, which are for 16 and over", () => {
+    const followsWarning = "Following is for people aged 16 and over";
+
+    it("says that follows end before saving 13 to 15, only when there are some", async () => {
+      await create({ current: "16_to_17" });
+      hasFollows.set(true);
+      fixture.componentInstance.choice.set("13_to_15");
+      await fixture.componentInstance.continue();
+      await fixture.whenStable();
+      expect(text()).toContain(followsWarning);
+      expect(text()).toContain("your followers and follow requests are removed");
+
+      TestBed.resetTestingModule();
+      await create({ current: "16_to_17" });
+      fixture.componentInstance.choice.set("13_to_15");
+      await fixture.componentInstance.continue();
+      await fixture.whenStable();
+      expect(text()).not.toContain(followsWarning);
+    });
+
+    it("says nothing for 16 or older", async () => {
+      await create({ current: "18_plus" });
+      hasFollows.set(true);
+      fixture.componentInstance.choice.set("16_to_17");
+      await fixture.componentInstance.continue();
+      await fixture.whenStable();
+      expect(text()).not.toContain(followsWarning);
+    });
+
+    it("does not save a suggested 13 to 15 without that warning", async () => {
+      await create({ suggested: "13_to_15" });
+      hasFollows.set(true);
+      await fixture.componentInstance.acceptSuggestion();
+      await fixture.whenStable();
+      expect(declare).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.step()).toBe("confirm");
+      expect(text()).toContain(followsWarning);
+    });
   });
 
   describe("a minimum account age where the person lives", () => {

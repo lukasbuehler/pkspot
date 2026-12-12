@@ -9356,8 +9356,8 @@
     </unit>
     <unit id="whatsNew.privacy.ageRange">
       <segment state="translated">
-        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
-        <target> We hebben onze gebruiksvoorwaarden en ons privacybeleid bijgewerkt. Elk account heeft nu een leeftijdsgroep; we vragen nooit naar je geboortedatum. Openbare profielen en vermeldingen met naam op het klassement zijn voor mensen van 18 jaar en ouder. Local Legend en het onthouden van je apparaat voor analyses zijn voor mensen van 16 jaar en ouder, en we zeggen nu duidelijk dat beide op je toestemming berusten. </target>
+        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Following other members is for people aged 16 or older. Local Legend and letting analytics remember your device are also for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
+        <target> We hebben onze gebruiksvoorwaarden en ons privacybeleid bijgewerkt. Elk account heeft nu een leeftijdsgroep; we vragen nooit naar je geboortedatum. Openbare profielen en vermeldingen met naam op het klassement zijn voor mensen van 18 jaar en ouder. Andere leden volgen is voor mensen van 16 jaar en ouder. Local Legend en het onthouden van je apparaat voor analyses zijn ook voor mensen van 16 jaar en ouder, en we zeggen nu duidelijk dat beide op je toestemming berusten. </target>
       </segment>
     </unit>
     <unit id="whatsNew.readOn">
@@ -9549,6 +9549,12 @@
         <target>Je leeftijdsgroep kon niet worden opgeslagen. Controleer je verbinding en probeer het opnieuw.</target>
       </segment>
     </unit>
+    <unit id="age_band.confirm.follows">
+      <segment state="translated">
+        <source> Following is for people aged 16 and over. You will stop following everyone, and your followers and follow requests are removed. </source>
+        <target> Volgen is voor mensen van 16 jaar en ouder. Je volgt daarna niemand meer, en je volgers en volgverzoeken worden verwijderd. </target>
+      </segment>
+    </unit>
     <unit id="age_band.confirm.raise">
       <segment state="translated">
         <source> Choose a higher range only if it is correct. Giving a false age breaks the Terms of Service. </source>
@@ -9715,6 +9721,18 @@
       <segment state="translated">
         <source>Age range:</source>
         <target>Leeftijdsgroep:</target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.follows_off">
+      <segment state="translated">
+        <source> Following is for people aged 16 and over, so this account cannot follow anyone or be followed. </source>
+        <target> Volgen is voor mensen van 16 jaar en ouder. Dit account kan daarom niemand volgen en niet gevolgd worden. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.follows_off_store">
+      <segment state="translated">
+        <source> Your app store reports an age range under 16. Following is for people aged 16 and over, so your follows, followers and follow requests were removed. </source>
+        <target> Je app store geeft een leeftijdsgroep onder de 16 door. Volgen is voor mensen van 16 jaar en ouder. Daarom zijn de accounts die je volgde, je volgers en je volgverzoeken verwijderd. </target>
       </segment>
     </unit>
     <unit id="age_band.settings.held">

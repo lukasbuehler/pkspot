@@ -86,11 +86,15 @@ flowchart LR
     col_age_regions[("age_regions")]:::collection
     col_age_settings[("age_settings")]:::collection
     col_events[("events")]:::collection
+    col_follow_requests[("follow_requests")]:::collection
     col_user_age[("user_age")]:::collection
     col_users[("users")]:::collection
     col_users_age_assurance_records[("users / age_assurance_records")]:::collection
     col_users_apple_age_keys[("users / apple_age_keys")]:::collection
     col_users_check_in_lookup[("users / check_in_lookup")]:::collection
+    col_users_follow_requests[("users / follow_requests")]:::collection
+    col_users_followers[("users / followers")]:::collection
+    col_users_following[("users / following")]:::collection
     col_users_private_data[("users / private_data")]:::collection
     col_users_session_records[("users / session_records")]:::collection
     col_users_training_months[("users / training_months")]:::collection
@@ -218,9 +222,13 @@ flowchart LR
   fn_setAgeDeclaration -->|"reads"| col_age_regions
   fn_setAgeDeclaration --> col_age_settings
   fn_setAgeDeclaration --> col_events
+  fn_setAgeDeclaration -->|"reads"| col_follow_requests
   fn_setAgeDeclaration --> col_user_age
   fn_setAgeDeclaration -->|"reads + writes"| col_users
   fn_setAgeDeclaration --> col_users_check_in_lookup
+  fn_setAgeDeclaration -->|"reads"| col_users_follow_requests
+  fn_setAgeDeclaration -->|"reads"| col_users_followers
+  fn_setAgeDeclaration -->|"reads"| col_users_following
   fn_setAgeDeclaration -->|"reads"| col_users_session_records
   fn_setAgeDeclaration -->|"reads + writes"| col_users_training_months
   fn_setAgeDeclaration -->|"reads + writes"| col_users_training_ranks
@@ -260,7 +268,7 @@ flowchart LR
 ```
 
 <details>
-<summary>Where each line comes from (123)</summary>
+<summary>Where each line comes from (127)</summary>
 
 | From | Relation | To | Found in |
 | --- | --- | --- | --- |
@@ -365,9 +373,13 @@ flowchart LR
 | setAgeDeclaration | uses | age_settings | `functions/src/adultFeatureEligibility.ts` |
 | setAgeDeclaration | shared | age-eligibility | `functions/src/ageEligibilityFunctions.ts` |
 | setAgeDeclaration | uses | events | `functions/src/communityEventUnlisting.ts` |
+| setAgeDeclaration | read | follow_requests | `functions/src/followEdgeFunctions.ts` |
 | setAgeDeclaration | uses | user_age | `functions/src/adultFeatureEligibility.ts` |
 | setAgeDeclaration | read + write | users | `functions/src/ageEligibilityFunctions.ts` |
 | setAgeDeclaration | uses | users/check_in_lookup | `functions/src/trainingSummaryFunctions.ts` |
+| setAgeDeclaration | read | users/follow_requests | `functions/src/followEdgeFunctions.ts` |
+| setAgeDeclaration | read | users/followers | `functions/src/followEdgeFunctions.ts` |
+| setAgeDeclaration | read | users/following | `functions/src/followEdgeFunctions.ts` |
 | setAgeDeclaration | read | users/session_records | `functions/src/trainingSummaryFunctions.ts` |
 | setAgeDeclaration | read + write | users/training_months | `functions/src/trainingSummaryFunctions.ts` |
 | setAgeDeclaration | read + write | users/training_ranks | `functions/src/trainingSummaryFunctions.ts` |
