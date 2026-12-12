@@ -7805,8 +7805,8 @@
     </unit>
     <unit id="release.1_3.age.body">
       <segment state="translated">
-        <source>Only needed where the law asks for it or for 18+ features. Everything else is open to everyone, and we never ask for your birthday.</source>
-        <target>Serve solo dove lo chiede la legge o per le funzioni per maggiori di 18 anni. Tutto il resto è aperto a tutti, e non chiediamo mai la tua data di nascita.</target>
+        <source>You pick an age range; we never ask for your birthday. Following is for ages 16 and over, public profiles for 18 and over.</source>
+        <target>Scegli una fascia d’età; non chiediamo mai la tua data di nascita. Seguire altri membri è possibile dai 16 anni, i profili pubblici dai 18.</target>
       </segment>
     </unit>
     <unit id="release.1_3.age.title">

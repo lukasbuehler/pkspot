@@ -49,7 +49,7 @@ export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly ReleaseHighlig
       icon: "verified_user",
       tone: "tertiary",
       title: $localize`:@@release.1_3.age.title:Age verification`,
-      body: $localize`:@@release.1_3.age.body:Only needed where the law asks for it or for 18+ features. Everything else is open to everyone, and we never ask for your birthday.`,
+      body: $localize`:@@release.1_3.age.body:You pick an age range; we never ask for your birthday. Following is for ages 16 and over, public profiles for 18 and over.`,
     },
     {
       icon: "calendar_month",

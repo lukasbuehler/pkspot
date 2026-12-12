@@ -7967,8 +7967,8 @@
     </unit>
     <unit id="release.1_3.age.body">
       <segment state="translated">
-        <source>Only needed where the law asks for it or for 18+ features. Everything else is open to everyone, and we never ask for your birthday.</source>
-        <target>Alleen nodig waar de wet erom vraagt of voor functies voor 18+. Al het andere is open voor iedereen, en we vragen nooit naar je geboortedatum.</target>
+        <source>You pick an age range; we never ask for your birthday. Following is for ages 16 and over, public profiles for 18 and over.</source>
+        <target>Je kiest een leeftijdsgroep; we vragen nooit naar je geboortedatum. Andere leden volgen kan vanaf 16 jaar, openbare profielen vanaf 18.</target>
       </segment>
     </unit>
     <unit id="release.1_3.age.title">

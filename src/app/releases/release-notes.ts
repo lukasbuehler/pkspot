@@ -92,6 +92,7 @@ export const RELEASES: readonly Release[] = [
       "Tap a Spot for a quick look: it opens halfway and the map stays in view, centred on its pin",
       "A faster and richer map: fewer, clearer Spot dots when zoomed out, and vector maps by default on iPhone and the web",
       "PK Spot asks every account for an age range for the new age laws; we never ask for your birthday",
+      "Following other members is for people aged 16 and over",
       "Event reminders 1 day and 2 hours before",
       "Push notifications in Spanish, French, Italian and Dutch",
       "See the users you blocked in Settings, and unblock them there",
