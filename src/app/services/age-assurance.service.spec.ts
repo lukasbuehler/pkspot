@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthenticationService } from "./firebase/authentication.service";
 import { FunctionsAdapterService } from "./firebase/functions-adapter.service";
 import { AgeAssuranceService } from "./age-assurance.service";
+import { AgeRegionSignalsService } from "./age-region-signals.service";
 import type { PlatformAgeSignal } from "./age-policy";
 
 function deferred<T>(): {
@@ -58,7 +59,8 @@ describe("AgeAssuranceService", () => {
   let functionsAdapter: {
     callAuthenticatedAppChecked: ReturnType<typeof vi.fn>;
   };
-  let authUser: { uid: string | null };
+  let authUser: { uid: string | null; data?: { data: { age_policy: { source: string } } } };
+  const regionSignals = { googleAgeSharingRequired: vi.fn(async () => true) };
 
   const originalProviders = { ...environment.features.ageVerification };
   afterEach(() => Object.assign(environment.features.ageVerification, originalProviders));
@@ -105,6 +107,7 @@ describe("AgeAssuranceService", () => {
         ),
     };
     authUser = { uid: "user-1" };
+    regionSignals.googleAgeSharingRequired.mockResolvedValue(true);
 
     TestBed.configureTestingModule({
       providers: [
@@ -117,6 +120,7 @@ describe("AgeAssuranceService", () => {
         },
         { provide: FunctionsAdapterService, useValue: functionsAdapter },
         { provide: PLATFORM_ID, useValue: "browser" },
+        { provide: AgeRegionSignalsService, useValue: regionSignals },
       ],
     });
   });
@@ -220,6 +224,27 @@ describe("AgeAssuranceService", () => {
 
     await service.recheckNativeAgePolicyForCurrentUser();
     expect(nativeState.getBoundAgeSignal).toHaveBeenCalledTimes(2);
+  });
+
+  it("never asks Google on its own when its sheet could appear", async () => {
+    regionSignals.googleAgeSharingRequired.mockResolvedValue(false);
+    const service = TestBed.inject(AgeAssuranceService);
+
+    await service.syncNativeAgePolicyForCurrentUser();
+    expect(nativeState.getBoundAgeSignal).not.toHaveBeenCalled();
+
+    // A tap (the age question, Check again) still asks.
+    await service.recheckNativeAgePolicyForCurrentUser();
+    expect(nativeState.getBoundAgeSignal).toHaveBeenCalledTimes(1);
+  });
+
+  it("rechecks on its own once the account shared a Play age range", async () => {
+    regionSignals.googleAgeSharingRequired.mockResolvedValue(false);
+    authUser.data = { data: { age_policy: { source: "android_play_age_signals" } } };
+    const service = TestBed.inject(AgeAssuranceService);
+
+    await service.syncNativeAgePolicyForCurrentUser();
+    expect(nativeState.getBoundAgeSignal).toHaveBeenCalledTimes(1);
   });
 
   it("syncs again when the same user signs back in", async () => {

@@ -3,6 +3,7 @@ import { normalizeUiLocale } from "../config/ui-locales";
 import { hasApprovedOneIdAdultPolicy } from "../../db/utils/external-age-policy";
 import { FeatureTelemetryService } from "./feature-telemetry.service";
 import { AgeEligibilityService } from "./age-eligibility.service";
+import { AgeRegionSignalsService } from "./age-region-signals.service";
 import { Injectable, Injector, inject, signal, LOCALE_ID } from "@angular/core";
 import { isPlatformBrowser } from "@angular/common";
 import { App } from "@capacitor/app";
@@ -176,13 +177,32 @@ export class AgeAssuranceService {
 
   async syncNativeAgePolicyForCurrentUser(): Promise<AgeAssuranceCheckState> {
     this._startAndroidResumeRecheck();
+    if (!(await this._androidSilentCheckAllowed())) return this._checkState();
     return this._syncNativeAgePolicyForCurrentUser(false);
   }
 
   /**
+   * Google shows its "share your age range?" sheet whenever the app asks and
+   * the person has not shared yet. The app therefore asks on its own only
+   * when the sheet cannot appear or the law requires the answer: the
+   * account already shared a Play age range, or Play says sharing is
+   * mandatory for this user. Everyone else is asked only when they tap a
+   * button (the age question, Check again, the 18+ confirmation).
+   */
+  private async _androidSilentCheckAllowed(): Promise<boolean> {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") return true;
+    if (this._authService.user.data?.data?.age_policy?.source === "android_play_age_signals") return true;
+    try {
+      return await this._injector.get(AgeRegionSignalsService).googleAgeSharingRequired();
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * A parent can withdraw approval at any time, so on Android the Play age
-   * signal is read again when the app resumes, at most hourly. It needs no
-   * system prompt.
+   * signal is read again when the app resumes, at most hourly, under the
+   * same rule as the check at sign-in (see `_androidSilentCheckAllowed`).
    */
   private _startAndroidResumeRecheck(): void {
     if (
@@ -197,7 +217,9 @@ export class AgeAssuranceService {
       const now = Date.now();
       if (!isActive || now - this._lastResumeRecheckMs < 60 * 60 * 1000) return;
       this._lastResumeRecheckMs = now;
-      void this.recheckNativeAgePolicyForCurrentUser();
+      void this._androidSilentCheckAllowed().then((allowed) => {
+        if (allowed) void this.recheckNativeAgePolicyForCurrentUser();
+      });
     }).catch(() => (this._resumeRecheck = false));
   }
 

@@ -17660,6 +17660,26 @@
         <source>Details</source>
       </segment>
     </unit>
+    <unit id="age_band.settings.parent_apple">
+      <segment>
+        <source> Apple reports that a parent has not approved this PK Spot update yet. Until they do, you cannot add or edit Spots, write reviews, send follow requests or reply to events. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.parent_google">
+      <segment>
+        <source> Google Play reports that a parent has not approved this PK Spot update yet. Until they do, you cannot add or edit Spots, write reviews, send follow requests or reply to events. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.store_lower_apple">
+      <segment>
+        <source> Apple reports this age range for your account. It is lower than the one you chose (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), so PK Spot uses it. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.store_lower_google">
+      <segment>
+        <source> Google Play reports this age range for your account. It is lower than the one you chose (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), so PK Spot uses it. </source>
+      </segment>
+    </unit>
     <unit id="age_band.suggest.body">
       <segment>
         <source> Your app store says your age range is <ph id="0" equiv="INTERPOLATION" disp="{{ suggestedLabel() }}"/>. Is this correct? </source>

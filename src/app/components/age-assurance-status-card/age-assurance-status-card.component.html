@@ -18,16 +18,19 @@
       </button>
     </div>
 
-    <p class="mat-body-small m-0" aria-live="polite">
-      {{ statusText() }}
-    </p>
+    @if (statusText()) {
+      <p class="mat-body-small m-0" aria-live="polite">
+        {{ statusText() }}
+      </p>
+    }
 
     <app-age-band-settings />
 
     <!-- The verify button follows right below, so no link of its own. -->
     <app-age-upcoming-notice [showVerifyLink]="false" />
 
-    @if (!ageAssurance.hasVerifiedAdultEligibility()) {
+    <!-- Apple or Google report under 18: there is no 18+ age to verify. -->
+    @if (!ageAssurance.hasVerifiedAdultEligibility() && !storeReportsMinor()) {
       <div class="age-assurance-card__actions">
         <button matButton="filled" type="button" (click)="openVerification()">
           <mat-icon>verified_user</mat-icon>

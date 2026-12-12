@@ -30,7 +30,9 @@ import type {
 import {
   bandLowerAge,
   consentAgeConfirmed,
+  accountAgeBand,
   followsAllowed,
+  storeAgeBand,
   hasAdultFeatureEligibility,
   hasVerifiedAdultAgePolicy,
   isAdultActionPause,
@@ -281,6 +283,33 @@ export class AgeEligibilityService {
       !this.declaration() &&
       !this.declarationPromptPaused(),
   );
+
+  /** The band Apple or Google reported for this account, if any. */
+  readonly storeBand = computed(() => storeAgeBand(this.userData()?.age_policy));
+
+  /**
+   * The band PK Spot applies: the lower of the declared band and the Apple
+   * or Google band, the same rule the server uses.
+   */
+  readonly accountBand = computed(() =>
+    accountAgeBand(this.declaration()?.band, this.userData()?.age_policy),
+  );
+
+  /**
+   * Apple or Google report that a parent has not approved this update yet,
+   * so public contributions wait for that approval.
+   */
+  readonly waitsForParent = computed(
+    () => this.userData()?.age_policy?.participation_state === "needs_parental_consent",
+  );
+
+  /** Which store reported the age range: "apple", "google" or undefined. */
+  readonly storeSource = computed((): "apple" | "google" | undefined => {
+    const source = this.userData()?.age_policy?.source;
+    if (source === "ios_declared_age_range") return "apple";
+    if (source === "android_play_age_signals") return "google";
+    return undefined;
+  });
 
   /** An Apple age range is already stored for this account. */
   readonly hasAppleAgeResult = computed(

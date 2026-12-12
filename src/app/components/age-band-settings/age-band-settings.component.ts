@@ -36,9 +36,21 @@ export class AgeBandSettingsComponent {
   private readonly dialog = inject(MatDialog);
   private readonly locale = inject(LOCALE_ID);
 
+  /** The band that applies: the lower of the chosen and the store band. */
   readonly bandLabel = computed(() =>
-    ageBandLabel(this.ageEligibility.declaration()?.band),
+    ageBandLabel(this.ageEligibility.accountBand()),
   );
+  /**
+   * The chosen band, shown when Apple or Google report a lower one, so the
+   * person sees why the range above is not the one they picked.
+   */
+  readonly overriddenDeclaredLabel = computed(() => {
+    const declared = this.ageEligibility.declaration()?.band;
+    const store = this.ageEligibility.storeBand();
+    return declared && store && this.ageEligibility.accountBand() === store && store !== declared
+      ? ageBandLabel(declared)
+      : null;
+  });
   readonly gateText = computed(() =>
     adultFeatureGateText(this.ageEligibility.gate()),
   );

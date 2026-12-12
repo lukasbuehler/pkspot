@@ -9600,6 +9600,30 @@
         <target>Details</target>
       </segment>
     </unit>
+    <unit id="age_band.settings.parent_apple">
+      <segment state="translated">
+        <source> Apple reports that a parent has not approved this PK Spot update yet. Until they do, you cannot add or edit Spots, write reviews, send follow requests or reply to events. </source>
+        <target> Apple meldet, dass ein Elternteil dieses PK Spot Update noch nicht genehmigt hat. Bis dahin kannst du keine Spots hinzufügen oder bearbeiten, keine Bewertungen schreiben, keine Folgeanfragen senden und nicht auf Events antworten. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.parent_google">
+      <segment state="translated">
+        <source> Google Play reports that a parent has not approved this PK Spot update yet. Until they do, you cannot add or edit Spots, write reviews, send follow requests or reply to events. </source>
+        <target> Google Play meldet, dass ein Elternteil dieses PK Spot Update noch nicht genehmigt hat. Bis dahin kannst du keine Spots hinzufügen oder bearbeiten, keine Bewertungen schreiben, keine Folgeanfragen senden und nicht auf Events antworten. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.store_lower_apple">
+      <segment state="translated">
+        <source> Apple reports this age range for your account. It is lower than the one you chose (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), so PK Spot uses it. </source>
+        <target> Apple meldet diese Altersgruppe für dein Konto. Sie ist niedriger als die, die du gewählt hast (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), deshalb verwendet PK Spot sie. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.store_lower_google">
+      <segment state="translated">
+        <source> Google Play reports this age range for your account. It is lower than the one you chose (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), so PK Spot uses it. </source>
+        <target> Google Play meldet diese Altersgruppe für dein Konto. Sie ist niedriger als die, die du gewählt hast (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), deshalb verwendet PK Spot sie. </target>
+      </segment>
+    </unit>
     <unit id="age_band.suggest.body">
       <segment state="translated">
         <source> Your app store says your age range is <ph id="0" equiv="INTERPOLATION" disp="{{ suggestedLabel() }}"/>. Is this correct? </source>

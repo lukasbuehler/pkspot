@@ -9,6 +9,7 @@ import { AgeBandSettingsComponent } from "./age-band-settings.component";
 function render(
   hold: { kind: "declared" } | { kind: "platform"; store: "apple" } | undefined,
   followsOff?: "declared" | "store",
+  store?: { band: "16_to_17"; source: "apple" | "google"; waitsForParent: boolean },
 ) {
   const open = vi.fn();
   TestBed.configureTestingModule({
@@ -24,6 +25,10 @@ function render(
           deletionDueMs: signal(hold ? Date.UTC(2027, 0, 10) : undefined),
           suggestedBand: signal(undefined),
           followsOff: signal(followsOff),
+          storeBand: signal(store?.band),
+          accountBand: signal(store?.band ?? (hold ? "under_13" : "18_plus")),
+          waitsForParent: signal(store?.waitsForParent ?? false),
+          storeSource: signal(store?.source),
         },
       },
     ],
@@ -34,6 +39,22 @@ function render(
 }
 
 describe("AgeBandSettingsComponent", () => {
+  it("shows the lower store range and that a parent has to approve", () => {
+    const { element } = render(undefined, undefined, { band: "16_to_17", source: "apple", waitsForParent: true });
+    const text = element.textContent!.replace(/\s+/g, " ");
+    expect(text).toMatch(/Age range: ?16 or 17/);
+    expect(text).toContain("Apple reports this age range for your account.");
+    expect(text).toContain("the one you chose (18 or older)");
+    expect(text).toContain("Apple reports that a parent has not approved this PK Spot update yet.");
+  });
+
+  it("names Google Play when the range came from Google", () => {
+    const { element } = render(undefined, undefined, { band: "16_to_17", source: "google", waitsForParent: false });
+    const text = element.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain("Google Play reports this age range for your account.");
+    expect(text).not.toContain("has not approved");
+  });
+
   it("opens the hold notice again from the held account's settings", () => {
     const { element, open } = render({ kind: "declared" });
     expect(element.textContent).toContain("will be deleted on");

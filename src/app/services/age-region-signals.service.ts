@@ -156,6 +156,18 @@ export class AgeRegionSignalsService {
     );
   }
 
+  /**
+   * Android only: whether Google Play says age sharing is mandatory for this
+   * user (an age law applies). Reads Play's flag without any system prompt.
+   */
+  async googleAgeSharingRequired(): Promise<boolean> {
+    if (!isPlatformBrowser(this.platformId) || this.platform.getPlatform() !== "android") {
+      return false;
+    }
+    const native = await withTimeout(NativeAgeRegion.getRegionSignals({}), undefined);
+    return native?.mandatorySharing === true;
+  }
+
   private async coarsePosition(): Promise<{ lat: number; lng: number } | undefined> {
     if (!(await this.geolocation.checkPermissions())) return undefined;
     const state =
