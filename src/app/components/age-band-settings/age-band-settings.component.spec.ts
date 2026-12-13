@@ -14,7 +14,6 @@ function render(
     source: "apple" | "google";
     waitsForParent: boolean;
     parentWithdrew?: "apple" | "google";
-    leftLegend?: boolean;
   },
 ) {
   const open = vi.fn();
@@ -36,7 +35,6 @@ function render(
           waitsForParent: signal(store?.waitsForParent ?? false),
           storeSource: signal(store?.source),
           parentWithdrew: signal(store?.parentWithdrew),
-          parentWithdrewLocalLegend: signal(store?.leftLegend ?? false),
         },
       },
     ],
@@ -71,19 +69,7 @@ describe("AgeBandSettingsComponent", () => {
       expect(text).toContain(`They return when ${name} confirms your age range again in the app.`);
       expect(text).not.toContain("has not approved this PK Spot update yet");
       expect(element.querySelector('a[href="mailto:support@pkspot.app"]')).not.toBeNull();
-      expect(text).not.toContain("Local Legend");
     }
-  });
-
-  it("says so when the withdrawn approval ended Local Legend", () => {
-    const { element } = render(undefined, undefined, {
-      band: "16_to_17",
-      source: "apple",
-      waitsForParent: true,
-      parentWithdrew: "apple",
-      leftLegend: true,
-    });
-    expect(element.textContent).toContain("You were taken out of Local Legend.");
   });
 
   it("names Google Play when the range came from Google", () => {

@@ -296,8 +296,6 @@ export interface UserAgePolicySchema {
     source?: string;
     revoked_at?: Timestamp | Date;
     applied_at?: Timestamp | Date;
-    /** The account was in Local Legend and was taken out because of this. */
-    local_legend_left?: boolean;
   };
   assurance?: {
     signal_version?: 1 | 2 | 3;

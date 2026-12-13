@@ -74,7 +74,6 @@ describe("AgeAssuranceStatusCardComponent", () => {
             effectiveBand: signal(undefined),
             waitsForParent,
             parentWithdrew,
-            parentWithdrewLocalLegend: signal(false),
             storeSource: signal(undefined),
           },
         },

@@ -9792,12 +9792,6 @@
         <target> Openbare functies zijn gepauzeerd voor dit account. Google Play heeft ons laten weten dat een ouder of voogd de goedkeuring voor PK Spot heeft ingetrokken. Ze komen terug zodra Google Play je leeftijdsgroep opnieuw bevestigt in de app. Je kunt je gegevens downloaden of verwijderen in Instellingen. Een ouder of voogd kan schrijven naar <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;mailto:support@pkspot.app&quot;&gt;" dispEnd="&lt;/a&gt;">support@pkspot.app</pc>. </target>
       </segment>
     </unit>
-    <unit id="age_band.settings.parent_withdrew_legend">
-      <segment state="translated">
-        <source> You were taken out of Local Legend. </source>
-        <target> Je bent uit Local Legend gehaald. </target>
-      </segment>
-    </unit>
     <unit id="age_band.settings.store_lower_apple">
       <segment state="translated">
         <source> Apple reports this age range for your account. It is lower than the one you chose (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), so PK Spot uses it. </source>

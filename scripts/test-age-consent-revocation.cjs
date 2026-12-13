@@ -394,7 +394,7 @@ test("Google's revoked approvals file: a dry run reports, apply restricts", asyn
   assert.equal(logged.data().rows, 0);
 });
 
-test("a withdrawal takes the account out of Local Legend and keeps earlier ranks", async () => {
+test("a withdrawal deletes nothing in Local Legend, and joining waits", async () => {
   await reset();
   const notice = {
     platform: "ios",
@@ -403,46 +403,36 @@ test("a withdrawal takes the account out of Local Legend and keeps earlier ranks
   };
   const settings = (uid) => db.doc(`users/${uid}/training_settings/local_legend`);
   const month = new Date(NOW).toISOString().slice(0, 7);
-  await seedChild("legend", "ios");
-  await seedChild("bystander", "ios");
-  await settings("legend").set({enabled: true, decided_at_raw_ms: 1, enabled_since_raw_ms: 1});
-  await settings("bystander").set({enabled: true, decided_at_raw_ms: 1, enabled_since_raw_ms: 1});
-  await db.doc("spot_legend_tallies/legend-tally").set({uid: "legend", spot_id: "spot", month, days: 3});
-  await db.doc("spot_legend_tallies/bystander-tally").set({uid: "bystander", spot_id: "spot", month, days: 2});
-  await db.doc("users/legend/training_ranks/2026-01").set({month: "2026-01", spots: []});
-
-  assert.equal(await revocation.applyStoreConsentRevocation(db, "legend", notice), "apply");
-  assert.equal((await settings("legend").get()).data().enabled, false);
-  const tallies = await db.collection("spot_legend_tallies").get();
-  assert.deepEqual(tallies.docs.map((doc) => doc.id), ["bystander-tally"], "only this account's tallies go");
-  assert.ok((await db.doc("users/legend/training_ranks/2026-01").get()).exists, "an earlier rank stays");
-  assert.equal((await settings("bystander").get()).data().enabled, true);
-  assert.equal((await policyOf("legend")).consent_revocation.local_legend_left, true);
-  assert.equal((await policyOf("legend")).consent_revocation.platform, "ios", "the flag keeps the rest");
-
-  // Someone who never joined gets no Local Legend note.
-  await seedChild("plain", "ios");
-  assert.equal(await revocation.applyStoreConsentRevocation(db, "plain", notice), "apply");
-  assert.equal((await policyOf("plain")).consent_revocation.local_legend_left, undefined);
-  assert.equal((await settings("plain").get()).exists, false);
-
-  // Joining again waits until the store reports the person again.
-  await db.doc("users/legend").set({age_policy: {age_band: "16_to_17"}}, {merge: true});
-  await db.doc("user_age/legend").set({
+  const declare = (uid) => db.doc(`user_age/${uid}`).set({
     age_declaration: {band: "16_to_17", source: "pkspot_self_declaration", declared_at_raw_ms: 1, version: 1},
   });
-  const join = () => setLocalLegendParticipation.run({auth: {uid: "legend"}, data: {enabled: true}});
-  await assert.rejects(join, /Local Legend is paused for this account/);
-  await db.doc("users/legend").set(
+  const join = (uid) => setLocalLegendParticipation.run({auth: {uid}, data: {enabled: true}});
+  const restore = (uid) => db.doc(`users/${uid}`).set(
     {age_policy: storeAgePolicyWrite({participation_state: "allowed", age_band: "16_to_17"}, {}, Timestamp.now())},
     {merge: true});
-  assert.equal((await join()).enabled, true, "open again once the restriction ended");
 
-  // A repeated notice finishes a step that was missed the first time.
-  await settings("plain").set({enabled: true, decided_at_raw_ms: 1, enabled_since_raw_ms: 1});
-  assert.equal(await revocation.applyStoreConsentRevocation(db, "plain", notice), "already_applied");
-  assert.equal((await settings("plain").get()).data().enabled, false);
-  assert.equal((await policyOf("plain")).consent_revocation.local_legend_left, true);
+  // Someone who joined before stays in: the store's notice can be wrong,
+  // the ranks are private, and check-ins are blocked meanwhile.
+  await seedChild("legend", "ios");
+  await db.doc("users/legend").set({age_policy: {age_band: "16_to_17"}}, {merge: true});
+  await declare("legend");
+  await settings("legend").set({enabled: true, decided_at_raw_ms: 1, enabled_since_raw_ms: 1});
+  await db.doc("spot_legend_tallies/legend-tally").set({uid: "legend", spot_id: "spot", month, days: 3});
+  await db.doc(`users/legend/training_ranks/${month}`).set({month, spots: []});
+  assert.equal(await revocation.applyStoreConsentRevocation(db, "legend", notice), "apply");
+  assert.equal((await settings("legend").get()).data().enabled, true);
+  assert.equal((await db.collection("spot_legend_tallies").get()).size, 1);
+  assert.ok((await db.doc(`users/legend/training_ranks/${month}`).get()).exists);
+
+  // Someone who had not joined cannot join until the restriction ends.
+  await seedChild("plain", "ios");
+  await db.doc("users/plain").set({age_policy: {age_band: "16_to_17"}}, {merge: true});
+  await declare("plain");
+  assert.equal(await revocation.applyStoreConsentRevocation(db, "plain", notice), "apply");
+  await assert.rejects(() => join("plain"), /Local Legend is paused for this account/);
+  assert.equal((await settings("plain").get()).exists, false);
+  await restore("plain");
+  assert.equal((await join("plain")).enabled, true, "open again once the restriction ended");
 });
 
 test("deleting an account removes its store links", async () => {

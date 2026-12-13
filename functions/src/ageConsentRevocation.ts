@@ -220,14 +220,12 @@ export const linkedUserIds = async (
 
 /**
  * Applies one revocation notice to one account, if `decideRevocation` says
- * so. The account loses public participation, its profile turns private and
- * it leaves Local Legend, until the store reports the child again. Existing
- * followers stay: the child accepted them, and removing them could not be
- * undone if the store's notice was wrong.
- *
- * Leaving Local Legend runs after the policy write and again for a notice
- * that was already applied, so a failure there is repaired by the store's
- * retry or by the next import instead of being lost.
+ * so. The account loses public participation and its profile turns private
+ * until the store reports the child again. Nothing is deleted, because the
+ * store's notice can be wrong and no new approval is reported: followers
+ * stay, and so does a Local Legend participation. Its ranks are private,
+ * check-ins are blocked meanwhile, and joining is refused while the
+ * restriction stands (see `setLocalLegendParticipation`).
  * @param {FirebaseFirestore.Firestore} db Firestore.
  * @param {string} uid The account.
  * @param {object} notice Store, time and source of the notice.
@@ -243,7 +241,7 @@ export const applyStoreConsentRevocation = async (
   }
 ): Promise<RevocationDecision> => {
   const userRef = db.collection("users").doc(uid);
-  const decision = await db.runTransaction(async (transaction) => {
+  return db.runTransaction(async (transaction) => {
     const user = await transaction.get(userRef);
     const policy: unknown = user.data()?.["age_policy"];
     const decision = user.exists ?
@@ -300,17 +298,6 @@ export const applyStoreConsentRevocation = async (
     }
     return decision;
   });
-  if (decision === "apply" || decision === "already_applied") {
-    const {leaveLocalLegend} = await import("./trainingSummaryFunctions");
-    if (await leaveLocalLegend(uid)) {
-      // The notice in the app names it, so the person knows why it is off.
-      await userRef.set(
-        {age_policy: {consent_revocation: {local_legend_left: true}}},
-        {merge: true}
-      );
-    }
-  }
-  return decision;
 };
 
 export interface RevocationOutcome {
