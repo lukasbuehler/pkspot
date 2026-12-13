@@ -386,6 +386,12 @@ test("Google's revoked approvals file: a dry run reports, apply restricts", asyn
   // Running the same file again is safe.
   const repeat = await importRevokedInstallIds(db, csv, {apply: true, nowMs: NOW});
   assert.deepEqual(repeat.decisions, {already_applied: 2, superseded: 1});
+
+  // A month without revocations still leaves a dated entry.
+  const empty = await importRevokedInstallIds(db, "", {apply: true, nowMs: NOW + 1});
+  assert.equal(empty.rows, 0);
+  const logged = await db.doc(`${revocation.REVOCATION_EVENT_COLLECTION}/android_import_${NOW + 1}`).get();
+  assert.equal(logged.data().rows, 0);
 });
 
 test("a withdrawal takes the account out of Local Legend and keeps earlier ranks", async () => {

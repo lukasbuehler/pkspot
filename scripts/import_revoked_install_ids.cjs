@@ -79,7 +79,8 @@ async function importRevokedInstallIds(db, csv, options = {}) {
         "no_policy");
     }
   }
-  if (options.apply && rows.length) {
+  // Also for an empty file: the dated entry shows that the import ran.
+  if (options.apply) {
     await db
       .collection(revocation.REVOCATION_EVENT_COLLECTION)
       .doc(`android_import_${nowMs}`)
