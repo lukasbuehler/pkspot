@@ -8,6 +8,13 @@ import {
   sanitizeNativeAgeSignal,
   storeAgePolicyWrite,
 } from "./agePolicy";
+import * as logger from "firebase-functions/logger";
+import {
+  conclusiveStoreSignal,
+  hasConsentRevocation,
+  syncStoreLink,
+  validStoreIdentifier,
+} from "./ageConsentRevocation";
 import {decodeAndVerifyPlayIntegrityToken} from "./playIntegrity";
 import {profileAccessFieldsForPrivacy} from "../../src/db/utils/profile-access";
 
@@ -145,6 +152,13 @@ export const updateAgePolicyV3 = onCall(
       20_000
     );
     const signal = sanitizeNativeAgeSignal(data["signal"]);
+    // Play's install ID, used only to match a parent's withdrawn approval
+    // (see ageConsentRevocation.ts). Optional: older builds do not send it,
+    // and Play returns it only for supervised accounts. It is not part of
+    // the request hash; a changed value can only restrict the sender.
+    const installId = validStoreIdentifier(data["install_id"]) ?
+      data["install_id"] :
+      undefined;
     if (signal.platform !== "android") {
       throw new HttpsError(
         "invalid-argument",
@@ -214,6 +228,8 @@ export const updateAgePolicyV3 = onCall(
       .collection("age_assurance_records")
       .doc(verificationId);
 
+    // A recorded revocation ends only with a signal that carries an answer.
+    let revocationStands = false;
     await admin.firestore().runTransaction(async (transaction) => {
       const challenge = await transaction.get(challengeRef);
       if (
@@ -233,6 +249,8 @@ export const updateAgePolicyV3 = onCall(
       }
       const existingUser = await transaction.get(userRef);
       const existingPolicy = existingUser.data()?.["age_policy"];
+      revocationStands =
+        hasConsentRevocation(existingPolicy) && !conclusiveStoreSignal(signal);
       const existingAssurance =
         isRecord(existingPolicy) ? existingPolicy["assurance"] : undefined;
       const previousVerificationId =
@@ -250,9 +268,10 @@ export const updateAgePolicyV3 = onCall(
           age_policy: storeAgePolicyWrite(
             policy,
             assuranceForUser,
-            evaluatedAt
+            evaluatedAt,
+            {keepConsentRevocation: revocationStands}
           ),
-          ...(policy.adult_eligibility === "verified" ?
+          ...(policy.adult_eligibility === "verified" && !revocationStands ?
             {} :
             {
               ...profileAccessFieldsForPrivacy("private", false),
@@ -266,7 +285,9 @@ export const updateAgePolicyV3 = onCall(
         status: "active",
         outcome: policy.adult_eligibility,
         age_band: policy.age_band,
-        participation_state: policy.participation_state,
+        participation_state: revocationStands ?
+          "needs_parental_consent" :
+          policy.participation_state,
         assurance,
         source: policy.source,
         platform: policy.platform,
@@ -291,10 +312,34 @@ export const updateAgePolicyV3 = onCall(
       }
     });
 
+    if (conclusiveStoreSignal(signal)) {
+      try {
+        const link = await syncStoreLink(admin.firestore(), {
+          uid,
+          platform: "android",
+          identifier: installId,
+          ageBand: policy.age_band,
+        });
+        if (link !== "none") {
+          logger.info("Store link synced", {platform: "android", link});
+        }
+      } catch (error) {
+        // The age check itself succeeded; only the revocation link is missing.
+        logger.warn("Store link not saved", {
+          platform: "android",
+          reason: error instanceof Error ? error.name : "unknown",
+        });
+      }
+    }
+
     return {
       ok: true,
-      participation_state: policy.participation_state,
-      adult_eligibility: policy.adult_eligibility,
+      participation_state: revocationStands ?
+        "needs_parental_consent" :
+        policy.participation_state,
+      adult_eligibility: revocationStands ?
+        "not_verified" :
+        policy.adult_eligibility,
       age_band: policy.age_band,
       confidence: policy.assurance.confidence,
       evaluated_at: evaluatedAt.toDate().toISOString(),

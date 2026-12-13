@@ -290,6 +290,60 @@ describe("AgeAssuranceService", () => {
     expect(recheck).toHaveBeenCalledOnce();
   });
 
+  it("sends Play's install ID next to the signal, for a parent's withdrawn approval", async () => {
+    nativeState.getBoundAgeSignal.mockResolvedValue({
+      signal: { ...nativeState.ageSignal, installId: "play-install-1" },
+      integrityToken: "integrity-token",
+    });
+    const service = TestBed.inject(AgeAssuranceService);
+
+    await service.syncNativeAgePolicyForCurrentUser();
+
+    const [, request] = functionsAdapter.callAuthenticatedAppChecked.mock.calls.find(
+      ([name]: [string]) => name === "updateAgePolicyV3",
+    );
+    expect(request.install_id).toBe("play-install-1");
+    // The signal is hashed on both sides without it: it must stay outside.
+    expect("installId" in request.signal).toBe(false);
+  });
+
+  it("sends no install ID when Play gave none", async () => {
+    const service = TestBed.inject(AgeAssuranceService);
+
+    await service.syncNativeAgePolicyForCurrentUser();
+
+    const [, request] = functionsAdapter.callAuthenticatedAppChecked.mock.calls.find(
+      ([name]: [string]) => name === "updateAgePolicyV3",
+    );
+    expect("install_id" in request).toBe(false);
+  });
+
+  it("sends Apple's app transaction when the plugin provides one", async () => {
+    nativeState.platform = "ios";
+    nativeState.ageSignal = {
+      platform: "ios",
+      source: "ios_declared_age_range",
+      available: true,
+      ageLower: 13,
+      ageUpper: 15,
+      response: "shared",
+    };
+    nativeState.getAgeSignal.mockResolvedValue(nativeState.ageSignal);
+    nativeState.getBoundAppleAgeSignal.mockResolvedValue({
+      signal: nativeState.ageSignal, keyId: "apple-key", payload: "bound-payload",
+      proof: "proof", appTransaction: "signed.app.transaction",
+    });
+    const service = TestBed.inject(AgeAssuranceService);
+
+    await service.recheckNativeAgePolicyForCurrentUser();
+
+    expect(functionsAdapter.callAuthenticatedAppChecked).toHaveBeenCalledWith(
+      "finishAppleAgeAssurance",
+      { key_id: "apple-key", payload: "bound-payload", proof: "proof",
+        app_transaction: "signed.app.transaction" },
+    );
+  });
+
   it("does not request the iOS age range during automatic startup sync", async () => {
     nativeState.platform = "ios";
     nativeState.ageSignal = {

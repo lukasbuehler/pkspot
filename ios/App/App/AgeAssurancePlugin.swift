@@ -141,14 +141,39 @@ public class AgeAssurancePlugin: CAPPlugin, CAPBridgedPlugin {
                 } else {
                     proof = try await DCAppAttestService.shared.attestKey(key, clientDataHash: digest)
                 }
-                call.resolve(["signal": signal, "keyId": key,
-                    "payload": String(decoding: payload, as: UTF8.self), "proof": proof.base64EncodedString()])
+                var result: [String: Any] = ["signal": signal, "keyId": key,
+                    "payload": String(decoding: payload, as: UTF8.self), "proof": proof.base64EncodedString()]
+                if let appTransaction = await appTransactionForMinor(signal) {
+                    result["appTransaction"] = appTransaction
+                }
+                call.resolve(result)
             } catch {
                 // An attestation can only be requested once per key. A failed first
                 // registration retries with a fresh key; existing asserted keys persist.
                 if !registered { UserDefaults.standard.removeObject(forKey: keyStorageName(uid)) }
                 call.reject("Apple verification could not be signed", "APPLE_ATTEST_PROOF_FAILED")
             }
+        }
+    }
+
+    /// StoreKit's signed app transaction, only when Apple reports an age range
+    /// under 18 in a region where an age law applies (Apple lists a required
+    /// regulatory feature). Only there can a parent withdraw approval for the
+    /// app. Apple then names this transaction to the server (App Store Server
+    /// Notification `RESCIND_CONSENT`), so the server needs it to find the
+    /// account. For everyone else nothing is sent. It is signed by Apple and
+    /// verified on the server. `shared` reads the cached transaction and does
+    /// not ask the user to sign in; any failure only means the link is
+    /// missing, never that the age check fails.
+    private func appTransactionForMinor(_ signal: [String: Any]) async -> String? {
+        guard signal["response"] as? String == "shared" else { return nil }
+        let bounds = [signal["ageLower"], signal["ageUpper"]].compactMap { ($0 as? NSNumber)?.intValue }
+        guard bounds.contains(where: { $0 < 18 }) else { return nil }
+        guard let features = signal["requiredRegulatoryFeatures"] as? [String], !features.isEmpty else { return nil }
+        do {
+            return try await AppTransaction.shared.jwsRepresentation
+        } catch {
+            return nil
         }
     }
 

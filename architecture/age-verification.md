@@ -74,6 +74,7 @@ flowchart LR
     direction TB
     col_age_assurance_challenges[("age_assurance_challenges")]:::collection
     col_age_assurance_records[("age_assurance_records")]:::collection
+    col_age_store_links[("age_store_links")]:::collection
     col_users[("users")]:::collection
     col_users_age_assurance_records[("users / age_assurance_records")]:::collection
     col_users_apple_age_keys[("users / apple_age_keys")]:::collection
@@ -131,6 +132,7 @@ flowchart LR
   fn_externalAgeVerificationStatus -.-> lib_functions_src_externalAgeVerificationTelemetry_ts
   fn_finishAppleAgeAssurance -->|"reads + writes"| col_age_assurance_challenges
   fn_finishAppleAgeAssurance -->|"writes"| col_age_assurance_records
+  fn_finishAppleAgeAssurance -->|"reads"| col_age_store_links
   fn_finishAppleAgeAssurance -->|"reads + writes"| col_users
   fn_finishAppleAgeAssurance --> col_users_apple_age_keys
   fn_finishAppleAgeAssurance -.-> lib_functions_src_agePolicy_ts
@@ -149,6 +151,7 @@ flowchart LR
   fn_updateAgePolicyV2 -->|"reads + writes"| col_users
   fn_updateAgePolicyV2 -.-> lib_functions_src_agePolicy_ts
   fn_updateAgePolicyV3 -->|"writes"| col_age_assurance_records
+  fn_updateAgePolicyV3 -->|"reads"| col_age_store_links
   fn_updateAgePolicyV3 -->|"reads + writes"| col_users
   fn_updateAgePolicyV3 -.-> ext_Google_APIs
   fn_updateAgePolicyV3 -.-> ext_Google_Play_Integrity
@@ -173,7 +176,7 @@ flowchart LR
 ```
 
 <details>
-<summary>Where each line comes from (59)</summary>
+<summary>Where each line comes from (61)</summary>
 
 | From | Relation | To | Found in |
 | --- | --- | --- | --- |
@@ -212,6 +215,7 @@ flowchart LR
 | externalAgeVerificationStatus | lib | externalAgeVerificationTelemetry | `functions/src/externalAgeVerificationFunctions.ts` |
 | finishAppleAgeAssurance | read + write | age_assurance_challenges | `functions/src/appleAgeAssuranceFunctions.ts` |
 | finishAppleAgeAssurance | write | age_assurance_records | `functions/src/appleAgeAssuranceFunctions.ts` |
+| finishAppleAgeAssurance | read | age_store_links | `functions/src/ageConsentRevocation.ts` |
 | finishAppleAgeAssurance | lib | agePolicy | `functions/src/appleAgeAssuranceFunctions.ts` |
 | finishAppleAgeAssurance | lib | appleAgeBinding | `functions/src/appleAgeAssuranceFunctions.ts` |
 | finishAppleAgeAssurance | read + write | users | `functions/src/appleAgeAssuranceFunctions.ts` |
@@ -230,6 +234,7 @@ flowchart LR
 | updateAgePolicyV2 | lib | agePolicy | `functions/src/userFunctions.ts` |
 | updateAgePolicyV2 | read + write | users | `functions/src/userFunctions.ts` |
 | updateAgePolicyV3 | write | age_assurance_records | `functions/src/ageAssuranceFunctions.ts` |
+| updateAgePolicyV3 | read | age_store_links | `functions/src/ageConsentRevocation.ts` |
 | updateAgePolicyV3 | lib | agePolicy | `functions/src/ageAssuranceFunctions.ts` |
 | updateAgePolicyV3 | ext | Google APIs | `functions/src/playIntegrity.ts` |
 | updateAgePolicyV3 | ext | Google Play Integrity | `functions/src/playIntegrity.ts` |

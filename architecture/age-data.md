@@ -30,6 +30,9 @@ flowchart LR
       lib_functions_src_ageAccountEmailFunctions_ts[["ageAccountEmailFunctions#46;ts"]]:::lib
       fn_onUserAgeNotice[["onUserAgeNotice<br/><small>Firestore trigger</small>"]]:::function
     end
+    subgraph f_ageConsentRevocation["ageConsentRevocation.ts"]
+      lib_functions_src_ageConsentRevocation_ts[["ageConsentRevocation#46;ts"]]:::lib
+    end
     subgraph f_ageLocationSignals["ageLocationSignals.ts"]
       lib_functions_src_ageLocationSignals_ts[["ageLocationSignals#46;ts"]]:::lib
     end
@@ -78,13 +81,16 @@ flowchart LR
       fn_updateAgePolicyV2[["updateAgePolicyV2<br/><small>App Check</small>"]]:::function
     end
     group_function_lib_functions_src_adultFeatureEligibility_ts["14 other functions<br/><small>backfillPublicUserProfiles, cancelCommunityEvent, cleanupShareCards, createCommunityEvent, createFormalEvent, getUserProfile, listEventSuggestions, plannedSessions<br/>… and 6 more</small>"]:::group
+    group_function_lib_functions_src_ageConsentRevocation_ts["1 other function<br/><small>appStoreServerNotifications</small>"]:::group
   end
   subgraph firestore["Firestore"]
     direction TB
     col_age_assurance_challenges[("age_assurance_challenges")]:::collection
     col_age_assurance_records[("age_assurance_records")]:::collection
+    col_age_consent_revocation_events[("age_consent_revocation_events")]:::collection
     col_age_regions[("age_regions")]:::collection
     col_age_settings[("age_settings")]:::collection
+    col_age_store_links[("age_store_links")]:::collection
     col_events[("events")]:::collection
     col_follow_requests[("follow_requests")]:::collection
     col_user_age[("user_age")]:::collection
@@ -165,8 +171,10 @@ flowchart LR
   fn_externalAgeVerificationStatus -.-> lib_functions_src_externalAgeVerificationTelemetry_ts
   fn_finishAppleAgeAssurance -->|"reads + writes"| col_age_assurance_challenges
   fn_finishAppleAgeAssurance -->|"writes"| col_age_assurance_records
+  fn_finishAppleAgeAssurance -->|"reads"| col_age_store_links
   fn_finishAppleAgeAssurance -->|"reads + writes"| col_users
   fn_finishAppleAgeAssurance --> col_users_apple_age_keys
+  fn_finishAppleAgeAssurance -.-> lib_functions_src_ageConsentRevocation_ts
   fn_finishAppleAgeAssurance -.-> lib_functions_src_agePolicy_ts
   fn_finishAppleAgeAssurance -.-> lib_functions_src_appleAgeBinding_ts
   fn_finishAppleAgeAssurance -.->|"ageBandForRange"| shared_src_db_utils_age_eligibility_ts
@@ -240,19 +248,23 @@ flowchart LR
   fn_updateAgePolicy -.->|"ageBandForRange"| shared_src_db_utils_age_eligibility_ts
   fn_updateAgePolicyV2 -->|"writes"| col_age_assurance_records
   fn_updateAgePolicyV2 -->|"reads + writes"| col_users
+  fn_updateAgePolicyV2 -.-> lib_functions_src_ageConsentRevocation_ts
   fn_updateAgePolicyV2 -.-> lib_functions_src_agePolicy_ts
   fn_updateAgePolicyV2 -.->|"ageBandForRange"| shared_src_db_utils_age_eligibility_ts
   fn_updateAgePolicyV3 -->|"writes"| col_age_assurance_records
+  fn_updateAgePolicyV3 -->|"reads"| col_age_store_links
   fn_updateAgePolicyV3 -->|"reads + writes"| col_users
   fn_updateAgePolicyV3 -.-> ext_Google_APIs
   fn_updateAgePolicyV3 -.-> ext_Google_Play_Integrity
   fn_updateAgePolicyV3 -.-> ext_Google_service_account_auth
+  fn_updateAgePolicyV3 -.-> lib_functions_src_ageConsentRevocation_ts
   fn_updateAgePolicyV3 -.-> lib_functions_src_agePolicy_ts
   fn_updateAgePolicyV3 -.->|"ageBandForRange"| shared_src_db_utils_age_eligibility_ts
   col_age_regions -.->|"on written"| fn_onAgeRegionWritten
   col_age_settings -.->|"on written"| fn_onAgeSelfDeclarationSwitchWritten
   col_user_age -.->|"on written"| fn_onUserAgeNotice
   group_function_lib_functions_src_adultFeatureEligibility_ts -.-> lib_functions_src_adultFeatureEligibility_ts
+  group_function_lib_functions_src_ageConsentRevocation_ts -.-> lib_functions_src_ageConsentRevocation_ts
   classDef component fill:#e8f0fe,stroke:#4a6fa5,color:#1d1d1b
   classDef service fill:#dfe9f9,stroke:#3c5f96,color:#1d1d1b
   classDef plugin fill:#e6f4ea,stroke:#3f7d4f,color:#1d1d1b
@@ -268,7 +280,7 @@ flowchart LR
 ```
 
 <details>
-<summary>Where each line comes from (127)</summary>
+<summary>Where each line comes from (132)</summary>
 
 | From | Relation | To | Found in |
 | --- | --- | --- | --- |
@@ -314,7 +326,9 @@ flowchart LR
 | externalAgeVerificationStatus | lib | externalAgeVerificationTelemetry | `functions/src/externalAgeVerificationFunctions.ts` |
 | finishAppleAgeAssurance | read + write | age_assurance_challenges | `functions/src/appleAgeAssuranceFunctions.ts` |
 | finishAppleAgeAssurance | write | age_assurance_records | `functions/src/appleAgeAssuranceFunctions.ts` |
+| finishAppleAgeAssurance | read | age_store_links | `functions/src/ageConsentRevocation.ts` |
 | finishAppleAgeAssurance | shared | age-eligibility | `functions/src/agePolicy.ts` |
+| finishAppleAgeAssurance | lib | ageConsentRevocation | `functions/src/appleAgeAssuranceFunctions.ts` |
 | finishAppleAgeAssurance | lib | agePolicy | `functions/src/appleAgeAssuranceFunctions.ts` |
 | finishAppleAgeAssurance | lib | appleAgeBinding | `functions/src/appleAgeAssuranceFunctions.ts` |
 | finishAppleAgeAssurance | read + write | users | `functions/src/appleAgeAssuranceFunctions.ts` |
@@ -389,10 +403,13 @@ flowchart LR
 | updateAgePolicy | write | users | `functions/src/userFunctions.ts` |
 | updateAgePolicyV2 | write | age_assurance_records | `functions/src/userFunctions.ts` |
 | updateAgePolicyV2 | shared | age-eligibility | `functions/src/agePolicy.ts` |
+| updateAgePolicyV2 | lib | ageConsentRevocation | `functions/src/userFunctions.ts` |
 | updateAgePolicyV2 | lib | agePolicy | `functions/src/userFunctions.ts` |
 | updateAgePolicyV2 | read + write | users | `functions/src/userFunctions.ts` |
 | updateAgePolicyV3 | write | age_assurance_records | `functions/src/ageAssuranceFunctions.ts` |
+| updateAgePolicyV3 | read | age_store_links | `functions/src/ageConsentRevocation.ts` |
 | updateAgePolicyV3 | shared | age-eligibility | `functions/src/agePolicy.ts` |
+| updateAgePolicyV3 | lib | ageConsentRevocation | `functions/src/ageAssuranceFunctions.ts` |
 | updateAgePolicyV3 | lib | agePolicy | `functions/src/ageAssuranceFunctions.ts` |
 | updateAgePolicyV3 | ext | Google APIs | `functions/src/playIntegrity.ts` |
 | updateAgePolicyV3 | ext | Google Play Integrity | `functions/src/playIntegrity.ts` |

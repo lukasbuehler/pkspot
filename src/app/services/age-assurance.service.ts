@@ -43,6 +43,8 @@ interface AgeAssurancePlugin {
   getAppleAttestKey(input: { uid: string }): Promise<{ keyId: string }>;
   getBoundAppleAgeSignal(input: { uid: string; challengeId: string; challengeNonce: string; keyRegistered: boolean }): Promise<{
     signal: PlatformAgeSignal; keyId: string; payload: string; proof: string;
+    /** StoreKit's signed app transaction, only for an Apple range under 18. */
+    appTransaction?: string;
   }>;
   getBoundAgeSignal(input: {
     uid: string;
@@ -76,6 +78,7 @@ interface UpdateAgePolicyV3Request {
   challenge_nonce: string;
   integrity_token: string;
   signal: Record<string, unknown>;
+  install_id?: string;
 }
 
 interface UpdateAgePolicyResponse {
@@ -448,8 +451,10 @@ export class AgeAssuranceService {
       challengeId: challenge.challenge_id, challengeNonce: challenge.challenge_nonce,
       keyRegistered: challenge.key_registered });
     const response = await this._functionsAdapter.callAuthenticatedAppChecked<
-      { key_id: string; payload: string; proof: string }, UpdateAgePolicyResponse
-    >("finishAppleAgeAssurance", { key_id: bound.keyId, payload: bound.payload, proof: bound.proof });
+      { key_id: string; payload: string; proof: string; app_transaction?: string }, UpdateAgePolicyResponse
+    >("finishAppleAgeAssurance", { key_id: bound.keyId, payload: bound.payload, proof: bound.proof,
+      // Lets the server match a parent's withdrawn approval to this account.
+      ...(bound.appTransaction ? { app_transaction: bound.appTransaction } : {}) });
     return { signal: bound.signal, response };
   }
 
@@ -476,6 +481,9 @@ export class AgeAssuranceService {
         challenge_nonce: challenge.challenge_nonce,
         integrity_token: bound.integrityToken,
         signal: this._sanitizeSignalForFunction(bound.signal),
+        // Play's install ID, present for supervised accounts: lets the server
+        // match a parent's withdrawn approval to this account.
+        ...(bound.signal.installId ? { install_id: bound.signal.installId } : {}),
       });
     return { signal: bound.signal, response };
   }

@@ -674,6 +674,15 @@ documents; `invalidateAgeAssuranceApprovals` is an admin dry-run/apply maintenan
 path. Legacy `updateAgePolicy` and `updateAgePolicyV2` remain exported for
 released-client compatibility.
 
+A parent can withdraw the approval for the app in the store. To match that
+notice to an account, `finishAppleAgeAssurance` and `updateAgePolicyV3` keep a
+SHA-256 of the store's identifier (Apple app transaction ID, Play install ID)
+in the server-only `age_store_links`, only for accounts the store does not
+report as 18 or older. Apple's notice arrives at `appStoreServerNotifications`;
+Google's list is imported with `scripts/import_revoked_install_ids.cjs`. The
+restriction ends with the next bound store signal that carries an age range.
+The links are deleted with the account.
+
 Every account declares an age band (under 13, 13–15, 16–17, 18+), written
 only by `setAgeDeclaration` to the owner-only `user_age/{uid}.age_declaration`.
 The server combines the band, platform evidence and, for a declared 18+ band
@@ -1388,6 +1397,7 @@ variables, retry/idempotency behavior, compatibility impact, and repair trail.
 | `onRootReportStaffEmailCreate`, `onLegacyMediaReportStaffEmailCreate`, `onSpotReportStaffEmailWrite`, `onUserReportStaffEmailCreate` | report creation triggers | Send one support email per new canonical report (media, scanner, Spot, profile) through Resend, alongside Discord; restricted scanner matches carry no media link. Delivery state lives in `report_email_delivery`. |
 | `beginAppleAgeAssurance` | authenticated iOS App Check callable | Creates a short-lived age challenge and checks registered App Attest key state. Disabled pending device validation. |
 | `finishAppleAgeAssurance` | authenticated iOS App Check callable | Verifies the bound App Attest response, consumes the challenge, and stores only key/counter and derived policy/evidence. Disabled pending device validation. |
+| `appStoreServerNotifications` | public HTTPS endpoint for App Store Server Notifications V2 | Verifies Apple's signature on the notification and on the app transaction inside it. On `RESCIND_CONSENT` (a parent withdrew approval) it finds the accounts linked in `age_store_links` by the hashed app transaction ID, sets `needs_parental_consent` and a private profile, and writes one count-only line to `age_consent_revocation_events`. Every other type is acknowledged and ignored. |
 
 ### Planned sessions
 

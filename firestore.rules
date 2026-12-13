@@ -2235,6 +2235,17 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Hashed store identifiers (Apple app transaction, Play install) that
+    // match a parent's withdrawn approval to an account, and one audit line
+    // per notice. Functions only.
+    match /age_store_links/{linkId} {
+      allow read, write: if false;
+    }
+
+    match /age_consent_revocation_events/{eventId} {
+      allow read, write: if false;
+    }
+
     match /legacy_review_texts/{archiveId} {
       allow read: if isAdmin();
       allow write: if false;

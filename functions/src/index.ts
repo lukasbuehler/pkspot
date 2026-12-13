@@ -357,6 +357,7 @@ export {
 } from "./communityNotificationFunctions";
 
 export {beginAppleAgeAssurance, finishAppleAgeAssurance} from "./appleAgeAssuranceFunctions";
+export {appStoreServerNotifications} from "./appStoreNotificationFunctions";
 
 export {
   enqueueCommunityPlaceLocalization,

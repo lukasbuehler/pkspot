@@ -13,6 +13,7 @@ import {
   sanitizeNativeAgeSignal,
   storeAgePolicyWrite,
 } from "./agePolicy";
+import {hasConsentRevocation} from "./ageConsentRevocation";
 import {profileAccessFieldsForPrivacy} from "../../src/db/utils/profile-access";
 
 type AgeParticipationState =
@@ -214,15 +215,22 @@ export const updateAgePolicyV2 = onCall(
     };
     const userRef = admin.firestore().collection("users").doc(uid);
     const recordRef = userRef.collection("age_assurance_records").doc(verificationId);
+    // This flow is not request-bound, so it never ends a parent's withdrawn
+    // approval: only the bound store check can.
+    let revocationStands = false;
     await admin.firestore().runTransaction(async (transaction) => {
       const existing = await transaction.get(userRef);
+      revocationStands = hasConsentRevocation(existing.data()?.["age_policy"]);
       const previousAssurance = existing.data()?.["age_policy"]?.["assurance"];
       const previousVerificationId =
         previousAssurance && typeof previousAssurance["verification_id"] === "string" ?
           previousAssurance["verification_id"] : undefined;
       transaction.set(userRef, {
-        age_policy: storeAgePolicyWrite(policy, assuranceForUser, evaluatedAt),
-        ...(policy.adult_eligibility === "verified" ? {} : profileAccessFieldsForPrivacy("private", false)),
+        age_policy: storeAgePolicyWrite(policy, assuranceForUser, evaluatedAt, {
+          keepConsentRevocation: revocationStands,
+        }),
+        ...(policy.adult_eligibility === "verified" && !revocationStands ?
+          {} : profileAccessFieldsForPrivacy("private", false)),
       }, {merge: true});
       transaction.create(recordRef, {
         verification_id: verificationId,
@@ -245,8 +253,10 @@ export const updateAgePolicyV2 = onCall(
 
     return {
       ok: true,
-      participation_state: policy.participation_state,
-      adult_eligibility: policy.adult_eligibility,
+      participation_state: revocationStands ?
+        "needs_parental_consent" : policy.participation_state,
+      adult_eligibility: revocationStands ?
+        "not_verified" : policy.adult_eligibility,
       evidence_strength: policy.assurance.evidence_strength,
     };
   }

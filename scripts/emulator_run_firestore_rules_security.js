@@ -476,6 +476,15 @@ async function seedSecurityFixture() {
     uid: "adult",
     nonce_hash: "private",
   });
+  batch.set(adminDb.doc("age_store_links/ios_hash_adult"), {
+    uid: "adult",
+    platform: "ios",
+    id_hash: "hash",
+  });
+  batch.set(adminDb.doc("age_consent_revocation_events/ios_test"), {
+    platform: "ios",
+    matched_users: 1,
+  });
   batch.set(adminDb.doc("users/restricted/private_data/profile"), {
     bookmarks: ["public-spot"],
   });
@@ -1405,6 +1414,19 @@ async function testPublicUserProfileGuards(
       )
     )
   );
+  // Server-only: the hashed store identifiers that match a parent's withdrawn
+  // approval to an account, and the audit line per notice.
+  for (const [who, client] of [["owner", adult], ["admin", adminUser]]) {
+    await assertDenied(`${who} cannot read a store link`, () =>
+      getDoc(doc(client.db, "age_store_links/ios_hash_adult"))
+    );
+    await assertDenied(`${who} cannot write a store link`, () =>
+      setDoc(doc(client.db, "age_store_links/ios_hash_adult"), {uid: "adult"})
+    );
+    await assertDenied(`${who} cannot read a consent revocation event`, () =>
+      getDoc(doc(client.db, "age_consent_revocation_events/ios_test"))
+    );
+  }
   await assertAllowed("verified adult enables public profile and search", () =>
     updateDoc(doc(adult.db, "users/adult"), {
       public_profile_enabled: true,
