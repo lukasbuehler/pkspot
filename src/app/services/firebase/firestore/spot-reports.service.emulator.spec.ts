@@ -60,7 +60,8 @@ runWithEmulator("Spot report lifecycle", () => {
     const spotId = `spot-${Date.now()}`;
     const db = adminDb();
     const adminAuth = admin.auth(adminApp);
-    await adminAuth.createUser({uid, email: `${uid}@example.test`});
+    await adminAuth.createUser({uid, email: `${uid}@example.test`, displayName: "Reporter Name"});
+    await db.doc(`users/${uid}`).set({display_name: "Reporter Name", profile_picture: "https://example.test/reporter.jpg"});
     await db.doc(`spots/${spotId}`).set({name: {en: "Reported bench"}, media: []});
     await signInWithCustomToken(auth, await adminAuth.createCustomToken(uid));
     const submit = httpsCallable<SubmitSpotReportRequest, SubmitSpotReportResponse>(functions, "submitSpotReport");
@@ -74,6 +75,9 @@ runWithEmulator("Spot report lifecycle", () => {
 
     expect(retry.data.reportId).toBe(reportId);
     expect(reports.docs).toHaveLength(1);
+    // Every client can read a raw Spot report, so it names nobody: no e-mail
+    // address, name or picture, only the uid.
+    expect(reports.docs[0].data()["user"]).toEqual({uid});
     expect([first.data.created, retry.data.created].filter(Boolean)).toHaveLength(1);
 
     const listMine = httpsCallable<Record<string, never>, {reports: Array<{id: string; reasons: string[]; status: string}>}>(
@@ -98,6 +102,48 @@ runWithEmulator("Spot report lifecycle", () => {
     expect(later.data.created).toBe(true);
     expect(later.data.reportId).not.toBe(reportId);
   }, timeoutMs);
+  it("strips the reporter's e-mail address, name and picture from reports an older client wrote", async () => {
+    const uid = `legacy-reporter-${Date.now()}`;
+    const spotId = `legacy-spot-${Date.now()}`;
+    const db = adminDb();
+    const adminAuth = admin.auth(adminApp);
+    await adminAuth.createUser({uid, email: `${uid}@example.test`, displayName: "Legacy Reporter"});
+    await db.doc(`users/${uid}`).set({display_name: "Legacy Reporter", profile_picture: "https://example.test/legacy.jpg"});
+    await db.doc(`spots/${spotId}`).set({name: {en: "Legacy bench"}, media: []});
+    // Older clients wrote the document themselves, with these identity fields.
+    const submitted = {
+      uid,
+      email: `${uid}@example.test`,
+      display_name: "Legacy Reporter",
+      profile_picture: "https://example.test/legacy.jpg",
+    };
+    const legacy = (reason: string) => ({
+      spot: {id: spotId, name: "Legacy bench"},
+      reason,
+      user: submitted,
+      createdAt: admin.firestore.Timestamp.now(),
+    });
+    const first = db.collection(`spots/${spotId}/reports`).doc();
+    await first.set(legacy("private"));
+    const settled = async (ref: admin.firestore.DocumentReference, status: string) => {
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const data = (await ref.get()).data();
+        if (data?.["status"] === status && Object.keys(data["user"] ?? {}).length === 1) return data;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      return (await ref.get()).data();
+    };
+
+    expect((await settled(first, "open"))?.["user"]).toEqual({uid});
+
+    // A second report by the same person is folded into the first; the
+    // superseded copy stays readable and must be stripped too.
+    const duplicate = db.collection(`spots/${spotId}/reports`).doc();
+    await duplicate.set(legacy("torn down"));
+    expect((await settled(duplicate, "superseded"))?.["user"]).toEqual({uid});
+    expect((await first.get()).data()?.["user"]).toEqual({uid});
+  }, timeoutMs);
+
   it("reports a bad edit with its real author for moderators only", async () => {
     const uid = `edit-reporter-${Date.now()}`;
     const spotId = `spot-edit-${Date.now()}`;

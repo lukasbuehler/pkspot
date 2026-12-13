@@ -278,6 +278,8 @@ export const onSpotReportCreate = onDocumentCreated(
 
     if (!canonicalRef) return;
     const reporter = await persistAuthoritativeReporter(canonicalRef, recordValue(sourceData["user"]));
+    // A superseded duplicate stays readable too: it keeps only the uid.
+    if (canonicalRef.path !== source.ref.path) await source.ref.update({user: {uid}});
     await refreshSpotReportProjection(event.params.spotId, created);
     if (created) {
       const canonical = await canonicalRef.get();
@@ -391,10 +393,14 @@ export const submitSpotReport = onCall<SubmitSpotReportRequest, Promise<SubmitSp
       });
     });
 
-    await persistAuthoritativeReporter(reportRef!, {uid});
+    // The report document keeps only the uid; staff see who reported in the
+    // private notification.
+    const reporter = await persistAuthoritativeReporter(reportRef!, {uid});
     await refreshSpotReportProjection(spotId, created);
     if (created) {
-      await sendSpotReportDiscord(spotId, reportRef!.id, (await reportRef!.get()).data() as UnknownRecord);
+      await sendSpotReportDiscord(spotId, reportRef!.id, {
+        ...((await reportRef!.get()).data() as UnknownRecord), user: reporter,
+      });
     }
     return {reportId: reportRef!.id, created};
   },
