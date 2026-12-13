@@ -26,7 +26,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { installSceneFixtures, weatherFixture } from "../store-screenshots/fixtures.mjs";
+import { currentTermsVersion, installSceneFixtures, weatherFixture } from "../store-screenshots/fixtures.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../..");
@@ -248,7 +248,7 @@ async function openApp(locale, { path: routePath = "/map", mapView, geolocation 
     platform: device.nativePlatform,
     safeArea: device.safeArea,
     localStorage: {
-      acceptedVersion: "7",
+      acceptedVersion: currentTermsVersion(),
       ...config.localStorage,
       ...(mapView ? { lastLocationAndZoom: { location: { lat: mapView.lat, lng: mapView.lng }, zoom: mapView.zoom } } : {}),
       ...(geolocation ? { pkspot_location_access: { mode: "on" } } : {}),

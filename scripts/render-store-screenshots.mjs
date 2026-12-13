@@ -5,7 +5,7 @@ import http from "node:http";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { installSceneFixtures } from "./store-screenshots/fixtures.mjs";
+import { currentTermsVersion, installSceneFixtures } from "./store-screenshots/fixtures.mjs";
 import { drawNaturalEarth, mercatorY } from "./store-screenshots/natural-earth.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -1570,7 +1570,7 @@ async function applyCaptureStyles(page, device, capture) {
 
 function getLocalStorageSeed(capture) {
   return {
-    acceptedVersion: "7",
+    acceptedVersion: currentTermsVersion(),
     ...(config.localStorage ?? {}),
     ...(capture.localStorage ?? {}),
   };

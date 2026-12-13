@@ -1,3 +1,17 @@
+import { readFileSync } from "node:fs";
+
+/**
+ * The terms version the app counts as agreed, read from the app's own source.
+ * A copied number goes stale with the next terms update, and then the
+ * agreement dialog covers every capture.
+ */
+export function currentTermsVersion() {
+  const source = readFileSync(new URL("../../src/app/services/consent-version.ts", import.meta.url), "utf8");
+  const version = source.match(/CURRENT_TERMS_VERSION\s*=\s*"([^"]+)"/)?.[1];
+  if (!version) throw new Error("CURRENT_TERMS_VERSION was not found in src/app/services/consent-version.ts");
+  return version;
+}
+
 // These browser-only seeds use the same service hooks as the route visual tests.
 // They never sign in to Firebase or write sample history to an account.
 export async function installSceneFixtures(page, capture, copy, config) {

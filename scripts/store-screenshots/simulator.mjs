@@ -20,7 +20,7 @@ import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { getSceneFixtureGlobals } from "./fixtures.mjs";
+import { currentTermsVersion, getSceneFixtureGlobals } from "./fixtures.mjs";
 import { buildScenarioScript } from "./scenario-script.mjs";
 
 const execFile = promisify(execFileCallback);
@@ -110,7 +110,7 @@ async function captureScenario({ udid, device, locale, copy, capture }) {
   const script = buildScenarioScript({
     id,
     globals,
-    localStorage: { acceptedVersion: "7", ...(config.localStorage ?? {}), ...(capture.localStorage ?? {}) },
+    localStorage: { acceptedVersion: currentTermsVersion(), ...(config.localStorage ?? {}), ...(capture.localStorage ?? {}) },
     fixedTime: capture.fixedTime === null ? null : capture.fixedTime ?? config.fixedTime ?? null,
     css: [
       "#app-splash-screen, app-footer, footer, .terms-footer, .footer, .app-footer { display: none !important; }",

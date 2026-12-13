@@ -6,7 +6,6 @@
   "outputMode": "composed",
   "excludeLinkedGooglePlaces": true,
   "localStorage": {
-    "acceptedVersion": "7",
     "lastLocationAndZoom": {
       "location": {
         "lat": 47.3769,
