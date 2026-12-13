@@ -456,6 +456,46 @@ describe("AgeEligibilityService", () => {
     expect(setPersistentAnalytics).toHaveBeenCalledWith(false);
   });
 
+  it("names the store that reported a withdrawn parent approval, only while it stands", () => {
+    const service = TestBed.inject(AgeEligibilityService);
+    const policy = (
+      participation_state: "needs_parental_consent" | "allowed",
+      platform?: "ios" | "android",
+      legend = false,
+    ) => ({
+      age_policy: {
+        source: platform === "android" ? "android_play_age_signals" : "ios_declared_age_range",
+        age_band: "16_to_17",
+        participation_state,
+        ...(platform ? { consent_revocation: { platform, ...(legend ? { local_legend_left: true } : {}) } } : {}),
+      } as UserSchema["age_policy"],
+    });
+    // An update that still waits for its first approval is not a withdrawal.
+    signIn(policy("needs_parental_consent"), declaredAdult);
+    TestBed.tick();
+    expect(service.waitsForParent()).toBe(true);
+    expect(service.parentWithdrew()).toBeUndefined();
+
+    signIn(policy("needs_parental_consent", "ios"), declaredAdult);
+    TestBed.tick();
+    expect(service.parentWithdrew()).toBe("apple");
+    expect(service.parentWithdrewLocalLegend()).toBe(false);
+
+    signIn(policy("needs_parental_consent", "ios", true), declaredAdult);
+    TestBed.tick();
+    expect(service.parentWithdrewLocalLegend()).toBe(true);
+
+    signIn(policy("needs_parental_consent", "android"), declaredAdult);
+    TestBed.tick();
+    expect(service.parentWithdrew()).toBe("google");
+
+    // A leftover marker next to an allowed state shows nothing.
+    signIn(policy("allowed", "ios", true), declaredAdult);
+    TestBed.tick();
+    expect(service.parentWithdrew()).toBeUndefined();
+    expect(service.parentWithdrewLocalLegend()).toBe(false);
+  });
+
   it("keeps the chosen range when the store range is higher", () => {
     const service = TestBed.inject(AgeEligibilityService);
     signIn(

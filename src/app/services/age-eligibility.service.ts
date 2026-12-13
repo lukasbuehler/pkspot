@@ -304,6 +304,28 @@ export class AgeEligibilityService {
     () => this.userData()?.age_policy?.participation_state === "needs_parental_consent",
   );
 
+  /**
+   * The store that reported that a parent or guardian withdrew their
+   * approval for PK Spot, while that restriction stands. It is a different
+   * case from an update that still waits for a first approval: nothing can
+   * be asked again from here, and the next age check through the same store
+   * ends it.
+   */
+  readonly parentWithdrew = computed((): "apple" | "google" | undefined => {
+    const policy = this.userData()?.age_policy;
+    if (policy?.participation_state !== "needs_parental_consent") return undefined;
+    const platform = policy.consent_revocation?.platform;
+    if (platform === "ios") return "apple";
+    return platform === "android" ? "google" : undefined;
+  });
+
+  /** The withdrawn approval also took this account out of Local Legend. */
+  readonly parentWithdrewLocalLegend = computed(
+    () =>
+      !!this.parentWithdrew() &&
+      this.userData()?.age_policy?.consent_revocation?.local_legend_left === true,
+  );
+
   /** Which store reported the age range: "apple", "google" or undefined. */
   readonly storeSource = computed((): "apple" | "google" | undefined => {
     const source = this.userData()?.age_policy?.source;

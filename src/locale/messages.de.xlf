@@ -9618,6 +9618,24 @@
         <target> Google Play meldet, dass ein Elternteil dieses PK Spot Update noch nicht genehmigt hat. Bis dahin kannst du keine Spots hinzufügen oder bearbeiten, keine Bewertungen schreiben, keine Folgeanfragen senden und nicht auf Events antworten. </target>
       </segment>
     </unit>
+    <unit id="age_band.settings.parent_withdrew_apple">
+      <segment state="translated">
+        <source> Public features are paused for this account. Apple told us that a parent or guardian withdrew their approval for PK Spot. They return when Apple confirms your age range again in the app. You can download or delete your data in Settings. A parent or guardian can write to <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;mailto:support@pkspot.app&quot;&gt;" dispEnd="&lt;/a&gt;">support@pkspot.app</pc>. </source>
+        <target> Öffentliche Funktionen sind für dieses Konto pausiert. Apple hat uns mitgeteilt, dass ein Elternteil oder eine erziehungsberechtigte Person die Genehmigung für PK Spot zurückgezogen hat. Sie kommen zurück, sobald Apple deine Altersgruppe in der App erneut bestätigt. Du kannst deine Daten in den Einstellungen herunterladen oder löschen. Ein Elternteil oder eine erziehungsberechtigte Person kann an <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;mailto:support@pkspot.app&quot;&gt;" dispEnd="&lt;/a&gt;">support@pkspot.app</pc> schreiben. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.parent_withdrew_google">
+      <segment state="translated">
+        <source> Public features are paused for this account. Google Play told us that a parent or guardian withdrew their approval for PK Spot. They return when Google Play confirms your age range again in the app. You can download or delete your data in Settings. A parent or guardian can write to <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;mailto:support@pkspot.app&quot;&gt;" dispEnd="&lt;/a&gt;">support@pkspot.app</pc>. </source>
+        <target> Öffentliche Funktionen sind für dieses Konto pausiert. Google Play hat uns mitgeteilt, dass ein Elternteil oder eine erziehungsberechtigte Person die Genehmigung für PK Spot zurückgezogen hat. Sie kommen zurück, sobald Google Play deine Altersgruppe in der App erneut bestätigt. Du kannst deine Daten in den Einstellungen herunterladen oder löschen. Ein Elternteil oder eine erziehungsberechtigte Person kann an <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;mailto:support@pkspot.app&quot;&gt;" dispEnd="&lt;/a&gt;">support@pkspot.app</pc> schreiben. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.parent_withdrew_legend">
+      <segment state="translated">
+        <source> You were taken out of Local Legend. </source>
+        <target> Du wurdest aus Local Legend herausgenommen. </target>
+      </segment>
+    </unit>
     <unit id="age_band.settings.store_lower_apple">
       <segment state="translated">
         <source> Apple reports this age range for your account. It is lower than the one you chose (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), so PK Spot uses it. </source>

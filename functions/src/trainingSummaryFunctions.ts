@@ -413,6 +413,12 @@ export const setLocalLegendParticipation = onCall(
       )) {
         throw new HttpsError("failed-precondition", "Local Legend is for people aged 16 and older.");
       }
+      // A parent or guardian withdrew the store approval: joining waits
+      // until the store reports the person again.
+      const {hasConsentRevocation} = await import("./ageConsentRevocation");
+      if (hasConsentRevocation(user.get("age_policy"))) {
+        throw new HttpsError("failed-precondition", "Local Legend is paused for this account.");
+      }
     }
     const choice = await db().runTransaction(async (transaction) => {
       const ref = db().doc(settingsPath(uid));
@@ -445,6 +451,39 @@ export const setLocalLegendParticipation = onCall(
     return {enabled, ...(choice.enabled_since_raw_ms !== undefined ? {enabledSinceRawMs: choice.enabled_since_raw_ms} : {})};
   },
 );
+
+/**
+ * Takes someone out of Local Legend after Apple or Google reported that a
+ * parent or guardian withdrew the store approval. It has the effect of
+ * switching Local Legend off oneself: the opt-in ends, the tallies of the
+ * open months and this month's rank go. Earlier ranks and the private
+ * training history stay, because the earlier consent was valid, and the
+ * person can join again once the store reports them again. The public
+ * ranking drops the person at the next nightly update.
+ * @param {string} uid User id.
+ * @return {Promise<boolean>} Whether the person was taking part.
+ */
+export async function leaveLocalLegend(uid: string): Promise<boolean> {
+  const left = await db().runTransaction(async (transaction) => {
+    const ref = db().doc(settingsPath(uid));
+    const [snapshot, tallies] = await Promise.all([
+      transaction.get(ref),
+      transaction.get(db().collection(TALLY_COLLECTION).where("uid", "==", uid)),
+    ]);
+    const previous = snapshot.data() as LocalLegendSettingsSchema | undefined;
+    if (previous?.enabled !== true) return false;
+    const now = Date.now();
+    transaction.set(ref, {enabled: false, decided_at_raw_ms: now});
+    tallies.docs.forEach((tally) => transaction.delete(tally.ref));
+    const month = localDateKey(now, RANK_TIME_ZONE).slice(0, 7);
+    transaction.delete(db().doc(`users/${uid}/training_ranks/${month}`));
+    return true;
+  });
+  if (left) {
+    await rebuildTrainingMonths(uid, openRankMonths(localDateKey(Date.now(), RANK_TIME_ZONE)));
+  }
+  return left;
+}
 
 /**
  * Takes someone out of Local Legend after they declared an age under 16:

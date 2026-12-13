@@ -41,7 +41,33 @@
       </p>
     }
   }
-  @if (ageEligibility.waitsForParent()) {
+  @if (ageEligibility.parentWithdrew(); as store) {
+    <!-- Says what the store told us, never why, and does not push to get
+         the approval back. -->
+    @if (store === "google") {
+      <p class="mat-body-small m-0" i18n="@@age_band.settings.parent_withdrew_google">
+        Public features are paused for this account. Google Play told us that
+        a parent or guardian withdrew their approval for PK Spot. They return
+        when Google Play confirms your age range again in the app. You can
+        download or delete your data in Settings. A parent or guardian can
+        write to
+        <a href="mailto:support@pkspot.app">support&#64;pkspot.app</a>.
+      </p>
+    } @else {
+      <p class="mat-body-small m-0" i18n="@@age_band.settings.parent_withdrew_apple">
+        Public features are paused for this account. Apple told us that a
+        parent or guardian withdrew their approval for PK Spot. They return
+        when Apple confirms your age range again in the app. You can download
+        or delete your data in Settings. A parent or guardian can write to
+        <a href="mailto:support@pkspot.app">support&#64;pkspot.app</a>.
+      </p>
+    }
+    @if (ageEligibility.parentWithdrewLocalLegend()) {
+      <p class="mat-body-small m-0" i18n="@@age_band.settings.parent_withdrew_legend">
+        You were taken out of Local Legend.
+      </p>
+    }
+  } @else if (ageEligibility.waitsForParent()) {
     @if (ageEligibility.storeSource() === "google") {
       <p class="mat-body-small m-0" i18n="@@age_band.settings.parent_google">
         Google Play reports that a parent has not approved this PK Spot update

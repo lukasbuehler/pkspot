@@ -9,7 +9,13 @@ import { AgeBandSettingsComponent } from "./age-band-settings.component";
 function render(
   hold: { kind: "declared" } | { kind: "platform"; store: "apple" } | undefined,
   followsOff?: "declared" | "store",
-  store?: { band: "16_to_17"; source: "apple" | "google"; waitsForParent: boolean },
+  store?: {
+    band: "16_to_17";
+    source: "apple" | "google";
+    waitsForParent: boolean;
+    parentWithdrew?: "apple" | "google";
+    leftLegend?: boolean;
+  },
 ) {
   const open = vi.fn();
   TestBed.configureTestingModule({
@@ -29,6 +35,8 @@ function render(
           effectiveBand: signal(store?.band ?? (hold ? "under_13" : "18_plus")),
           waitsForParent: signal(store?.waitsForParent ?? false),
           storeSource: signal(store?.source),
+          parentWithdrew: signal(store?.parentWithdrew),
+          parentWithdrewLocalLegend: signal(store?.leftLegend ?? false),
         },
       },
     ],
@@ -46,6 +54,36 @@ describe("AgeBandSettingsComponent", () => {
     expect(text).toContain("Apple reports this age range for your account.");
     expect(text).toContain("the one you chose (18 or older)");
     expect(text).toContain("Apple reports that a parent has not approved this PK Spot update yet.");
+  });
+
+  it("says that the store reported a withdrawn approval, not a waiting update", () => {
+    for (const [source, name] of [["apple", "Apple"], ["google", "Google Play"]] as const) {
+      TestBed.resetTestingModule();
+      const { element } = render(undefined, undefined, {
+        band: "16_to_17",
+        source,
+        waitsForParent: true,
+        parentWithdrew: source,
+      });
+      const text = element.textContent!.replace(/\s+/g, " ");
+      expect(text).toContain("Public features are paused for this account.");
+      expect(text).toContain(`${name} told us that a parent or guardian withdrew their approval for PK Spot.`);
+      expect(text).toContain(`They return when ${name} confirms your age range again in the app.`);
+      expect(text).not.toContain("has not approved this PK Spot update yet");
+      expect(element.querySelector('a[href="mailto:support@pkspot.app"]')).not.toBeNull();
+      expect(text).not.toContain("Local Legend");
+    }
+  });
+
+  it("says so when the withdrawn approval ended Local Legend", () => {
+    const { element } = render(undefined, undefined, {
+      band: "16_to_17",
+      source: "apple",
+      waitsForParent: true,
+      parentWithdrew: "apple",
+      leftLegend: true,
+    });
+    expect(element.textContent).toContain("You were taken out of Local Legend.");
   });
 
   it("names Google Play when the range came from Google", () => {

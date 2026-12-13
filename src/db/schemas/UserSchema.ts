@@ -286,6 +286,19 @@ export interface UserAgePolicySchema {
     upper?: number;
   };
   required_regulatory_features?: string[];
+  /**
+   * Apple or Google reported that a parent or guardian withdrew their
+   * approval for PK Spot. Present while that restriction stands; the next
+   * conclusive age check through the same store removes it. Server-written.
+   */
+  consent_revocation?: {
+    platform?: "ios" | "android";
+    source?: string;
+    revoked_at?: Timestamp | Date;
+    applied_at?: Timestamp | Date;
+    /** The account was in Local Legend and was taken out because of this. */
+    local_legend_left?: boolean;
+  };
   assurance?: {
     signal_version?: 1 | 2 | 3;
     policy_version?: 1;

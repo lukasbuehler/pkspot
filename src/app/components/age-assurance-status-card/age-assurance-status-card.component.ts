@@ -82,6 +82,12 @@ export class AgeAssuranceStatusCardComponent {
   });
   /** Apple or Google report that a parent has not approved this update. */
   readonly waitsForParent = computed(() => this._ageEligibility.waitsForParent());
+  /**
+   * A parent withdrew the approval in the store. Asking again is not
+   * offered then: the request sheet is for an update that waits for its
+   * first answer.
+   */
+  readonly parentWithdrew = computed(() => this._ageEligibility.parentWithdrew());
   private readonly _askingParent = signal(false);
   readonly askingParent = this._askingParent.asReadonly();
   private readonly _parentAsked = signal(false);

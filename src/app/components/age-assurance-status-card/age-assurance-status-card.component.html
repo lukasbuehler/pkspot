@@ -49,7 +49,7 @@
           <mat-spinner progressIndicator diameter="18" strokeWidth="2" />
         </button>
 
-        @if (isIosApp && waitsForParent()) {
+        @if (isIosApp && waitsForParent() && !parentWithdrew()) {
           <button
             matButton="outlined"
             type="button"

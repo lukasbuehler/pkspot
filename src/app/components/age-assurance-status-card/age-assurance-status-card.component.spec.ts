@@ -28,6 +28,7 @@ describe("AgeAssuranceStatusCardComponent", () => {
   let native: boolean;
   let storeBand: WritableSignal<string | undefined>;
   let waitsForParent: WritableSignal<boolean>;
+  let parentWithdrew: WritableSignal<"apple" | "google" | undefined>;
   let dialog: { open: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
@@ -36,6 +37,7 @@ describe("AgeAssuranceStatusCardComponent", () => {
     native = true;
     storeBand = signal<string | undefined>(undefined);
     waitsForParent = signal(false);
+    parentWithdrew = signal<"apple" | "google" | undefined>(undefined);
     ageAssurance = {
       isProviderEnabled: vi.fn(() => true),
       checkState,
@@ -71,6 +73,8 @@ describe("AgeAssuranceStatusCardComponent", () => {
             storeBand,
             effectiveBand: signal(undefined),
             waitsForParent,
+            parentWithdrew,
+            parentWithdrewLocalLegend: signal(false),
             storeSource: signal(undefined),
           },
         },
@@ -141,6 +145,14 @@ describe("AgeAssuranceStatusCardComponent", () => {
     await fixture.whenStable();
     expect(element.textContent).not.toContain("Apple sent the request to your parent.");
     expect(element.textContent).not.toContain("Ask a parent again");
+  });
+
+  it("offers no parent request after a parent withdrew the approval", async () => {
+    platform = "ios";
+    waitsForParent.set(true);
+    parentWithdrew.set("apple");
+    await createComponent();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain("Ask a parent again");
   });
 
   it("offers no parent request on Android or without a pending approval", async () => {
