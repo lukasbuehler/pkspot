@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+import {leaderboardSyncNeeded, syncUserLeaderboards} from "./leaderboards";
 import * as admin from "firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
@@ -9,6 +11,8 @@ import {
   profileAudienceForUser,
   publicProfileSyncAction,
 } from "./userProfileProjection";
+import type { UserAgePolicySchema } from "../../src/db/schemas/UserSchema";
+import { consentAgeAllowed, followsAllowed } from "../../src/db/utils/age-eligibility";
 
 const db = admin.firestore();
 const PUBLIC_PROFILE_COLLECTION = "public_user_profiles";
@@ -97,6 +101,18 @@ export const getUserProfile = onCall<UserProfileRequest>(
       userId,
       userData
     );
+    if (!canReadFull) {
+      // An account whose known age is under 16 takes no part in follows, so
+      // nobody else has a use for its profile card. It answers like a
+      // profile that does not exist, which also keeps its age range private.
+      const age = await db.doc(`user_age/${userId}`).get();
+      if (!followsAllowed(
+        age.get("age_declaration.band"),
+        userData["age_policy"] as UserAgePolicySchema | undefined
+      )) {
+        throw new HttpsError("not-found", "User profile not found.");
+      }
+    }
     return {
       uid: userId,
       ...(canReadFull
@@ -110,6 +126,31 @@ export const syncPublicUserProfileOnWrite = onDocumentWritten(
   "users/{userId}",
   async (event) => {
     const userId = event.params.userId;
+    const agePolicyBefore = event.data?.before?.data()?.["age_policy"];
+    const agePolicyAfter = event.data?.after?.data()?.["age_policy"];
+    if (event.data?.after?.exists &&
+      !isDeepStrictEqual(agePolicyBefore, agePolicyAfter)) {
+      // New platform or provider evidence can open or close 18+ features;
+      // a changed adult_features flag runs this trigger again.
+      const {reconcileAgeEligibility} = await import("./ageEligibilityFunctions");
+      await reconcileAgeEligibility(userId);
+      // Apple or Google newly report an age under 16: following and being
+      // followed are for 16 and over, so the follows from before go. A
+      // declared range under 16 is handled when it is declared.
+      if (followsAllowed(undefined, agePolicyBefore) &&
+        !followsAllowed(undefined, agePolicyAfter)) {
+        const {removeAllFollowsOf} = await import("./followEdgeFunctions");
+        await removeAllFollowsOf(userId);
+      }
+      // Apple or Google newly report an age that is, or may be, under 16:
+      // Local Legend is consent-based and ends. A declared range under 16
+      // is handled when it is declared.
+      if (consentAgeAllowed("18_plus", agePolicyBefore) &&
+        !consentAgeAllowed("18_plus", agePolicyAfter)) {
+        const {withdrawLocalLegend} = await import("./trainingSummaryFunctions");
+        await withdrawLocalLegend(userId);
+      }
+    }
     const userRef = db.doc(`users/${userId}`);
     const publicProfileRef = db.doc(
       `${PUBLIC_PROFILE_COLLECTION}/${userId}`
@@ -132,6 +173,14 @@ export const syncPublicUserProfileOnWrite = onDocumentWritten(
       }
       transaction.set(publicProfileRef, action.profile);
     });
+
+    // Opt-in leaderboards follow the user document: counts, name, picture,
+    // the opt-in itself and 18+ eligibility. A deleted user leaves them.
+    const before = event.data?.before?.exists ? event.data.before.data() : null;
+    const after = event.data?.after?.exists ? event.data.after.data() : null;
+    if (leaderboardSyncNeeded(before, after)) {
+      await syncUserLeaderboards(db, userId, after);
+    }
   }
 );
 

@@ -18,6 +18,8 @@ export enum SpotTypes {
   Garage = "garage",
   SkatePark = "skate park",
   Calisthenics = "calisthenics",
+  /** Track and field, courts, grandstands: built for other sports. */
+  SportsComplex = "sports complex",
   Other = "other",
 }
 
@@ -41,6 +43,7 @@ export const SpotTypesNames: Record<SpotTypes, string> = {
   [SpotTypes.Garage]: $localize`:@@spot-type.garage:Garage`,
   [SpotTypes.SkatePark]: $localize`:@@spot-type.skate-park:Skate Park`,
   [SpotTypes.Calisthenics]: $localize`:@@spot-type.calisthenics:Calisthenics Park`,
+  [SpotTypes.SportsComplex]: $localize`:@@spot-type.sports-complex:Sports Complex`,
   [SpotTypes.Other]: $localize`:@@spot-type.other:Other`,
 };
 
@@ -64,6 +67,7 @@ export const SpotTypesIcons: Record<SpotTypes, string> = {
   [SpotTypes.Garage]: "garage_door",
   [SpotTypes.SkatePark]: "skateboarding",
   [SpotTypes.Calisthenics]: "tools_ladder",
+  [SpotTypes.SportsComplex]: "stadium",
   [SpotTypes.Other]: "help",
 };
 
@@ -87,6 +91,7 @@ export const SpotTypesDescriptions: Record<SpotTypes, string> = {
   [SpotTypes.Garage]: $localize`:@@spot-type-description.garage:This spot is in a parking structure where vehicles, security policies, and time-based access limits need to be considered.`,
   [SpotTypes.SkatePark]: $localize`:@@spot-type-description.skate-park:This spot is a skate-focused shared facility where local etiquette and posted rules should be followed and right of way respected.`,
   [SpotTypes.Calisthenics]: $localize`:@@spot-type-description.calisthenics:This spot is a fitness-equipment area with shared-use expectations where equipment should be used respectfully and according to guidance.`,
+  [SpotTypes.SportsComplex]: $localize`:@@spot-type-description.sports-complex:This spot is a sports facility such as a running track, courts or a grandstand that was built for other sports. Club training, events and bookings there come first, and opening hours and facility rules apply.`,
   [SpotTypes.Other]: $localize`:@@spot-type-description.other:This spot does not fit listed categories. Specifics can be captured through amenities and the main spot description.`,
 };
 

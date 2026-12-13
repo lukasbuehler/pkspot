@@ -18,4 +18,9 @@ export interface PrivateUserDataSchema {
   notification_prompt_state?: NotificationPromptStateSchema;
   /** IANA time zone used for local notification delivery schedules. */
   time_zone?: string;
+  /**
+   * The app language last used on this account (`en`, `de`, `fr`, `it`,
+   * `es` or `nl`), for account emails and other server messages.
+   */
+  ui_locale?: string;
 }

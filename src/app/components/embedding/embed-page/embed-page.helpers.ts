@@ -1,6 +1,17 @@
 import { ParamMap } from "@angular/router";
+import { isCommunityKey } from "../../../../db/schemas/EventCommunities";
+import {
+  type EventCalendarFilters,
+  eventCalendarFilterParams,
+} from "../../../shared/event-calendar-filters";
 
-export type EmbedType = "map" | "event" | "event-map" | "spot" | "community";
+export type EmbedType =
+  | "map"
+  | "event"
+  | "event-map"
+  | "events"
+  | "spot"
+  | "community";
 
 export type SupportedEmbedLanguage =
   | "en"
@@ -66,7 +77,14 @@ export const embedCreditTextByLanguage: Record<
 };
 
 export function coerceEmbedType(value: string | null): EmbedType | null {
-  if (value === "map" || value === "event" || value === "event-map" || value === "spot" || value === "community") {
+  if (
+    value === "map" ||
+    value === "event" ||
+    value === "event-map" ||
+    value === "events" ||
+    value === "spot" ||
+    value === "community"
+  ) {
     return value;
   }
 
@@ -125,10 +143,20 @@ export function buildEmbedPageQueryParams(input: {
   communityId?: string;
   communitySlug?: string;
   showMap?: boolean;
+  /** Event calendar filters; only used by the `events` embed type. */
+  eventFilters?: EventCalendarFilters;
+  showSubscribe?: boolean;
+  safeArea?: SafeAreaInsets;
 }): Record<string, string | null> {
   const eventId = input.eventId.trim();
 
   return {
+    ...(input.embedType === "events" && input.eventFilters
+      ? eventCalendarFilterParams(input.eventFilters)
+      : {}),
+    ...(input.embedType === "events" && input.showSubscribe === false
+      ? { showSubscribe: "false" }
+      : {}),
     eventId: eventId || null,
     ...(input.spotIds?.length ? { spotIds: input.spotIds.join(",") } : {}),
     ...(input.communityId ? { communityId: input.communityId } : {}),
@@ -136,5 +164,66 @@ export function buildEmbedPageQueryParams(input: {
     ...(input.showMap === false ? { showMap: "false" } : {}),
     embedType: input.embedType,
     language: input.language === "auto" ? null : input.language,
+    ...(input.safeArea && formatSafeAreaInsets(input.safeArea)
+      ? { safeArea: formatSafeAreaInsets(input.safeArea) }
+      : {}),
   };
+}
+
+/**
+ * The event filter's communities after the picker emits `key`. The picker
+ * shows one community, so choosing one replaces the list. When it restores a
+ * key that is already active, for example the first of two from a shared
+ * embed URL, the list stays as it is, so the other community is kept.
+ */
+export function eventCommunitiesAfterSelection(
+  current: readonly string[],
+  key: string,
+): readonly string[] {
+  if (isCommunityKey(key) && current.includes(key)) return current;
+  return isCommunityKey(key) ? [key] : [];
+}
+
+/** Insets in CSS px, in the order top, right, bottom, left. */
+export type SafeAreaInsets = readonly [number, number, number, number];
+export const NO_SAFE_AREA: SafeAreaInsets = [0, 0, 0, 0];
+/** The same limit the early script in `index.html` accepts. */
+export const MAX_SAFE_AREA_INSET_PX = 200;
+
+/** One inset as the embed page stores it: a whole number from 0 to 200. */
+export function clampSafeAreaInset(value: unknown): number {
+  const inset = Number(value);
+  if (!Number.isFinite(inset)) return 0;
+  return Math.min(MAX_SAFE_AREA_INSET_PX, Math.max(0, Math.round(inset)));
+}
+
+/**
+ * Reads `top,right,bottom,left`. Anything else, such as three values or a
+ * value over 200, means no safe area, as in `index.html`.
+ */
+export function parseSafeAreaInsets(value: string | null): SafeAreaInsets {
+  const insets = (value ?? "").split(",").map((part) => (part.trim() ? Number(part) : NaN));
+  if (
+    insets.length !== 4 ||
+    !insets.every((inset) => Number.isFinite(inset) && inset >= 0 && inset <= MAX_SAFE_AREA_INSET_PX)
+  ) {
+    return NO_SAFE_AREA;
+  }
+  return insets.map(clampSafeAreaInset) as unknown as SafeAreaInsets;
+}
+
+/** The `safe-area` value, or null when every inset is 0. */
+export function formatSafeAreaInsets(insets: SafeAreaInsets): string | null {
+  return insets.some((inset) => inset > 0) ? insets.join(",") : null;
+}
+
+/**
+ * Adds `safe-area=top,right,bottom,left` to an embed URL. A page that shows the
+ * embed inside a drawn phone passes that phone's insets, because an iframe
+ * has no notch or home indicator of its own.
+ */
+export function withSafeAreaQuery(url: string, insets: SafeAreaInsets): string {
+  const value = formatSafeAreaInsets(insets);
+  if (!url || !value) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}safe-area=${value}`;
 }

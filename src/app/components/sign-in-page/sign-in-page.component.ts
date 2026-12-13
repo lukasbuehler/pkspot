@@ -120,7 +120,8 @@ export class SignInPageComponent implements OnInit, OnDestroy, AfterViewInit {
       $localize`:@@signin.meta.title:Sign in`,
       $localize`:@@signin.meta.description:Sign in to PK Spot or create a free account to find spots, check in, and connect with your local parkour community.`,
       undefined,
-      "/sign-in",
+      // /sign-in only redirects here; the page lives at /account.
+      "/account",
     );
 
     this.signInForm = this._formBuilder.group({
@@ -323,9 +324,11 @@ export class SignInPageComponent implements OnInit, OnDestroy, AfterViewInit {
       case "auth/wrong-password":
       case "auth/invalid-credential":
         return $localize`Invalid email or password.`;
+      case "auth/network-request-failed":
+        return $localize`:@@sign_in.error.network:Could not reach PK Spot. Check your connection and try again.`;
       default:
         console.error("Unhandled Sign-In Error Code:", code);
-        return $localize`An unknown error has occured on sign in. Please try again.`;
+        return $localize`:@@sign_in.error.unknown:An unknown error occurred on sign in. Please try again.`;
     }
   }
 }

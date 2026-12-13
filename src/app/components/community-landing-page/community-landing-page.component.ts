@@ -1,3 +1,4 @@
+import { serverOpenProgress } from "../bottom-sheet/server-open-progress";
 import { inject as injectFeatureTelemetry } from "@angular/core";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import { NgOptimizedImage, NgTemplateOutlet } from "@angular/common";
@@ -59,6 +60,17 @@ import { AuthenticationService } from "../../services/firebase/authentication.se
 import { CommunityKnowledgeEditorComponent } from "../community-knowledge-editor/community-knowledge-editor.component";
 import { CommunityEditsService } from "../../services/firebase/firestore/community-edits.service";
 import { collectCommunitySpotDirectory } from "../../shared/community-spot-directory";
+import { environment } from "../../../environments/environment.default";
+import {
+  EMPTY_EVENT_CALENDAR_FILTERS,
+  eventCalendarFilterParams,
+} from "../../shared/event-calendar-filters";
+import { eventCalendarFeedName } from "../../shared/event-calendar-feed-name";
+import { eventCalendarSubscribeLinks } from "../../shared/event-calendar-subscribe";
+import {
+  EventCalendarSubscribeDialogComponent,
+  type EventCalendarSubscribeDialogData,
+} from "../event-calendar-subscribe-dialog/event-calendar-subscribe-dialog.component";
 import { AnalyticsService } from "../../services/analytics.service";
 import {
   CommunitySearchPreview,
@@ -106,8 +118,27 @@ interface CommunityInfoCardView {
   priority: number;
 }
 
-/** Suggested radius before an admin has saved one for a community. */
+/** Fallback radius when a community has neither a saved radius nor a circle. */
 const DEFAULT_REGION_OVERRIDE_RADIUS_KM = 30;
+
+/**
+ * The radius the admin control starts at: the saved one, otherwise the
+ * community's own circle on the map, so saving without changes includes the
+ * localities inside that circle.
+ */
+export function initialRegionOverrideRadiusKm(
+  override: CommunityRegionOverrideAdminSchema | null | undefined,
+): number {
+  if (override?.radiusKm != null) return override.radiusKm;
+  const circle = override?.circleRadiusKm;
+  if (typeof circle !== "number" || !(circle > 0)) {
+    return DEFAULT_REGION_OVERRIDE_RADIUS_KM;
+  }
+  return Math.min(
+    override!.maxRadiusKm,
+    Math.max(override!.minRadiusKm, Math.ceil(circle)),
+  );
+}
 
 @Component({
   selector: "app-community-landing-page",
@@ -138,7 +169,7 @@ const DEFAULT_REGION_OVERRIDE_RADIUS_KM = 30;
   styleUrl: "./community-landing-page.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    "[style.--open-progress]": "openProgress()",
+    "[style.--open-progress]": "openProgressHostStyle()",
   },
 })
 export class CommunityLandingPageComponent {
@@ -182,6 +213,8 @@ export class CommunityLandingPageComponent {
   communityDataInput = input<CommunityPanelData | null | undefined>(undefined);
   panelMode = input(false);
   openProgress = input<number>(1);
+  /** See serverOpenProgress. */
+  readonly openProgressHostStyle = serverOpenProgress(() => this.openProgress());
   readonly knowledgeRevealProgress = computed(() =>
     this.panelMode() ? Math.min(1, Math.max(0, this.openProgress())) : 1,
   );
@@ -328,6 +361,41 @@ export class CommunityLandingPageComponent {
       buildAbsoluteUrlNoLocale(data.canonicalPath),
       data.displayName,
     );
+  }
+
+  /** Events page filtered to this community, for the "more events" link. */
+  readonly eventsQueryParams = computed(() => {
+    const communityKey = this.communityData()?.communityKey;
+    return communityKey ? { area: communityKey } : null;
+  });
+
+  openEventCalendarSubscribe(): void {
+    const data = this.communityData();
+    if (!data?.communityKey || data.notFound) return;
+    const filters = { ...EMPTY_EVENT_CALENDAR_FILTERS, communities: [data.communityKey] };
+    const language = this._locale.split("-")[0];
+    this._analytics.trackEvent("event_calendar_subscribe_opened", {
+      ...this._communityAnalyticsProperties(),
+      filtered: true,
+      surface: "community",
+    });
+    this._dialog.open<
+      EventCalendarSubscribeDialogComponent,
+      EventCalendarSubscribeDialogData
+    >(EventCalendarSubscribeDialogComponent, {
+      data: {
+        links: eventCalendarSubscribeLinks(
+          environment.baseUrl || "https://pkspot.app",
+          filters,
+          eventCalendarFeedName(filters, language, [data.displayName]),
+          language,
+        ),
+        filterSummary: data.displayName,
+        embedQueryParams: { embedType: "events", ...eventCalendarFilterParams(filters) },
+      },
+      width: "560px",
+      maxWidth: "calc(100vw - 32px)",
+    });
   }
 
   async toggleFollow(): Promise<void> {
@@ -864,7 +932,7 @@ export class CommunityLandingPageComponent {
       this.mergedUnpublishedLocalities.set(state.mergedLocalities);
       this.regionOverride.set(state.regionOverride ?? null);
       this.regionOverrideRadiusKm.set(
-        state.regionOverride?.radiusKm ?? DEFAULT_REGION_OVERRIDE_RADIUS_KM,
+        initialRegionOverrideRadiusKm(state.regionOverride),
       );
       if (
         !state.candidates.some(

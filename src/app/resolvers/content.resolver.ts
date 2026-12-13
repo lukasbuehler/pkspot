@@ -94,11 +94,15 @@ export const contentResolver: ResolveFn<RouteContentData> = async (
       return await resolveEventContent(route, result, metaTagService, {
         eventPageData: inject(EventPageDataService),
         locale,
+        response,
+        isBrowser,
+        router: inject(Router),
       });
 
     case "user":
       return await resolveUserContent(route, result, metaTagService, {
         usersService,
+        response,
       });
 
     case "post":
@@ -118,7 +122,7 @@ export const contentResolver: ResolveFn<RouteContentData> = async (
   }
 };
 
-function determineContentType(route: ActivatedRouteSnapshot): ContentType {
+export function determineContentType(route: ActivatedRouteSnapshot): ContentType {
   // Get the full path by traversing route tree
   const pathSegments: string[] = [];
   let currentRoute: ActivatedRouteSnapshot | null = route;
@@ -130,33 +134,25 @@ function determineContentType(route: ActivatedRouteSnapshot): ContentType {
     currentRoute = currentRoute.parent;
   }
 
-  const fullPath = pathSegments.join("/");
+  // Match whole route segments, not substrings: a substring test sends any
+  // future path that merely contains "map", "event" or "u/" to that handler.
+  const segments = pathSegments.join("/").split("/").filter(Boolean);
+  const first = segments[0] ?? "";
 
-  // Determine content type based on path patterns
-  if (fullPath.includes("map") && getParamFromRouteTree(route, "challenge")) {
-    return "challenge";
-  } else if (fullPath.includes("map") && fullPath.includes("edits")) {
-    return "spotEditHistory";
-  } else if (fullPath.includes("map") && getParamFromRouteTree(route, "spot")) {
-    return "spot";
-  } else if (fullPath.includes("map")) {
+  // The map, a Spot on it, and an event's map (events/:slug/map).
+  if (segments.includes("map")) {
+    if (getParamFromRouteTree(route, "challenge")) return "challenge";
+    if (segments.includes("edits")) return "spotEditHistory";
+    if (getParamFromRouteTree(route, "spot")) return "spot";
     return "map";
-  } else if (fullPath.includes("events") || fullPath.includes("event")) {
-    return "event";
-  } else if (fullPath.includes("profile") || fullPath.includes("u/")) {
-    return "user";
-  } else if (fullPath.includes("post") || fullPath.includes("p/")) {
-    return "post";
-  } else if (fullPath === "" || fullPath === "home") {
-    return "home";
-  } else if (
-    [
-      "about",
-      "support",
-      "privacy-policy",
-      "terms-of-service",
-      "impressum",
-    ].some((p) => fullPath.includes(p))
+  }
+  if (first === "events" || first === "event") return "event";
+  if (first === "profile" || first === "u") return "user";
+  if (first === "post" || first === "p") return "post";
+  if (first === "" || first === "home") return "home";
+  if (
+    ["about", "support", "privacy-policy", "terms-of-service", "impressum"]
+      .includes(first)
   ) {
     return "static";
   }
@@ -283,8 +279,14 @@ async function resolveEventContent(
   route: ActivatedRouteSnapshot,
   result: RouteContentData,
   metaTagService: MetaTagService,
-  services: { eventPageData: EventPageDataService; locale: string }
-): Promise<RouteContentData> {
+  services: {
+    eventPageData: EventPageDataService;
+    locale: string;
+    response: ResponseInit | null;
+    isBrowser: boolean;
+    router: Router;
+  }
+): Promise<RouteContentData | RedirectCommand> {
   const eventId = route.paramMap.get("eventId") || route.paramMap.get("slug");
 
   // Resolve the real event so SSR and the initial client navigation both carry
@@ -292,6 +294,17 @@ async function resolveEventContent(
   if (eventId) {
     try {
       const event = await services.eventPageData.loadEventBySlugOrId(eventId);
+      // Event ID URLs stay reachable, but the server answers them with a
+      // permanent redirect to the slug, as it does for Spots, so crawlers
+      // index one URL per event.
+      if (!services.isBrowser && event?.slug && eventId !== event.slug) {
+        return permanentCanonicalRedirect(
+          services.router,
+          services.response,
+          services.eventPageData.eventCanonicalPath(event),
+          route.queryParams,
+        );
+      }
       const isIndexable =
         !!event &&
         event.published &&
@@ -315,17 +328,18 @@ async function resolveEventContent(
     }
   }
 
+  const eventsDescription = $localize`:@@seo.events.description:Discover upcoming parkour and freerunning events near you.`;
   if (eventId) {
     metaTagService.setStaticPageMetaTags(
-      "Event",
-      "Discover upcoming parkour and freerunning events near you.",
+      $localize`:@@seo.event.title:Event`,
+      eventsDescription,
       undefined,
       `/events/${eventId}`
     );
   } else {
     metaTagService.setStaticPageMetaTags(
-      "Events",
-      "Discover upcoming parkour and freerunning events near you.",
+      $localize`:@@seo.events.title:Events`,
+      eventsDescription,
       undefined,
       "/events"
     );
@@ -340,44 +354,57 @@ async function resolveUserContent(
   metaTagService: MetaTagService,
   services: {
     usersService: UsersService;
+    response: ResponseInit | null;
   }
 ): Promise<RouteContentData> {
   const userId = route.paramMap.get("userID");
 
   if (userId) {
     try {
-      const user =
-        await services.usersService.getPublicUserProfileByIdOnce(userId);
+      // A user ID never contains "/"; the read would fail as a bad path and
+      // tell crawlers to retry a URL that can never exist.
+      const user = userId.includes("/")
+        ? null
+        : await services.usersService.getPublicUserProfileByIdOnce(userId);
       if (user) {
         result.user = user;
         metaTagService.setUserMetaTags(user, `/u/${userId}`);
       } else {
-        metaTagService.setStaticPageMetaTags(
-          `${userId} Profile`,
-          "Check out this user's profile and achievements on PK Spot.",
-          "assets/banner_1200x630.png",
-          `/u/${userId}`
-        );
+        // No public profile: unknown, or not shared publicly. Both answer
+        // 404 with no preview and stay out of search. The page body can still
+        // offer a private profile's follow request after hydration.
+        if (services.response) services.response.status = 404;
+        setUserFallbackMetaTags(metaTagService, userId);
       }
     } catch (error) {
       console.error("Error loading user profile:", error);
-      metaTagService.setStaticPageMetaTags(
-        `${userId} Profile`,
-        "Check out this user's profile and achievements on PK Spot.",
-        "assets/banner_1200x630.png",
-        `/u/${userId}`
-      );
+      // A failed read may succeed later: 503, not 404.
+      if (services.response) services.response.status = 503;
+      setUserFallbackMetaTags(metaTagService, userId);
     }
   } else {
     metaTagService.setStaticPageMetaTags(
-      "User Profile",
-      "Check out this user's profile and achievements on PK Spot.",
+      $localize`:@@seo.profile.title:User Profile`,
+      $localize`:@@seo.profile.fallback_description:Check out this user's profile and achievements on PK Spot.`,
       "assets/banner_1200x630.png",
       "/profile"
     );
   }
 
   return result;
+}
+
+function setUserFallbackMetaTags(
+  metaTagService: MetaTagService,
+  userId: string
+): void {
+  metaTagService.setStaticPageMetaTags(
+    $localize`:@@seo.profile.fallback_title:${userId}:userId: Profile`,
+    $localize`:@@seo.profile.fallback_description:Check out this user's profile and achievements on PK Spot.`,
+    "assets/banner_1200x630.png",
+    `/u/${userId}`
+  );
+  metaTagService.setRobotsContent("noindex,nofollow");
 }
 
 /**
@@ -394,8 +421,8 @@ async function resolvePostContent(
   const postId = route.paramMap.get("postId");
 
   metaTagService.setStaticPageMetaTags(
-    "Post",
-    "Check out this post on PK Spot.",
+    $localize`:@@seo.post.title:Post`,
+    $localize`:@@seo.post.description:Check out this post on PK Spot.`,
     undefined,
     postId ? `/post/${postId}` : undefined
   );
@@ -424,36 +451,36 @@ function resolveStaticContent(
   // Set meta tags based on static page with canonical URLs
   if (fullPath.includes("about")) {
     metaTagService.setStaticPageMetaTags(
-      "About",
-      "Learn more about PK Spot and our mission to connect the parkour and freerunning community.",
+      $localize`:@@seo.about.title:About`,
+      $localize`:@@seo.about.description:Learn more about PK Spot and our mission to connect the parkour and freerunning community.`,
       undefined,
       "/about"
     );
   } else if (fullPath.includes("support")) {
     metaTagService.setStaticPageMetaTags(
-      "Support & Resources",
-      "Find answers to common questions or reach out to us directly. Get help with your account, using the map, or technical issues.",
+      $localize`:@@seo.support.title:Support & Resources`,
+      $localize`:@@seo.support.description:Find answers to common questions or reach out to us directly. Get help with your account, using the map, or technical issues.`,
       undefined,
       "/support"
     );
   } else if (fullPath.includes("privacy-policy")) {
     metaTagService.setStaticPageMetaTags(
-      "Privacy Policy",
-      "Read our privacy policy to understand how we protect and handle your data.",
+      $localize`:@@seo.privacy.title:Privacy Policy`,
+      $localize`:@@seo.privacy.description:Read our privacy policy to understand how we protect and handle your data.`,
       undefined,
       "/privacy-policy"
     );
   } else if (fullPath.includes("terms-of-service")) {
     metaTagService.setStaticPageMetaTags(
-      "Terms of Service",
-      "Read our terms of service to understand the rules and guidelines for using PK Spot.",
+      $localize`:@@seo.terms.title:Terms of Service`,
+      $localize`:@@seo.terms.description:Read our terms of service to understand the rules and guidelines for using PK Spot.`,
       undefined,
       "/terms-of-service"
     );
   } else if (fullPath.includes("impressum")) {
     metaTagService.setStaticPageMetaTags(
-      "Impressum",
-      "Legal information and contact details for PK Spot.",
+      $localize`:@@seo.impressum.title:Impressum`,
+      $localize`:@@seo.impressum.description:Legal information and contact details for PK Spot.`,
       undefined,
       "/impressum"
     );

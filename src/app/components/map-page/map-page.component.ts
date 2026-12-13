@@ -134,7 +134,11 @@ import {
   type MapPanelLayout,
 } from "../../features/navigation-layout";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
-import { BottomSheetComponent } from "../bottom-sheet/bottom-sheet.component";
+import {
+  BottomSheetComponent,
+  BottomSheetStop,
+  HALF_STOP_HIDDEN_FRACTION,
+} from "../bottom-sheet/bottom-sheet.component";
 import { StructuredDataService } from "../../services/structured-data.service";
 import { MatDialog } from "@angular/material/dialog";
 import { SpotEditLeaveService } from "../../guards/spot-edit-leave.guard";
@@ -183,18 +187,24 @@ import {
   MapObjectCounts,
   MapObjectMode,
   MapObjectTypeChip,
+  MapObjectTypeLabels,
+  mapObjectTypeChips,
 } from "../map/map-object-mode.model";
 import { MapSpotEditsPanelComponent } from "../map/map-spot-edits-panel/map-spot-edits-panel.component";
 import { MapSpotChallengesPanelComponent } from "../map/map-spot-challenges-panel/map-spot-challenges-panel.component";
 import { MapSpotDetailsPanelComponent } from "../map/map-spot-details-panel/map-spot-details-panel.component";
+import { SpotStepperComponent } from "../spot-stepper/spot-stepper.component";
+import type { SpotStepperPhase } from "../spot-stepper/spot-stepper.model";
 import { MapEventPreviewPanelComponent } from "../map/map-event-preview-panel/map-event-preview-panel.component";
 import { MapCommunityLandingPanelComponent } from "../map/map-community-landing-panel/map-community-landing-panel.component";
 import {
   getMapPanelView,
+  isAnnouncedSpot,
   MapPanelView,
   PanelBackTarget,
   PendingEventPanel,
   PendingSpotPanel,
+  SpotStepperPanel,
 } from "../map/map-panel-view.model";
 import { MapCheckInBannerComponent } from "../map/map-check-in-banner/map-check-in-banner.component";
 import type { MapPointMarker } from "../maps/map-overlays";
@@ -274,7 +284,7 @@ const DENSE_MAP_PERFORMANCE_VARIANTS = new Set<DenseMapPerformanceVariant>([
   host: {
     "[class.map-with-bottom-sheet]": "usesMapBottomSheet()",
     "[class.map-with-overlay-panel]": "usesOverlayMapDrawer() && sidenavOpen()",
-    "[style.--map-sheet-closed-height.px]": "mapSheetClosedHeight()",
+    "[style.--map-sheet-closed-height.px]": "bottomSheetClosedHeight()",
     "(document:keydown.escape)": "onEscapeKey($event)",
   },
   templateUrl: "./map-page.component.html",
@@ -335,6 +345,7 @@ const DENSE_MAP_PERFORMANCE_VARIANTS = new Set<DenseMapPerformanceVariant>([
     MapSpotEditsPanelComponent,
     MapSpotChallengesPanelComponent,
     MapSpotDetailsPanelComponent,
+    SpotStepperComponent,
     MapEventPreviewPanelComponent,
     MapCommunityLandingPanelComponent,
     MapCheckInBannerComponent,
@@ -439,8 +450,47 @@ export class MapPageComponent
   showSpotEditHistory: WritableSignal<boolean> = signal(false);
   private _routeChallengeId: string | null = null;
 
+  /**
+   * The stepper, place and edit-history panels are `@defer`red in the
+   * template, so their code does not hold back the first map tiles. Fetch it
+   * once those tiles are drawn, so that opening one of the panels later does
+   * not wait for the network.
+   */
+  private _warmUpDeferredPanels(destroyRef: DestroyRef): void {
+    // Leaving the map before this runs must not start downloads that compete
+    // with the next page.
+    let destroyed = false;
+    let idleId: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    destroyRef.onDestroy(() => {
+      destroyed = true;
+      if (idleId !== undefined) cancelIdleCallback(idleId);
+      clearTimeout(timer);
+    });
+    void this.mapsService.firstTilesLoaded.then(() => {
+      if (destroyed) return;
+      const load = () => {
+        if (destroyed) return;
+        for (const panel of [
+          () => import("../spot-stepper/spot-stepper.component"),
+          () => import("../poi-detail/poi-detail.component"),
+          () => import("../map/map-spot-edits-panel/map-spot-edits-panel.component"),
+        ]) {
+          // Offline or mid-deploy: the panel loads again when it is opened.
+          panel().catch(() => undefined);
+        }
+      };
+      if (typeof requestIdleCallback === "function") {
+        idleId = requestIdleCallback(load, { timeout: 5000 });
+      } else {
+        timer = setTimeout(load, 2000);
+      }
+    });
+  }
+
   mapPanelView = computed<MapPanelView>(() =>
     getMapPanelView({
+      spotStepper: this.spotStepper(),
       poi: this.selectedPoi(),
       spot: this.selectedSpot(),
       pendingSpot: this.pendingSpotPreview(),
@@ -525,12 +575,133 @@ export class MapPageComponent
   onSpotPanelFocus() {
     const spot = this.selectedSpot();
     if (spot) {
-      this.spotMap?.focusSpot(spot);
+      this.spotMap?.focusSpot(spot, true);
     }
   }
 
   onSpotPanelSave(spot: Spot | LocalSpot) {
     this.spotMap?.saveSpot(spot);
+  }
+
+  // -- New Spot stepper ------------------------------------------------------
+
+  /**
+   * Holds the stepper on screen while its draft saves and while the
+   * thank-you sheet shows, after the map has already switched to the saved
+   * Spot.
+   */
+  private readonly _spotStepperResult = signal<SpotStepperPanel | null>(null);
+  /** A new, unsaved Spot open for editing goes through the stepper. */
+  private readonly _spotStepperDraft = computed(() => {
+    const spot = this.selectedSpot();
+    if (
+      this.appSettings.useClassicSpotEditor() ||
+      !this.isEditing() ||
+      !spot ||
+      spot instanceof Spot
+    ) {
+      return null;
+    }
+    return spot;
+  });
+  readonly spotStepper = computed<SpotStepperPanel | null>(() => {
+    const result = this._spotStepperResult();
+    if (result) return result;
+    const draft = this._spotStepperDraft();
+    return draft ? { draft, saved: null } : null;
+  });
+  readonly spotStepperPhase = signal<SpotStepperPhase | null>(null);
+  /** How far the stepper's location question reaches from the sheet's top. */
+  readonly spotStepperPeekHeight = signal(0);
+  /**
+   * On the location question the bottom sheet only peeks over the map, just
+   * far enough to show the question and its Next button, so the pin can be
+   * dragged. 30px is the sheet's handle; the measured closed height carries
+   * the bottom navigation clearance on top of the default 90px peek.
+   */
+  readonly bottomSheetClosedHeight = computed(() => {
+    const closed = this.mapSheetClosedHeight();
+    const peek = this.spotStepperPeekHeight();
+    if (
+      this.spotStepper() &&
+      this.spotStepperPhase() === "location" &&
+      peek > 0
+    ) {
+      return peek + 30 + Math.max(0, closed - 90);
+    }
+    return closed;
+  });
+  /** Counts failed stepper saves; each one sends the stepper back to its last question. */
+  readonly spotStepperSaveFailures = signal(0);
+
+  async onSpotStepperSave(draft: LocalSpot): Promise<void> {
+    if (!this.spotMap) {
+      this.spotStepperSaveFailures.update((count) => count + 1);
+      return;
+    }
+    this._spotStepperResult.set({ draft, saved: null });
+    const saved = await this.spotMap.saveSpot(draft);
+    // On failure the draft stays open in the stepper (the map keeps editing
+    // it) and the save path has already told the person why. The stepper
+    // has moved on while saving, so it is sent back to its last question.
+    this._spotStepperResult.set(saved ? { draft, saved } : null);
+    if (!saved) this.spotStepperSaveFailures.update((count) => count + 1);
+  }
+
+  onSpotStepperDiscard(): void {
+    this._spotStepperResult.set(null);
+    this.spotStepperPhase.set(null);
+    this.spotMap?.discardEdit();
+    this.closeSpot();
+  }
+
+  onSpotStepperPhaseChange(phase: SpotStepperPhase): void {
+    const previous = this.spotStepperPhase();
+    this.spotStepperPhase.set(phase);
+    const draft = this.spotStepper()?.draft;
+    if (phase === "location") {
+      if (!this.usesMapBottomSheet()) {
+        if (draft) this.spotMap?.focusSpot(draft);
+        return;
+      }
+      // Wait for the new closed height, then settle the sheet there and
+      // centre the pin in the map area the sheet leaves free.
+      afterNextRender(
+        () => {
+          this.bottomSheet?.minimize();
+          if (draft) this.spotMap?.focusSpot(draft);
+        },
+        { injector: this.injector },
+      );
+    } else if (
+      this.usesMapBottomSheet() &&
+      (previous === "location" || !this.bottomSheet?.isOpen())
+    ) {
+      // Every other question needs the whole sheet; typing into a field of
+      // a closed sheet would scroll the sheet's clipped host instead.
+      this.bottomSheet?.maximize();
+    }
+  }
+
+  onSpotStepperPeekHeight(height: number): void {
+    if (height === this.spotStepperPeekHeight()) return;
+    this.spotStepperPeekHeight.set(height);
+    if (this.spotStepperPhase() === "location" && this.usesMapBottomSheet()) {
+      // Settle the closed sheet at the new height once it has applied.
+      afterNextRender(() => this.bottomSheet?.minimize(), {
+        injector: this.injector,
+      });
+    }
+  }
+
+  onSpotStepperAddOutline(): void {
+    this.spotMap?.addBounds();
+  }
+
+  /** Leaves the thank-you sheet for the new Spot's details. */
+  onSpotStepperDone(): void {
+    this._spotStepperResult.set(null);
+    this.spotStepperPhase.set(null);
   }
 
   onSpotPanelReviewSubmitted(spot: Spot) {
@@ -557,7 +728,108 @@ export class MapPageComponent
 
   showAmenities = signal<boolean>(true);
   bottomSheetOpen = signal<boolean>(false);
+  /** 0 = the sheet peeks, 1 = it has reached its half stop or is higher. */
   bottomSheetProgress = signal<number>(0);
+  /** 0 = up to the half stop, 1 = fully open and covering the search field and chips. */
+  bottomSheetCoverProgress = signal<number>(0);
+  readonly bottomSheetStop = signal<BottomSheetStop>("closed");
+  /** Height the sheet shows at its half stop; null before it reports or without that stop. */
+  readonly bottomSheetHalfHeight = signal<number | null>(null);
+  private readonly _bottomSheetHasReported = signal(false);
+
+  onBottomSheetProgress(progress: number): void {
+    this._bottomSheetHasReported.set(true);
+    this.bottomSheetProgress.set(progress);
+  }
+
+  /**
+   * The Spot in the panel, or null. A Spot rests the bottom sheet at its half
+   * stop, like a place in a maps app: the map above, the Spot's first screen
+   * below. This is the view a Spot page loads with, so the server renders the
+   * panel there as well.
+   */
+  readonly sheetSpotKey = computed<string | null>(() => {
+    const panel = this.mapPanelView();
+    if (panel.kind !== "spot-details") return null;
+    if (panel.spot instanceof Spot) return panel.spot.id;
+    return panel.pendingSpot?.id ?? null;
+  });
+
+  /**
+   * How far the panels are revealed: always in a drawer, by the sheet's
+   * position in the sheet layout. Until the sheet has reported, a Spot counts
+   * as revealed, because its sheet starts at the half stop; the server and
+   * the first browser render must not collapse the header first.
+   */
+  readonly panelOpenProgress = computed(() => {
+    if (!this.usesMapBottomSheet()) return 1;
+    if (!this._bottomSheetHasReported() && this.sheetSpotKey()) return 1;
+    return this.bottomSheetProgress();
+  });
+
+  /** The sheet writes its lift here at rest; see `liftHost` on the sheet. */
+  readonly sheetLiftHost = this._hostElement.nativeElement;
+
+  /**
+   * What rides with the moving sheet: the map controls and the map credits.
+   * The sheet writes its lift to these alone while it moves, so a drag does
+   * not restyle the whole map on every frame.
+   */
+  readonly sheetLiftTargets = (): readonly HTMLElement[] => {
+    const host = this._hostElement.nativeElement as HTMLElement;
+    const targets = [
+      ...host.querySelectorAll<HTMLElement>(
+        "app-map-floating-controls, .osm-attribution, div.gm-logo, .dropped-location-actions",
+      ),
+    ];
+    // Google's credit rows, as matched in google-map-2d.component.scss.
+    for (const credit of host.querySelectorAll(".gm-style-cc")) {
+      const row = credit.parentElement;
+      if (row && !row.classList.contains("gmnoprint") && !targets.includes(row)) {
+        targets.push(row);
+      }
+    }
+    return targets;
+  };
+
+  /**
+   * How far above the map's centre a focused Spot is placed in the sheet
+   * layout, so it sits in the middle of the map area a half-raised sheet
+   * leaves free instead of at the sheet's edge.
+   */
+  readonly spotFocusOffsetY = computed(() => {
+    if (!this.usesMapBottomSheet() || this.spotStepper()) return 0;
+    const viewportHeight = this.responsiveService.viewportHeight();
+    if (!viewportHeight) return 0;
+    // Before the sheet reports: it starts 72px below the top of the screen.
+    const half =
+      this.bottomSheetHalfHeight() ??
+      (viewportHeight - 72) * (1 - HALF_STOP_HIDDEN_FRACTION);
+    const sheetTop = viewportHeight - half / (1 - HALF_STOP_HIDDEN_FRACTION);
+    return Math.max(0, Math.round((half - sheetTop) / 2));
+  });
+
+  /**
+   * What covers the map in the sheet layout: the search field and chips at
+   * the top, the sheet where it rests at the bottom. An area fitted into the
+   * map, such as a community, lands in the band between them instead of
+   * half behind the sheet. The drawer layout keeps Google's default margin.
+   */
+  readonly mapFitPadding = (): google.maps.Padding | undefined => {
+    if (!this.usesMapBottomSheet()) return undefined;
+    const host = this._hostElement.nativeElement;
+    const top = host.querySelector(".search-bar-overlay")?.getBoundingClientRect().bottom ?? 0;
+    const half = this.bottomSheetHalfHeight();
+    const bottom =
+      this.bottomSheetStop() !== "closed" && half ? half : this.bottomSheetClosedHeight();
+    const margin = 16;
+    return {
+      top: Math.max(0, top - host.getBoundingClientRect().top) + margin,
+      bottom: bottom + margin,
+      left: margin,
+      right: margin,
+    };
+  };
 
   /** The map panel follows the shell navigation decision, not a second set of breakpoints. */
   readonly mapPanelLayout = computed<MapPanelLayout>(() =>
@@ -798,6 +1070,12 @@ export class MapPageComponent
   );
   readonly mapViewportKnown = computed(() => this._viewport() !== null);
   private _mapObjectsSearched = signal(false);
+  /**
+   * Whether the chip counts describe the current viewport. A failed search
+   * leaves them unknown, so the chips stay without numbers instead of
+   * disappearing as if the area were empty.
+   */
+  private _mapObjectCountsKnown = signal(false);
   private _mapSpotsArrived = signal(false);
   /** Events and communities for the first viewport arrive with this search. */
   readonly mapObjectsLoaded = computed(
@@ -812,46 +1090,29 @@ export class MapPageComponent
    * Type chips double as counters for the visible area. "Everything" has no
    * chip: it is the state with no type selected.
    */
-  mapObjectTypeChips = computed<MapObjectTypeChip[]>(() => {
-    const counts = this._displayMapObjectCounts();
-    // Counts describe the map's viewport and arrive with its first search;
-    // before that they would read 0 and then jump.
-    const count = (value: number) =>
-      this.mapObjectsLoaded() ? value : undefined;
-    const mode = this.mapObjectMode();
-    const chips: MapObjectTypeChip[] = [
-      {
-        value: "spots",
-        count: count(counts.spots),
-        label: this._pluralizeMapObjectCount(
-          counts.spots,
-          $localize`:@@map_objects_spot_singular:Spot`,
-          $localize`:@@map_objects_spot_plural:Spots`,
-        ),
-      },
-      {
-        value: "events",
-        count: count(counts.events),
-        label: this._pluralizeMapObjectCount(
-          counts.events,
-          $localize`:@@map_objects_event_singular:Event`,
-          $localize`:@@map_objects_event_plural:Events`,
-        ),
-      },
-      {
-        value: "communities",
-        count: count(counts.communities),
-        label: this._pluralizeMapObjectCount(
-          counts.communities,
-          $localize`:@@map_objects_community_singular:Community`,
-          $localize`:@@map_objects_community_plural:Communities`,
-        ),
-      },
-    ];
-    // A type with nothing in view is a dead choice; it stays only while it is
-    // the selected type, so it can be turned off.
-    return chips.filter((chip) => chip.count !== 0 || chip.value === mode);
-  });
+  mapObjectTypeChips = computed<MapObjectTypeChip[]>(() =>
+    mapObjectTypeChips(
+      this._mapObjectCountsKnown() || this._denseMapPerformanceMode()
+        ? this._displayMapObjectCounts()
+        : null,
+      this.mapObjectMode(),
+      this._mapObjectTypeLabels,
+    ),
+  );
+  private readonly _mapObjectTypeLabels: MapObjectTypeLabels = {
+    spots: {
+      singular: $localize`:@@map_objects_spot_singular:Spot`,
+      plural: $localize`:@@map_objects_spot_plural:Spots`,
+    },
+    events: {
+      singular: $localize`:@@map_objects_event_singular:Event`,
+      plural: $localize`:@@map_objects_event_plural:Events`,
+    },
+    communities: {
+      singular: $localize`:@@map_objects_community_singular:Community`,
+      plural: $localize`:@@map_objects_community_plural:Communities`,
+    },
+  };
   showSpotFilterChips = computed(() => {
     const mode = this.mapObjectMode();
     return mode === "all" || mode === "spots";
@@ -1316,7 +1577,7 @@ export class MapPageComponent
   visibleIslandContent = computed<MapIslandContent | null>(() => {
     if (
       this.usesMapBottomSheet() &&
-      (this.bottomSheetOpen() || this.bottomSheetProgress() > 0.05)
+      (this.bottomSheetOpen() || this.bottomSheetCoverProgress() > 0.05)
     ) {
       return null;
     }
@@ -2339,6 +2600,7 @@ export class MapPageComponent
     }
 
     if (isPlatformBrowser(this.platformId)) {
+      this._warmUpDeferredPanels(inject(DestroyRef));
       const denseMapPerformanceMode =
         !environment.production &&
         localStorage.getItem("pkspotDenseMapPerformance") === "1";
@@ -2430,12 +2692,14 @@ export class MapPageComponent
             this._visibleMapCommunities.set(visibleCommunities);
             this._browsableMapCommunities.set(browsableCommunities);
             if (result.counts.spots === 0) this._mapSpotsArrived.set(true);
+            this._mapObjectCountsKnown.set(true);
             this._mapObjectsSearched.set(true);
           })
           .catch((err) => {
             console.warn("MapPage: failed to load map objects in bounds", err);
             if (requestVersion !== this._mapObjectSearchVersion) return;
             // The Spot list stays pending until the separate preview search settles.
+            this._mapObjectCountsKnown.set(false);
             this._mapObjectsSearched.set(true);
           });
       }, debounceMs);
@@ -2811,6 +3075,46 @@ export class MapPageComponent
       onCleanup(() => {
         pendingSub.unsubscribe();
       });
+    });
+
+    // A newly shown Spot raises the sheet to its half stop. Closing it from
+    // there returns to the map; a fully open sheet stays open on the list.
+    // The Spot a page loads with is handled by the sheet's initial stop.
+    let previousSheetSpotKey = untracked(() => this.sheetSpotKey());
+    let previousPendingSpot = untracked(() => this.pendingSpotPreview());
+    effect(() => {
+      const key = this.sheetSpotKey();
+      const panel = this.mapPanelView();
+      const panelKind = panel.kind;
+      const announced = previousPendingSpot;
+      previousPendingSpot = this.pendingSpotPreview();
+      if (key === previousSheetSpotKey) return;
+      previousSheetSpotKey = key;
+      // A Spot opened by its slug is known by that slug until it has loaded.
+      // It is still the same selection then: the sheet stays where the
+      // person has put it meanwhile.
+      if (
+        panel.kind === "spot-details" &&
+        panel.spot instanceof Spot &&
+        isAnnouncedSpot(announced, panel.spot)
+      ) {
+        return;
+      }
+      untracked(() => {
+        if (!this.usesMapBottomSheet()) return;
+        if (key) {
+          this.bottomSheet?.snapTo("half");
+        } else if (panelKind === "objects" && this.bottomSheetStop() === "half") {
+          this.bottomSheet?.minimize();
+        }
+      });
+    });
+
+    // A pick on the map ends when its Spot leaves the panel, whichever way
+    // it was closed: opened again from search or a link, the Spot zooms in.
+    effect(() => {
+      if (this.selectedSpot() || this.pendingSpotPreview()) return;
+      untracked(() => this.spotMap?.forgetPickedSpot());
     });
 
     // Open a drawer by default only when this map presentation has one.
@@ -3337,6 +3641,10 @@ export class MapPageComponent
       if (resolvedSpot && this.selectedSpot() !== resolvedSpot) {
         this.selectSpot(resolvedSpot, false);
       } else if (this.selectedSpotIdOrSlug() !== spotIdOrSlug) {
+        // This Spot is the one wanted from now on. Without the new version,
+        // an earlier Spot that finished loading while this one's slug was
+        // still being resolved took the panel back for a moment.
+        const requestVersion = ++this._spotLoadRequestVersion;
         this._openPendingSpotPanel(
           pendingPreview ?? {
             id: spotIdOrSlug,
@@ -3346,6 +3654,8 @@ export class MapPageComponent
         );
         try {
           const spotId = await this._getSpotIdFromSlugOrId(spotIdOrSlug);
+          // Something newer was opened or the Spot was closed meanwhile.
+          if (requestVersion !== this._spotLoadRequestVersion) return;
           if (!spotId) {
             this.pendingSpotPreview.set(null);
             return;
@@ -3872,14 +4182,6 @@ export class MapPageComponent
       value === "jam" ||
       value === "camp"
     );
-  }
-
-  private _pluralizeMapObjectCount(
-    count: number,
-    singular: string,
-    plural: string,
-  ): string {
-    return count === 1 ? singular : plural;
   }
 
   private _mapObjectModeLabel(mode: MapObjectMode): string {
@@ -5307,11 +5609,15 @@ export class MapPageComponent
     ) {
       const [lat, lng] = communityLanding.boundsCenter;
       if (Number.isFinite(lat) && Number.isFinite(lng)) {
-        const radiusDegrees = communityLanding.boundsRadiusM / 111_320;
+        const latRadius = communityLanding.boundsRadiusM / 111_320;
+        // A degree of longitude is shorter away from the equator, so the
+        // same distance spans more of them.
+        const lngRadius =
+          latRadius / Math.max(Math.cos((lat * Math.PI) / 180), 0.01);
         this.spotMap.focusBounds(
           new google.maps.LatLngBounds(
-            { lat: lat - radiusDegrees, lng: lng - radiusDegrees },
-            { lat: lat + radiusDegrees, lng: lng + radiusDegrees },
+            { lat: lat - latRadius, lng: lng - lngRadius },
+            { lat: lat + latRadius, lng: lng + lngRadius },
           ),
         );
         return true;
@@ -5695,6 +6001,7 @@ export class MapPageComponent
     this.showSpotEditHistory.set(false);
     this.closeChallenge(false);
     this.spotMap?.selectedSpot.set(null);
+    this.spotMap?.forgetPickedSpot();
     this.resetPanelContentToTop();
 
     if (updateUrl) {
@@ -6052,9 +6359,10 @@ export class MapPageComponent
       return false;
     }
 
-    // 2. If Bottom Sheet is open, close/minimize it
+    // 2. If Bottom Sheet is open, lower it to where it rests: halfway
+    // for a Spot, to the peek otherwise.
     if (this.bottomSheet && this.bottomSheet.isOpen()) {
-      this.bottomSheet.minimize();
+      this.bottomSheet.snapTo(this.sheetSpotKey() ? "half" : "closed");
       return true;
     }
 

@@ -259,4 +259,10 @@ group
 military_tech
 insights
 arrow_forward
+event_repeat
+bug_report
 visibility
+pentagon
+add_location_alt
+stadium
+trending_up

@@ -8,6 +8,7 @@ import {MatProgressSpinner} from "@angular/material/progress-spinner";
 import {Capacitor} from "@capacitor/core";
 import {AgeAssuranceService, ExternalVerificationStatus} from "../../services/age-assurance.service";
 import {PlatformService} from "../../services/platform.service";
+import {nativeAgeCheckMessage} from "../../shared/native-age-check-message";
 
 type ProviderId = "google_play" | "apple" | "oneid";
 type ProviderState = "available" | "unavailable" | "starting" | "error";
@@ -42,6 +43,8 @@ export class AdultVerificationDialogComponent {
   private readonly _oneIdState = signal<ProviderState>("unavailable");
   private readonly _activeProvider = signal<ProviderId | null>(null);
   private readonly _error = signal<string | null>(null);
+  private readonly _nativeResult = signal<string | null>(null);
+  readonly oneIdEnabled = this.ageAssurance.isProviderEnabled("oneid");
 
   readonly options = computed<ProviderOption[]>(() => {
     const platform = this.platform.getPlatform();
@@ -68,8 +71,13 @@ export class AdultVerificationDialogComponent {
         state: this._oneIdState(),
       },
     ];
-    return options.filter((option) => this.ageAssurance.isProviderEnabled(option.id));
+    // Only methods this device can use: no Apple on Android or the web, and
+    // no Google Play on iPhone or the web.
+    return options.filter((option) => this.ageAssurance.isProviderEnabled(option.id) &&
+      (option.id === "oneid" || option.state !== "unavailable"));
   });
+  /** What the last Google Play or Apple check found, when it did not verify. */
+  readonly nativeResult = this._nativeResult.asReadonly();
   readonly activeProvider = this._activeProvider.asReadonly();
   readonly error = this._error.asReadonly();
 
@@ -123,10 +131,16 @@ export class AdultVerificationDialogComponent {
       (provider === "oneid" && this.options().find((option) => option.id === provider)?.state === "unavailable")) return;
     this._activeProvider.set(provider);
     this._error.set(null);
+    this._nativeResult.set(null);
     try {
       if (provider === "google_play" || provider === "apple") {
-        await this.ageAssurance.recheckNativeAgePolicyForCurrentUser();
-        this.dialogRef.close();
+        const state = await this.ageAssurance.recheckNativeAgePolicyForCurrentUser();
+        if (state.status === "verified") {
+          this.dialogRef.close();
+          return;
+        }
+        // Stay open and say why, e.g. a copy not installed from Google Play.
+        this._nativeResult.set(nativeAgeCheckMessage(state, provider === "google_play"));
         return;
       }
       this._oneIdState.set("starting");

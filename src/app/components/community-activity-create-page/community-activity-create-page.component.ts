@@ -8,6 +8,7 @@ import {
   inject,
   signal,
 } from "@angular/core";
+import { NgTemplateOutlet } from "@angular/common";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { MatButtonModule } from "@angular/material/button";
@@ -22,11 +23,18 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { EVENT_COUNTRY_CODES } from "../../../db/schemas/EventGeography";
 import type { Event as PkEvent } from "../../../db/models/Event";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
+import {
+  adultActionsPausedText,
+  adultActionsPausedTitle,
+  adultFeatureGateText,
+} from "../age-band-dialog/age-band-copy";
 import { AnalyticsService } from "../../services/analytics.service";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { EventAuthoringService } from "../../services/event-authoring.service";
 import { EventPageDataService } from "../../services/event-page/event-page-data.service";
 import { MetaTagService } from "../../services/meta-tag.service";
+import { AgeUpcomingNoticeComponent } from "../age-upcoming-notice/age-upcoming-notice.component";
 
 interface CommunityEventRouteData {
   editCommunityEvent?: boolean;
@@ -35,6 +43,7 @@ interface CommunityEventRouteData {
 @Component({
   selector: "app-community-event-create-page",
   imports: [
+    AgeUpcomingNoticeComponent,
     MatButtonModule,
     MatCheckboxModule,
     MatFormFieldModule,
@@ -42,6 +51,7 @@ interface CommunityEventRouteData {
     MatInputModule,
     MatProgressSpinnerModule,
     MatSelectModule,
+    NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
   ],
@@ -58,6 +68,7 @@ export class CommunityEventCreatePageComponent {
   private readonly _auth = inject(AuthenticationService);
   private readonly _ageAssurance = inject(AgeAssuranceService);
   private readonly _authoring = inject(EventAuthoringService);
+  private readonly _ageEligibility = inject(AgeEligibilityService);
   private readonly _eventPageData = inject(EventPageDataService);
   private readonly _analytics = inject(AnalyticsService);
   private readonly _meta = inject(MetaTagService);
@@ -74,22 +85,53 @@ export class CommunityEventCreatePageComponent {
     : $localize`:@@community_event.plan_heading:Plan a community event`;
   readonly description = $localize`:@@community_event.description:Bring your local parkour community together.`;
   readonly signedIn = computed(() => !!this._authState()?.uid);
-  readonly hasVerifiedAdultEligibility = computed(() =>
-    this._ageAssurance.hasVerifiedAdultEligibility(),
+  readonly hasAdultFeatureEligibility = computed(() =>
+    this._ageAssurance.hasAdultFeatureEligibility(),
+  );
+  readonly adultGateText = computed(() =>
+    adultFeatureGateText(this._ageEligibility.gate()),
   );
   readonly hasPublicProfile = computed(
     () => this._auth.user.data?.data?.public_profile_enabled === true,
   );
+  /**
+   * New 18+ actions are paused (restricted IP or GPS region, usually
+   * travel). Published events stay listed; publishing and editing wait, and
+   * cancelling still works.
+   */
+  readonly adultActionsPaused = computed(() =>
+    this._ageEligibility.adultActionsPaused(),
+  );
+  readonly pausedTitle = adultActionsPausedTitle();
+  readonly pausedText = adultActionsPausedText();
   readonly canPublish = computed(
     () =>
       this.signedIn() &&
-      this.hasVerifiedAdultEligibility() &&
+      this.hasAdultFeatureEligibility() &&
+      !this.adultActionsPaused() &&
       this.hasPublicProfile(),
   );
   readonly saving = signal(false);
   readonly cancelling = signal(false);
   readonly loading = signal(false);
   readonly existingEvent = signal<PkEvent | null>(null);
+  /**
+   * The organizer can no longer edit (18+ access lost or paused, or no
+   * public profile) but can still cancel their own planned event; the
+   * server allows that.
+   */
+  readonly canOnlyCancel = computed(() => {
+    const event = this.existingEvent();
+    const uid = this._authState()?.uid;
+    return (
+      this.editing &&
+      !!uid &&
+      !this.canPublish() &&
+      event?.owner?.type === "user" &&
+      event.owner.user_id === uid &&
+      event.lifecycleStatus !== "cancelled"
+    );
+  });
   readonly timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   readonly countries = EVENT_COUNTRY_CODES.map((code) => ({
     code,

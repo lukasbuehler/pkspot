@@ -35,12 +35,13 @@ import { MatSlideToggleModule } from "@angular/material/slide-toggle";
 import { MatCheckboxModule } from "@angular/material/checkbox";
 import { MatChipsModule } from "@angular/material/chips";
 // Not MatDatepickerModule: it provides its own English MatDatepickerIntl,
-// which would hide the translated one from app.config.
+// which would hide the translated one in this component's providers.
 import {
   MatDatepicker,
   MatDatepickerInput,
   MatDatepickerToggle,
 } from "@angular/material/datepicker";
+import { provideLocalizedDatepickerIntl } from "../../localization/material-datepicker-intl";
 import { MatNativeDateModule } from "@angular/material/core";
 import { MatDividerModule } from "@angular/material/divider";
 import { MatDialog } from "@angular/material/dialog";
@@ -387,6 +388,7 @@ export type EventEditPatch = Omit<
     LocaleMapEditFieldComponent,
     UserPickerComponent,
   ],
+  providers: [provideLocalizedDatepickerIntl()],
   templateUrl: "./event-edit-form.component.html",
   styleUrl: "./event-edit-form.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

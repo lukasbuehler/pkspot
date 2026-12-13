@@ -8,6 +8,11 @@ import type { EventSchema } from "./EventSchema";
 export const EVENT_ORGANIZER_KINDS = ["organization", "user", "name"] as const;
 export type EventOrganizerKind = (typeof EVENT_ORGANIZER_KINDS)[number];
 
+export const isEventOrganizerKind = (
+  value: unknown,
+): value is EventOrganizerKind =>
+  (EVENT_ORGANIZER_KINDS as readonly unknown[]).includes(value);
+
 /**
  * Flat, server-derived organizer fields stored on the event document so the
  * discovery projection and Typesense can show who hosts an event without the

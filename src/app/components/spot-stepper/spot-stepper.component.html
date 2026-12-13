@@ -1,0 +1,474 @@
+<section class="stepper" i18n-aria-label="@@spotStepper.label" aria-label="New Spot">
+  @if (phase() !== "thanks") {
+    <header class="stepper__header">
+      <button
+        matIconButton
+        type="button"
+        class="stepper__back"
+        [class.is-hidden]="!canGoBack()"
+        [disabled]="!canGoBack()"
+        (click)="back()"
+        i18n-aria-label="@@spotStepper.back"
+        aria-label="Previous question"
+      >
+        <mat-icon>arrow_back</mat-icon>
+      </button>
+      <div class="stepper__title">
+        @if (isSaved()) {
+          <span class="stepper__eyebrow stepper__eyebrow--saved" role="status">
+            <mat-icon aria-hidden="true">check_circle</mat-icon>
+            <span i18n="@@spotStepper.savedEyebrow">Spot added</span>
+          </span>
+          <span class="stepper__count" i18n="@@spotStepper.optionalCount">Optional extras</span>
+        } @else if (isSubmitted()) {
+          <span class="stepper__eyebrow stepper__eyebrow--saved" role="status">
+            <mat-progress-spinner mode="indeterminate" diameter="14" aria-hidden="true" />
+            <span i18n="@@spotStepper.savingEyebrow">Adding your Spot…</span>
+          </span>
+          <span class="stepper__count" i18n="@@spotStepper.optionalCount">Optional extras</span>
+        } @else {
+          <span class="stepper__eyebrow" i18n="@@spotStepper.eyebrow">New Spot</span>
+          <span class="stepper__count" i18n="@@spotStepper.stepCount">
+            Question {{ stepNumber() }} of {{ steps.length }}
+          </span>
+        }
+      </div>
+      @if (isSubmitted()) {
+        <button matIconButton type="button" (click)="close()" i18n-aria-label="@@spotStepper.finish" aria-label="Finish">
+          <mat-icon>close</mat-icon>
+        </button>
+      } @else {
+        <button
+          matIconButton
+          type="button"
+          (click)="close()"
+          i18n-aria-label="@@spotStepper.close"
+          aria-label="Close new Spot"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      }
+    </header>
+    <mat-progress-bar
+      class="stepper__progress"
+      mode="determinate"
+      [value]="progress()"
+      [attr.aria-hidden]="true"
+    ></mat-progress-bar>
+  }
+
+  <div class="stepper__stage">
+    @switch (phase()) {
+      @case ("name") {
+        <div
+          class="step"
+          [animate.enter]="stepEnterClass()"
+          [animate.leave]="stepLeaveClass()"
+        >
+          <h2 #question class="step__question" tabindex="-1" i18n="@@spotStepper.name.question">
+            What would you call this Spot?
+          </h2>
+          <p class="step__hint" i18n="@@spotStepper.name.hint">
+            Use the name people in your community use. You can change it later.
+          </p>
+          <mat-form-field appearance="outline" class="step__field" subscriptSizing="dynamic">
+            <mat-label i18n="@@spotStepper.name.fieldLabel">Spot name ({{ nameLanguage() }})</mat-label>
+            <input
+              #nameInput
+              matInput
+              type="text"
+              autocomplete="off"
+              enterkeyhint="next"
+              [attr.maxlength]="nameMaxLength"
+              [value]="name()"
+              (input)="setName($any($event.target).value)"
+              (keydown.enter)="next()"
+            />
+            <mat-hint align="end">{{ name().length }} / {{ nameMaxLength }}</mat-hint>
+          </mat-form-field>
+          <!-- Optional names in other languages; the main one above is required. -->
+          @for (translation of nameTranslations(); track translation.locale) {
+            <div class="step__translation">
+              <mat-form-field appearance="outline" class="step__field" subscriptSizing="dynamic">
+                <mat-label>{{ translation.language }}</mat-label>
+                <input
+                  matInput
+                  type="text"
+                  autocomplete="off"
+                  [attr.maxlength]="nameMaxLength"
+                  [value]="translation.text"
+                  (input)="setNameTranslation(translation.locale, $any($event.target).value)"
+                />
+              </mat-form-field>
+              <button
+                matIconButton
+                type="button"
+                (click)="removeNameTranslation(translation.locale)"
+                i18n-aria-label="@@spotStepper.name.removeTranslation"
+                aria-label="Remove the {{ translation.language }} name"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+          }
+          <button matButton type="button" class="step__more" (click)="addNameTranslation()">
+            <mat-icon>translate</mat-icon>
+            <span i18n="@@spotStepper.name.addTranslation">Add another language (optional)</span>
+          </button>
+          <div class="step__actions">
+            <button
+              matButton="filled"
+              type="button"
+              [disabled]="!canContinue()"
+              (click)="next()"
+              i18n="@@spotStepper.next"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      }
+
+      @case ("location") {
+        <div
+          class="step"
+          [animate.enter]="stepEnterClass()"
+          [animate.leave]="stepLeaveClass()"
+        >
+          <!-- On phones the sheet peeks exactly this far over the map. -->
+          <div class="step__peek" appResizeObserver (resize)="onLocationPeekResize()">
+            <h2 #question class="step__question" tabindex="-1" i18n="@@spotStepper.location.question">
+              Where exactly is it?
+            </h2>
+            <p class="step__hint" i18n="@@spotStepper.location.hint">
+              Drag the pin on the map to the meeting point or the centre of the Spot.
+            </p>
+            <div class="step__actions">
+              @if (pinMoved()) {
+                <span class="step__status" role="status">
+                  <mat-icon aria-hidden="true">check_circle</mat-icon>
+                  <span i18n="@@spotStepper.location.moved">Pin placed</span>
+                </span>
+              }
+              <button matButton="filled" type="button" (click)="next()" i18n="@@spotStepper.next">
+                Next
+              </button>
+            </div>
+          </div>
+
+          <div class="step__card">
+            <div class="step__card-tile" aria-hidden="true">
+              <mat-icon>pentagon</mat-icon>
+            </div>
+            <div class="step__card-text">
+              @if (hasOutline()) {
+                <strong i18n="@@spotStepper.outline.editTitle">Fit the outline</strong>
+                <span i18n="@@spotStepper.outline.editHint">
+                  Drag its corners on the map around the whole Spot. Drag the middle points to add corners.
+                </span>
+              } @else {
+                <strong i18n="@@spotStepper.outline.title">Is it a large Spot?</strong>
+                <span i18n="@@spotStepper.outline.hint">
+                  Draw its outline so people can see where it starts and ends. This is optional.
+                </span>
+              }
+            </div>
+            <div class="step__card-action">
+              @if (hasOutline()) {
+                <button matButton type="button" (click)="removeOutline()" i18n="@@spotStepper.outline.remove">
+                  Remove
+                </button>
+              } @else {
+                <button matButton="outlined" type="button" (click)="drawOutline()" i18n="@@spotStepper.outline.draw">
+                  Draw outline
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      }
+
+      @case ("type") {
+        <div
+          class="step"
+          [animate.enter]="stepEnterClass()"
+          [animate.leave]="stepLeaveClass()"
+        >
+          <h2 #question class="step__question" tabindex="-1" i18n="@@spotStepper.type.question">
+            What kind of Spot is it?
+          </h2>
+          <div class="step__hint-row">
+            <p class="step__hint" i18n="@@spotStepper.type.hint">Pick the one that fits best.</p>
+            @if (showSkip()) {
+              <button matButton type="button" (click)="tapNext()" i18n="@@spotStepper.skip">Skip</button>
+            } @else {
+              <button matButton="filled" type="button" (click)="tapNext()" i18n="@@spotStepper.next">Next</button>
+            }
+          </div>
+          <mat-selection-list
+            class="step__options step__options--grid"
+            [multiple]="false"
+            [hideSingleSelectionIndicator]="true"
+            (selectionChange)="pickType($event)"
+            i18n-aria-label="@@spotStepper.type.question"
+            aria-label="What kind of Spot is it?"
+          >
+            @for (option of typeOptions; track option) {
+              <mat-list-option [value]="option" [selected]="type() === option && hasType()">
+                <mat-icon matListItemIcon>{{ typeIcons[option] }}</mat-icon>
+                <span matListItemTitle>{{ typeNames[option] }}</span>
+              </mat-list-option>
+            }
+          </mat-selection-list>
+        </div>
+      }
+
+      @case ("access") {
+        <div
+          class="step"
+          [animate.enter]="stepEnterClass()"
+          [animate.leave]="stepLeaveClass()"
+        >
+          <h2 #question class="step__question" tabindex="-1" i18n="@@spotStepper.access.question">
+            Can anyone go there?
+          </h2>
+          <div class="step__hint-row">
+            <p class="step__hint" i18n="@@spotStepper.access.hint">Tell others what to expect when they arrive.</p>
+            @if (showSkip()) {
+              <button matButton type="button" (click)="tapNext()" i18n="@@spotStepper.skip">Skip</button>
+            } @else {
+              <button matButton="filled" type="button" (click)="tapNext()" i18n="@@spotStepper.next">Next</button>
+            }
+          </div>
+          <mat-selection-list
+            class="step__options"
+            [multiple]="false"
+            [hideSingleSelectionIndicator]="true"
+            (selectionChange)="pickAccess($event)"
+            i18n-aria-label="@@spotStepper.access.question"
+            aria-label="Can anyone go there?"
+          >
+            @for (option of accessOptions; track option) {
+              <mat-list-option
+                [value]="option"
+                [selected]="access() === option && hasAccess()"
+                lines="3"
+              >
+                <mat-icon matListItemIcon>{{ accessIcons[option] }}</mat-icon>
+                <span matListItemTitle>{{ accessNames[option] }}</span>
+                <span matListItemLine>{{ accessDescriptions[option] }}</span>
+              </mat-list-option>
+            }
+          </mat-selection-list>
+        </div>
+      }
+
+      @case ("details") {
+        <div
+          class="step"
+          [animate.enter]="stepEnterClass()"
+          [animate.leave]="stepLeaveClass()"
+        >
+          <h2 #question class="step__question" tabindex="-1" i18n="@@spotStepper.details.question">
+            What do you know about it?
+          </h2>
+          <p class="step__hint" i18n="@@spotStepper.details.hint">
+            Tap what the Spot has. Leave anything you are not sure about.
+          </p>
+          <div class="step__amenities" role="group" i18n-aria-label="@@spotStepper.details.amenities" aria-label="Amenities">
+            @for (amenity of amenityExamples(); track amenity.key) {
+              <button
+                [matButton]="amenity.on ? 'tonal' : 'outlined'"
+                type="button"
+                class="step__amenity"
+                [class.is-on]="amenity.on"
+                [class.is-suggested]="!amenity.on && amenityHints().has(amenity.key)"
+                [attr.aria-pressed]="amenity.on"
+                (click)="toggleAmenity(amenity.key)"
+              >
+                <mat-icon>{{ amenity.on ? "check" : amenityIcons[amenity.key] }}</mat-icon>
+                <span>{{ amenityNames[amenity.key] }}</span>
+              </button>
+            }
+          </div>
+          @if (amenityHints().size > 0) {
+            <!-- Only a pointer to the map's OpenStreetMap layer; the person
+                 decides what the Spot has. -->
+            <p class="step__map-hint">
+              <mat-icon aria-hidden="true">map</mat-icon>
+              @if (hintsToilet() && hintsWater()) {
+                <span i18n="@@spotStepper.details.hintBoth">OpenStreetMap shows a toilet and drinking water within 50 m. Tap them if the Spot has them.</span>
+              } @else if (hintsToilet()) {
+                <span i18n="@@spotStepper.details.hintToilet">OpenStreetMap shows a toilet within 50 m. Tap it if the Spot has one.</span>
+              } @else {
+                <span i18n="@@spotStepper.details.hintWater">OpenStreetMap shows drinking water within 50 m. Tap it if the Spot has it.</span>
+              }
+            </p>
+          }
+          <button matButton type="button" class="step__more" (click)="openAmenitiesDialog()">
+            <mat-icon>tune</mat-icon>
+            <span i18n="@@spotStepper.details.more">More amenities</span>
+          </button>
+
+          <mat-form-field appearance="outline" class="step__field" subscriptSizing="dynamic">
+            <mat-label i18n="@@spot.edit.description.field_label">Description</mat-label>
+            <textarea
+              matInput
+              cdkTextareaAutosize
+              cdkAutosizeMinRows="3"
+              cdkAutosizeMaxRows="10"
+              [value]="description()"
+              (input)="setDescription($any($event.target).value)"
+              i18n-placeholder="@@spotStepper.details.placeholder"
+              placeholder="What makes it good for training? Walls, rails, bars, surfaces, the best time to go…"
+            ></textarea>
+          </mat-form-field>
+
+          @if (saveFailed()) {
+            <p class="step__error" role="alert" i18n="@@spotStepper.saveFailed">
+              Your Spot could not be saved. Your answers are still here, so try again.
+            </p>
+          }
+          <!-- Progress buttons stay enabled so the spinner keeps its colour on
+               the filled button; their handlers ignore taps while busy. -->
+          <div class="step__actions">
+            <button
+              matButton="filled"
+              type="button"
+              class="step__save"
+              [disabled]="!hasName()"
+              [showProgress]="isSaving()"
+              [attr.aria-busy]="isSaving()"
+              (click)="submit()"
+            >
+              <mat-icon>add_location_alt</mat-icon>
+              <span i18n="@@spotStepper.save">Add Spot</span>
+              <mat-progress-spinner progressIndicator diameter="18" mode="indeterminate" />
+            </button>
+          </div>
+        </div>
+      }
+
+      @case ("media") {
+        <div
+          class="step"
+          [animate.enter]="stepEnterClass()"
+          [animate.leave]="stepLeaveClass()"
+        >
+          <span class="step__optional" i18n="@@spotStepper.optional">Optional</span>
+          <h2 #question class="step__question" tabindex="-1" i18n="@@spotStepper.media.question">
+            Do you have photos of it?
+          </h2>
+          <p class="step__hint" i18n="@@spotStepper.media.hint">
+            Photos help people recognise the Spot and decide to go. You can also add them later.
+          </p>
+          <app-media-upload
+            class="step__media"
+            [allowedMimeTypes]="photoMimeTypes"
+            [multipleAllowed]="true"
+            [storageFolder]="photoFolder"
+            [imageCropPolicy]="photoCropPolicy"
+            [moderationTargetKind]="'spot'"
+            [moderationTargetId]="savedSpot()?.id ?? null"
+            [showUploadAction]="false"
+            (mediaBatchUploaded)="onPhotosUploaded($event)"
+            (isUploading)="photosUploading.set($event)"
+          ></app-media-upload>
+          <div class="step__actions">
+            @if (photosAdded() > 0 && !hasStagedPhotos()) {
+              <span class="step__status" role="status">
+                <mat-icon aria-hidden="true">check_circle</mat-icon>
+                <span i18n="@@spotStepper.media.received">Photos received</span>
+              </span>
+            }
+            @if (hasStagedPhotos() || photosUploading() || photosWaitForSave()) {
+              <button
+                matButton="filled"
+                type="button"
+                class="step__upload"
+                [disabled]="hasIncompletePhotoCrop()"
+                [showProgress]="photosUploading() || photosWaitForSave()"
+                [attr.aria-busy]="photosUploading() || photosWaitForSave()"
+                (click)="uploadPhotos()"
+              >
+                <mat-icon>upload</mat-icon>
+                <span i18n="@@spotStepper.media.upload">Upload</span>
+                <mat-progress-spinner progressIndicator diameter="18" mode="indeterminate" />
+              </button>
+            } @else if (photosAdded() > 0) {
+              <button matButton="filled" type="button" (click)="next()" i18n="@@spotStepper.next">Next</button>
+            } @else {
+              <button matButton type="button" (click)="next()" i18n="@@spotStepper.skip">Skip</button>
+            }
+          </div>
+        </div>
+      }
+
+      @case ("rating") {
+        <div
+          class="step"
+          [animate.enter]="stepEnterClass()"
+          [animate.leave]="stepLeaveClass()"
+        >
+          <span class="step__optional" i18n="@@spotStepper.optional">Optional</span>
+          <h2 #question class="step__question" tabindex="-1" i18n="@@spotStepper.rating.question">
+            How would you rate it?
+          </h2>
+          <p class="step__hint" i18n="@@spotStepper.rating.hint">
+            Your stars help others decide where to train.
+          </p>
+          <div class="step__stars" role="group" i18n-aria-label="@@spotStepper.rating.question" aria-label="How would you rate it?">
+            @for (star of stars; track star) {
+              <button
+                matIconButton
+                type="button"
+                class="step__star"
+                [class.is-on]="shownRating() >= star"
+                [attr.aria-label]="starLabels[star - 1]"
+                [attr.aria-pressed]="rating() === star"
+                (click)="rating.set(star)"
+                (pointerenter)="hoverRating.set(star)"
+                (pointerleave)="hoverRating.set(0)"
+              >
+                <mat-icon>star</mat-icon>
+              </button>
+            }
+          </div>
+          @if (ratingFailed()) {
+            <p class="step__error" role="alert" i18n="@@spotStepper.rating.failed">
+              Your rating could not be saved. Try again.
+            </p>
+          }
+          <div class="step__actions">
+            @if (rating() > 0) {
+              <button
+                matButton="filled"
+                type="button"
+                [showProgress]="isRatingSaving()"
+                [attr.aria-busy]="isRatingSaving()"
+                (click)="saveRating()"
+              >
+                <span i18n="@@spotStepper.rating.save">Save rating</span>
+                <mat-progress-spinner progressIndicator diameter="18" mode="indeterminate" />
+              </button>
+            } @else {
+              <button matButton type="button" (click)="next()" i18n="@@spotStepper.skip">Skip</button>
+            }
+          </div>
+        </div>
+      }
+
+      @case ("thanks") {
+        <app-spot-stepper-thanks
+          class="step"
+          animate.enter="step--enter-thanks"
+          [name]="name()"
+          [rewards]="rewards()"
+          [saving]="!isSaved()"
+          [finishing]="finishWhenSaved()"
+          (done)="finish()"
+        ></app-spot-stepper-thanks>
+      }
+    }
+  </div>
+</section>

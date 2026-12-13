@@ -1,0 +1,11 @@
+@if (text(); as text) {
+  <section class="age-upcoming-notice" role="status">
+    <mat-icon aria-hidden="true">event_upcoming</mat-icon>
+    <div class="age-upcoming-notice__content">
+      <p class="mat-body-medium m-0">{{ text }}</p>
+      @if (showVerifyLink()) {
+        <a matButton="text" routerLink="/settings/account" i18n="@@age_pause.verify">Verify your age</a>
+      }
+    </div>
+  </section>
+}

@@ -1,0 +1,27 @@
+:host {
+  display: block;
+}
+
+// Matches the outlined account boxes around it (session, delete account).
+.data-export {
+  display: grid;
+  gap: 12px;
+  padding: 1rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 18px;
+}
+
+.data-export__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.data-export__help {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.data-export__error {
+  color: var(--mat-sys-error);
+}

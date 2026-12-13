@@ -1,4 +1,4 @@
-import { LOCALE_ID, signal } from "@angular/core";
+import { LOCALE_ID, RESPONSE_INIT, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import {
   ActivatedRoute,
@@ -11,6 +11,7 @@ import { AnalyticsService } from "../../services/analytics.service";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { EventsService } from "../../services/firebase/firestore/events.service";
 import { OrganizationsService } from "../../services/firebase/firestore/organizations.service";
+import { MetaTagService } from "../../services/meta-tag.service";
 import { OrganizationPageComponent } from "./organization-page.component";
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -157,5 +158,85 @@ describe("OrganizationPageComponent", () => {
         'a[href="/organization-admin?organization=wpf"]',
       ),
     ).toBeNull();
+  });
+
+  describe("server metadata", () => {
+    function setup(organization: unknown) {
+      const response: ResponseInit = {};
+      const metaTags = {
+        setStaticPageMetaTags: vi.fn(),
+        setRobotsContent: vi.fn(),
+      };
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              paramMap: new BehaviorSubject(
+                convertToParamMap({ slugOrId: "spa" }),
+              ),
+            },
+          },
+          {
+            provide: AuthenticationService,
+            useValue: {
+              authState$: new BehaviorSubject(null),
+              isAdmin: signal(false),
+            },
+          },
+          {
+            provide: OrganizationsService,
+            useValue: {
+              getOrganizationBySlugOrId: vi.fn().mockResolvedValue(organization),
+              getStewardedSpots: vi.fn().mockResolvedValue([]),
+              getManagedSpots: vi.fn().mockResolvedValue([]),
+              getUsedSpots: vi.fn().mockResolvedValue([]),
+            },
+          },
+          {
+            provide: EventsService,
+            useValue: { getEventsForOrganization: vi.fn().mockResolvedValue([]) },
+          },
+          { provide: AnalyticsService, useValue: { trackEvent: vi.fn() } },
+          { provide: MetaTagService, useValue: metaTags },
+          { provide: RESPONSE_INIT, useValue: response },
+          { provide: LOCALE_ID, useValue: "en" },
+        ],
+      });
+      const component = TestBed.runInInjectionContext(
+        () => new OrganizationPageComponent(),
+      );
+      return { component, response, metaTags };
+    }
+
+    it("titles the page after the organization with its own canonical", async () => {
+      const { component, response, metaTags } = setup({
+        id: "org-id",
+        slug: "spa",
+        name: "Swiss Parkour Association",
+        description: "Parkour in Switzerland.",
+        active: true,
+      });
+      component.ngOnInit();
+      await flushPromises();
+
+      expect(metaTags.setStaticPageMetaTags).toHaveBeenCalledWith(
+        "Swiss Parkour Association",
+        "Parkour in Switzerland.",
+        undefined,
+        "/organizations/spa",
+      );
+      expect(response.status).toBeUndefined();
+    });
+
+    it("answers 404 and noindex for an unknown organization", async () => {
+      const { component, response, metaTags } = setup(null);
+      component.ngOnInit();
+      await flushPromises();
+
+      expect(response.status).toBe(404);
+      expect(metaTags.setRobotsContent).toHaveBeenCalledWith("noindex,nofollow");
+      expect(metaTags.setStaticPageMetaTags).not.toHaveBeenCalled();
+    });
   });
 });

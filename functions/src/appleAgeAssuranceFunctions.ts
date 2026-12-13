@@ -1,8 +1,11 @@
 import {createHash, randomBytes, randomUUID} from "node:crypto";
 import * as admin from "firebase-admin";
+import * as logger from "firebase-functions/logger";
 import {defineBoolean} from "firebase-functions/params";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
-import {buildServerAgePolicy} from "./agePolicy";
+import {buildServerAgePolicy, storeAgePolicyWrite} from "./agePolicy";
+import {syncStoreLink, validStoreIdentifier} from "./ageConsentRevocation";
+import {AppleJwsError, verifyAppleJws} from "./appleJws";
 import {APPLE_AGE_APP_ID, parseAppleAgePayload, verifyAppleAgeAssertion, verifyAppleAgeAttestation} from "./appleAgeBinding";
 import {profileAccessFieldsForPrivacy} from "../../src/db/utils/profile-access";
 
@@ -45,12 +48,18 @@ export const finishAppleAgeAssurance = onCall({enforceAppCheck: true, timeoutSec
   const encoded = text(request.data?.proof, 32_000);
   if (!/^[A-Za-z0-9+/]+={0,2}$/u.test(encoded)) throw new HttpsError("invalid-argument", "Invalid proof encoding");
   const proof = Buffer.from(encoded, "base64");
+  // StoreKit's signed app transaction, sent for accounts under 18. Its ID is
+  // what Apple names when a parent withdraws approval (RESCIND_CONSENT, see
+  // ageConsentRevocation.ts). Optional: older builds do not send it.
+  const appTransaction: unknown = request.data?.app_transaction;
   const challengeId = `apple-${hash(uid)}`;
   const challengeRef = admin.firestore().doc(`age_assurance_challenges/${challengeId}`);
   const verificationId = randomUUID();
   const evaluatedAt = admin.firestore.Timestamp.now();
   const userRef = admin.firestore().doc(`users/${uid}`);
-  return admin.firestore().runTransaction(async (tx) => {
+  // Set only for a signal that carries an answer and was stored.
+  let storedBand: string | undefined;
+  const result = await admin.firestore().runTransaction(async (tx) => {
     const [challenge, key, user] = await Promise.all([tx.get(challengeRef), tx.get(keyRef(uid, keyId)), tx.get(userRef)]);
     const state = challenge.data();
     let body: {nonce?: unknown};
@@ -64,16 +73,24 @@ export const finishAppleAgeAssurance = onCall({enforceAppCheck: true, timeoutSec
     let signal;
     let publicKey: string;
     let counter: number;
+    let step = "payload";
     try {
       signal = parseAppleAgePayload(payload, uid, challengeId, body.nonce);
       if (key.exists) {
+        step = "assertion";
         publicKey = key.data()!.public_key;
         counter = verifyAppleAgeAssertion(proof, payload, publicKey, key.data()!.counter).signCount;
       } else {
+        step = "attestation";
         publicKey = verifyAppleAgeAttestation(proof, payload, keyId).publicKey;
         counter = 0;
       }
-    } catch { throw new HttpsError("permission-denied", "Apple age proof could not be verified"); }
+    } catch (error) {
+      // Which check failed, never the age values, the payload or who asked.
+      logger.warn("Apple age proof rejected", {step, reason: error instanceof Error ? error.message.slice(0, 300) : "unknown",
+        proof_bytes: proof.length, stored_counter: key.exists ? key.data()?.counter ?? null : null});
+      throw new HttpsError("permission-denied", "Apple age proof could not be verified");
+    }
     const policy = buildServerAgePolicy(signal, {appId: APPLE_AGE_APP_ID, signalVersion: 3,
       clientIntegrity: "apple_app_attest_request_bound", cryptographicallyBound: true});
     const assurance = {...policy.assurance, verification_id: verificationId, status: "active", evaluated_at: evaluatedAt,
@@ -88,9 +105,10 @@ export const finishAppleAgeAssurance = onCall({enforceAppCheck: true, timeoutSec
       outcome: policy.adult_eligibility, status: inconclusive ? "inconclusive" : "active",
       assurance, created_at: evaluatedAt,
     });
+    storedBand = inconclusive ? undefined : policy.age_band;
     if (!inconclusive) {
-      tx.set(userRef, {age_policy: {...policy, assurance: {...assurance,
-        ...(policy.adult_eligibility === "verified" ? {} : {approval_basis: admin.firestore.FieldValue.delete()})}, signal_updated_at: evaluatedAt},
+      tx.set(userRef, {age_policy: storeAgePolicyWrite(policy, {...assurance,
+        ...(policy.adult_eligibility === "verified" ? {} : {approval_basis: admin.firestore.FieldValue.delete()})}, evaluatedAt),
       ...(policy.adult_eligibility === "verified" ? {} : profileAccessFieldsForPrivacy("private", false))}, {merge: true});
       const previousId = previous?.assurance?.verification_id;
       if (typeof previousId === "string") tx.set(userRef.collection("age_assurance_records").doc(previousId),
@@ -101,4 +119,23 @@ export const finishAppleAgeAssurance = onCall({enforceAppCheck: true, timeoutSec
       participation_state: result.participation_state ?? "allowed", age_band: result.age_band ?? "unknown",
       evidence_strength: result.assurance?.evidence_strength ?? "unknown"};
   });
+  if (storedBand) {
+    try {
+      let identifier: string | undefined;
+      if (storedBand !== "18_plus" && appTransaction !== undefined) {
+        const decoded = verifyAppleJws(appTransaction, {signedAtFields: ["receiptCreationDate"]});
+        if (decoded["bundleId"] !== "com.pkspot.app" || !validStoreIdentifier(decoded["appTransactionId"])) {
+          throw new AppleJwsError("content", "Not a PK Spot app transaction.");
+        }
+        identifier = decoded["appTransactionId"];
+      }
+      const link = await syncStoreLink(admin.firestore(), {uid, platform: "ios", identifier, ageBand: storedBand});
+      if (link !== "none") logger.info("Store link synced", {platform: "ios", link});
+    } catch (error) {
+      // The age check itself succeeded; only the revocation link is missing.
+      logger.warn("Store link not saved", {platform: "ios",
+        reason: error instanceof AppleJwsError ? error.step : error instanceof Error ? error.name : "unknown"});
+    }
+  }
+  return result;
 });

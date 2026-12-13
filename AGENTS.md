@@ -55,6 +55,9 @@ hold the details; read the ones your task touches before you start.
   - `npm run test:build` (build and SSR smoke test) when you touch routes, SSR,
     server code, translations or the build.
   - The relevant Playwright spec when you change a page's behaviour or look.
+  - `npm run architecture` when you change Cloud Functions, callable calls,
+    Firestore or Storage paths, secrets or native plugins. It redraws the
+    diagrams in `architecture/`; CI fails when they are out of date.
 - GitHub CI runs the full suite on every PR from a branch in this repository
   and on every push to `development` and `main`. Merge only when it is green.
   `npm run test:all` runs everything locally when you need it.

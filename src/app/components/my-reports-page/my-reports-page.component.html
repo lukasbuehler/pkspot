@@ -9,7 +9,7 @@
     <p i18n>Manage the reports you have submitted. Only you and moderators can see these details.</p>
   </header>
 
-  @if (!auth.isSignedIn) {
+  @if (!signedIn()) {
     <mat-card class="state-card">
       <mat-card-content>
         <mat-icon>lock</mat-icon>

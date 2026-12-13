@@ -125,6 +125,9 @@ export class AnalyticsService {
   async init(): Promise<void> {
     // Treat GPC as an analytics opt-out before either SDK can make requests.
     if (this.hasGlobalPrivacyControl()) return;
+    // Frames on other websites never run analytics: loading an embed is
+    // consent to the map, not to usage statistics.
+    if (this._consentService.isEmbedded) return;
 
     if (this._initialized) {
       console.log("[AnalyticsDebug] Already initialized");
@@ -271,6 +274,13 @@ export class AnalyticsService {
       capture_pageview: false,
       capture_pageleave: false,
       capture_performance: false,
+      // Remote config can turn these on even with autocapture off. Each one
+      // listens to every scroll or DOM change: the scroll tracker forced a
+      // layout on each scroll of the bottom sheet, and the dead-click tracker
+      // ran on the marker changes of every map pan.
+      disable_scroll_properties: true,
+      capture_dead_clicks: false,
+      capture_heatmaps: false,
       disable_session_recording: true,
       disable_surveys: true,
       disable_product_tours: true,

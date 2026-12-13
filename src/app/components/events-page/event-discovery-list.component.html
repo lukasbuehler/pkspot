@@ -3,6 +3,8 @@
     <app-event-discovery-card
       [event]="event"
       [seriesById]="seriesById()"
+      [linkTarget]="linkTarget()"
+      [priority]="event.id === priorityEventId()"
     />
   }
 </div>

@@ -4,16 +4,11 @@ import {
   Badge,
   BadgeCategory,
   BadgeCategoryProgress,
-  BadgeTier,
   BadgeTierProgress,
   BADGE_CATEGORIES,
+  badgeIconPath,
   SPECIAL_BADGES,
 } from "../shared/badge-definitions";
-
-/** Sticker file for one level of a category (see scripts/generate-badges.mjs). */
-function badgeIcon(category: BadgeCategory, tier: BadgeTier["tier"]): string {
-  return `assets/badges/${category.iconPrefix}${tier}.svg`;
-}
 
 @Injectable({
   providedIn: "root",
@@ -77,7 +72,7 @@ export class BadgeService {
         return {
           id: tier.id,
           name: tier.name,
-          icon: badgeIcon(category, tier.tier),
+          icon: badgeIconPath(category, tier.tier),
           tier: tier.tier,
           category: category.id,
         };
@@ -104,7 +99,7 @@ export class BadgeService {
           badges.push({
             id: tier.id,
             name: tier.name,
-            icon: badgeIcon(category, tier.tier),
+            icon: badgeIconPath(category, tier.tier),
             tier: tier.tier,
             category: category.id,
           });
@@ -178,7 +173,7 @@ export class BadgeService {
           tier: tier.tier,
           id: tier.id,
           name: tier.name,
-          icon: badgeIcon(category, tier.tier),
+          icon: badgeIconPath(category, tier.tier),
           earned,
           requirement,
         };

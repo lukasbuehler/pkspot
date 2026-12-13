@@ -451,9 +451,9 @@ export class SpotEditsService extends ConsentAwareService {
   }
 
   private async _resolveEditUserReference(
-    user: UserReferenceSchema
-  ): Promise<UserReferenceSchema> {
-    if (!user.uid) {
+    user: UserReferenceSchema | undefined
+  ): Promise<UserReferenceSchema | undefined> {
+    if (!user?.uid) {
       return user;
     }
 
@@ -722,6 +722,7 @@ export class SpotEditsService extends ConsentAwareService {
       "report_count",
       "latest_report_at",
       "public_import_provenance",
+      "source_posts",
     ].filter((field) => !allowedProtectedFields.has(field));
     return cleanDataForFirestore(
       spotData,

@@ -12,9 +12,16 @@ import {
   EventSchema,
 } from "../../src/db/schemas/EventSchema";
 import {
+  deriveEventCountryCode,
   eventRegionsForCountry,
   normalizeEventCountryCode,
 } from "../../src/db/schemas/EventGeography";
+import {
+  countryCodeFromCommunityKeys,
+  deriveEventCommunityKeys,
+  type EventCommunityArea,
+} from "../../src/db/schemas/EventCommunities";
+import { getSpotCommunityCandidates } from "../../src/scripts/CommunityHelpers";
 import { EVENT_DISCOVERY_COLLECTION } from "../../src/db/schemas/EventDiscoverySchema";
 import {
   EVENT_ORGANIZER_SEARCH_FIELD_NAMES,
@@ -98,7 +105,11 @@ const SERVER_DERIVED_EVENT_FIELDS = [
   ...TYPESENSE_HELPER_FIELDS,
   "bounds",
   "description",
+  "resolved_community_keys",
+  "country_code_inferred",
 ] as const;
+/** Community areas and merges change rarely; event writes share one read. */
+const COMMUNITY_CONTEXT_TTL_MS = 10 * 60 * 1000;
 
 /**
  * Skip non-runtime docs that share the events collection space (the
@@ -415,16 +426,108 @@ const _spotDocumentPoints = (
   return location ? [...bounds, location] : bounds;
 };
 
-const _eventSpotPoints = async (
+/** Linked venue Spots, read once for the event's bounds and communities. */
+const _loadEventSpots = async (
   eventData: EventSchema
-): Promise<Array<{ lat: number; lng: number }>> => {
-  const spotIds = eventData.spot_ids ?? [];
+): Promise<SpotSchema[]> => {
+  const spotIds = [...new Set(eventData.spot_ids ?? [])].filter(
+    (spotId): spotId is string => typeof spotId === "string" && spotId.length > 0
+  );
   if (spotIds.length === 0) return [];
 
   const snapshots = await Promise.all(
     spotIds.map((spotId) => admin.firestore().collection("spots").doc(spotId).get())
   );
-  return snapshots.flatMap((snapshot) => _spotDocumentPoints(snapshot.data()));
+  return snapshots
+    .map((snapshot) => snapshot.data() as SpotSchema | undefined)
+    .filter((spot): spot is SpotSchema => !!spot);
+};
+
+interface EventCommunityContext {
+  localityAreas: EventCommunityArea[];
+  resolve: (communityKey: string) => string;
+}
+
+let communityContextCache:
+  | { loadedAt: number; value: Promise<EventCommunityContext> }
+  | undefined;
+
+const _boundsCenter = (
+  value: unknown
+): { lat: number; lng: number } | undefined => {
+  if (Array.isArray(value) && value.length === 2) {
+    const [lat, lng] = value;
+    return typeof lat === "number" && typeof lng === "number"
+      ? { lat, lng }
+      : undefined;
+  }
+  return _plainCoordinate(value);
+};
+
+/**
+ * Published locality areas and active merges, cached per instance. A new or
+ * merged community reaches existing events on their next write or with the
+ * event Typesense backfill.
+ */
+const _loadCommunityContext = (): Promise<EventCommunityContext> => {
+  const now = Date.now();
+  if (communityContextCache && now - communityContextCache.loadedAt < COMMUNITY_CONTEXT_TTL_MS) {
+    return communityContextCache.value;
+  }
+  const value = (async (): Promise<EventCommunityContext> => {
+    const db = admin.firestore();
+    const [pages, merges] = await Promise.all([
+      db
+        .collection("community_pages")
+        .where("published", "==", true)
+        .select("communityKey", "scope", "bounds_center", "bounds_radius_m")
+        .get(),
+      db
+        .collection("community_merges")
+        .where("status", "==", "active")
+        .select("source_community_key", "target_community_key")
+        .get(),
+    ]);
+    const localityAreas = pages.docs.flatMap((doc): EventCommunityArea[] => {
+      const data = doc.data();
+      const center = _boundsCenter(data["bounds_center"]);
+      const radiusM = data["bounds_radius_m"];
+      return data["scope"] === "locality" &&
+        typeof data["communityKey"] === "string" &&
+        center &&
+        typeof radiusM === "number" &&
+        radiusM > 0
+        ? [{ communityKey: data["communityKey"], center, radiusM }]
+        : [];
+    });
+    const targets = new Map<string, string>();
+    for (const doc of merges.docs) {
+      const source = doc.get("source_community_key");
+      const target = doc.get("target_community_key");
+      if (typeof source === "string" && typeof target === "string") {
+        targets.set(source, target);
+      }
+    }
+    const resolve = (communityKey: string): string => {
+      const seen = new Set([communityKey]);
+      let current = communityKey;
+      for (let depth = 0; depth < 20; depth += 1) {
+        const next = targets.get(current);
+        // A cycle keeps the original key, like the community page builder.
+        if (!next) return current;
+        if (seen.has(next)) return communityKey;
+        seen.add(next);
+        current = next;
+      }
+      return communityKey;
+    };
+    return { localityAreas, resolve };
+  })();
+  communityContextCache = { loadedAt: now, value };
+  value.catch(() => {
+    if (communityContextCache?.value === value) communityContextCache = undefined;
+  });
+  return value;
 };
 
 const _venueSpotCount = (eventData: EventSchema): number => {
@@ -437,16 +540,19 @@ const _venueSpotCount = (eventData: EventSchema): number => {
   return realSpotCount + (eventData.inline_spots ?? []).length;
 };
 
-const _deriveEventBounds = async (
+const _deriveEventBounds = (
   eventData: EventSchema,
+  spots: readonly SpotSchema[],
   ignoreEventLocation = false,
-): Promise<EventBoundsSchema | undefined> => {
+): EventBoundsSchema | undefined => {
   const areaPoints = _eventAreaPoints(eventData);
   if (areaPoints.length > 0) return _boundsFromPoints(areaPoints);
 
   const spotPoints = [
     ..._eventInlineSpotPoints(eventData),
-    ...(await _eventSpotPoints(eventData)),
+    ...spots.flatMap((spot) =>
+      _spotDocumentPoints(spot as unknown as FirebaseFirestore.DocumentData)
+    ),
   ];
   if (spotPoints.length > 0) return _boundsFromPoints(spotPoints);
 
@@ -682,8 +788,10 @@ const _addTypesenseFields = async (
   options: { locationRemoved?: boolean } = {},
 ): Promise<Partial<EventSchema>> => {
   const out: Partial<EventSchema> = {};
-  const derivedBounds = await _deriveEventBounds(
+  const spots = await _loadEventSpots(eventData);
+  const derivedBounds = _deriveEventBounds(
     eventData,
+    spots,
     options.locationRemoved === true,
   );
 
@@ -692,16 +800,6 @@ const _addTypesenseFields = async (
   // Missing tier data is deliberately materialized as formal so a new
   // `listing_tier:=formal` Typesense filter keeps legacy events discoverable.
   out.listing_tier = eventData.listing_tier ?? "formal";
-  const countryFromCommunityKey = (eventData.community_keys ?? [])
-    .map((key) => /^country:([a-z]{2})$/iu.exec(key)?.[1])
-    .find((country): country is string => !!country);
-  const country = normalizeEventCountryCode(
-    eventData.country_code ?? countryFromCommunityKey,
-  );
-  if (country) {
-    if (eventData.country_code) out.country_code = country;
-    out.region_keys = eventRegionsForCountry(country);
-  }
 
   out.promo_starts_at_seconds = _timestampSeconds(eventData.promo_starts_at);
   // Kept for older clients; newer cards read the organizer fields below.
@@ -733,6 +831,68 @@ const _addTypesenseFields = async (
         _geoPointCoordinate(eventData.location)) ??
     (derivedBounds ? _bboxCenterAndRadius(derivedBounds).center : undefined);
   out.has_location = location !== undefined;
+
+  // A country this trigger inferred earlier is not an organizer choice. Ignore
+  // it, so moving the event to a Spot in another country moves its country.
+  const storedCountryInferred = eventData.country_code_inferred === true;
+  const pickedCountry = deriveEventCountryCode(
+    storedCountryInferred ? undefined : eventData.country_code,
+    eventData.community_keys,
+  );
+  try {
+    const communities = await _loadCommunityContext();
+    const deriveKeys = (countryCode: string | undefined) =>
+      deriveEventCommunityKeys({
+        communityKeys: eventData.community_keys,
+        countryCode,
+        spotCommunityKeys: spots.flatMap((spot) =>
+          getSpotCommunityCandidates(spot).map(
+            (candidate) => candidate.communityKey
+          )
+        ),
+        location,
+        localityAreas: communities.localityAreas,
+        resolve: communities.resolve,
+      });
+    out.resolved_community_keys = deriveKeys(pickedCountry);
+    // With no chosen country, derive again with the country the venue gives,
+    // so its country community is added in this write. The inferred country
+    // is not read back on the next write.
+    const venueCountry = pickedCountry
+      ? undefined
+      : normalizeEventCountryCode(
+          countryCodeFromCommunityKeys(out.resolved_community_keys)
+        );
+    if (venueCountry) out.resolved_community_keys = deriveKeys(venueCountry);
+  } catch (error) {
+    // Keep the last derived communities instead of deleting them.
+    out.resolved_community_keys = eventData.resolved_community_keys;
+    console.warn("Could not derive event communities", {
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+  if (out.resolved_community_keys?.length === 0) {
+    out.resolved_community_keys = undefined;
+  }
+  const country =
+    pickedCountry ??
+    normalizeEventCountryCode(
+      countryCodeFromCommunityKeys(out.resolved_community_keys ?? [])
+    );
+  if (country) {
+    // Materialize the country for events that only carry a `country:xx`
+    // community key or a venue Spot, so the `country_code` facet counts every
+    // event once. The field is platform-controlled; clients cannot write it.
+    out.country_code = country;
+    out.region_keys = eventRegionsForCountry(country);
+    // Only a country from the venue is marked. Without the mark the field is
+    // removed (it is server-derived), so an organizer's choice stays sticky.
+    if (!pickedCountry) out.country_code_inferred = true;
+  } else if (storedCountryInferred) {
+    // The venue no longer gives a country, so drop the one inferred from it.
+    out.country_code = FieldValue.delete() as unknown as string;
+    out.region_keys = FieldValue.delete() as unknown as EventSchema["region_keys"];
+  }
   const timeZone = location
     ? eventTimeZoneAt(location)
     : isIanaTimeZone(eventData.time_zone)

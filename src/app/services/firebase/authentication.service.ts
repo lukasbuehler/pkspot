@@ -23,6 +23,7 @@ import {
   reauthenticateWithCredential,
   EmailAuthCredential,
   deleteUser,
+  getIdToken,
   sendPasswordResetEmail,
   indexedDBLocalPersistence,
   browserLocalPersistence,
@@ -55,6 +56,7 @@ import { Browser } from "@capacitor/browser";
 import { getFirebaseEmulatorSettings } from "./firebase-emulator.config";
 import { FIREBASE_APP } from "./firebase-client.providers";
 import { RestoreCredentialsService } from "../restore-credentials.service";
+import { FunctionsAdapterService } from "./functions-adapter.service";
 
 interface AuthServiceUser {
   uid?: string;
@@ -127,6 +129,7 @@ export class AuthenticationService extends ConsentAwareService {
   private _platformId = inject(PLATFORM_ID);
   private readonly _firebaseApp = inject(FIREBASE_APP);
   private readonly _restoreCredentials = inject(RestoreCredentialsService);
+  private readonly _functions = inject(FunctionsAdapterService);
   private readonly _beforeSignOutHandlers = new Set<
     (userId: string) => Promise<void>
   >();
@@ -1536,20 +1539,54 @@ export class AuthenticationService extends ConsentAwareService {
       platform: this._isNative ? Capacitor.getPlatform() : "web",
     });
 
-    // Delete Firebase Auth account first (while still authenticated)
     if (this._isNative) {
       await this._restoreCredentials.clearForSignedOutUser(userId);
-      await this._deleteAccountNative();
-    } else {
-      await this._deleteAccountWeb();
     }
 
-    // Then delete Firestore user document
+    // The deleteAccount Function deletes the Auth user and the account's data
+    // on the server. If it is unavailable, fall back to deleting the Auth user
+    // on the client; the server's daily sweep then removes the data.
+    let deletedOnServer = false;
     try {
-      await this._userService.deleteUser(userId);
+      await this._refreshIdToken();
+      await this._functions.call<Record<string, never>, { deleted: boolean }>(
+        "deleteAccount",
+        {},
+      );
+      deletedOnServer = true;
     } catch (err) {
-      // Log but don't throw - auth user is already deleted
-      console.warn("Failed to delete user document:", err);
+      if (String((err as Error)?.message ?? "").includes("requires-recent-login")) {
+        throw Object.assign(new Error("Sign in again to delete your account."), {
+          code: "auth/requires-recent-login",
+        });
+      }
+      console.warn("deleteAccount Function failed, deleting on the client:", err);
+    }
+
+    if (deletedOnServer) {
+      // The Auth user no longer exists; only the local session is left.
+      try {
+        if (this._isNative) {
+          await FirebaseAuthentication.signOut();
+        } else {
+          await signOut(this.auth);
+        }
+      } catch (err) {
+        console.warn("Local sign-out after account deletion failed:", err);
+      }
+    } else {
+      if (this._isNative) {
+        await this._deleteAccountNative();
+      } else {
+        await this._deleteAccountWeb();
+      }
+
+      try {
+        await this._userService.deleteUser(userId);
+      } catch (err) {
+        // Log but don't throw - auth user is already deleted
+        console.warn("Failed to delete user document:", err);
+      }
     }
 
     // Clear local state
@@ -1557,6 +1594,20 @@ export class AuthenticationService extends ConsentAwareService {
     this.user = {};
     this.isAdmin.set(false);
     this.authState$.next(null);
+  }
+
+  /**
+   * Gets a fresh ID token after reauthentication, so the deleteAccount
+   * Function sees the new sign-in time.
+   */
+  private async _refreshIdToken(): Promise<void> {
+    if (this._isNative) {
+      await FirebaseAuthentication.getIdToken({ forceRefresh: true });
+      return;
+    }
+    if (this._currentFirebaseUser) {
+      await getIdToken(this._currentFirebaseUser, true);
+    }
   }
 
   private async _deleteAccountWeb(): Promise<void> {

@@ -110,7 +110,8 @@
   }
 }
 
-html.map-glass-blur-enabled
+// `:host-context`: a plain `html.…` selector gets the scope attribute.
+:host-context(html.map-glass-blur-enabled)
   .filter-chips-container:not(.solid-appearance)
   .scroll-button {
   background: transparent;
@@ -222,12 +223,6 @@ mat-chip {
     background-color: var(--map-glass-surface) !important;
     border-radius: 20px;
     overflow: hidden;
-    clip-path: inset(0 round 20px);
-    // WebKit GPU acceleration to prevent blur flickering during animations
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
   }
 
   .glass.mat-mdc-standard-chip,
@@ -241,6 +236,14 @@ mat-chip {
 
   html.map-glass-blur-enabled .glass .mdc-evolution-chip__action--primary,
   html.map-glass-blur-enabled .glass .mdc-evolution-chip__action--secondary {
+    // Only the blur needs the clip path and GPU layer (they stop WebKit
+    // flicker). Without blur, each chip's layer under its rounded clip cost
+    // an offscreen GPU pass on every frame of a map pan.
+    clip-path: inset(0 round 20px);
+    transform: translateZ(0);
+    -webkit-transform: translateZ(0);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
     backdrop-filter: blur(10px) !important;
     -webkit-backdrop-filter: blur(10px) !important;
   }

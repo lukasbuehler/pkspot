@@ -30,6 +30,8 @@ export const countPostLikesOnWrite = onDocumentWritten(
 export const countFollowersOnWrite = onDocumentWritten(
   "users/{userId}/followers/{followerId}",
   async (event) => {
+    // Updating an existing edge, such as its display name, leaves the count.
+    if (event.data?.before.exists && event.data?.after.exists) return;
     const userId = event.params.userId;
 
     const userRef = admin.firestore().collection("users").doc(userId);
@@ -51,6 +53,8 @@ export const countFollowersOnWrite = onDocumentWritten(
 export const countFollowingOnWrite = onDocumentWritten(
   "users/{userId}/following/{followingId}",
   async (event) => {
+    // Updating an existing edge, such as its display name, leaves the count.
+    if (event.data?.before.exists && event.data?.after.exists) return;
     const userId = event.params.userId;
 
     const userRef = admin.firestore().collection("users").doc(userId);

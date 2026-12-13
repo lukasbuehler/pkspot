@@ -1,3 +1,13 @@
+@if (confirmAgeRangeRequest) {
+<!-- Before Apple's sheet: short, since the "?" in the card holds the details. -->
+<h2 mat-dialog-title i18n="@@age_card.confirm.title">Check your age range</h2>
+<mat-dialog-content>
+  <p class="mat-body-medium" i18n="@@age_card.confirm.body">
+    Apple asks whether it may share your age range with PK Spot. PK Spot gets
+    only the range, never your birthday.
+  </p>
+</mat-dialog-content>
+} @else {
 <h2 mat-dialog-title i18n>Why PK Spot checks adult eligibility</h2>
 
 <mat-dialog-content>
@@ -57,6 +67,7 @@
     </p>
   </section>
 </mat-dialog-content>
+}
 
 <mat-dialog-actions align="end">
   @if (confirmAgeRangeRequest) {
@@ -64,7 +75,7 @@
       <span i18n>Not now</span>
     </button>
     <button matButton="filled" type="button" [mat-dialog-close]="true">
-      <span i18n>Continue to age range request</span>
+      <span i18n="@@age_band.continue">Continue</span>
     </button>
   } @else {
     <button matButton="filled" type="button" mat-dialog-close>

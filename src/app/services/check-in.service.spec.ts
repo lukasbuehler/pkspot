@@ -58,6 +58,25 @@ describe("explicit check-in consent and asynchronous proximity", () => {
     expect(service.currentProximitySpot()).toBeNull();
   });
 
+  it("checks a throttled position once the query interval has passed", async () => {
+    await resolveNearby();
+    expect(search).toHaveBeenCalledTimes(1);
+    vi.useFakeTimers({toFake: ["setTimeout", "clearTimeout", "Date"]});
+    try {
+      vi.setSystemTime(Date.now() + 1000);
+      const stopped = {...position, location: {lat: 47.3771, lng: 8.5419}};
+      location.set(stopped);
+      TestBed.tick();
+      expect(search).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(5000);
+      expect(search).toHaveBeenCalledTimes(2);
+      expect(search).toHaveBeenLastCalledWith(stopped.location, 500, 50);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("offers a check-in inside mobile-safe raw bounds even far from the Spot center", async () => {
     preview.mockReturnValue({id: "large-spot", location_raw: {lat: 47.378, lng: 8.5417}, bounds_raw: [
       {lat: 47.376, lng: 8.541}, {lat: 47.378, lng: 8.541},

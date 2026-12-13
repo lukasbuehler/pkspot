@@ -730,6 +730,27 @@ describe("EventsService", () => {
     vi.useRealTimers();
   });
 
+  it("finds my public community events in discovery only", async () => {
+    const community = (id: string, extra: Partial<EventSchema> = {}) =>
+      buildEventDoc(id, "2026-06-01T10:00:00.000Z", "2026-06-02T10:00:00.000Z", {
+        listing_tier: "community",
+        organizer_user: { uid: "admin-user" },
+        ...extra,
+      });
+    firestoreAdapter.getCollection.mockResolvedValue([
+      buildEventDoc("formal", "2026-06-01T10:00:00.000Z", "2026-06-02T10:00:00.000Z"),
+      community("hidden", { visibility: "unlisted" }),
+    ]);
+    expect(await service.hasMyPublicCommunityEvents()).toBe(false);
+    expect(firestoreAdapter.getCollection).toHaveBeenCalledWith(
+      "event_discovery",
+      [{ fieldPath: "organizer_user.uid", opStr: "==", value: "admin-user" }],
+    );
+
+    firestoreAdapter.getCollection.mockResolvedValue([community("jam")]);
+    expect(await service.hasMyPublicCommunityEvents()).toBe(true);
+  });
+
   it("creates my RSVP with SDK timestamps and merge semantics", async () => {
     firestoreAdapter.getDocument.mockResolvedValue(null);
 

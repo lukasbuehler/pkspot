@@ -18,6 +18,7 @@ import {persistAuthoritativeReporter} from "./reportIdentity";
 import {closeSafetyCaseForWithdrawnSource} from "./safetyCaseProjectionFunctions";
 import {
   isActiveReport,
+  fullAccountUid,
   recordValue,
   refreshSpotReportProjection,
   reportClaimId,
@@ -76,6 +77,23 @@ const cleanDuplicateOf = (value: unknown, required: boolean) => {
   if (!id) return undefined;
   const name = cleanText(input["name"], "duplicateOf.name", 160);
   return {id, ...(name ? {name} : {})};
+};
+
+/**
+ * What moderators need about a reported edit. The author comes from the edit
+ * itself, so it stays known even where the public edit history hides it.
+ */
+export const reportedEditRecord = (id: string, edit: UnknownRecord) => {
+  const author = recordValue(edit["user"]);
+  const type = stringValue(edit["type"]);
+  const authorUid = stringValue(author["uid"]);
+  const authorName = stringValue(author["display_name"]);
+  return {
+    id,
+    ...(type ? {type} : {}),
+    ...(authorUid ? {author_uid: authorUid} : {}),
+    ...(authorName ? {author_name: authorName.slice(0, 160)} : {}),
+  };
 };
 
 const spotName = (spot: UnknownRecord, fallback: string): string => {
@@ -273,7 +291,7 @@ export const onSpotReportCreate = onDocumentCreated(
 export const submitSpotReport = onCall<SubmitSpotReportRequest, Promise<SubmitSpotReportResponse>>(
   {secrets: reportSecrets},
   async (request) => {
-    const uid = request.auth?.uid;
+    const uid = fullAccountUid(request.auth);
     if (!uid) throw new HttpsError("unauthenticated", "Sign in to report a Spot.");
     const spotId = cleanText(request.data?.spotId, "spotId", 128, true)!;
     const reasons = cleanSpotReasons(request.data?.reasons);
@@ -286,6 +304,14 @@ export const submitSpotReport = onCall<SubmitSpotReportRequest, Promise<SubmitSp
     const commentLocale = cleanText(request.data?.comment_locale, "comment_locale", 35, false);
     if (commentLocale && !/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(commentLocale)) {
       throw new HttpsError("invalid-argument", "Invalid comment language.");
+    }
+    // Without an editId, a "bad edit" reason keeps the edit already on the report.
+    const editId = cleanText(request.data?.editId, "editId", 128);
+    if (editId && !reasons.includes("bad edit")) {
+      throw new HttpsError("invalid-argument", "editId is only allowed with the bad edit reason.");
+    }
+    if (editId && !/^[A-Za-z0-9_-]+$/u.test(editId)) {
+      throw new HttpsError("invalid-argument", "Invalid editId.");
     }
     const db = admin.firestore();
     const spotRef = db.doc(`spots/${spotId}`);
@@ -301,6 +327,9 @@ export const submitSpotReport = onCall<SubmitSpotReportRequest, Promise<SubmitSp
         transaction.get(spotRef.collection("reports")),
       ]);
       if (!spot.exists) throw new HttpsError("not-found", "This Spot no longer exists.");
+      const edit = editId ? await transaction.get(spotRef.collection("edits").doc(editId)) : undefined;
+      if (edit && !edit.exists) throw new HttpsError("not-found", "This edit no longer exists.");
+      const reportedEdit = edit ? reportedEditRecord(edit.id, edit.data() as UnknownRecord) : undefined;
       const now = Timestamp.now();
       const existingPath = stringValue(claim.data()?.["open_report_path"]);
       const claimedReport = existingPath ? await transaction.get(db.doc(existingPath)) : undefined;
@@ -310,6 +339,12 @@ export const submitSpotReport = onCall<SubmitSpotReportRequest, Promise<SubmitSp
           const data = report.data() as UnknownRecord;
           return stringValue(recordValue(data["user"])["uid"]) === uid && isActiveReport(data);
         });
+      const keptEdit = !reportedEdit && reasons.includes("bad edit") ?
+        recordValue((existing?.data() as UnknownRecord | undefined)?.["edit"]) :
+        undefined;
+      if (reasons.includes("bad edit") && !reportedEdit && !stringValue(keptEdit?.["id"])) {
+        throw new HttpsError("invalid-argument", "Report a bad edit from the edit itself.");
+      }
       if (existing) {
         reportRef = existing.ref;
         transaction.update(existing.ref, {
@@ -318,6 +353,7 @@ export const submitSpotReport = onCall<SubmitSpotReportRequest, Promise<SubmitSp
           comment,
           ...(commentLocale ? {comment_locale: commentLocale} : {}),
           ...(duplicateOf ? {duplicateOf} : {duplicateOf: FieldValue.delete()}),
+          ...(reportedEdit ? {edit: reportedEdit} : keptEdit ? {} : {edit: FieldValue.delete()}),
           updated_at: now,
         });
         transaction.set(claimRef, {
@@ -339,6 +375,7 @@ export const submitSpotReport = onCall<SubmitSpotReportRequest, Promise<SubmitSp
         comment,
         ...(commentLocale ? {comment_locale: commentLocale} : {}),
         ...(duplicateOf ? {duplicateOf} : {}),
+        ...(reportedEdit ? {edit: reportedEdit} : {}),
         user: {uid},
         createdAt: now,
         updated_at: now,

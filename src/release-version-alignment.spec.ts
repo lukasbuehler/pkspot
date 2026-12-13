@@ -25,7 +25,7 @@ describe("release version alignment", () => {
     const packageVersion = JSON.parse(readSource("package.json")).version as string;
     const fastlane = readSource("fastlane/Fastfile");
     const nativeVersion = fastlane.match(/PKSPOT_VERSION_NAME = "([\d.]+)"/)?.[1];
-    const expectedBuild = 20;
+    const expectedBuild = 21;
     const android = readSource("android/app/build.gradle");
 
     expect(nativeVersion).toBeDefined();

@@ -98,4 +98,38 @@ runWithEmulator("Spot report lifecycle", () => {
     expect(later.data.created).toBe(true);
     expect(later.data.reportId).not.toBe(reportId);
   }, timeoutMs);
+  it("reports a bad edit with its real author for moderators only", async () => {
+    const uid = `edit-reporter-${Date.now()}`;
+    const spotId = `spot-edit-${Date.now()}`;
+    const db = adminDb();
+    const adminAuth = admin.auth(adminApp);
+    await adminAuth.createUser({uid, email: `${uid}@example.test`});
+    await db.doc(`spots/${spotId}`).set({name: {en: "Edited wall"}, media: []});
+    await db.doc(`spots/${spotId}/edits/edit-1`).set({
+      type: "UPDATE",
+      data: {},
+      user: {uid: "private-editor", display_name: "Private Editor"},
+    });
+    await signInWithCustomToken(auth, await adminAuth.createCustomToken(uid));
+    const submit = httpsCallable<SubmitSpotReportRequest, SubmitSpotReportResponse>(functions, "submitSpotReport");
+
+    await expect(submit({spotId, reasons: ["bad edit"], comment: ""})).rejects.toThrow(/from the edit itself/i);
+    await expect(submit({spotId, reasons: ["private"], editId: "edit-1"})).rejects.toThrow(/only allowed with the bad edit/i);
+    await expect(submit({spotId, reasons: ["bad edit"], editId: "missing"})).rejects.toThrow(/edit no longer exists/i);
+
+    const result = await submit({spotId, reasons: ["bad edit"], comment: "Wrong type", editId: "edit-1"});
+    const report = (await db.doc(`spots/${spotId}/reports/${result.data.reportId}`).get()).data();
+    expect(report?.["edit"]).toEqual({
+      id: "edit-1",
+      type: "UPDATE",
+      author_uid: "private-editor",
+      author_name: "Private Editor",
+    });
+
+    // Re-saving from the Spot dialog keeps the edit; dropping the reason removes it.
+    await submit({spotId, reasons: ["bad edit", "private"], comment: ""});
+    expect((await db.doc(`spots/${spotId}/reports/${result.data.reportId}`).get()).data()?.["edit"]?.["id"]).toBe("edit-1");
+    await submit({spotId, reasons: ["private"], comment: ""});
+    expect((await db.doc(`spots/${spotId}/reports/${result.data.reportId}`).get()).data()?.["edit"]).toBeUndefined();
+  }, timeoutMs);
 });

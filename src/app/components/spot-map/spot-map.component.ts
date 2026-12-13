@@ -1,4 +1,5 @@
 import { inject as injectFeatureTelemetry } from "@angular/core";
+import { AppSettingsService } from "../../services/app-settings.service";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import {
   AfterViewInit,
@@ -41,6 +42,7 @@ import { AuthenticationService } from "../../services/firebase/authentication.se
 import {
   GoogleMap2dComponent,
   TilesObject,
+  PickedSpotMarker,
 } from "../google-map-2d/google-map-2d.component";
 import { CommunityMapMarker } from "../map/community-dot-marker/community-dot-marker.component";
 import {
@@ -89,6 +91,7 @@ import {
   resolveInitialMapViewport,
   StoredMapViewport,
 } from "./spot-map-initial-viewport";
+import { cameraCenterShowingPointAbove } from "./spot-focus-offset";
 import {
   isFiniteBoundsLiteral,
   isFiniteLatLngBounds,
@@ -147,12 +150,36 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
 
   private _router = inject(Router);
   private _mapProfiler = inject(MapPerformanceProfilerService);
+  private _appSettings = inject(AppSettingsService);
 
   private _isDestroyed = false;
   private readonly _pendingTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly duplicateSpotCreateRadiusMeters = 5;
   private _spotOpenRequestVersion = 0;
   private _lastFocusedSpotKey: string | null = null;
+  /**
+   * The Spot the person last picked on the map itself. Focusing it only pans:
+   * they chose it at their zoom and zoom in themselves if they want. A Spot
+   * opened any other way (link, search, list) still zooms in to be found.
+   */
+  private readonly _mapPickedSpotKey = signal<string | null>(null);
+  /**
+   * Whether the selected Spot is the one picked on the map. Its marker then
+   * takes over from the picked marker and does not pop in a second time.
+   */
+  readonly selectedSpotPickedOnMap = computed(() => {
+    const spot = this.selectedSpot();
+    return !!spot && this._mapPickedSpotKey() === this._getSpotFocusKey(spot);
+  });
+  /**
+   * The picked Spot while it loads, for the map to draw as selected at once.
+   * It goes shortly after a Spot is selected, when the pick is given up, or
+   * after 30 s at the latest.
+   */
+  private readonly _pickedSpot = signal<PickedSpotMarker | null>(null);
+  readonly pickedSpot = this._pickedSpot.asReadonly();
+  /** Where the last pan for a map pick went, and when; see `_panToSpotLocation`. */
+  private _mapPickPan: { lat: number; lng: number; at: number } | null = null;
   private _lastStoredMapViewport: StoredMapViewport | null = null;
   private readonly _blockedCreateInvocations = new Map<string, number>();
 
@@ -167,6 +194,29 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   polygons = input<PolygonSchema[]>([]);
   selectedMarker = input<google.maps.LatLngLiteral | null>(null);
   focusZoom = input<number>(17);
+  /**
+   * Screen pixels a focused Spot is placed above the middle of the map, for
+   * layouts where a panel covers the lower part of the map.
+   */
+  readonly focusOffsetY = input(0);
+  /**
+   * What covers the edges of the map when an area is fitted into it, in px.
+   * Asked at that moment, as it depends on where a bottom sheet rests then.
+   */
+  readonly fitPadding = input<(() => google.maps.Padding | undefined) | null>(null);
+
+  /** The camera centre that shows a Spot's location at its focus position. */
+  private _spotFocusCenter(
+    location: google.maps.LatLngLiteral,
+    zoom: number,
+  ): google.maps.LatLngLiteral {
+    return cameraCenterShowingPointAbove(
+      location,
+      zoom,
+      this.focusOffsetY(),
+      this.map?.heading() ?? 0,
+    );
+  }
   readonly gestureHandling = input<
     NonNullable<google.maps.MapOptions["gestureHandling"]>
   >("greedy");
@@ -175,7 +225,6 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   showAmenities = input<boolean>(false);
   centerStart = input<google.maps.LatLngLiteral | null>(null);
   showSpotPreview = input<boolean>(false);
-  bottomSheetOffset = input<boolean>(false);
   isDebug = input<boolean>(false);
   showSpots = input(true);
   showVisibleSpotPins = input(false);
@@ -375,7 +424,14 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
 
   readonly activeAreaCircleOverlays = computed<MapCircleOverlay[]>(() => {
     const communityArea = this.communityArea();
-    if (!communityArea || communityArea.googleBoundary) return [];
+    // Google draws boundaries only on vector maps (data-driven styling).
+    // Raster maps, the Android app's default, show the circle instead.
+    if (
+      !communityArea ||
+      (communityArea.googleBoundary && this._appSettings.enableVectorMaps())
+    ) {
+      return [];
+    }
 
     return [
       {
@@ -535,6 +591,12 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
             this.focusSpot(spot);
             this._lastFocusedSpotKey = currentSpotKey;
           }
+
+          // The selected marker is drawn now, without its entrance where it
+          // takes over from the picked one. Keep that one under it for a
+          // moment, so the place does not blink while the marker is created.
+          const picked = this._pickedSpot();
+          if (picked) this._dropPickedSpot(picked, 200);
 
           // AGGRESSIVE POLYGON RESET: If spot changed and we're editing, restart the editing mode
           if (
@@ -737,6 +799,10 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       ),
       focusZoom: this.focusZoom(),
     });
+
+    if (viewport.source === "selected-spot") {
+      viewport.center = this._spotFocusCenter(viewport.center, viewport.zoom);
+    }
 
     this.mapZoom.set(viewport.zoom);
     this._debugMapEvent("initializeViewport", {
@@ -1042,7 +1108,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     );
   }
 
-  private _getSpotFocusKey(spot: Spot | LocalSpot): string {
+  private _getSpotFocusKey(spot: Spot | LocalSpot | SpotPreviewData): string {
     if ("id" in spot) {
       return spot.id as string;
     }
@@ -1058,6 +1124,23 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     spot: LocalSpot | Spot | SpotPreviewData | SpotId,
   ) {
     if (this._isDestroyed) return;
+
+    const pickedKey =
+      typeof spot === "string" ? spot : this._getSpotFocusKey(spot);
+    this._mapPickedSpotKey.set(pickedKey);
+    // The marker already says where the Spot is: move there now, while its
+    // details load.
+    const pickedLocation = this._pickedSpotLocation(spot);
+    if (pickedLocation) {
+      this._panToSpotLocation(pickedLocation, true);
+      const picked: PickedSpotMarker = {
+        id: pickedKey,
+        location: pickedLocation,
+        isIconic: typeof spot !== "string" && "isIconic" in spot && !!spot.isIconic,
+      };
+      this._pickedSpot.set(picked);
+      this._dropPickedSpot(picked, 30_000);
+    }
 
     if (this.delegateSpotOpening()) {
       this._emitWhileAlive(this.spotOpenRequested, spot);
@@ -1085,34 +1168,6 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
         spotIdOrSlug = spot.slug;
       } else {
         spotIdOrSlug = spot.id as SpotId;
-      }
-
-      if ("location" in spot) {
-        if (
-          spot.location instanceof GeoPoint ||
-          typeof spot.location === "object"
-        ) {
-          try {
-            spot.location = spot.location as GeoPoint;
-
-            this.focusPoint({
-              lat: spot.location.latitude,
-              lng: spot.location.longitude,
-            });
-          } catch (error) {
-      this.featureTelemetry.failure("spot-map", "openSpotByWhateverMeansNecessary", error);
-            console.error(
-              "error focusing spot location (seems not to be GeoPoint even though it should be):",
-              error,
-            );
-          }
-        } else if (
-          typeof spot.location === "function" ||
-          typeof spot.location !== "undefined"
-        ) {
-          // console.log("function location:", spot.location); // removed debug log
-          this.focusPoint(spot.location());
-        }
       }
     } else {
       console.error("Invalid spot data provided:", spot);
@@ -1191,7 +1246,69 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     );
   }
 
-  focusSpot(spot: Spot | LocalSpot) {
+  /**
+   * Ends a pick when its Spot is closed: the picked marker goes, and opening
+   * the same Spot another way later zooms in again.
+   */
+  forgetPickedSpot(): void {
+    this._pickedSpot.set(null);
+    this._mapPickedSpotKey.set(null);
+  }
+
+  /** Removes this pick after a delay, unless another one has replaced it. */
+  private _dropPickedSpot(picked: PickedSpotMarker, delayMs: number): void {
+    this._schedule(() => {
+      if (this._pickedSpot() === picked) this._pickedSpot.set(null);
+    }, delayMs);
+  }
+
+  /** Where a Spot picked on the map is, read from whatever the marker carried. */
+  private _pickedSpotLocation(
+    spot: LocalSpot | Spot | SpotPreviewData | SpotId,
+  ): google.maps.LatLngLiteral | null {
+    if (typeof spot === "string") return null;
+    const location: unknown =
+      typeof spot.location === "function"
+        ? spot.location()
+        : (spot.location ?? ("location_raw" in spot ? spot.location_raw : null));
+    if (!location || typeof location !== "object") return null;
+    const { lat, lng, latitude, longitude } = location as Record<string, unknown>;
+    const point = { lat: Number(lat ?? latitude), lng: Number(lng ?? longitude) };
+    return isFiniteLatLngLiteral(point) ? point : null;
+  }
+
+  /**
+   * Glides the camera to a Spot picked on the map and keeps the zoom. The
+   * pick pans at once and the loaded Spot asks again a moment later; the
+   * second request is dropped while the first glide is still under way, so
+   * it does not restart. `asked` is for a pan a person asked for, by picking
+   * the Spot or pressing Focus: it always runs.
+   */
+  private _panToSpotLocation(location: google.maps.LatLngLiteral, asked = false): void {
+    if (!this.map || !isFiniteLatLngLiteral(location)) return;
+    const last = this._mapPickPan;
+    const now = performance.now();
+    if (
+      !asked &&
+      last &&
+      now - last.at < 1000 &&
+      Math.abs(last.lat - location.lat) < 1e-7 &&
+      Math.abs(last.lng - location.lng) < 1e-7
+    ) {
+      return;
+    }
+    this._mapPickPan = { ...location, at: now };
+    this._debugMapEvent("panToSpot", { location });
+    this.map.setCenter(this._spotFocusCenter(location, this.map.exactZoom()));
+  }
+
+  /**
+   * Moves the camera to a Spot. `asked` marks a request a person made
+   * themselves (the Focus button) and not the follow-up of a selection.
+   */
+  focusSpot(spot: Spot | LocalSpot, asked = false) {
+    const pickedOnMap = this._mapPickedSpotKey() === this._getSpotFocusKey(spot);
+    if (!pickedOnMap) this._mapPickedSpotKey.set(null);
     const zoom = Math.max(this.mapZoom(), this.focusZoom());
     const location = spot.location();
     if (!isFiniteLatLngLiteral(location)) {
@@ -1207,7 +1324,11 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       location,
       zoom,
     });
-    this.focusPoint(location, zoom);
+    if (pickedOnMap) {
+      this._panToSpotLocation(location, asked);
+      return;
+    }
+    this.focusPoint(this._spotFocusCenter(location, zoom), zoom);
   }
 
   focusPoint(
@@ -1250,7 +1371,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       center: bounds.getCenter().toJSON(),
       bounds: bounds.toJSON(),
     });
-    this.map?.fitBounds(bounds);
+    this.map?.fitBounds(bounds, this.fitPadding()?.());
   }
 
   toggleMapStyle() {
@@ -1320,6 +1441,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    // A new Spot has nothing to restore on discard.
+    delete this.uneditedSpot;
     this.selectedSpot.set(
       new LocalSpot(
         {
@@ -1362,7 +1485,13 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     return JSON.stringify(spot.data()) !== JSON.stringify(this.uneditedSpot.data());
   }
 
-  async saveSpot(spot: LocalSpot | Spot) {
+  /**
+   * Saves the Spot through the shared save path. Resolves with the saved Spot
+   * (for a new Spot, its optimistic copy with the new ID), or null when the
+   * save was blocked or failed; failures are reported to the person here.
+   */
+  async saveSpot(spot: LocalSpot | Spot): Promise<Spot | null> {
+    let saved: Spot | null = null;
     if (this.isSavingSpot()) {
       if (spot instanceof LocalSpot && !(spot instanceof Spot)) {
         this._blockedCreateInvocations.set(
@@ -1370,7 +1499,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
           (this._blockedCreateInvocations.get(spot.creationSubmissionId) ?? 0) + 1,
         );
       }
-      return;
+      return null;
     }
     if (!this._ageAssuranceService.canParticipatePublicly()) {
       this.snackBar.open(
@@ -1378,7 +1507,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
         $localize`Dismiss`,
         { duration: 6000 },
       );
-      return;
+      return null;
     }
 
     this.isSavingSpot.set(true);
@@ -1400,7 +1529,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
         $localize`Dismiss`,
         { duration: 6000 },
       );
-      return;
+      return null;
     }
 
     await this._spotMapDataManager
@@ -1452,6 +1581,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
           );
           this.selectedSpot.set(spot as Spot);
           this.uneditedSpot = (spot as Spot).clone();
+          saved = spot as Spot;
         } else {
           // For new spots, don't wait for server - update optimistically!
           // Convert the LocalSpot to a proper Spot with the new ID
@@ -1468,6 +1598,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
           // Set as selected and current
           this.selectedSpot.set(optimisticSpot);
           this.uneditedSpot = optimisticSpot.clone();
+          saved = optimisticSpot;
 
           // Still try to fetch the real data in background to eventually sync timestamps/metadata
           // But don't block the UI or show loading state
@@ -1502,6 +1633,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     } finally {
       this.isSavingSpot.set(false);
     }
+    return saved;
   }
 
   private _hasEnoughDataForNewSpot(spot: LocalSpot): boolean {
@@ -1537,20 +1669,23 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     // reset paths of editing polygon
     this.isEditing.set(false);
 
-    if (!this.uneditedSpot) {
-      // there is no backup unedited spot of the selected spot, therefore this is a newly created spot
-      // delete local newly created spots
-      //this.removeNewSpotFromLoadedSpotsAndUpdate();
-      this.selectedSpot.set(null);
+    // The backup only counts when it is of the Spot being edited. A backup
+    // left from an earlier save must not bring that Spot back (and move the
+    // map to it) when a new draft is thrown away.
+    const selected = this.selectedSpot();
+    const backup = this.uneditedSpot;
+    delete this.uneditedSpot;
+
+    if (
+      backup instanceof Spot &&
+      selected instanceof Spot &&
+      backup.id === selected.id
+    ) {
+      // Restore the Spot as it was before the edit.
+      this.selectedSpot.set(backup);
     } else {
-      // set the selected spot to be the backup unedited spot
-      this.selectedSpot.set(this.uneditedSpot);
-
-      delete this.uneditedSpot;
-
-      // reset the map to show the unedited spot
-      // this.updateSpotInLoadedSpots(this.selectedSpot);
-      // this.updateVisibleSpots();
+      // A new Spot that was never saved: just drop the draft.
+      this.selectedSpot.set(null);
     }
   }
 

@@ -7,7 +7,10 @@ import { signal } from "@angular/core";
 import { MatSnackBar } from "@angular/material/snack-bar";
 import { MatDialog } from "@angular/material/dialog";
 import { provideNoopAnimations } from "@angular/platform-browser/animations";
-import { CommunityLandingPageComponent } from "./community-landing-page.component";
+import {
+  CommunityLandingPageComponent,
+  initialRegionOverrideRadiusKm,
+} from "./community-landing-page.component";
 import {
   CommunityLandingPageData,
   LandingPagesService,
@@ -716,7 +719,7 @@ describe("CommunityLandingPageComponent", () => {
     expect(cta).toBeDefined();
   });
 
-  it("opens the community knowledge editor from the empty-state admin CTA", () => {
+  it("opens the community knowledge editor from the empty-state admin CTA", async () => {
     isAdmin.set(true);
     fixture.componentRef.setInput("communityDataInput", {
       ...communityData,
@@ -736,9 +739,13 @@ describe("CommunityLandingPageComponent", () => {
 
     const dialog = document.body.querySelector(".community-knowledge-dialog");
     expect(dialog?.textContent).toContain("Manage community cards");
-    expect(
-      dialog?.querySelector("app-community-knowledge-editor"),
-    ).not.toBeNull();
+    // The editor loads with the first edit, in a `@defer` block.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        dialog?.querySelector("app-community-knowledge-editor"),
+      ).not.toBeNull();
+    });
     expect(dialog?.textContent).toContain("Start with one useful card");
     expect(dialog?.textContent).toContain("Danger zone");
     expect(dialog?.textContent).toContain(
@@ -772,9 +779,13 @@ describe("CommunityLandingPageComponent", () => {
 
     const dialog = document.body.querySelector(".community-knowledge-dialog");
     expect(dialog?.textContent).toContain("Share local knowledge");
-    expect(dialog?.textContent).toContain(
-      "A moderator will review your suggestion",
-    );
+    // The editor loads with the first edit, in a `@defer` block.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(dialog?.textContent).toContain(
+        "A moderator will review your suggestion",
+      );
+    });
 
     await fixture.componentInstance.saveKnowledgeCards([
       {
@@ -1084,5 +1095,33 @@ describe("CommunityLandingPageComponent", () => {
         localityData.communityKey,
       ),
     );
+  });
+});
+
+describe("initialRegionOverrideRadiusKm", () => {
+  const override = {
+    regionName: "Victoria",
+    center: { lat: -37.81, lng: 144.96 },
+    radiusKm: null,
+    minRadiusKm: 1,
+    maxRadiusKm: 200,
+    localities: [],
+  };
+
+  it("keeps a saved radius", () => {
+    expect(
+      initialRegionOverrideRadiusKm({ ...override, radiusKm: 12, circleRadiusKm: 42.7 }),
+    ).toBe(12);
+  });
+
+  it("starts at the community circle when no radius is saved", () => {
+    expect(initialRegionOverrideRadiusKm({ ...override, circleRadiusKm: 42.7 })).toBe(43);
+    expect(initialRegionOverrideRadiusKm({ ...override, circleRadiusKm: 0.45 })).toBe(1);
+    expect(initialRegionOverrideRadiusKm({ ...override, circleRadiusKm: 905 })).toBe(200);
+  });
+
+  it("falls back to 30 km without a circle or from older Functions", () => {
+    expect(initialRegionOverrideRadiusKm(override)).toBe(30);
+    expect(initialRegionOverrideRadiusKm(null)).toBe(30);
   });
 });

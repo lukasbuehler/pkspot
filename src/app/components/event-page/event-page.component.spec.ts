@@ -245,6 +245,26 @@ describe("EventInfoPageComponent", () => {
     );
   });
 
+  it("leaves the empty part out of the map card's place line", () => {
+    const { component } = setupEventComponent();
+
+    component.event.set(
+      buildEvent("no-place", "No Place", {
+        venue_string: "",
+        locality_string: "",
+      }),
+    );
+    expect(component.mapPreviewPlace()).toBe("");
+
+    component.event.set(
+      buildEvent("venue-only", "Venue Only", {
+        venue_string: "Training Hall",
+        locality_string: "",
+      }),
+    );
+    expect(component.mapPreviewPlace()).toBe("Training Hall");
+  });
+
   it("keeps draft metadata private and disables participation", () => {
     const structuredDataService = {
       addStructuredData: vi.fn(),

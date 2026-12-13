@@ -8,6 +8,7 @@
   [class.clickable]="clickable()"
   [class.app-card]="hasBorder()"
   [class.fill-height]="compactMissingMedia()"
+  [class.missing-media-strip]="compactMissingMedia() && !primaryMediaSrc()"
 >
   <mat-card-header class="pb-2">
     <mat-card-title class="pt-2 d-flex w-100 gap-2 align-items-center">

@@ -8,7 +8,7 @@ export const environment = {
   features: {
     ...iosEnvironment.features,
     finances: false,
-    ageVerification: { ...ageVerificationProviders, oneid: true },
+    ageVerification: { ...ageVerificationProviders },
     supportShop: false,
     mapPerformanceProfiling: true,
   },

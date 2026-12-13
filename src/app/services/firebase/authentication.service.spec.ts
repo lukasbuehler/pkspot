@@ -3,6 +3,8 @@ import { TestBed } from "@angular/core/testing";
 import { FirebaseApp } from "firebase/app";
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
+  getIdToken,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -21,6 +23,7 @@ import {
 } from "./authentication.service";
 import { RestoreCredentialsService } from "../restore-credentials.service";
 import { FIREBASE_APP } from "./firebase-client.providers";
+import { FunctionsAdapterService } from "./functions-adapter.service";
 
 const authMock = vi.hoisted(() => ({
   currentUser: null as unknown,
@@ -41,6 +44,8 @@ vi.mock("firebase/auth", async (importOriginal) => {
     createUserWithEmailAndPassword: vi.fn(),
     updateProfile: vi.fn(),
     sendPasswordResetEmail: vi.fn(),
+    deleteUser: vi.fn(),
+    getIdToken: vi.fn(),
   };
 });
 
@@ -90,6 +95,7 @@ describe("AuthenticationService", () => {
     provisionAfterUserAction: Mock;
     clearForSignedOutUser: Mock;
   };
+  let functionsAdapterSpy: { call: Mock };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -124,6 +130,9 @@ describe("AuthenticationService", () => {
       provisionAfterUserAction: vi.fn().mockResolvedValue(undefined),
       clearForSignedOutUser: vi.fn().mockResolvedValue(undefined),
     };
+    functionsAdapterSpy = {
+      call: vi.fn().mockResolvedValue({ deleted: true }),
+    };
 
     TestBed.configureTestingModule({
       providers: [
@@ -140,6 +149,7 @@ describe("AuthenticationService", () => {
         { provide: ConsentService, useValue: consentServiceSpy },
         { provide: AnalyticsService, useValue: analyticsServiceSpy },
         { provide: RestoreCredentialsService, useValue: restoreCredentialsSpy },
+        { provide: FunctionsAdapterService, useValue: functionsAdapterSpy },
         { provide: PLATFORM_ID, useValue: "browser" },
       ],
     });
@@ -186,6 +196,7 @@ describe("AuthenticationService", () => {
         },
         { provide: AnalyticsService, useValue: analyticsServiceSpy },
         { provide: RestoreCredentialsService, useValue: restoreCredentialsSpy },
+        { provide: FunctionsAdapterService, useValue: functionsAdapterSpy },
         { provide: PLATFORM_ID, useValue: "browser" },
       ],
     });
@@ -238,6 +249,7 @@ describe("AuthenticationService", () => {
         },
         { provide: AnalyticsService, useValue: analyticsServiceSpy },
         { provide: RestoreCredentialsService, useValue: restoreCredentialsSpy },
+        { provide: FunctionsAdapterService, useValue: functionsAdapterSpy },
         { provide: PLATFORM_ID, useValue: "browser" },
       ],
     });
@@ -280,6 +292,7 @@ describe("AuthenticationService", () => {
         { provide: ConsentService, useValue: consentServiceSpy },
         { provide: AnalyticsService, useValue: analyticsServiceSpy },
         { provide: RestoreCredentialsService, useValue: restoreCredentialsSpy },
+        { provide: FunctionsAdapterService, useValue: functionsAdapterSpy },
         { provide: PLATFORM_ID, useValue: "browser" },
       ],
     });
@@ -323,6 +336,57 @@ describe("AuthenticationService", () => {
     await service.logUserOut();
 
     expect(signOut).toHaveBeenCalledWith(service.auth);
+  });
+
+  describe("deleteAccount", () => {
+    const signInFirebaseUser = () => {
+      const callback = authMock.onAuthStateChanged.mock.calls.at(-1)?.[0] as
+        | FirebaseAuthStateCallback
+        | undefined;
+      callback?.(firebaseUser);
+      service.user = { uid: firebaseUser.uid };
+    };
+
+    it("deletes the account through the deleteAccount Function and signs out locally", async () => {
+      signInFirebaseUser();
+      (signOut as Mock).mockResolvedValueOnce(undefined);
+
+      await service.deleteAccount();
+
+      expect(getIdToken).toHaveBeenCalledWith(firebaseUser, true);
+      expect(functionsAdapterSpy.call).toHaveBeenCalledWith("deleteAccount", {});
+      expect(signOut).toHaveBeenCalledWith(service.auth);
+      expect(deleteUser).not.toHaveBeenCalled();
+      expect(usersServiceSpy.deleteUser).not.toHaveBeenCalled();
+      expect(service.isSignedIn).toBe(false);
+      expect(service.user).toEqual({});
+    });
+
+    it("asks for a fresh sign-in when the Function rejects an old one", async () => {
+      signInFirebaseUser();
+      functionsAdapterSpy.call.mockRejectedValueOnce(
+        new Error("deleteAccount failed: FAILED_PRECONDITION - requires-recent-login"),
+      );
+
+      await expect(service.deleteAccount()).rejects.toMatchObject({
+        code: "auth/requires-recent-login",
+      });
+      expect(deleteUser).not.toHaveBeenCalled();
+    });
+
+    it("falls back to client-side deletion when the Function is unavailable", async () => {
+      signInFirebaseUser();
+      functionsAdapterSpy.call.mockRejectedValueOnce(
+        new Error("deleteAccount failed with HTTP 404"),
+      );
+      (deleteUser as Mock).mockResolvedValueOnce(undefined);
+
+      await service.deleteAccount();
+
+      expect(deleteUser).toHaveBeenCalledWith(firebaseUser);
+      expect(usersServiceSpy.deleteUser).toHaveBeenCalledWith(firebaseUser.uid);
+      expect(service.isSignedIn).toBe(false);
+    });
   });
 
   it("runs registered cleanup before signing out", async () => {

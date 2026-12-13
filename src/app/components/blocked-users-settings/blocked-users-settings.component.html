@@ -1,0 +1,9 @@
+<section class="blocked-users" aria-labelledby="blocked-users-title">
+  <div>
+    <h3 id="blocked-users-title" class="mat-title-medium m-0" i18n="@@settings.blocked_users.title">Blocked users</h3>
+    <p class="mat-body mt-2 mb-0" i18n="@@settings.blocked_users.description">Unblock someone to see their profile, posts and contributions again.</p>
+  </div>
+  <div>
+    <button matButton="outlined" type="button" (click)="open()" i18n="@@settings.blocked_users.open">Show blocked users ({{ blockedCount() }})</button>
+  </div>
+</section>

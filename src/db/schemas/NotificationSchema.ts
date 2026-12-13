@@ -27,9 +27,46 @@ export interface NotificationPreferencesSchema {
   event_reminder_offsets_minutes?: number[];
 }
 
-export const EVENT_REMINDER_OFFSET_OPTIONS = [1440, 120, 30] as const;
+/** Reminder times people can choose: 1 day and 2 hours before the start. */
+export const EVENT_REMINDER_OFFSET_OPTIONS = [1440, 120] as const;
 export type EventReminderOffsetMinutes =
   (typeof EVENT_REMINDER_OFFSET_OPTIONS)[number];
+
+/**
+ * The 30-minute reminder that older app builds still offer and write.
+ * Firestore rules keep accepting it so those builds can still save, and every
+ * reader maps it to 2 hours with `normalizeEventReminderOffsets`, so it never
+ * schedules a reminder. Sent feed items may still carry it in
+ * `reminder_offset_minutes`, so its copy stays too.
+ */
+export const LEGACY_EVENT_REMINDER_OFFSETS = [30] as const;
+export type LegacyEventReminderOffsetMinutes =
+  (typeof LEGACY_EVENT_REMINDER_OFFSETS)[number];
+
+/** Both reminders are on until a person switches one off. */
+export const DEFAULT_EVENT_REMINDER_OFFSETS: readonly EventReminderOffsetMinutes[] =
+  [1440, 120];
+
+/**
+ * Reads stored reminder offsets from preferences or subscriptions. A missing
+ * value means the person never chose, so they get the defaults; an empty list
+ * means they switched every reminder off. The legacy 30-minute value becomes
+ * 2 hours (and so does 60, which no build ever wrote, to be safe), unknown
+ * values are dropped, and the result is sorted from earliest to latest
+ * reminder.
+ */
+export function normalizeEventReminderOffsets(
+  value: unknown,
+  fallback: readonly EventReminderOffsetMinutes[] = DEFAULT_EVENT_REMINDER_OFFSETS,
+): EventReminderOffsetMinutes[] {
+  if (!Array.isArray(value)) return [...fallback];
+  const normalized = new Set<EventReminderOffsetMinutes>();
+  for (const item of value) {
+    if (item === 1440 || item === 120) normalized.add(item);
+    else if (item === 30 || item === 60) normalized.add(120);
+  }
+  return [...normalized].sort((left, right) => right - left);
+}
 
 export const NOTIFICATION_PROMPT_CONTEXTS = [
   "follow_activity",

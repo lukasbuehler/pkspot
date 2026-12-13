@@ -28,6 +28,22 @@ deploy step.
 - A request to deploy Functions, rules, extensions or other backend resources
   is separate from a web release. It never allows updating `main`.
 
+## Live checks
+
+- `npm run drift` compares the live backend with the repo, read-only: rules,
+  indexes, Functions (missing, extra, or changed since their deploy), the
+  secrets Functions declare, and Worker secret names between staging and
+  production. It needs `gcloud` and `wrangler` signed in. Run it before and
+  after backend deploys and before a release PR; a known, intended difference
+  goes into its expected list with a reason.
+- `npm run smoke` (or `-- --target staging`) requests a dozen live pages and
+  endpoints without writing anything. Run it from your own machine, about ten
+  minutes after a push to `main` or `development` (Workers Builds needs that
+  long to deploy), and from the branch that is deployed to the target. It
+  cannot run on GitHub: the firewall challenges requests from datacenters,
+  which GitHub's runners are, and answers them with status 403. The uptime
+  monitor covers the daily "is it up" check.
+
 ## Deployment checklists
 
 - `DEPLOYMENT_TASKS.md` is the index and the reusable release procedure. Each

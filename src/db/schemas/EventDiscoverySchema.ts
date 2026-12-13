@@ -1,5 +1,6 @@
 import { EventSchema } from "./EventSchema";
 import { eventIsPublished } from "./EventNormalization";
+import { eventDiscoveryCommunityKeys } from "./EventCommunities";
 import { EVENT_ORGANIZER_SEARCH_FIELD_NAMES } from "./EventOrganizerSearchFields";
 
 export const EVENT_DISCOVERY_COLLECTION = "event_discovery";
@@ -132,5 +133,7 @@ export const buildEventDiscoveryProjection = (
   for (const field of EVENT_DISCOVERY_FIELDS) {
     if (source[field] !== undefined) target[field] = source[field];
   }
+  const communityKeys = eventDiscoveryCommunityKeys(event);
+  if (communityKeys) target["community_keys"] = communityKeys;
   return projection as EventDiscoverySchema;
 };

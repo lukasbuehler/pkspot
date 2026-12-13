@@ -99,6 +99,40 @@ runWithEmulator("notification function integrations", () => {
     );
   }, timeoutMs);
 
+  it("sends a suspended account no notification, in the feed or as push", async () => {
+    const userId = "suspended-follow-target";
+    const followerId = "suspended-follow-source";
+    const followedAt = 1_789_000_100_000;
+    const intentId = `new_follower_${userId}_${followerId}_${followedAt}`;
+
+    await Promise.all([
+      db.doc(`users/${userId}`).set({
+        display_name: "Suspended Target",
+        account_privacy: "public",
+        moderation_state: { status: "suspended" },
+      }),
+      db.doc(`users/${followerId}`).set({ display_name: "Follower" }),
+      db.doc(`users/${userId}/private_data/main`).set({
+        notification_preferences: { follow_requests: true },
+      }),
+    ]);
+    await db.doc(`users/${userId}/followers/${followerId}`).set({
+      display_name: "Follower",
+      start_following_raw_ms: followedAt,
+    });
+
+    const intent = await waitForDocument(
+      `notification_intents/${intentId}`,
+      (data) => data["status"] === "skipped",
+    );
+    expect(intent["failure_reason"]).toBe("account_suspended");
+    const feedItem = await waitForDocument(
+      `users/${userId}/notifications/${intentId}`,
+      (data) => data["active"] === false,
+    );
+    expect(feedItem["type"]).toBe("new_follower");
+  }, timeoutMs);
+
   it("does not create a duplicate new-follower intent for a private account", async () => {
     const userId = "private-follow-target";
     const followerId = "approved-follow-source";
@@ -160,9 +194,11 @@ runWithEmulator("notification function integrations", () => {
   it("retains interested RSVP context in event reminders and cancels them when declined", async () => {
     const eventId = "interested-reminder-event";
     const userId = "interested-reminder-user";
+    // Without a subscription both default reminders apply: 1 day and 2 hours.
+    const dayIntentId = `event_reminder_${eventId}_${userId}_1440`;
     const intentId = `event_reminder_${eventId}_${userId}`;
     const start = admin.firestore.Timestamp.fromMillis(
-      Date.now() + 4 * 60 * 60 * 1000,
+      Date.now() + 2 * 24 * 60 * 60 * 1000,
     );
     await db.doc(`events/${eventId}`).set({
       name: "City Jam",
@@ -192,9 +228,22 @@ runWithEmulator("notification function integrations", () => {
       expect.objectContaining({
         event_id: eventId,
         event_name: "City Jam",
+        reminder_offset_minutes: "120",
         rsvp: "interested",
       }),
     );
+    expect(reminder["send_after"].toMillis()).toBe(
+      start.toMillis() - 2 * 60 * 60 * 1000,
+    );
+    const dayReminder = await waitForDocument(
+      `notification_intents/${dayIntentId}`,
+      (data) => data["status"] === "pending",
+    );
+    expect(dayReminder["payload"]["reminder_offset_minutes"]).toBe("1440");
+    expect(
+      (await db.doc(`notification_intents/event_reminder_${eventId}_${userId}_30`).get())
+        .exists,
+    ).toBe(false);
 
     await rsvp.update({
       rsvp: "notgoing",
@@ -205,9 +254,14 @@ runWithEmulator("notification function integrations", () => {
       (data) => data["status"] === "cancelled",
     );
     expect(cancelled["failure_reason"]).toBe("rsvp_removed");
+    const cancelledDay = await waitForDocument(
+      `notification_intents/${dayIntentId}`,
+      (data) => data["status"] === "cancelled",
+    );
+    expect(cancelledDay["failure_reason"]).toBe("rsvp_removed");
   }, timeoutMs);
 
-  it("schedules reminders when an older RSVP gains a subscription", async () => {
+  it("schedules a 2-hour reminder when an older RSVP gains a legacy 30-minute subscription", async () => {
     const eventId = "migrated-reminder-event";
     const userId = "migrated-reminder-user";
     const rsvp = db.doc(`events/${eventId}/rsvps/${userId}`);
@@ -244,18 +298,109 @@ runWithEmulator("notification function integrations", () => {
         updated_at: admin.firestore.Timestamp.now(),
       });
 
+    // Older builds still store 30; Functions read it as 2 hours.
     const reminder = await waitForDocument(
-      `notification_intents/event_reminder_${eventId}_${userId}_30`,
+      `notification_intents/event_reminder_${eventId}_${userId}`,
       (data) => data["status"] === "pending",
     );
     expect(reminder["payload"]).toEqual(
       expect.objectContaining({
         event_id: eventId,
         event_name: "Migration Jam",
-        reminder_offset_minutes: "30",
+        reminder_offset_minutes: "120",
         rsvp: "going",
       }),
     );
+    expect(
+      (await db.doc(`notification_intents/event_reminder_${eventId}_${userId}_30`).get())
+        .data()?.["status"],
+    ).not.toBe("pending");
+  }, timeoutMs);
+
+  it("cancels a pending 30-minute reminder and schedules 1 day and 2 hours instead", async () => {
+    const eventId = "legacy-thirty-event";
+    const userId = "legacy-thirty-user";
+    const legacyIntentId = `event_reminder_${eventId}_${userId}_30`;
+    const twoHourIntentId = `event_reminder_${eventId}_${userId}`;
+    const dayIntentId = `event_reminder_${eventId}_${userId}_1440`;
+    const start = admin.firestore.Timestamp.fromMillis(
+      Date.now() + 2 * 24 * 60 * 60 * 1000,
+    );
+    await db.doc(`events/${eventId}`).set({
+      name: "Legacy Jam",
+      slug: "legacy-jam",
+      published: true,
+      lifecycle_status: "planned",
+      start,
+      end: admin.firestore.Timestamp.fromMillis(
+        start.toMillis() + 2 * 60 * 60 * 1000,
+      ),
+    });
+    // The subscription comes first so the RSVP trigger already reads it.
+    const subscription = db.doc(
+      `events/${eventId}/live_update_subscribers/${userId}`,
+    );
+    await subscription.set({
+      user_id: userId,
+      active: true,
+      event_reminders: true,
+      reminder_offsets_minutes: [1440, 30],
+      subscribed_at: admin.firestore.Timestamp.now(),
+      updated_at: admin.firestore.Timestamp.now(),
+    });
+    await sleep(500);
+    await db.doc(`events/${eventId}/rsvps/${userId}`).set({
+      user_id: userId,
+      event_id: eventId,
+      rsvp: "going",
+      time_created: admin.firestore.Timestamp.now(),
+      time_updated: admin.firestore.Timestamp.now(),
+    });
+    await waitForDocument(
+      `notification_intents/${twoHourIntentId}`,
+      (data) => data["status"] === "pending",
+    );
+
+    // A 30-minute intent queued by the Functions before the change.
+    await db.doc(`notification_intents/${legacyIntentId}`).set({
+      recipient_uid: userId,
+      type: "event_reminder",
+      source_path: `events/${eventId}/rsvps/${userId}`,
+      send_after: admin.firestore.Timestamp.fromMillis(
+        start.toMillis() - 30 * 60 * 1000,
+      ),
+      expires_at: admin.firestore.Timestamp.fromMillis(
+        start.toMillis() + 24 * 60 * 60 * 1000,
+      ),
+      dedupe_key: legacyIntentId,
+      status: "pending",
+      path: `/events/${eventId}`,
+      channel_id: "event_reminders",
+      payload: {
+        event_id: eventId,
+        event_name: "Legacy Jam",
+        starts_at: start.toDate().toISOString(),
+        reminder_offset_minutes: "30",
+        rsvp: "going",
+      },
+      attempts: 0,
+      created_at: admin.firestore.Timestamp.now(),
+      updated_at: admin.firestore.Timestamp.now(),
+    });
+    await subscription.update({ updated_at: admin.firestore.Timestamp.now() });
+
+    const retired = await waitForDocument(
+      `notification_intents/${legacyIntentId}`,
+      (data) => data["status"] === "cancelled",
+    );
+    expect(retired["failure_reason"]).toBe("reminder_offset_retired");
+    const twoHourReminder = (await db.doc(`notification_intents/${twoHourIntentId}`).get())
+      .data();
+    expect(twoHourReminder?.["status"]).toBe("pending");
+    expect(twoHourReminder?.["payload"]?.["reminder_offset_minutes"]).toBe("120");
+    const dayReminder = (await db.doc(`notification_intents/${dayIntentId}`).get())
+      .data();
+    expect(dayReminder?.["status"]).toBe("pending");
   }, timeoutMs);
 
   it("schedules followed-community public events at the 30-day boundary", async () => {

@@ -254,6 +254,11 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
           if (query.length < this._minSearchQueryLength || (this.fullSearch() && this._mapLinkResolver.isSupportedUrl(query))) {
             return of(this.buildShortQueryResults(query));
           }
+          // The search ignores punctuation and symbols, so a query without a
+          // letter or digit would match on nothing it shows; say so instead.
+          if (!/[\p{L}\p{N}]/u.test(query)) {
+            return of({ ...this.buildShortQueryResults(query)!, isShortQuery: false });
+          }
 
           const onlySpots = this.onlySpots();
           const onlyCommunities = this.onlyCommunities();

@@ -10,12 +10,10 @@ const __dirname = dirname(__filename);
 const require = createRequire(import.meta.url);
 
 // Initialize Firebase Admin
-const serviceAccountPath = path.resolve(__dirname, "serviceAccountKey.json");
+// Uses gcloud Application Default Credentials; see lib/firebase-admin-app.cjs.
 if (!admin.apps.length) {
   try {
-    admin.initializeApp({
-      credential: admin.credential.cert(require(serviceAccountPath)),
-    });
+    require(path.resolve(__dirname, "lib/firebase-admin-app.cjs")).initAdminApp(admin);
   } catch (error) {
     console.error("Error initializing Firebase Admin SDK:", error);
     process.exit(1);

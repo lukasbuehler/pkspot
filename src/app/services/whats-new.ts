@@ -3,7 +3,7 @@
  * with a release that deserves an introduction; it is independent of the
  * terms version, which only changes when the legal text does.
  */
-export const WHATS_NEW_RELEASE = "1.2";
+export const WHATS_NEW_RELEASE = "1.3";
 export const WHATS_NEW_STORAGE_KEY = "pkspot_whats_new_seen";
 
 /** Both welcome entry points record the same agreement and release state. */

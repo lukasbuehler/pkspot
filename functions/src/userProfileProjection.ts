@@ -1,4 +1,4 @@
-import { hasApprovedOneIdAdultPolicy } from "./externalAgeVerificationPolicy";
+import {adultFeaturesAllowed} from "./adultFeatureEligibility";
 import {isDeepStrictEqual} from "node:util";
 
 export type UserProfileAudience =
@@ -37,47 +37,19 @@ const PROFILE_FIELDS = [
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const numberField = (
-  value: unknown,
-  key: string
-): number | undefined => {
-  if (!isRecord(value)) return undefined;
-  const field = value[key];
-  return typeof field === "number" && Number.isFinite(field)
-    ? field
-    : undefined;
-};
-
-export const hasVerifiedAdultEligibility = (
-  user: Record<string, unknown>
-): boolean => {
-  const policy = user["age_policy"];
-  if (hasApprovedOneIdAdultPolicy(policy)) return true;
-  if (
-    !isRecord(policy) ||
-    policy["adult_eligibility"] !== "verified"
-  ) {
-    return false;
-  }
-  const range = isRecord(policy) ? policy["age_range"] : undefined;
-  const lower = numberField(range, "lower");
-  const assurance = policy["assurance"];
-  return (
-    lower !== undefined &&
-    lower >= 18 &&
-    isRecord(assurance) &&
-    assurance["status"] === "active" &&
-    (assurance["client_integrity"] === "play_integrity_request_bound" || assurance["client_integrity"] === "apple_app_attest_request_bound")
-  );
-};
+const MINOR_AGE_BANDS = new Set([
+  "under_13",
+  "13_to_15",
+  "16_to_17",
+  "under_18",
+]);
 
 export const hasConfirmedMinorAge = (
   user: Record<string, unknown>
 ): boolean => {
   const policy = user["age_policy"];
-  const range = isRecord(policy) ? policy["age_range"] : undefined;
-  const upper = numberField(range, "upper");
-  return upper !== undefined && upper < 18;
+  const band = isRecord(policy) ? policy["age_band"] : undefined;
+  return typeof band === "string" && MINOR_AGE_BANDS.has(band);
 };
 
 const normalizedAccountPrivacy = (
@@ -112,7 +84,7 @@ export const effectivePublicProfileEnabled = (
 ): boolean =>
   user["public_profile_enabled"] === true &&
   moderationAllowsProfileVisibility(user) &&
-  hasVerifiedAdultEligibility(user) &&
+  adultFeaturesAllowed(user) &&
   normalizedAccountPrivacy(user) === "public" &&
   normalizedProfileVisibility(user) === "public";
 

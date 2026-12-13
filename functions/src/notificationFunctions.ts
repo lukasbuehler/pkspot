@@ -15,6 +15,11 @@ import type {
 import type { EventRegistrationSchema } from "../../src/db/schemas/EventRegistrationSchema";
 import type { EventSchema } from "../../src/db/schemas/EventSchema";
 import type { EventRSVPSchema } from "../../src/db/schemas/EventRSVPSchema";
+import {
+  EVENT_REMINDER_OFFSET_OPTIONS,
+  LEGACY_EVENT_REMINDER_OFFSETS,
+  normalizeEventReminderOffsets,
+} from "../../src/db/schemas/NotificationSchema";
 import type {
   EventReminderOffsetMinutes,
   EventNotificationMigrationStateResponse,
@@ -111,8 +116,13 @@ class NotificationDeliveryError extends Error {
 }
 
 const INTENTS = "notification_intents";
-const DEFAULT_EVENT_REMINDER_OFFSETS: EventReminderOffsetMinutes[] = [120];
-const ALLOWED_EVENT_REMINDER_OFFSETS = new Set<number>([1440, 120, 30]);
+// Reminders go out 1 day and 2 hours before the start. Older builds also
+// offered 30 minutes; those intents may still be pending from before the
+// change, so every reminder upsert and cancel also covers them.
+const EVENT_REMINDER_INTENT_OFFSETS: readonly number[] = [
+  ...EVENT_REMINDER_OFFSET_OPTIONS,
+  ...LEGACY_EVENT_REMINDER_OFFSETS,
+];
 const ACTION_UNDO_MS = 10 * 60 * 1000;
 const MAX_DUE_INTENTS = 100;
 const MAX_SEND_ATTEMPTS = 3;
@@ -218,6 +228,10 @@ export const onNewFollowerNotificationWrite = onDocumentWritten(
   async (event) => {
     const change = event.data;
     if (!change) return;
+    // Only a new or removed edge is news. The server updates existing edges,
+    // for example the display name after a rename, and that must not notify
+    // again.
+    if (change.before.exists && change.after.exists) return;
 
     const snapshot = change.after.exists ? change.after : change.before;
     const userId = String(event.params.userId);
@@ -274,6 +288,10 @@ export const onFollowingNotificationWrite = onDocumentWritten(
   async (event) => {
     const change = event.data;
     if (!change) return;
+    // Only a new or removed edge is news. The server updates existing edges,
+    // for example the display name after a rename, and that must not notify
+    // again.
+    if (change.before.exists && change.after.exists) return;
 
     const snapshot = change.after.exists ? change.after : change.before;
     const userId = String(event.params.userId);
@@ -729,6 +747,18 @@ export const onCommunityInfoNotificationWrite = onDocumentWritten(
   },
 );
 
+/**
+ * A suspended account (a moderation suspension or an under-13 hold) is
+ * fully suspended and gets no notifications, in the feed or as push. Account notices
+ * about the suspension itself go by email.
+ * @param {string} uid Recipient.
+ * @return {Promise<boolean>} Whether the account is suspended.
+ */
+async function recipientSuspended(uid: string): Promise<boolean> {
+  const user = await admin.firestore().doc(`users/${uid}`).get();
+  return recordValue(user.data()?.["moderation_state"])["status"] === "suspended";
+}
+
 const syncNotificationFeedProjection = async (
   intentId: string,
   before: StoredIntent | null,
@@ -767,7 +797,8 @@ const syncNotificationFeedProjection = async (
     "notification_preferences"
   ] as NotificationPreferencesSchema | undefined;
   const active = intentIsActive(after) &&
-    notificationPreferenceEnabled(preferences, after.type);
+    notificationPreferenceEnabled(preferences, after.type) &&
+    !(await recipientSuspended(source.recipient_uid));
   await feedRef.set(
     {
         type: after.type,
@@ -1393,10 +1424,18 @@ async function upsertEventReminders(
 
   const offsets = reminderOffsets(subscriptionData?.["reminder_offsets_minutes"]);
   const scheduled = await Promise.all(
-    [...ALLOWED_EVENT_REMINDER_OFFSETS].map(async (offset) => {
+    EVENT_REMINDER_INTENT_OFFSETS.map(async (offset) => {
       const intentId = eventReminderIntentId(eventId, userId, offset);
       if (!offsets.includes(offset as EventReminderOffsetMinutes)) {
-        await cancelIntent(intentId, "reminder_offset_disabled");
+        // The legacy offset is never in the normalized list, so a pending
+        // 30-minute intent is cancelled here; a stored 30 now means 2 hours,
+        // which this same pass schedules.
+        await cancelIntent(
+          intentId,
+          (LEGACY_EVENT_REMINDER_OFFSETS as readonly number[]).includes(offset)
+            ? "reminder_offset_retired"
+            : "reminder_offset_disabled",
+        );
         return 0;
       }
       const sendAfter = Timestamp.fromMillis(
@@ -1602,6 +1641,9 @@ async function deliverIntent(
   ] as NotificationPreferencesSchema | undefined;
   if (!notificationPreferenceEnabled(preferences, intent.type)) {
     return { status: "skipped", deliveryCount: 0, reason: "preference_disabled" };
+  }
+  if (await recipientSuspended(intent.recipient_uid)) {
+    return { status: "skipped", deliveryCount: 0, reason: "account_suspended" };
   }
 
   if (
@@ -1920,6 +1962,7 @@ export function notificationCopy(
       : { title: text.followerTitle(p["follower_name"]), body: text.followerBody };
   }
   if (intent.type === "event_reminder") {
+    // Intents written before offsets were stored were 2-hour reminders.
     const offset = Number(p["reminder_offset_minutes"] ?? 120);
     return {
       title: text.reminderTitle(p["event_name"], offset),
@@ -1995,7 +2038,7 @@ export function notificationCopy(
     return {
       title: text.digestTitle(p["spot_count"]),
       body: p["top_spot_name"]
-        ? text.digestBodyWithSpot(p["top_spot_name"])
+        ? text.digestBodyWithSpot(p["top_spot_name"], p["spot_count"])
         : text.digestBody,
     };
   }
@@ -2045,7 +2088,7 @@ interface PushText {
   communityEventBody: string;
   digestTitle: (count: string) => string;
   digestBody: string;
-  digestBodyWithSpot: (spot: string) => string;
+  digestBodyWithSpot: (spot: string, count: string) => string;
 }
 
 const offsetLabel = (offset: number, labels: [string, string, string]): string =>
@@ -2086,9 +2129,12 @@ const PUSH_TEXT: Record<PushLanguage, PushText> = {
     communityInfoRejectedBody: (community) => `Review the feedback for ${community} before trying again.`,
     communityEventTitle: (event, community) => `${event} is coming to ${community}`,
     communityEventBody: "A new public event was published in a community you follow.",
-    digestTitle: (count) => `${count} new Spots worth a look`,
+    // A digest may hold a single Spot.
+    digestTitle: (count) => count === "1" ? "1 new Spot worth a look" : `${count} new Spots worth a look`,
     digestBody: "Fresh recommendations from communities you follow.",
-    digestBodyWithSpot: (spot) => `Starting with ${spot} and more fresh recommendations.`,
+    digestBodyWithSpot: (spot, count) => count === "1"
+      ? `${spot} is a fresh recommendation from a community you follow.`
+      : `Starting with ${spot} and more fresh recommendations.`,
   },
   de: {
     followRequestTitle: (name) => `${name} möchte dir folgen`, followRequestBody: "Nimm die Anfrage an oder sieh dir das Profil an.",
@@ -2108,32 +2154,106 @@ const PUSH_TEXT: Record<PushLanguage, PushText> = {
     communityInfoApprovedTitle: (community) => `Die Infos zu ${community} sind jetzt live`, communityInfoApprovedBody: "Danke, dass du die Community-Seite aktuell hältst.",
     communityInfoRejectedTitle: "Dein Community-Update wurde nicht veröffentlicht", communityInfoRejectedBody: (community) => `Sieh dir das Feedback zu ${community} an.`,
     communityEventTitle: (event, community) => `${event} kommt nach ${community}`, communityEventBody: "In einer Community, der du folgst, wurde ein öffentliches Event veröffentlicht.",
-    digestTitle: (count) => `${count} neue sehenswerte Spots`, digestBody: "Neue Empfehlungen aus deinen Communities.", digestBodyWithSpot: (spot) => `Entdecke ${spot} und weitere neue Empfehlungen.`,
+    digestTitle: (count) => count === "1" ? "1 neuer sehenswerter Spot" : `${count} neue sehenswerte Spots`, digestBody: "Neue Empfehlungen aus deinen Communities.",
+    digestBodyWithSpot: (spot, count) => count === "1" ? `Entdecke ${spot}, neu empfohlen in deinen Communities.` : `Entdecke ${spot} und weitere neue Empfehlungen.`,
   },
-  es: undefined as unknown as PushText,
-  fr: undefined as unknown as PushText,
-  it: undefined as unknown as PushText,
-  nl: undefined as unknown as PushText,
+  es: {
+    followRequestTitle: (name) => `${name} quiere seguirte`, followRequestBody: "Acepta la solicitud o echa un vistazo a su perfil.",
+    followAcceptedTitle: (name) => `${name} aceptó tu solicitud de seguimiento`, followAcceptedBody: "Ahora puedes ver su perfil solo para seguidores.",
+    followerTitle: (name) => `${name} te sigue`, followerBody: "Echa un vistazo a su perfil o síguele también.",
+    mutualTitle: (name) => `Tú y ${name} os seguís mutuamente`, mutualBody: "Ahora os seguís mutuamente.",
+    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, ["es mañana", "empieza en 2 horas", "empieza en 30 minutos"])}`,
+    reminderInterested: (venue) => `¿Sigues interesado? Indica si vas a asistir.${venueSuffix(venue, " En ")}`,
+    reminderGoing: (venue) => venue ? `Nos vemos en ${venue}.` : "Nos vemos allí.",
+    waitlistTitle: (event) => `¡Ya tienes plaza en ${event}!`, waitlistBody: "Se ha liberado una plaza y tu inscripción está confirmada.",
+    eventManagementTitle: "Actualización de la gestión del evento", viewEventUpdate: "Abre el evento para ver los últimos detalles.",
+    eventChange: (event, change, venue) => change === "cancelled" ? { title: `${event} se ha cancelado`, body: "Abre el evento para ver los últimos detalles." }
+      : change === "restored" ? { title: `${event} vuelve a celebrarse`, body: "El evento vuelve a estar activo." }
+      : change === "time" ? { title: `Nuevo horario para ${event}`, body: "Consulta la fecha y la hora actualizadas." }
+      : { title: `Nueva ubicación para ${event}`, body: venue ? `El evento ahora es en ${venue}.` : "Consulta la ubicación actualizada." },
+    spotApprovedTitle: "¡Tu edición del Spot fue aprobada!", spotApprovedBody: (spot, org) => org ? `Gracias por mejorar ${spot}. ${org} ha aprobado el cambio.` : `Gracias por mejorar ${spot}.`,
+    spotVoteBody: (spot, yes, no) => `Gracias por mejorar ${spot}. La comunidad lo aprobó con ${yes} votos a favor y ${no} en contra.`,
+    spotRejectedTitle: "Tu edición del Spot necesita otra revisión", spotRejectedBody: (spot) => `El cambio propuesto para ${spot} no fue aprobado. Revisa los comentarios antes de volver a intentarlo.`,
+    reportActionTitle: (target) => `Gracias por reportar ${target}`, reportReviewedTitle: "Hemos revisado tu denuncia", reportActionBody: "La hemos revisado y hemos tomado medidas.", reportClosedBody: "Tras nuestra revisión, no fue necesario tomar medidas.",
+    communityInfoApprovedTitle: (community) => `La información de ${community} ya está publicada`, communityInfoApprovedBody: "Gracias por ayudar a mantener actualizada la página de la comunidad.",
+    communityInfoRejectedTitle: "Tu actualización de la comunidad no se publicó", communityInfoRejectedBody: (community) => `Revisa los comentarios sobre ${community} antes de volver a intentarlo.`,
+    communityEventTitle: (event, community) => `${event} llega a ${community}`, communityEventBody: "Se ha publicado un nuevo evento público en una comunidad que sigues.",
+    digestTitle: (count) => count === "1" ? "1 Spot nuevo que vale la pena visitar" : `${count} Spots nuevos que vale la pena visitar`, digestBody: "Nuevas recomendaciones de las comunidades que sigues.",
+    digestBodyWithSpot: (spot, count) => count === "1" ? `${spot} es una nueva recomendación de una comunidad que sigues.` : `Empezando por ${spot} y más recomendaciones nuevas.`,
+  },
+  fr: {
+    followRequestTitle: (name) => `${name} veut s’abonner à toi`, followRequestBody: "Accepte la demande ou jette un œil à son profil.",
+    followAcceptedTitle: (name) => `${name} a accepté ta demande d’abonnement`, followAcceptedBody: "Tu peux maintenant voir son profil réservé aux abonnés.",
+    followerTitle: (name) => `${name} s’est abonné·e à toi`, followerBody: "Jette un œil à son profil ou abonne-toi en retour.",
+    mutualTitle: (name) => `${name} et toi êtes abonnés l’un à l’autre`, mutualBody: "Vous êtes maintenant abonnés l’un à l’autre.",
+    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, ["a lieu demain", "commence dans 2 heures", "commence dans 30 minutes"])}`,
+    reminderInterested: (venue) => `Toujours intéressé·e ? Indique aux autres si tu y vas.${venueSuffix(venue, " Lieu : ")}`,
+    reminderGoing: (venue) => venue ? `Rendez-vous à ${venue}.` : "À tout à l’heure.",
+    waitlistTitle: (event) => `Tu es inscrit·e à ${event} !`, waitlistBody: "Une place s’est libérée et ton inscription est confirmée.",
+    eventManagementTitle: "Mise à jour de la gestion de l’événement", viewEventUpdate: "Ouvre l’événement pour voir les derniers détails.",
+    eventChange: (event, change, venue) => change === "cancelled" ? { title: `${event} a été annulé`, body: "Ouvre l’événement pour voir les derniers détails." }
+      : change === "restored" ? { title: `${event} est de retour`, body: "L’événement est de nouveau actif." }
+      : change === "time" ? { title: `Nouvel horaire pour ${event}`, body: "Consulte la date et l’heure mises à jour." }
+      : { title: `Nouveau lieu pour ${event}`, body: venue ? `L’événement a maintenant lieu à ${venue}.` : "Consulte le lieu mis à jour." },
+    spotApprovedTitle: "Ta modification du Spot a été approuvée !", spotApprovedBody: (spot, org) => org ? `Merci d’avoir amélioré ${spot}. La modification a été approuvée par ${org}.` : `Merci d’avoir amélioré ${spot}.`,
+    spotVoteBody: (spot, yes, no) => `Merci d’avoir amélioré ${spot}. La communauté l’a approuvé avec ${yes} oui et ${no} non.`,
+    spotRejectedTitle: "Ta modification du Spot doit être revue", spotRejectedBody: (spot) => `La modification proposée pour ${spot} n’a pas été approuvée. Consulte les retours avant de réessayer.`,
+    reportActionTitle: (target) => `Merci d’avoir signalé ${target}`, reportReviewedTitle: "Nous avons examiné ton signalement", reportActionBody: "Nous l’avons examiné et avons pris des mesures.", reportClosedBody: "Après examen, aucune mesure n’a été nécessaire.",
+    communityInfoApprovedTitle: (community) => `Les infos de ${community} sont maintenant en ligne`, communityInfoApprovedBody: "Merci de contribuer à garder la page de la communauté à jour.",
+    communityInfoRejectedTitle: "Ta mise à jour de la communauté n’a pas été publiée", communityInfoRejectedBody: (community) => `Consulte les retours concernant ${community} avant de réessayer.`,
+    communityEventTitle: (event, community) => `${event} arrive à ${community}`, communityEventBody: "Un nouvel événement public a été publié dans une communauté que tu suis.",
+    digestTitle: (count) => count === "1" ? "1 nouveau Spot à découvrir" : `${count} nouveaux Spots à découvrir`, digestBody: "De nouvelles recommandations des communautés que tu suis.",
+    digestBodyWithSpot: (spot, count) => count === "1" ? `${spot} est une nouvelle recommandation d’une communauté que tu suis.` : `À commencer par ${spot}, et d’autres nouvelles recommandations.`,
+  },
+  it: {
+    followRequestTitle: (name) => `${name} vuole seguirti`, followRequestBody: "Accetta la richiesta o dai un’occhiata al suo profilo.",
+    followAcceptedTitle: (name) => `${name} ha accettato la tua richiesta di follow`, followAcceptedBody: "Ora puoi vedere il suo profilo riservato ai follower.",
+    followerTitle: (name) => `${name} ti segue`, followerBody: "Dai un’occhiata al suo profilo o seguilo a tua volta.",
+    mutualTitle: (name) => `Tu e ${name} vi seguite a vicenda`, mutualBody: "Ora vi seguite a vicenda.",
+    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, ["è domani", "inizia tra 2 ore", "inizia tra 30 minuti"])}`,
+    reminderInterested: (venue) => `Ancora interessato? Fai sapere se parteciperai.${venueSuffix(venue, " Luogo: ")}`,
+    reminderGoing: (venue) => venue ? `Ci vediamo a ${venue}.` : "Ci vediamo lì.",
+    waitlistTitle: (event) => `Sei dei nostri per ${event}!`, waitlistBody: "Si è liberato un posto e la tua iscrizione è confermata.",
+    eventManagementTitle: "Aggiornamento sulla gestione dell’evento", viewEventUpdate: "Apri l’evento per gli ultimi dettagli.",
+    eventChange: (event, change, venue) => change === "cancelled" ? { title: `${event} è stato annullato`, body: "Apri l’evento per gli ultimi dettagli." }
+      : change === "restored" ? { title: `${event} torna in programma`, body: "L’evento è di nuovo attivo." }
+      : change === "time" ? { title: `Nuovo orario per ${event}`, body: "Controlla la data e l’ora aggiornate." }
+      : { title: `Nuova posizione per ${event}`, body: venue ? `L’evento ora si svolge a ${venue}.` : "Controlla la posizione aggiornata." },
+    spotApprovedTitle: "La tua modifica allo Spot è stata approvata!", spotApprovedBody: (spot, org) => org ? `Grazie per aver migliorato ${spot}. La modifica è stata approvata da ${org}.` : `Grazie per aver migliorato ${spot}.`,
+    spotVoteBody: (spot, yes, no) => `Grazie per aver migliorato ${spot}. La community ha approvato la modifica con ${yes} sì e ${no} no.`,
+    spotRejectedTitle: "La tua modifica allo Spot va rivista", spotRejectedBody: (spot) => `La modifica proposta per ${spot} non è stata approvata. Leggi il feedback prima di riprovare.`,
+    reportActionTitle: (target) => `Grazie per aver segnalato ${target}`, reportReviewedTitle: "Abbiamo esaminato la tua segnalazione", reportActionBody: "L’abbiamo esaminata e preso provvedimenti.", reportClosedBody: "Dopo la nostra verifica non è stato necessario alcun provvedimento.",
+    communityInfoApprovedTitle: (community) => `Le informazioni su ${community} sono ora online`, communityInfoApprovedBody: "Grazie per aiutare a mantenere aggiornata la pagina della community.",
+    communityInfoRejectedTitle: "Il tuo aggiornamento della community non è stato pubblicato", communityInfoRejectedBody: (community) => `Leggi il feedback su ${community} prima di riprovare.`,
+    communityEventTitle: (event, community) => `${event} arriva a ${community}`, communityEventBody: "È stato pubblicato un nuovo evento pubblico in una community che segui.",
+    digestTitle: (count) => count === "1" ? "1 nuovo Spot da scoprire" : `${count} nuovi Spot da scoprire`, digestBody: "Nuovi consigli dalle community che segui.",
+    digestBodyWithSpot: (spot, count) => count === "1" ? `${spot} è un nuovo consiglio da una community che segui.` : `A partire da ${spot} e altri nuovi consigli.`,
+  },
+  nl: {
+    followRequestTitle: (name) => `${name} wil je volgen`, followRequestBody: "Accepteer het verzoek of bekijk het profiel.",
+    followAcceptedTitle: (name) => `${name} heeft je volgverzoek geaccepteerd`, followAcceptedBody: "Je kunt nu het profiel voor volgers bekijken.",
+    followerTitle: (name) => `${name} volgt je`, followerBody: "Bekijk het profiel of volg terug.",
+    mutualTitle: (name) => `Jij en ${name} volgen elkaar`, mutualBody: "Jullie volgen elkaar nu.",
+    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, ["is morgen", "begint over 2 uur", "begint over 30 minuten"])}`,
+    reminderInterested: (venue) => `Nog steeds interesse? Laat weten of je gaat.${venueSuffix(venue, " Locatie: ")}`,
+    reminderGoing: (venue) => venue ? `Tot zo bij ${venue}.` : "Tot zo.",
+    waitlistTitle: (event) => `Je bent erbij voor ${event}!`, waitlistBody: "Er is een plek vrijgekomen en je inschrijving is bevestigd.",
+    eventManagementTitle: "Update over evenementbeheer", viewEventUpdate: "Open het evenement voor de nieuwste details.",
+    eventChange: (event, change, venue) => change === "cancelled" ? { title: `${event} is geannuleerd`, body: "Open het evenement voor de nieuwste details." }
+      : change === "restored" ? { title: `${event} gaat weer door`, body: "Het evenement is weer actief." }
+      : change === "time" ? { title: `Nieuwe tijd voor ${event}`, body: "Bekijk de bijgewerkte datum en tijd." }
+      : { title: `Nieuwe locatie voor ${event}`, body: venue ? `Het evenement is nu bij ${venue}.` : "Bekijk de bijgewerkte locatie." },
+    spotApprovedTitle: "Je Spot-bewerking is goedgekeurd!", spotApprovedBody: (spot, org) => org ? `Bedankt voor het verbeteren van ${spot}. De wijziging is goedgekeurd door ${org}.` : `Bedankt voor het verbeteren van ${spot}.`,
+    spotVoteBody: (spot, yes, no) => `Bedankt voor het verbeteren van ${spot}. De community heeft het goedgekeurd met ${yes} stemmen voor en ${no} tegen.`,
+    spotRejectedTitle: "Je Spot-bewerking moet nog eens bekeken worden", spotRejectedBody: (spot) => `De voorgestelde wijziging aan ${spot} is niet goedgekeurd. Bekijk de feedback voordat je het opnieuw probeert.`,
+    reportActionTitle: (target) => `Bedankt voor je melding over ${target}`, reportReviewedTitle: "We hebben je melding beoordeeld", reportActionBody: "We hebben hem beoordeeld en actie ondernomen.", reportClosedBody: "Na onze beoordeling was geen actie nodig.",
+    communityInfoApprovedTitle: (community) => `Info over ${community} staat nu online`, communityInfoApprovedBody: "Bedankt dat je helpt de communitypagina actueel te houden.",
+    communityInfoRejectedTitle: "Je community-update is niet gepubliceerd", communityInfoRejectedBody: (community) => `Bekijk de feedback over ${community} voordat je het opnieuw probeert.`,
+    communityEventTitle: (event, community) => `${event} komt naar ${community}`, communityEventBody: "Er is een nieuw openbaar evenement gepubliceerd in een community die je volgt.",
+    digestTitle: (count) => count === "1" ? "1 nieuwe Spot die de moeite waard is" : `${count} nieuwe Spots die de moeite waard zijn`, digestBody: "Nieuwe aanraders uit communities die je volgt.",
+    digestBodyWithSpot: (spot, count) => count === "1" ? `${spot} is een nieuwe aanrader uit een community die je volgt.` : `Te beginnen met ${spot} en meer nieuwe aanraders.`,
+  },
 };
-
-PUSH_TEXT.es = makeRomancePushText("es");
-PUSH_TEXT.fr = makeRomancePushText("fr");
-PUSH_TEXT.it = makeRomancePushText("it");
-PUSH_TEXT.nl = makeRomancePushText("nl");
-
-function makeRomancePushText(language: Exclude<PushLanguage, "en" | "de">): PushText {
-  const words = {
-    es: { tomorrow: "es mañana", two: "empieza en 2 horas", thirty: "empieza en 30 minutos", reviewed: "Hemos revisado tu reporte" },
-    fr: { tomorrow: "a lieu demain", two: "commence dans 2 heures", thirty: "commence dans 30 minutes", reviewed: "Nous avons examiné votre signalement" },
-    it: { tomorrow: "è domani", two: "inizia tra 2 ore", thirty: "inizia tra 30 minuti", reviewed: "Abbiamo esaminato la tua segnalazione" },
-    nl: { tomorrow: "is morgen", two: "begint over 2 uur", thirty: "begint over 30 minuten", reviewed: "We hebben je melding beoordeeld" },
-  }[language];
-  return {
-    ...PUSH_TEXT.en,
-    reminderTitle: (event, offset) => `${event} ${offsetLabel(offset, [words.tomorrow, words.two, words.thirty])}`,
-    reportReviewedTitle: words.reviewed,
-  };
-}
 
 function englishEventNotification(event: string, change: string, venue?: string): { title: string; body: string } {
   if (change === "cancelled") return { title: `${event} was cancelled`, body: "Open the event for the latest details." };
@@ -2216,7 +2336,9 @@ function legacyNotificationCopy(
     if (intent.type === "community_spot_digest") {
       return {
         title: "Spots, die einen Blick wert sind",
-        body: `${p["spot_count"]} neu empfohlene Spots in deinen Communities.`,
+        body: p["spot_count"] === "1"
+          ? "1 neu empfohlener Spot in deinen Communities."
+          : `${p["spot_count"]} neu empfohlene Spots in deinen Communities.`,
       };
     }
     return {
@@ -2285,7 +2407,9 @@ function legacyNotificationCopy(
   if (intent.type === "community_spot_digest") {
     return {
       title: "Spots worth checking out",
-      body: `${p["spot_count"]} newly recommended Spots in your communities.`,
+      body: p["spot_count"] === "1"
+        ? "1 newly recommended Spot in your communities."
+        : `${p["spot_count"]} newly recommended Spots in your communities.`,
     };
   }
   return {
@@ -2451,16 +2575,17 @@ function eventReminderIntentId(
   offsetMinutes: number,
 ): string {
   const base = `event_reminder_${eventId}_${userId}`;
+  // 120 was the first offset, so its intents keep the bare ID.
   return offsetMinutes === 120 ? base : `${base}_${offsetMinutes}`;
 }
 
+/**
+ * Reads offsets from preferences or a subscription. Older builds still store
+ * 30; it becomes 120, so a legacy choice never schedules a 30-minute
+ * reminder. A missing value means the defaults (1 day and 2 hours).
+ */
 function reminderOffsets(value: unknown): EventReminderOffsetMinutes[] {
-  if (!Array.isArray(value)) return DEFAULT_EVENT_REMINDER_OFFSETS;
-  const valid = value.filter(
-    (item): item is EventReminderOffsetMinutes =>
-      typeof item === "number" && ALLOWED_EVENT_REMINDER_OFFSETS.has(item),
-  );
-  return [...new Set(valid)];
+  return normalizeEventReminderOffsets(value);
 }
 
 function stringArray(value: unknown): string[] {
@@ -2543,7 +2668,7 @@ async function cancelEventReminderIntents(
   reason: string,
 ): Promise<void> {
   await Promise.all(
-    [...ALLOWED_EVENT_REMINDER_OFFSETS].map((offset) =>
+    EVENT_REMINDER_INTENT_OFFSETS.map((offset) =>
       cancelIntent(eventReminderIntentId(eventId, userId, offset), reason),
     ),
   );

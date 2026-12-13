@@ -18,16 +18,14 @@ import {
   MatCardSubtitle,
 } from "@angular/material/card";
 import { MatRipple } from "@angular/material/core";
-import { SpotRatingComponent } from "../spot-rating/spot-rating.component";
 import { MapsApiService } from "../../services/maps-api.service";
 import { MatIconModule } from "@angular/material/icon";
 import { MatButtonModule } from "@angular/material/button";
 
 import { AnalyticsService } from "../../services/analytics.service";
-import { getGooglePlaceOpeningHoursStatus } from "../../shared/google-place-opening-hours";
 import { PlatformService } from "../../services/platform.service";
 import { NativeGooglePlacePhotoService } from "../../services/native-google-place-photo.service";
-import { DateTimeFormatService } from "../../services/date-time-format.service";
+import { VisitorInteractionService } from "../../services/visitor-interaction.service";
 
 /** The place photo this preview shows, so the Spot gallery can reuse it. */
 export interface GooglePlacePhoto {
@@ -50,7 +48,6 @@ const PLACE_PHOTO_MAX_HEIGHT = 600;
     MatCardTitle,
     MatCardSubtitle,
     MatRipple,
-    SpotRatingComponent,
     MatIconModule,
     MatButtonModule,
   ],
@@ -65,8 +62,8 @@ export class GooglePlacePreviewComponent {
   private _analytics = inject(AnalyticsService);
   private _platform = inject(PlatformService);
   private _nativePhoto = inject(NativeGooglePlacePhotoService);
-  private readonly _dateTime = inject(DateTimeFormatService);
   private _nativePhotoRequestId = 0;
+  private readonly _visitorInteraction = inject(VisitorInteractionService);
 
   placeId = input<string | null | undefined>(undefined);
   // Always render in standard (non-dense) layout
@@ -113,15 +110,6 @@ export class GooglePlacePreviewComponent {
   /** Emits the loaded photo (or null) without a second Places request. */
   readonly photoChange = outputFromObservable(toObservable(this._photo));
 
-  websiteUrl = computed<string | null>(() => {
-    const p = this.place();
-    if (!p || !p.websiteURI) return null;
-    return this._analytics.addUtmToUrl(
-      this._safeExternalUrl(p.websiteURI),
-      "spot_preview_website"
-    );
-  });
-
   url = computed<string | null>(() => {
     const p = this.place();
     if (!p) return null;
@@ -129,7 +117,8 @@ export class GooglePlacePreviewComponent {
     if (p.googleMapsURI) {
       mapUrl = p.googleMapsURI;
     } else {
-      mapUrl = `https://www.google.com/maps/search/?api=1&query=${p.displayName}&query_place_id=${p.id}`;
+      const query = encodeURIComponent(p.displayName ?? "");
+      mapUrl = `https://www.google.com/maps/search/?api=1&query=${query}&query_place_id=${encodeURIComponent(p.id)}`;
     }
     return this._analytics.addUtmToUrl(
       this._safeExternalUrl(mapUrl),
@@ -142,15 +131,6 @@ export class GooglePlacePreviewComponent {
       place_id: this.placeId(),
       place_name: this.place()?.displayName,
       url: this.url(),
-    });
-    return true; // allow navigation to proceed
-  }
-
-  trackWebsiteClick() {
-    this._analytics.trackEvent("click_google_place_website", {
-      place_id: this.placeId(),
-      place_name: this.place()?.displayName,
-      url: this.websiteUrl(),
     });
     return true; // allow navigation to proceed
   }
@@ -173,31 +153,12 @@ export class GooglePlacePreviewComponent {
     return status === "CLOSED_TEMPORARILY";
   });
 
-  private openingHoursStatus = computed(() =>
-    getGooglePlaceOpeningHoursStatus(
-      this.place()?.regularOpeningHours,
-      this._dateTime.preferences().locale,
-      new Date(),
-      this._dateTime.preferences().hourCycle,
-    ),
-  );
-
-  isOpenNow = computed<undefined | boolean>(
-    () => this.openingHoursStatus().isOpenNow,
-  );
-
-  todayHoursText = computed<string | null>(
-    () => this.openingHoursStatus().todayHoursText,
-  );
-
-  openStatusText = computed<string | null>(
-    () => this.openingHoursStatus().openStatusText,
-  );
-
   constructor() {
+    // A paid lookup the server never renders: it waits for a person to use
+    // the page; see VisitorInteractionService.
     effect(() => {
       this.placeId();
-      if (this._maps.isApiLoaded()) {
+      if (this._maps.isApiLoaded() && this._visitorInteraction.hasInteracted()) {
         this._loadDetails();
       }
     });
@@ -234,7 +195,7 @@ export class GooglePlacePreviewComponent {
     } else {
       try {
         this.loading.set(true);
-        const details = await this._maps.getGooglePlaceById(id, "rich");
+        const details = await this._maps.getGooglePlaceById(id, "card");
         this.place.set(details);
       } catch (e: unknown) {
       this.featureTelemetry.failure("google-place-preview", "_loadDetails", e);

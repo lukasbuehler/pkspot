@@ -1,0 +1,12 @@
+:host {
+  display: block;
+}
+
+// Matches the outlined boxes around it in the account settings.
+.blocked-users {
+  display: grid;
+  gap: 12px;
+  padding: 1rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 18px;
+}

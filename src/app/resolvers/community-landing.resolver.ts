@@ -142,7 +142,7 @@ export const communityLandingResolver: ResolveFn<
       "community-spots",
       structuredDataService.generateSpotItemList(
         communitySpots,
-        "Parkour Spots",
+        $localize`:@@seo.list.spots:Parkour Spots`,
       ),
     );
   }
@@ -152,7 +152,7 @@ export const communityLandingResolver: ResolveFn<
       "community-dry-spots",
       structuredDataService.generateSpotItemList(
         pageData.drySpots,
-        "Dry Parkour Spots",
+        $localize`:@@seo.list.dry_spots:Dry Parkour Spots`,
       ),
     );
   }

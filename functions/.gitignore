@@ -10,3 +10,5 @@ typings/
 node_modules/
 
 .secrets.local
+# Local Functions emulator secrets (npm run age-lab writes one)
+.secret.local

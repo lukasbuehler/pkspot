@@ -261,6 +261,12 @@ service firebase.storage {
       allow write: if false;
     }
 
+    // Personal data exports. Never readable through the client SDKs; the
+    // owner downloads with a short-lived signed URL from exportMyUserData.
+    match /user_data_exports/{uid}/{allPaths=**} {
+      allow read, write: if false;
+    }
+
     match /{allPaths=**} {
       allow read: if false;
       allow write: if false;

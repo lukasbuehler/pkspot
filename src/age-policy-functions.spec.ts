@@ -36,6 +36,52 @@ describe("server age policy", () => {
     ).toBe(strength);
   });
 
+  // Apple's sandbox "18+, age confirmed" scenarios return `confirmed`
+  // (iOS 26.5+), which replaces paymentChecked and governmentIDChecked.
+  it.each([
+    ["confirmed", "independently_checked"],
+    ["selfDeclared", "self_declared"],
+    ["guardianDeclared", "guardian_managed"],
+    ["paymentChecked", "independently_checked"],
+    ["governmentIDChecked", "verified_identity"],
+    ["somethingNew", "unknown"],
+  ] as const)("maps Apple %s to %s", (declaration, strength) => {
+    expect(
+      evidenceStrengthForSignal(
+        sanitizeNativeAgeSignal({
+          platform: "ios",
+          source: "ios_declared_age_range",
+          available: true,
+          response: "shared",
+          ageLower: 18,
+          ageRangeDeclaration: declaration,
+        }),
+      ),
+    ).toBe(strength);
+  });
+
+  it("verifies a request-bound Apple 18+ with a confirmed declaration", () => {
+    const policy = buildServerAgePolicy(
+      sanitizeNativeAgeSignal({
+        platform: "ios",
+        source: "ios_declared_age_range",
+        available: true,
+        response: "shared",
+        ageLower: 18,
+        ageRangeDeclaration: "confirmed",
+        requiredRegulatoryFeatures: ["declaredAgeRangeRequired"],
+      }),
+      {
+        appId: "ios-app",
+        signalVersion: 3,
+        clientIntegrity: "apple_app_attest_request_bound",
+        cryptographicallyBound: true,
+      },
+    );
+    expect(policy.adult_eligibility).toBe("verified");
+    expect(policy.participation_state).toBe("allowed");
+  });
+
   it("only verifies request-bound 18+ independently checked evidence", () => {
     const selfDeclared = buildServerAgePolicy(
       androidSignal({ ageRangeSource: "tier_a" }),
@@ -71,7 +117,6 @@ describe("server age policy", () => {
     expect(independentlyChecked.assurance).toMatchObject({
       evidence_strength: "independently_checked",
       confidence: "verified",
-      age_range_source: "tier_c",
       client_integrity: "play_integrity_request_bound",
       approval_basis:
         "google_play:platform_age_signal:tier_c:request_bound:v1",
@@ -83,12 +128,51 @@ describe("server age policy", () => {
     });
   });
 
+  it("keeps only the band, never the store's raw range or declaration", () => {
+    const policy = buildServerAgePolicy(
+      androidSignal({ ageLower: 16, ageUpper: 17 }),
+      {
+        appId: "android-app",
+        signalVersion: 3,
+        clientIntegrity: "play_integrity_request_bound",
+        cryptographicallyBound: true,
+      },
+    );
+    expect(policy.age_band).toBe("16_to_17");
+    expect(policy).not.toHaveProperty("age_range");
+    expect(policy.assurance).not.toHaveProperty("age_range_source");
+    expect(policy.assurance).not.toHaveProperty("age_range_declaration");
+  });
+
+  it("lifts Apple's parental consent requirement only once a parent approved", () => {
+    const ios = (status?: "approved" | "pending" | "declined") =>
+      participationStateForSignal({
+        platform: "ios",
+        source: "ios_declared_age_range",
+        available: true,
+        response: "shared",
+        ageLower: 13,
+        ageUpper: 15,
+        requiredRegulatoryFeatures: ["significantAppChangeRequiresParentalConsent"],
+        ...(status ? { significantChangeStatus: status } : {}),
+      });
+    expect(ios()).toBe("needs_parental_consent");
+    expect(ios("pending")).toBe("needs_parental_consent");
+    expect(ios("declined")).toBe("needs_parental_consent");
+    expect(ios("approved")).toBe("allowed");
+    expect(
+      participationStateForSignal(androidSignal({ significantChangeStatus: "pending" })),
+    ).toBe("needs_parental_consent");
+  });
+
   it("normalizes ranges into PK Spot age bands", () => {
     expect(ageBandForRange(0, 12)).toBe("under_13");
     expect(ageBandForRange(13, 15)).toBe("13_to_15");
     expect(ageBandForRange(16, 17)).toBe("16_to_17");
     expect(ageBandForRange(18)).toBe("18_plus");
-    expect(ageBandForRange(13, 17)).toBe("mixed_or_custom");
+    expect(ageBandForRange(13, 17)).toBe("under_18");
+    expect(ageBandForRange(undefined, 17)).toBe("under_18");
+    expect(ageBandForRange(16, 20)).toBe("mixed_or_custom");
     expect(ageBandForRange()).toBe("unknown");
   });
 
