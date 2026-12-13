@@ -257,9 +257,9 @@
       },
       "nativePlatform": "ios",
       "safeArea": {
-        "top": 32,
+        "top": 82,
         "right": 0,
-        "bottom": 20,
+        "bottom": 34,
         "left": 0
       },
       "frame": {
@@ -298,9 +298,9 @@
       },
       "nativePlatform": "ios",
       "safeArea": {
-        "top": 20,
-        "right": 0,
-        "bottom": 20,
+        "top": 0,
+        "right": 84,
+        "bottom": 34,
         "left": 0
       },
       "simulator": {

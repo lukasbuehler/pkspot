@@ -98,7 +98,7 @@ async function captureDevice(device) {
 async function captureScenario({ udid, device, locale, copy, capture }) {
   const label = `${locale.id}/${device.id}/${capture.id}`;
   const id = `${label}/${Date.now()}`;
-  const mockAuthUser = capture.mockAuthUser === null ? null : capture.mockAuthUser ?? config.mockAuthUser;
+  const mockAuthUser = withAppleAgeResult(capture.mockAuthUser === null ? null : capture.mockAuthUser ?? config.mockAuthUser);
   const mockEventRsvps = capture.mockEventRsvps ?? null;
   const globals = {
     __PKSPOT_STORE_SCREENSHOT__: true,
@@ -145,6 +145,18 @@ async function captureScenario({ udid, device, locale, copy, capture }) {
   await sleep(sim.settleMs);
   await screenshot(udid, device, capturePath);
   console.log(`[simulator] captured ${label}`);
+}
+
+/**
+ * The Simulator reports that Apple's age rules apply, so the app asks for
+ * Apple's age range at launch unless the account already holds Apple's
+ * answer. The synthetic user gets one, the way a real 1.3 user who answered
+ * has it, so the age dialog stays closed.
+ */
+function withAppleAgeResult(user) {
+  if (!user) return user;
+  const agePolicy = { ...user.data?.age_policy, source: "ios_declared_age_range", platform: "ios", age_band: "18_plus" };
+  return { ...user, data: { ...user.data, age_policy: agePolicy } };
 }
 
 /** Saves the device's display, upright, and checks it has the store size. */
