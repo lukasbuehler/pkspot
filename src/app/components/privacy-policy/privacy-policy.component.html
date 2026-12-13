@@ -68,7 +68,8 @@
       public profile and a named leaderboard entry for people aged 18 or
       older. If Apple or Google shares an age range for your app store
       account, we show it to you to confirm, and we always use the lower of
-      the two. From Apple or Google we keep only which of these age ranges
+      the two. From the age answer of Apple or Google we keep only which of
+      these age ranges
       their answer points to (or "under 18" if it is less precise), whether
       it matches the range you confirmed, and when we checked. We do not keep
       the store's answer itself. An internal record of each check keeps the
@@ -76,6 +77,18 @@
       Where Apple requires it for an update like this one, the iPhone app
       asks Apple to get a parent's approval, and we keep only whether it was
       approved.
+      If the answer from Apple or Google is not 18 or older, we also keep a
+      one-way code (a hash) made from the identifier that the store gives
+      your copy of the app. On iPhone we do this only where Apple tells us
+      that age laws apply to you. We use the code for one purpose: to
+      recognise your account if Apple or Google later tells us that a parent
+      or guardian withdrew their approval for PK Spot. If that happens, your
+      profile becomes private and you cannot take part publicly until Apple
+      or Google confirms your age range again in the app. We do not delete
+      anything because of this. If you joined Local Legend, you stay in it,
+      but no new check-ins count during that time, and you cannot join it
+      then. We delete the code when the store reports that you are 18 or
+      older and when you delete your account.
       Where Apple tells us that age laws apply to you, the app asks
       Apple for your age range when you open it, after explaining why. If you
       are not signed in, Apple's answer stays on your device and is not sent
@@ -180,7 +193,8 @@
     </li>
     <li>
       <strong>Legitimate Interests for age ranges and region checks:</strong>
-      We use your age range, age signals from Apple or Google, and the region
+      We use your age range, age signals from Apple or Google, including
+      the installation code, and the region
       checks described in section 2 on the basis of our legitimate interests
       in protecting minors and in offering 18+ features only where the law
       allows a self-declared age (Art. 6(1)(f) EU GDPR and UK GDPR). We
