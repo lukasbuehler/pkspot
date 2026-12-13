@@ -157,6 +157,9 @@ const normalizeAppleDeclaration = (value: unknown): string | undefined => {
   }
   const normalized = value.replace(/[^a-z]/giu, "").toLowerCase();
   const known = new Set([
+    // iOS 26.5+: "set using a scrutinized method, like a credit card or
+    // government ID". It replaces the separate checked values below.
+    "confirmed",
     "selfdeclared",
     "guardiandeclared",
     "checkedbyothermethod",
@@ -301,6 +304,7 @@ export const evidenceStrengthForSignal = (
   case "guardiangovernmentidchecked":
   case "guardianpaymentchecked":
     return "guardian_managed";
+  case "confirmed":
   case "checkedbyothermethod":
   case "paymentchecked":
     return "independently_checked";
