@@ -9302,8 +9302,8 @@
     </unit>
     <unit id="age.significant_change.description">
       <segment state="translated">
-        <source>PK Spot now asks for an age range, checks the region before opening features for people aged 18 or older, and has new Terms of Service.</source>
-        <target>PK Spot demande désormais une tranche d’âge, vérifie la région avant d’ouvrir les fonctionnalités réservées aux personnes de 18 ans ou plus, et a de nouvelles conditions d’utilisation.</target>
+        <source>PK Spot now uses age ranges. It asks each account for an age range (no birth date) and also uses the age range that Apple shares. The lower one applies. Following other members is for ages 16 and up. Public profiles and named leaderboard entries are for ages 18 and up. New data: for accounts under 18, PK Spot keeps a one-way code for this copy of the app, so it can restrict the account if a parent withdraws approval. For ages 18 and up, it checks the approximate region before it opens those features. PK Spot is run by Lukas Bühler and is planned to move to his own company on 1 January 2027 at the earliest. The Terms of Service and Privacy Policy were updated.</source>
+        <target>PK Spot utilise désormais des tranches d’âge. Il demande une tranche d’âge à chaque compte (pas de date de naissance) et utilise aussi la tranche d’âge qu’Apple partage. La plus basse s’applique. Suivre d’autres membres est possible à partir de 16 ans. Les profils publics et les entrées nominatives du classement sont possibles à partir de 18 ans. Nouvelles données : pour les comptes de moins de 18 ans, PK Spot conserve un code à sens unique pour cette copie de l’app, afin de pouvoir restreindre le compte si un parent retire son approbation. À partir de 18 ans, il vérifie la région approximative avant d’ouvrir ces fonctions. PK Spot est exploité par Lukas Bühler et il est prévu qu’il passe à sa propre société au plus tôt le 1er janvier 2027. Les Conditions d’utilisation et la Politique de confidentialité ont été mises à jour.</target>
       </segment>
     </unit>
     <unit id="age_band.13_to_15">

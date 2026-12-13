@@ -9302,8 +9302,8 @@
     </unit>
     <unit id="age.significant_change.description">
       <segment state="translated">
-        <source>PK Spot now asks for an age range, checks the region before opening features for people aged 18 or older, and has new Terms of Service.</source>
-        <target>PK Spot fragt jetzt nach einer Altersgruppe, prüft die Region, bevor Funktionen für Personen ab 18 Jahren freigeschaltet werden, und hat neue Nutzungsbedingungen.</target>
+        <source>PK Spot now uses age ranges. It asks each account for an age range (no birth date) and also uses the age range that Apple shares. The lower one applies. Following other members is for ages 16 and up. Public profiles and named leaderboard entries are for ages 18 and up. New data: for accounts under 18, PK Spot keeps a one-way code for this copy of the app, so it can restrict the account if a parent withdraws approval. For ages 18 and up, it checks the approximate region before it opens those features. PK Spot is run by Lukas Bühler and is planned to move to his own company on 1 January 2027 at the earliest. The Terms of Service and Privacy Policy were updated.</source>
+        <target>PK Spot verwendet jetzt Altersgruppen. Jedes Konto wird nach einer Altersgruppe gefragt (kein Geburtsdatum), und PK Spot verwendet zusätzlich die Altersgruppe, die Apple teilt. Es gilt die niedrigere. Anderen Mitgliedern folgen ist ab 16 Jahren möglich. Öffentliche Profile und Einträge mit Namen in der Rangliste sind ab 18 Jahren möglich. Neue Daten: Bei Konten unter 18 Jahren speichert PK Spot einen Einweg-Code für diese Kopie der App, damit das Konto eingeschränkt werden kann, wenn ein Elternteil die Genehmigung zurückzieht. Ab 18 Jahren prüft PK Spot die ungefähre Region, bevor diese Funktionen freigeschaltet werden. PK Spot wird von Lukas Bühler betrieben und soll frühestens am 1. Januar 2027 auf seine eigene Firma übergehen. Die Nutzungsbedingungen und die Datenschutzerklärung wurden aktualisiert.</target>
       </segment>
     </unit>
     <unit id="age_band.13_to_15">

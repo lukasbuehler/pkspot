@@ -9302,8 +9302,8 @@
     </unit>
     <unit id="age.significant_change.description">
       <segment state="translated">
-        <source>PK Spot now asks for an age range, checks the region before opening features for people aged 18 or older, and has new Terms of Service.</source>
-        <target>PK Spot ahora pide una franja de edad, comprueba la región antes de abrir funciones para mayores de 18 años y tiene nuevas Condiciones de servicio.</target>
+        <source>PK Spot now uses age ranges. It asks each account for an age range (no birth date) and also uses the age range that Apple shares. The lower one applies. Following other members is for ages 16 and up. Public profiles and named leaderboard entries are for ages 18 and up. New data: for accounts under 18, PK Spot keeps a one-way code for this copy of the app, so it can restrict the account if a parent withdraws approval. For ages 18 and up, it checks the approximate region before it opens those features. PK Spot is run by Lukas Bühler and is planned to move to his own company on 1 January 2027 at the earliest. The Terms of Service and Privacy Policy were updated.</source>
+        <target>PK Spot ahora usa franjas de edad. Pide a cada cuenta una franja de edad (no la fecha de nacimiento) y también usa la franja de edad que comparte Apple. Se aplica la más baja. Seguir a otros miembros es para mayores de 16 años. Los perfiles públicos y las entradas con nombre en la clasificación son para mayores de 18 años. Datos nuevos: para las cuentas de menores de 18 años, PK Spot guarda un código unidireccional de esta copia de la app, para poder restringir la cuenta si la madre, el padre o el tutor retira su aprobación. Para mayores de 18 años, comprueba la región aproximada antes de activar esas funciones. PK Spot está gestionado por Lukas Bühler y está previsto que pase a su propia empresa el 1 de enero de 2027 como muy pronto. Se han actualizado los Términos del servicio y la Política de privacidad.</target>
       </segment>
     </unit>
     <unit id="age_band.13_to_15">

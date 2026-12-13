@@ -280,7 +280,10 @@ export class AgeAssuranceService {
       const { status } = await NativeAgeAssurance.requestSignificantChangeApproval({
         updateId: SIGNIFICANT_CHANGE_UPDATE_ID,
         ...(options.askAgain ? { askAgain: true } : {}),
-        description: $localize`:@@age.significant_change.description:PK Spot now asks for an age range, checks the region before opening features for people aged 18 or older, and has new Terms of Service.`,
+        // The one text a parent reads before approving or declining, and the
+        // text a person sees who acknowledges the update themselves. It names
+        // what changed and which data is new, and it must match what ships.
+        description: $localize`:@@age.significant_change.description:PK Spot now uses age ranges. It asks each account for an age range (no birth date) and also uses the age range that Apple shares. The lower one applies. Following other members is for ages 16 and up. Public profiles and named leaderboard entries are for ages 18 and up. New data: for accounts under 18, PK Spot keeps a one-way code for this copy of the app, so it can restrict the account if a parent withdraws approval. For ages 18 and up, it checks the approximate region before it opens those features. PK Spot is run by Lukas Bühler and is planned to move to his own company on 1 January 2027 at the earliest. The Terms of Service and Privacy Policy were updated.`,
       });
       // iPhone does not re-send its age signal on its own. A parent's answer
       // the server has not seen yet is sent now, so an approval unblocks.

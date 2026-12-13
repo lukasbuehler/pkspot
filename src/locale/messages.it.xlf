@@ -9302,8 +9302,8 @@
     </unit>
     <unit id="age.significant_change.description">
       <segment state="translated">
-        <source>PK Spot now asks for an age range, checks the region before opening features for people aged 18 or older, and has new Terms of Service.</source>
-        <target>PK Spot ora chiede una fascia d’età, verifica la regione prima di aprire le funzioni per chi ha almeno 18 anni e ha nuovi Termini di servizio.</target>
+        <source>PK Spot now uses age ranges. It asks each account for an age range (no birth date) and also uses the age range that Apple shares. The lower one applies. Following other members is for ages 16 and up. Public profiles and named leaderboard entries are for ages 18 and up. New data: for accounts under 18, PK Spot keeps a one-way code for this copy of the app, so it can restrict the account if a parent withdraws approval. For ages 18 and up, it checks the approximate region before it opens those features. PK Spot is run by Lukas Bühler and is planned to move to his own company on 1 January 2027 at the earliest. The Terms of Service and Privacy Policy were updated.</source>
+        <target>PK Spot ora usa le fasce d’età. Chiede a ogni account una fascia d’età (non la data di nascita) e usa anche la fascia d’età condivisa da Apple. Vale la più bassa. Seguire altri membri è possibile dai 16 anni. I profili pubblici e le voci con nome in classifica sono possibili dai 18 anni. Nuovi dati: per gli account sotto i 18 anni, PK Spot conserva un codice unidirezionale per questa copia dell’app, così può limitare l’account se un genitore ritira l’approvazione. Dai 18 anni, verifica la regione approssimativa prima di attivare queste funzioni. PK Spot è gestito da Lukas Bühler ed è previsto che passi alla sua società non prima del 1º gennaio 2027. I Termini di servizio e l’Informativa sulla privacy sono stati aggiornati.</target>
       </segment>
     </unit>
     <unit id="age_band.13_to_15">
