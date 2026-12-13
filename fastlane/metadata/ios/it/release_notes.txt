@@ -1,7 +1,9 @@
-PK Spot 1.2.1: Rifiniture e correzioni
+PK Spot 1.3: aggiornamento di dicembre
 
-• Ricerca migliorata: la ricerca per nome ora dà risultati migliori
-• Aggiornamento di sicurezza Firebase
-• Barra delle schede nativa su iPhone e iPhone Duo.
-• Schede di condivisione migliori, e ora puoi condividere e seguire le community.
-• Traduzioni e correzioni di bug generali.
+• Aggiungi uno Spot passo dopo passo, con foto e valutazione facoltative.
+• Iscriviti ai calendari degli eventi del tuo paese o della tua community nella tua app calendario.
+• Tocca uno Spot e si apre a metà, con la mappa sempre in vista.
+• Una mappa più veloce, con punti degli Spot più chiari.
+• Scegli una fascia d’età; non chiediamo mai la tua data di nascita. Seguire altri membri è possibile dai 16 anni.
+• Il tuo nome compare nelle modifiche agli Spot e nelle classifiche solo se lo vuoi tu.
+• Correzioni e traduzioni.
