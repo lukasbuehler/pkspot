@@ -134,6 +134,13 @@ describe("AgeAssuranceStatusCardComponent", () => {
     await fixture.whenStable();
     expect(ageAssurance.requestSignificantChangeApproval).toHaveBeenCalledWith({ askAgain: true });
     expect(element.textContent).toContain("Apple sent the request to your parent.");
+
+    // The parent approves: the note and the button go away.
+    waitsForParent.set(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(element.textContent).not.toContain("Apple sent the request to your parent.");
+    expect(element.textContent).not.toContain("Ask a parent again");
   });
 
   it("offers no parent request on Android or without a pending approval", async () => {

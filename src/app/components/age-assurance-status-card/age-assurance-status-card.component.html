@@ -82,7 +82,8 @@
       </a>
     </div>
 
-    @if (parentAsked()) {
+    <!-- Only while the update still waits: an approval ends the note. -->
+    @if (parentAsked() && waitsForParent()) {
       <p class="age-assurance-card__instructions mat-body-small m-0" role="status" i18n="@@age_card.parent_asked">
         Apple sent the request to your parent. When they have answered, tap
         Check again.
