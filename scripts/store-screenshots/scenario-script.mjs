@@ -102,7 +102,12 @@ function runScenario({ id, globals, localStorage: seeds, fixedTime, css, steps }
       const handle = document.querySelector("app-bottom-sheet .handle-region");
       if (isVisible(handle)) {
         // Routes may already open their sheet; never blindly toggle it closed.
-        if (handle.getBoundingClientRect().y > innerHeight * 0.4) handle.click();
+        // A tap moves the sheet one stop up, and a sheet with a half stop
+        // needs two taps from its peek.
+        for (let tap = 0; tap < 2 && handle.getBoundingClientRect().y > innerHeight * 0.4; tap += 1) {
+          handle.click();
+          await sleep(900);
+        }
         await waitFor(() => handle.getBoundingClientRect().top < innerHeight * 0.4, "the open sheet");
         await sleep(500);
       }

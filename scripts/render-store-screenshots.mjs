@@ -224,8 +224,14 @@ async function captureAppRoutes(browserInstance) {
                 const handle = page.locator('app-bottom-sheet .handle-region');
                 if (await handle.isVisible()) {
                   // Routes may already open their sheet; never blindly toggle it closed.
-                  const bounds = await handle.boundingBox();
-                  if (bounds.y > device.viewport.height * 0.4) await handle.click();
+                  // A tap moves the sheet one stop up, and a sheet with a half
+                  // stop needs two taps from its peek.
+                  for (let tap = 0; tap < 2; tap += 1) {
+                    const bounds = await handle.boundingBox();
+                    if (bounds.y <= device.viewport.height * 0.4) break;
+                    await handle.click();
+                    await page.waitForTimeout(900);
+                  }
                   await page.waitForFunction(() => {
                     const sheet = document.querySelector('app-bottom-sheet .handle-region');
                     return sheet.getBoundingClientRect().top < innerHeight * 0.4;
