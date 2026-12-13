@@ -30,6 +30,16 @@ export function getSceneFixtureGlobals(capture, copy, config) {
     __PKSPOT_SCREENSHOT_ATTENDED_EVENTS__: [],
     __PKSPOT_SCREENSHOT_COMMUNITY_FOLLOWS__: [],
     __PKSPOT_SCREENSHOT_USER_PROFILES__: { [uid]: config.mockAuthUser.data },
+    // A declared range, so the startup age prompt stays closed (the visual
+    // tests seed the same record).
+    __PKSPOT_SCREENSHOT_USER_AGE__: {
+      age_declaration: {
+        band: "18_plus",
+        source: "pkspot_self_declaration",
+        declared_at_raw_ms: Date.UTC(2026, 0, 1),
+        version: 1,
+      },
+    },
     __PKSPOT_SCREENSHOT_WEATHER__: weatherFixture(config),
   };
 
