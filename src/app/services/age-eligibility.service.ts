@@ -29,6 +29,7 @@ import type {
 } from "../../db/schemas/UserSchema";
 import {
   bandLowerAge,
+  checkedAgeEvidence,
   consentAgeAllowed,
   accountAgeBand,
   followsAllowed,
@@ -317,6 +318,16 @@ export class AgeEligibilityService {
     const platform = policy.consent_revocation?.platform;
     if (platform === "ios") return "apple";
     return platform === "android" ? "google" : undefined;
+  });
+
+  /**
+   * The age range a checked Apple, Google or OneID result shows for this
+   * account, whenever it was read. The server lets the chosen range move up
+   * to it without the 7-day wait once the result is newer than the choice.
+   */
+  readonly checkedBand = computed(() => {
+    const evidence = checkedAgeEvidence(this.userData()?.age_policy, 0, Date.now());
+    return evidence.ok ? evidence.band : undefined;
   });
 
   /** Which store reported the age range: "apple", "google" or undefined. */

@@ -16,6 +16,7 @@ import {
   AgeHoldChange,
   activeAgeRegionEntry,
   ageDeclarationChange,
+  checkedAgeEvidence,
   ageHoldChange,
   ageHoldReason,
   consentAgeAllowed,
@@ -141,11 +142,21 @@ export const setAgeDeclaration = onCall(
       const age = (ageSnapshot.data() ?? {}) as UserAgeSchema;
       const enabled = selfDeclarationSwitchOn(switchSnapshot.data());
       const nowMs = Date.now();
+      // Checked evidence taken after the last choice lets a wrong choice be
+      // corrected without the wait, up to the range the evidence shows.
+      const evidence = age.age_declaration ?
+        checkedAgeEvidence(
+          user.age_policy,
+          age.age_declaration.declared_at_raw_ms,
+          nowMs,
+        ) :
+        undefined;
       const change = ageDeclarationChange(
         age.age_declaration,
         band,
         nowMs,
         ageHoldReason(age) !== undefined,
+        evidence?.ok ? evidence.band : undefined,
       );
       if (!change.allowed) {
         // A normal result, not an error: the app explains it.
@@ -163,6 +174,7 @@ export const setAgeDeclaration = onCall(
             source: "pkspot_self_declaration",
             declared_at_raw_ms: nowMs,
             version: 1,
+            ...(change.basis ? {raised_on: change.basis} : {}),
           };
       // No new location evidence here: an existing decision is kept or, for
       // a minor band, withdrawn. The next refresh can establish one.
@@ -206,6 +218,7 @@ export const setAgeDeclaration = onCall(
           ),
           declared_at_raw_ms: declaration.declared_at_raw_ms,
           version: 1,
+          ...(declaration.raised_on ? {raised_on: declaration.raised_on} : {}),
           // Re-derived on every save; the map is replaced whole, so a later
           // mismatch clears it.
           ...(storeAgeBand(user.age_policy) === declaration.band ?
@@ -216,6 +229,22 @@ export const setAgeDeclaration = onCall(
         ...holdWrites.ageUpdate,
       };
       transaction.set(ageRef, ageUpdate, replaceAgeFields(ageUpdate));
+      // The check that allowed the earlier change keeps a note of it, so
+      // the internal record shows why the wait did not apply.
+      const verificationId = user.age_policy?.assurance?.verification_id;
+      if (change.basis === "checked_evidence" && verificationId) {
+        transaction.set(
+          userRef.collection("age_assurance_records").doc(verificationId),
+          {
+            declared_range_raised: {
+              from: age.age_declaration?.band ?? null,
+              to: band,
+              at: Timestamp.fromMillis(nowMs),
+            },
+          },
+          {merge: true},
+        );
+      }
       const userUpdate = {
         ...writes.user,
         // Same default as an unverified platform result: a minor's account

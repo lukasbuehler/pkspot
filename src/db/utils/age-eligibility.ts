@@ -520,6 +520,66 @@ function timeMs(value: unknown): number | undefined {
   return undefined;
 }
 
+export type CheckedAgeEvidence =
+  | { ok: true; band: Exclude<DeclaredAgeBand, "under_13"> }
+  | { ok: false; reason: "no_evidence" | "stale" | "not_confirmed" };
+
+/**
+ * The age range that checked evidence shows for this account: a store
+ * reading bound to its request (Play Integrity or App Attest), or an
+ * approved OneID check. The reading must be taken at or after `sinceMs`
+ * and, when `freshMs` is given, no longer ago than that. Only a range a
+ * parent set or that was checked counts; 18+ needs checked 18+ evidence. A
+ * range the person declared in the store counts for nothing: on a parent's
+ * phone it would let a child through.
+ * @param policy The account's latest platform or OneID reading.
+ * @param sinceMs The earliest time the reading may be from.
+ * @param nowMs Current time.
+ * @param freshMs How old the reading may be, if limited.
+ */
+export function checkedAgeEvidence(
+  policy: UserAgePolicySchema | undefined,
+  sinceMs: number,
+  nowMs: number,
+  freshMs?: number,
+): CheckedAgeEvidence {
+  if (!policy) return { ok: false, reason: "no_evidence" };
+  const oneId = hasApprovedOneIdAdultPolicy(policy);
+  const assurance = policy.assurance;
+  const storeBound =
+    (policy.source === "ios_declared_age_range" ||
+      policy.source === "android_play_age_signals") &&
+    assurance?.status === "active" &&
+    REQUEST_BOUND_INTEGRITY.has(assurance.client_integrity ?? "");
+  if (!oneId && !storeBound) return { ok: false, reason: "no_evidence" };
+
+  const readAtMs =
+    timeMs(assurance?.verified_at) ??
+    timeMs(assurance?.evaluated_at) ??
+    timeMs(policy.signal_updated_at);
+  if (
+    readAtMs === undefined ||
+    readAtMs < sinceMs ||
+    (freshMs !== undefined && nowMs - readAtMs > freshMs)
+  ) {
+    return { ok: false, reason: "stale" };
+  }
+
+  if (oneId || policy.age_band === "18_plus") {
+    return hasVerifiedAdultAgePolicy(policy)
+      ? { ok: true, band: "18_plus" }
+      : { ok: false, reason: "not_confirmed" };
+  }
+  const band = policy.age_band;
+  if (
+    (band === "13_to_15" || band === "16_to_17") &&
+    CORRECTION_EVIDENCE.has(assurance?.evidence_strength ?? "")
+  ) {
+    return { ok: true, band };
+  }
+  return { ok: false, reason: "not_confirmed" };
+}
+
 /** Why a held account is held; older holds without a reason are declared. */
 export function ageHoldReason(
   age: Pick<UserAgeSchema, "deletion_due_raw_ms" | "deletion_reason">,
@@ -567,48 +627,21 @@ export function holdCorrectionEvidence(
   ) {
     return { ok: false, reason: "expired" };
   }
-  if (!policy) return { ok: false, reason: "no_evidence" };
   // The youngest band the evidence must show.
   const minimum: DeclaredAgeBand =
     reason === "regional_minimum_age"
       ? age.minimum_age_check?.minimum_band ?? "16_to_17"
       : "13_to_15";
-
-  const oneId = hasApprovedOneIdAdultPolicy(policy);
-  const assurance = policy.assurance;
-  const storeBound =
-    (policy.source === "ios_declared_age_range" ||
-      policy.source === "android_play_age_signals") &&
-    assurance?.status === "active" &&
-    REQUEST_BOUND_INTEGRITY.has(assurance.client_integrity ?? "");
-  if (!oneId && !storeBound) return { ok: false, reason: "no_evidence" };
-
-  const readAtMs =
-    timeMs(assurance?.verified_at) ??
-    timeMs(assurance?.evaluated_at) ??
-    timeMs(policy.signal_updated_at);
-  if (
-    readAtMs === undefined ||
-    readAtMs < holdStartMs ||
-    nowMs - readAtMs > HOLD_CORRECTION_FRESH_MS
-  ) {
-    return { ok: false, reason: "stale" };
-  }
-
-  if (oneId || policy.age_band === "18_plus") {
-    return hasVerifiedAdultAgePolicy(policy)
-      ? { ok: true, band: "18_plus" }
-      : { ok: false, reason: "not_confirmed" };
-  }
-  const band = policy.age_band;
-  if (
-    (band === "13_to_15" || band === "16_to_17") &&
-    BAND_RANK[band] >= BAND_RANK[minimum] &&
-    CORRECTION_EVIDENCE.has(assurance?.evidence_strength ?? "")
-  ) {
-    return { ok: true, band };
-  }
-  return { ok: false, reason: "not_confirmed" };
+  const evidence = checkedAgeEvidence(
+    policy,
+    holdStartMs,
+    nowMs,
+    HOLD_CORRECTION_FRESH_MS,
+  );
+  if (!evidence.ok) return evidence;
+  return BAND_RANK[evidence.band] >= BAND_RANK[minimum]
+    ? evidence
+    : { ok: false, reason: "not_confirmed" };
 }
 
 export type AgeHoldChange =
@@ -1022,17 +1055,27 @@ export function restrictionLiftedDecision(
 // ---------------------------------------------------------------------------
 
 export type AgeDeclarationChange =
-  | { allowed: true; direction: "initial" | "up" | "down" | "same" }
+  | {
+      allowed: true;
+      direction: "initial" | "up" | "down" | "same";
+      /** Moved up before the wait ended, on checked evidence. */
+      basis?: "checked_evidence";
+    }
   | { allowed: false; reason: "cooldown"; retryAtMs: number }
   | { allowed: false; reason: "locked" };
 
 /**
  * Moving down is always allowed and takes effect at once. Moving up is
  * allowed one cooldown after the previous declaration, so a misclick or a
- * quick retry cannot unlock 18+ features. Under 13, and any range while the
- * account is held (suspended and due for deletion), cannot be changed by
- * the person: only fresh, checked evidence undoes a hold
- * ({@link holdCorrectionEvidence}), and nobody reviews ages by hand.
+ * quick retry cannot unlock 18+ features. The wait does not apply up to
+ * `checkedBand`: the range that checked evidence, taken after the previous
+ * declaration, shows ({@link checkedAgeEvidence}). A wrong choice can then
+ * be corrected at once, and the lower of the chosen and the store range
+ * still applies at every moment, because the person changes their own
+ * choice. Under 13, and any range while the account is held (suspended and
+ * due for deletion), cannot be changed by the person: only fresh, checked
+ * evidence undoes a hold ({@link holdCorrectionEvidence}), and nobody
+ * reviews ages by hand.
  */
 export function ageDeclarationChange(
   previous: Pick<UserAgeDeclarationSchema, "band" | "declared_at_raw_ms"> |
@@ -1040,6 +1083,7 @@ export function ageDeclarationChange(
   next: DeclaredAgeBand,
   nowMs: number,
   held = false,
+  checkedBand?: DeclaredAgeBand,
 ): AgeDeclarationChange {
   if (held) return { allowed: false, reason: "locked" };
   if (!previous) return { allowed: true, direction: "initial" };
@@ -1049,7 +1093,9 @@ export function ageDeclarationChange(
   if (delta < 0) return { allowed: true, direction: "down" };
   const retryAtMs =
     previous.declared_at_raw_ms + AGE_DECLARATION_UPGRADE_COOLDOWN_MS;
-  return nowMs >= retryAtMs
-    ? { allowed: true, direction: "up" }
-    : { allowed: false, reason: "cooldown", retryAtMs };
+  if (nowMs >= retryAtMs) return { allowed: true, direction: "up" };
+  if (checkedBand && BAND_RANK[next] <= BAND_RANK[checkedBand]) {
+    return { allowed: true, direction: "up", basis: "checked_evidence" };
+  }
+  return { allowed: false, reason: "cooldown", retryAtMs };
 }

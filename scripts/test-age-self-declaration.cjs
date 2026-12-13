@@ -672,6 +672,73 @@ test("moving down is immediate and closes the public profile; moving up waits", 
   );
 });
 
+test("a checked store age taken after a wrong choice lifts the wait, up to that age", async () => {
+  const checkedAt = (ms, extra = {}) => ({
+    source: "ios_declared_age_range",
+    platform: "ios",
+    participation_state: "allowed",
+    age_band: "18_plus",
+    adult_eligibility: "verified",
+    assurance: {
+      status: "active",
+      client_integrity: "apple_app_attest_request_bound",
+      evidence_strength: "independently_checked",
+      approval_basis: "apple:platform_age_signal:confirmed:request_bound:v1",
+      verification_id: "check-1",
+      evaluated_at: new Date(ms),
+      verified_at: new Date(ms),
+      ...extra,
+    },
+  });
+  await db.doc("users/misclick").set({display_name: "Misclick"});
+  await declare("misclick", "18_plus");
+  const down = await declare("misclick", "16_to_17");
+  assert.equal(down.change, "down");
+  const chosenAt = down.declaration.declared_at_raw_ms;
+
+  // A checked 18+ from before the lower choice does not count: the person
+  // chose lower knowing it.
+  await db.doc("users/misclick").update({age_policy: checkedAt(chosenAt - 60_000)});
+  assert.equal((await declare("misclick", "18_plus")).reason, "cooldown");
+  // A store range the person declared in the store counts for nothing. The
+  // server stores it as not verified, without an approval basis.
+  const selfDeclared = checkedAt(chosenAt + 1_000, {evidence_strength: "self_declared"});
+  delete selfDeclared.assurance.approval_basis;
+  await db.doc("users/misclick").update({
+    age_policy: {...selfDeclared, adult_eligibility: "not_verified"},
+  });
+  assert.equal((await declare("misclick", "18_plus")).reason, "cooldown");
+  // Not bound to the request: no evidence.
+  await db.doc("users/misclick").update({age_policy: checkedAt(chosenAt + 1_000, {
+    client_integrity: "unverified_client",
+  })});
+  assert.equal((await declare("misclick", "18_plus")).reason, "cooldown");
+
+  // A checked, request-bound 18+ from after the choice: corrected at once.
+  await db.doc("users/misclick").update({age_policy: checkedAt(chosenAt + 1_000)});
+  const up = await declare("misclick", "18_plus");
+  assert.equal(up.ok, true);
+  assert.equal(up.change, "up");
+  const stored = await age("misclick");
+  assert.equal(stored.age_declaration.band, "18_plus");
+  assert.equal(stored.age_declaration.raised_on, "checked_evidence");
+  const note = (await db.doc("users/misclick/age_assurance_records/check-1").get()).data();
+  assert.equal(note.declared_range_raised.from, "16_to_17");
+  assert.equal(note.declared_range_raised.to, "18_plus");
+
+  // A checked 16 or 17 lifts the wait only up to 16 or 17.
+  await db.doc("users/teen").set({display_name: "Teen"});
+  await declare("teen", "16_to_17");
+  const teenDown = await declare("teen", "13_to_15");
+  await db.doc("users/teen").update({age_policy: {
+    ...checkedAt(teenDown.declaration.declared_at_raw_ms + 1_000, {evidence_strength: "guardian_managed"}),
+    age_band: "16_to_17",
+    adult_eligibility: "not_verified",
+  }});
+  assert.equal((await declare("teen", "18_plus")).reason, "cooldown");
+  assert.equal((await declare("teen", "16_to_17")).change, "up");
+});
+
 test("moving down unlists the person's public community events at once", async () => {
   await db.doc("users/organizer-down").set({display_name: "Organizer"});
   await declare("organizer-down", "18_plus");

@@ -111,6 +111,11 @@ export interface UserAgeDeclarationSchema {
    * confirmed the store's range. Kept instead of the store's own data.
    */
   matches_store?: true;
+  /**
+   * The range was raised before the 7-day wait ended, because a checked
+   * Apple, Google or OneID result taken after the lower choice showed it.
+   */
+  raised_on?: "checked_evidence";
 }
 
 /**

@@ -227,6 +227,7 @@ flowchart LR
   fn_refreshAgeEligibility -.-> secret_PKSPOT_GEO_TOKEN_SECRET
   fn_refreshAgeEligibility -.->|"minimumAgeCheck, ageHoldChange, evaluateAgeEligibility"| shared_src_db_utils_age_eligibility_ts
   fn_refreshAgeEligibility -.->|"verifyGeoRegionToken"| shared_src_db_utils_geo_region_token_ts
+  fn_setAgeDeclaration -->|"writes"| col_age_assurance_records
   fn_setAgeDeclaration -->|"reads"| col_age_regions
   fn_setAgeDeclaration --> col_age_settings
   fn_setAgeDeclaration --> col_events
@@ -243,7 +244,7 @@ flowchart LR
   fn_setAgeDeclaration --> col_users_training_settings
   fn_setAgeDeclaration -->|"writes"| col_users_training_spots
   fn_setAgeDeclaration -.-> lib_functions_src_adultFeatureEligibility_ts
-  fn_setAgeDeclaration -.->|"isDeclaredAgeBand, ageDeclarationChange, ageHoldReason"| shared_src_db_utils_age_eligibility_ts
+  fn_setAgeDeclaration -.->|"isDeclaredAgeBand, checkedAgeEvidence, ageDeclarationChange"| shared_src_db_utils_age_eligibility_ts
   fn_updateAgePolicy -->|"writes"| col_users
   fn_updateAgePolicy -.->|"ageBandForRange"| shared_src_db_utils_age_eligibility_ts
   fn_updateAgePolicyV2 -->|"writes"| col_age_assurance_records
@@ -280,7 +281,7 @@ flowchart LR
 ```
 
 <details>
-<summary>Where each line comes from (132)</summary>
+<summary>Where each line comes from (133)</summary>
 
 | From | Relation | To | Found in |
 | --- | --- | --- | --- |
@@ -383,6 +384,7 @@ flowchart LR
 | refreshAgeEligibility | uses | users/training_settings | `functions/src/trainingSummaryFunctions.ts` |
 | refreshAgeEligibility | write | users/training_spots | `functions/src/trainingSummaryFunctions.ts` |
 | setAgeDeclaration | lib | adultFeatureEligibility | `functions/src/ageEligibilityFunctions.ts` |
+| setAgeDeclaration | write | age_assurance_records | `functions/src/ageEligibilityFunctions.ts` |
 | setAgeDeclaration | read | age_regions | `functions/src/adultFeatureEligibility.ts` |
 | setAgeDeclaration | uses | age_settings | `functions/src/adultFeatureEligibility.ts` |
 | setAgeDeclaration | shared | age-eligibility | `functions/src/ageEligibilityFunctions.ts` |

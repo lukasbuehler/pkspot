@@ -241,6 +241,12 @@ export class AgeBandDialogComponent {
       !this.belowMinimum() &&
       this.ageEligibility.hasFollows(),
   );
+  /** A checked store age on this account is at least the chosen range. */
+  private checkedAgeAllows(choice: AgeBandChoice): boolean {
+    const checked = this.ageEligibility.checkedBand();
+    return !!this.deviceStore && !!checked && RANK[choice] <= RANK[checked];
+  }
+
   readonly raises = computed(() => {
     const choice = this.choice();
     return (
@@ -372,7 +378,18 @@ export class AgeBandDialogComponent {
     this.saving.set(true);
     this.failed.set(false);
     try {
-      const result = await this.ageEligibility.declare(choice);
+      let result = await this.ageEligibility.declare(choice);
+      if (!result.ok && result.reason === "cooldown" && this.checkedAgeAllows(choice)) {
+        // Apple or Google already confirmed an age that allows this range,
+        // but before the last choice. A new reading lifts the wait, so a
+        // wrong choice can be corrected at once.
+        try {
+          await this.ageAssurance.recheckNativeAgePolicyForCurrentUser();
+          result = await this.ageEligibility.declare(choice);
+        } catch (error) {
+          console.warn("[AgeBandDialog] Could not check the age again", error);
+        }
+      }
       if (!result.ok) {
         if (result.reason === "cooldown") {
           this.retryDate.set(formatDate(result.retry_at_ms, "longDate", this.locale));

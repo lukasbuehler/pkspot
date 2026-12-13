@@ -29,6 +29,7 @@ describe("AgeBandDialogComponent", () => {
   let deletionDueMs: ReturnType<typeof signal<number | undefined>>;
   let minimumAccountAgeHere: ReturnType<typeof vi.fn>;
   let hasFollows: ReturnType<typeof signal<boolean>>;
+  const checkedBand = signal<DeclaredAgeBand | undefined>(undefined);
   const australia: MinimumAccountAge = { band: "16_to_17", region: "AU", age: 16 };
 
   const create = async (
@@ -68,6 +69,7 @@ describe("AgeBandDialogComponent", () => {
             noteHoldNoticeShown: vi.fn(),
             storeBand: signal(store?.band),
             storeSource: signal(store?.source),
+            checkedBand,
           },
         },
         { provide: PlatformService, useValue: { getPlatform: () => platform } },
@@ -89,7 +91,10 @@ describe("AgeBandDialogComponent", () => {
 
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? "";
 
-  beforeEach(() => TestBed.resetTestingModule());
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    checkedBand.set(undefined);
+  });
 
   describe("with an Apple or Google range", () => {
     const radios = () =>
@@ -253,6 +258,44 @@ describe("AgeBandDialogComponent", () => {
     expect(fixture.componentInstance.step()).toBe("cooldown");
     expect(text()).toContain("2026");
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it("reads the store age again when a checked age allows the higher range", async () => {
+    checkedBand.set("18_plus");
+    await create({ current: "16_to_17" }, undefined, "ios");
+    declare
+      .mockResolvedValueOnce({ ok: false, reason: "cooldown", retry_at_ms: Date.UTC(2026, 10, 30) })
+      .mockResolvedValueOnce({ ok: true, change: "up" });
+    fixture.componentInstance.choice.set("18_plus");
+    await fixture.componentInstance.continue();
+    await fixture.componentInstance.confirm();
+    await fixture.whenStable();
+    expect(recheck).toHaveBeenCalledTimes(1);
+    expect(declare).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.step()).not.toBe("cooldown");
+  });
+
+  it("keeps the wait when the checked age is lower than the chosen range, or on the web", async () => {
+    const wait = { ok: false, reason: "cooldown", retry_at_ms: Date.UTC(2026, 10, 30) };
+    checkedBand.set("16_to_17");
+    await create({ current: "13_to_15" }, undefined, "ios");
+    declare.mockResolvedValue(wait);
+    fixture.componentInstance.choice.set("18_plus");
+    await fixture.componentInstance.continue();
+    await fixture.componentInstance.confirm();
+    expect(recheck).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.step()).toBe("cooldown");
+
+    TestBed.resetTestingModule();
+    checkedBand.set("18_plus");
+    await create({ current: "16_to_17" }, undefined, "web");
+    declare.mockResolvedValue(wait);
+    fixture.componentInstance.choice.set("18_plus");
+    await fixture.componentInstance.continue();
+    await fixture.componentInstance.confirm();
+    expect(recheck).not.toHaveBeenCalled();
+    expect(declare).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.step()).toBe("cooldown");
   });
 
   it("warns before under 13 and then shows the deletion date", async () => {

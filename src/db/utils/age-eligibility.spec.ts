@@ -11,6 +11,7 @@ import {
   AgeEligibilityUser,
   activeAgeRegionEntry,
   ageDeclarationChange,
+  checkedAgeEvidence,
   evaluateAgeEligibility,
   hasAdultFeatureEligibility,
   adultFeaturesFlag,
@@ -833,6 +834,32 @@ describe("ageDeclarationChange", () => {
       direction: "up",
     });
   });
+
+  it("lifts the wait up to the range that checked evidence shows", () => {
+    const early = NOW + DAY;
+    const lowest = { band: "13_to_15" as const, declared_at_raw_ms: NOW };
+    expect(ageDeclarationChange(previous, "18_plus", early, false, "18_plus")).toEqual({
+      allowed: true,
+      direction: "up",
+      basis: "checked_evidence",
+    });
+    // Not past what the evidence shows.
+    expect(ageDeclarationChange(lowest, "16_to_17", early, false, "16_to_17").allowed).toBe(true);
+    expect(ageDeclarationChange(lowest, "18_plus", early, false, "16_to_17")).toEqual({
+      allowed: false,
+      reason: "cooldown",
+      retryAtMs: NOW + AGE_DECLARATION_UPGRADE_COOLDOWN_MS,
+    });
+    // A hold and a declared under 13 stay locked whatever the evidence.
+    expect(ageDeclarationChange(previous, "18_plus", early, true, "18_plus").allowed).toBe(false);
+    expect(ageDeclarationChange(
+      { band: "under_13", declared_at_raw_ms: NOW }, "18_plus", early, false, "18_plus",
+    ).allowed).toBe(false);
+    // After the wait, the plain rule applies and no basis is recorded.
+    expect(ageDeclarationChange(
+      previous, "18_plus", NOW + AGE_DECLARATION_UPGRADE_COOLDOWN_MS, false, "18_plus",
+    )).toEqual({ allowed: true, direction: "up" });
+  });
 });
 
 describe("restrictListDecision", () => {
@@ -1227,6 +1254,23 @@ describe("holdCorrectionEvidence", () => {
       .toEqual({ ok: true, band: "16_to_17" });
     expect(holdCorrectionEvidence(held, reading("18_plus", "independently_checked"), now, holdStart))
       .toEqual({ ok: true, band: "18_plus" });
+  });
+
+  it("reads checked evidence from after a given time, with or without an age limit", () => {
+    const checked = reading("18_plus", "independently_checked");
+    // The reading is one minute old.
+    expect(checkedAgeEvidence(checked, now - 120_000, now)).toEqual({ ok: true, band: "18_plus" });
+    expect(checkedAgeEvidence(checked, now - 30_000, now)).toEqual({ ok: false, reason: "stale" });
+    expect(checkedAgeEvidence(checked, 0, now + 365 * DAY)).toEqual({ ok: true, band: "18_plus" });
+    expect(checkedAgeEvidence(checked, 0, now + 365 * DAY, DAY)).toEqual({ ok: false, reason: "stale" });
+    expect(checkedAgeEvidence(reading("16_to_17", "guardian_managed"), 0, now))
+      .toEqual({ ok: true, band: "16_to_17" });
+    expect(checkedAgeEvidence(reading("18_plus", "self_declared"), 0, now))
+      .toEqual({ ok: false, reason: "not_confirmed" });
+    expect(checkedAgeEvidence(undefined, 0, now)).toEqual({ ok: false, reason: "no_evidence" });
+    expect(checkedAgeEvidence(
+      reading("18_plus", "independently_checked", { client_integrity: "unverified_client" }), 0, now,
+    )).toEqual({ ok: false, reason: "no_evidence" });
   });
 
   it("never accepts a self-declared store range, which may be a parent's account", () => {
