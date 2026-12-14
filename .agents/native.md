@@ -28,6 +28,19 @@ routes that the apps open.
 - `ios/App/CapApp-SPM/Package.swift` belongs to the Capacitor CLI and is
   rewritten by `cap sync`. Avoid durable manual edits.
 
+## Store-only flows and platform values
+
+- Some flows work only in builds installed from a store: the App Store app
+  transaction, parental approval through the stores, and Play Integrity's
+  `PLAY_RECOGNIZED`. Xcode and sideloaded builds cannot test them. Plan a
+  TestFlight device and the Play internal testing track before the feature
+  freeze.
+- Take enum values, field names and payload formats from the SDK headers or
+  the official docs, and cite the source in a comment. Capture test fixtures
+  from a real device; hand-built fixtures share the code's assumptions.
+- Every rejection path in a platform check logs a reason code that contains no
+  personal data, from the first commit.
+
 ## Google Places on iOS
 
 - Maps JS photo URLs can return WebP that iOS WebKit cannot decode. Native
