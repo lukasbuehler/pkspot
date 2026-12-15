@@ -71,6 +71,8 @@ export class EntityReferenceAutocompleteComponent {
   readonly value = input("");
   readonly disabled = input(false);
   readonly excludedIds = input<string[]>([]);
+  /** Replaces the default field label for this kind. */
+  readonly label = input("");
   readonly valueChange = output<string>();
   readonly selectionChange = output<EntityReferenceOption | null>();
 
@@ -89,11 +91,12 @@ export class EntityReferenceAutocompleteComponent {
     return "event";
   });
   readonly fieldLabel = computed(() =>
-    this.kind() === "spot"
+    this.label() ||
+    (this.kind() === "spot"
       ? $localize`:@@community.destination_spot_search_label:Search for a spot`
       : this.kind() === "community"
         ? $localize`:@@events.area_search_label:Filter by area`
-        : $localize`:@@community.destination_event_search_label:Search for an event`,
+        : $localize`:@@community.destination_event_search_label:Search for an event`),
   );
   readonly placeholder = computed(() =>
     this.kind() === "spot"

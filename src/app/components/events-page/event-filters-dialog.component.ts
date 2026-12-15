@@ -4,6 +4,7 @@ import { MatChipsModule } from "@angular/material/chips";
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from "@angular/material/dialog";
 import type { EventListingTier, EventRegionKey } from "../../../db/schemas/EventSchema";
 import type {
+  EventCountryFilterOption,
   EventListingTierFilterOption,
   EventRegionFilterOption,
   EventSeriesFilterOption,
@@ -12,9 +13,12 @@ import { EVENT_DATE_RANGES, eventDateRangeLabel, type EventDateRange } from "./e
 
 export interface EventFiltersDialogData {
   regions: readonly EventRegionFilterOption[];
+  countries: readonly EventCountryFilterOption[];
   series: readonly EventSeriesFilterOption[];
   listingTiers: readonly EventListingTierFilterOption[];
   selectedRegions: readonly EventRegionKey[];
+  /** Uppercase ISO country codes. */
+  selectedCountries: readonly string[];
   selectedSeriesIds: readonly string[];
   selectedListingTiers: readonly EventListingTier[];
   /** Offered only for upcoming events in the list. */
@@ -24,6 +28,7 @@ export interface EventFiltersDialogData {
 
 export interface EventFiltersDialogResult {
   regions: EventRegionKey[];
+  countryCodes: string[];
   seriesIds: string[];
   listingTiers: EventListingTier[];
   dateRange: EventDateRange | null;
@@ -31,7 +36,7 @@ export interface EventFiltersDialogResult {
 
 /**
  * Where and by whom: the filters beside the event-type chips. Types stay in the
- * chip row; region, series and organiser are chosen here so the two kinds of
+ * chip row; region, country, series and organiser are chosen here so the two kinds of
  * filter are not mixed in one line.
  */
 @Component({
@@ -56,6 +61,7 @@ export class EventFiltersDialogComponent {
   readonly dateRanges = EVENT_DATE_RANGES.map((id) => ({ id, label: eventDateRangeLabel(id) }));
   readonly dateRange = signal<EventDateRange | null>(this.data.selectedDateRange);
   readonly regions = signal<EventRegionKey[]>([...this.data.selectedRegions]);
+  readonly countryCodes = signal<string[]>([...this.data.selectedCountries]);
   readonly seriesIds = signal<string[]>([...this.data.selectedSeriesIds]);
   readonly listingTiers = signal<EventListingTier[]>([
     ...this.data.selectedListingTiers,
@@ -69,6 +75,10 @@ export class EventFiltersDialogComponent {
     this.regions.set(value ?? []);
   }
 
+  setCountries(value: string[] | null): void {
+    this.countryCodes.set(value ?? []);
+  }
+
   setSeries(value: string[] | null): void {
     this.seriesIds.set(value ?? []);
   }
@@ -80,6 +90,7 @@ export class EventFiltersDialogComponent {
   reset(): void {
     this.dateRange.set(null);
     this.regions.set([]);
+    this.countryCodes.set([]);
     this.seriesIds.set([]);
     this.listingTiers.set([]);
   }
@@ -87,6 +98,7 @@ export class EventFiltersDialogComponent {
   apply(): void {
     this._dialogRef.close({
       regions: this.regions(),
+      countryCodes: this.countryCodes(),
       seriesIds: this.seriesIds(),
       listingTiers: this.listingTiers(),
       dateRange: this.data.showDateRange ? this.dateRange() : null,

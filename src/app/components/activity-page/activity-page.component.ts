@@ -248,7 +248,9 @@ export class ActivityPageComponent implements OnInit, OnDestroy {
       try {
         const [spot, user] = await Promise.all([
           this._getSpotWithCache(item.spotId),
-          this._getUserReferenceWithCache(item.edit.user),
+          item.edit.user?.uid
+            ? this._getUserReferenceWithCache(item.edit.user)
+            : Promise.resolve(item.edit.user),
         ]);
 
         return {
@@ -414,7 +416,7 @@ export class ActivityPageComponent implements OnInit, OnDestroy {
     if (item.editId) {
       return `${item.spotId}_${item.editId}`;
     }
-    return `${item.spotId}_${this._getTimestampMs(item.edit)}_${item.edit.type}_${item.edit.user.uid}`;
+    return `${item.spotId}_${this._getTimestampMs(item.edit)}_${item.edit.type}_${item.edit.user?.uid ?? ""}`;
   }
 
   private _resetFeed(): void {

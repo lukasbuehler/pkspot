@@ -1,3 +1,4 @@
+import { serverOpenProgress } from "../bottom-sheet/server-open-progress";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,7 +24,7 @@ import { MatTooltipModule } from "@angular/material/tooltip";
   styleUrl: "./map-info-panel.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    "[style.--open-progress]": "openProgress()",
+    "[style.--open-progress]": "openProgressHostStyle()",
   },
 })
 export class MapInfoPanelComponent {
@@ -42,6 +43,8 @@ export class MapInfoPanelComponent {
   clickable = input<boolean>(false);
   border = input<boolean>(false);
   openProgress = input<number>(1);
+  /** See serverOpenProgress. */
+  readonly openProgressHostStyle = serverOpenProgress(() => this.openProgress());
 
   back = output<void>();
   dismiss = output<void>();

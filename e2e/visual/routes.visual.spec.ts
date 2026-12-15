@@ -28,6 +28,10 @@ interface RouteVisualCase {
    * animated) and opens the Spot Creator badge dialog.
    */
   openBadgeDialog?: boolean;
+  /** Opens the age range dialog from the Settings age section. */
+  openAgeBandDialog?: boolean;
+  /** Seeds the device-local marker an "under 13" sign-up answer leaves. */
+  signUpAgeBlocked?: boolean;
   invalidEventFixture?: boolean;
   expectedPath?: RegExp;
   fullPage?: boolean;
@@ -35,6 +39,8 @@ interface RouteVisualCase {
   maxDiffPixels?: number;
   eventMapLayout?: "full" | "embedded";
   eventIndexFixture?: boolean;
+  /** Community documents for the browser's community lookups; defaults to none with `eventIndexFixture`. */
+  communityFixture?: Record<string, unknown>[];
   liveEventFixture?: boolean;
   myEventsDialogFixture?: boolean;
   trainFixture?: boolean;
@@ -84,6 +90,16 @@ const routeVisualCases: RouteVisualCase[] = [
   { name: "session-community-link", path: "/events/session/visual-session", plannedSessionFixture: "community", viewport: mobileViewport, fullPage: true },
 
   { name: "map", path: "/map", maxDiffPixels: 80_000 },
+  // Every question of the new-Spot stepper and its thank-you sheet.
+  ...(["name", "location", "type", "access", "details", "media", "rating", "thanks"] as const).flatMap(
+    (step): RouteVisualCase[] => [
+      { name: `spot-stepper-${step}-desktop`, path: `/__visual/spot-stepper?step=${step}`, viewport: desktopViewport },
+      { name: `spot-stepper-${step}-mobile`, path: `/__visual/spot-stepper?step=${step}`, viewport: mobileViewport },
+    ],
+  ),
+  // The thank-you sheet when the new Spot gave its town a community page.
+  { name: "spot-stepper-thanks-community-desktop", path: "/__visual/spot-stepper?step=thanks&rewards=community", viewport: desktopViewport },
+  { name: "spot-stepper-thanks-community-mobile", path: "/__visual/spot-stepper?step=thanks&rewards=community", viewport: mobileViewport },
   {
     name: "train",
     path: "/train",
@@ -257,6 +273,15 @@ const routeVisualCases: RouteVisualCase[] = [
     fixedTime: "2026-07-20T12:00:00.000Z",
   },
   {
+    name: "events-filtered-country",
+    path: "/events?view=list&country=ch",
+    viewport: mobileViewport,
+    fullPage: true,
+    maxDiffPixels: 2_000,
+    eventIndexFixture: true,
+    fixedTime: "2026-07-20T12:00:00.000Z",
+  },
+  {
     name: "events-community-europe",
     path: "/events?view=list&tier=community&region=europe",
     fullPage: true,
@@ -393,6 +418,21 @@ const routeVisualCases: RouteVisualCase[] = [
     signedIn: true,
     fullPage: true,
     maxDiffPixels: 1_500,
+  },
+  {
+    name: "settings-account-age-dialog",
+    path: "/settings/account",
+    signedIn: true,
+    openAgeBandDialog: true,
+    maxDiffPixels: 2_000,
+  },
+  {
+    name: "settings-account-age-dialog-mobile",
+    path: "/settings/account",
+    viewport: mobileViewport,
+    signedIn: true,
+    openAgeBandDialog: true,
+    maxDiffPixels: 2_000,
   },
   {
     name: "settings-account-alain",
@@ -659,6 +699,19 @@ const routeVisualCases: RouteVisualCase[] = [
   })),
   { name: "sign-up", path: "/sign-up", fullPage: true, maxDiffPixels: 1_000 },
   {
+    name: "sign-up-age-blocked",
+    path: "/sign-up",
+    signUpAgeBlocked: true,
+    maxDiffPixels: 1_000,
+  },
+  {
+    name: "sign-up-age-blocked-mobile",
+    path: "/sign-up",
+    viewport: mobileViewport,
+    signUpAgeBlocked: true,
+    maxDiffPixels: 1_000,
+  },
+  {
     name: "forgot-password",
     path: "/forgot-password",
     fullPage: true,
@@ -666,6 +719,15 @@ const routeVisualCases: RouteVisualCase[] = [
   },
   { name: "about", path: "/about", fullPage: true, maxDiffPixels: 2_000 },
   { name: "support", path: "/support", fullPage: true, maxDiffPixels: 2_000 },
+  { name: "releases", path: "/releases", fullPage: true, maxDiffPixels: 2_000 },
+  { name: "releases-alain", path: "/releases", viewport: alainMobileViewport,
+    assertAlainClearance: { axis: "block", target: ".releases-page__header h1" } },
+  { name: "release", path: "/releases/1.2", fullPage: true, maxDiffPixels: 2_000 },
+  { name: "release-alain", path: "/releases/1.2", viewport: alainMobileViewport,
+    assertAlainClearance: { axis: "block", target: ".release-page__back" } },
+  { name: "contribute", path: "/contribute", fullPage: true, maxDiffPixels: 2_000 },
+  { name: "contribute-alain", path: "/contribute", viewport: alainMobileViewport,
+    assertAlainClearance: { axis: "block", target: ".contribute-page__header app-release-hero" } },
   { name: "contact", path: "/contact", fullPage: true, maxDiffPixels: 1_000 },
   { name: "contact-alain", path: "/contact", viewport: alainMobileViewport,
     assertAlainClearance: { axis: "block", target: ".contact-page .back-link" } },
@@ -736,6 +798,59 @@ test.describe("Route visual regression @visual", () => {
     await expect(dialog).toHaveScreenshot("local-legend-data-confirm-mobile.png");
   });
 
+  test.describe("account data export", () => {
+    // The card formats dates in the browser's zone; pin it for stable baselines.
+    test.use({timezoneId: "Europe/Zurich"});
+
+    test("offers the data export download in account settings", async ({page}) => {
+      await page.addInitScript(() => {
+        (window as typeof window & {__PKSPOT_SCREENSHOT_DATA_EXPORT__?: unknown}).__PKSPOT_SCREENSHOT_DATA_EXPORT__ = {
+          status: "ready",
+          export_id: "2026-11-24-visual",
+          download_url: "https://storage.example/visual-export.zip",
+          url_expires_at: "2026-11-24T13:00:00.000Z",
+          created_at: "2026-11-24T12:00:00.000Z",
+          next_export_available_at: "2026-11-25T12:00:00.000Z",
+          size_bytes: 3_565_158,
+          reused: false,
+        };
+      });
+      await prepareRoute(page, {name: "data-export", path: "/settings/account", signedIn: true,
+        fixedTime: "2026-11-24T12:00:00Z", viewport: mobileViewport});
+      const card = page.locator("app-data-export-card");
+      await card.scrollIntoViewIfNeeded();
+      await card.getByRole("button", {name: "Export vorbereiten", exact: true}).click();
+      await expect(card.getByRole("link", {name: "ZIP herunterladen"}))
+        .toHaveAttribute("href", "https://storage.example/visual-export.zip");
+      expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await expect(card).toHaveScreenshot("data-export-ready-mobile.png");
+    });
+
+    test("offers a new link once the download link has expired", async ({page}) => {
+      await page.addInitScript(() => {
+        (window as typeof window & {__PKSPOT_SCREENSHOT_DATA_EXPORT__?: unknown}).__PKSPOT_SCREENSHOT_DATA_EXPORT__ = {
+          status: "ready",
+          export_id: "2026-11-24-visual",
+          download_url: "https://storage.example/visual-export.zip",
+          url_expires_at: "2026-11-24T11:00:00.000Z",
+          created_at: "2026-11-24T10:00:00.000Z",
+          next_export_available_at: "2026-11-25T10:00:00.000Z",
+          size_bytes: 3_565_158,
+          reused: true,
+        };
+      });
+      await prepareRoute(page, {name: "data-export-expired", path: "/settings/account", signedIn: true,
+        fixedTime: "2026-11-24T12:00:00Z", viewport: mobileViewport});
+      const card = page.locator("app-data-export-card");
+      await card.scrollIntoViewIfNeeded();
+      await card.getByRole("button", {name: "Export vorbereiten", exact: true}).click();
+      await expect(card.getByText("Der Download-Link ist abgelaufen.", {exact: false})).toBeVisible();
+      await expect(card.getByRole("link", {name: "ZIP herunterladen"})).toHaveCount(0);
+      expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await expect(card).toHaveScreenshot("data-export-expired-mobile.png");
+    });
+  });
+
   test("loads YouTube only after consent and resets permissions from Settings", async ({page}) => {
     const requests: string[] = [];
     await page.route(/https:\/\/(?:www\.)?(?:youtube(?:-nocookie)?\.com|i\.ytimg\.com)\//, async route => {
@@ -761,6 +876,114 @@ test.describe("Route visual regression @visual", () => {
     await expect(player).toBeVisible();
     await expect(player.locator("iframe")).toHaveCount(0);
     expect(requests).toHaveLength(count);
+  });
+
+  test("embeds a country event calendar for partner websites", async ({ page }) => {
+    const searches: URL[] = [];
+    const event = (id: string, name: string, start: string, end: string, extra: Record<string, unknown> = {}) => ({
+      document: {
+        id, slug: id, name, published: true, venue_string: "Grandstand Parkour Park",
+        locality_string: "Luzern, CH", community_keys: ["country:ch", "locality:ch:lu:luzern"],
+        start_seconds: Date.parse(start) / 1000, end_seconds: Date.parse(end) / 1000,
+        time_zone: "Europe/Zurich", listing_tier: "formal", event_categories: ["jam"],
+        lifecycle_status: "planned", ...extra,
+      },
+    });
+    // The browser reloads discovery after hydration; answer it with stable fixture data.
+    await page.route("https://search.pkspot.app/collections/events_v1/documents/search?**", async (route) => {
+      searches.push(new URL(route.request().url()));
+      await route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          found: 2, page: 1, facet_counts: [],
+          hits: [
+            event("visual-santa-jam", "Visual Santa Jam", "2026-12-05T10:00:00Z", "2026-12-05T17:00:00Z", {
+              timing: { mode: "open_end", start_date: "2026-12-05", start_time: "11:00" },
+            }),
+            event("visual-winter-camp", "Visual Winter Camp", "2026-12-27T23:00:00Z", "2026-12-29T23:00:00Z", {
+              timing: { mode: "date_only", start_date: "2026-12-28", end_date: "2026-12-29" },
+              event_categories: ["camp"],
+            }),
+          ],
+        }),
+      });
+    });
+    await prepareRoute(page, {
+      name: "embedded-events", path: "/embedded/events?country=ch",
+      viewport: mobileViewport, fixedTime: "2026-11-21T12:00:00.000Z",
+    });
+
+    const embed = page.locator("app-embedded-events-page");
+    await expect(embed).toContainText("Visual Santa Jam");
+    await expect(embed).toContainText("Visual Winter Camp");
+    expect(searches.some((url) =>
+      (url.searchParams.get("filter_by") ?? "").includes(
+        "(community_keys:=[`country:ch`] || country_code:=[`CH`])",
+      ),
+    )).toBe(true);
+    await expect(embed.locator("a.event-card-action").first()).toHaveAttribute("target", "_blank");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect(page).toHaveScreenshot("embedded-events-mobile.png", { fullPage: true, maxDiffPixels: 2_000 });
+
+    await expect(page.locator("[ngh]")).toHaveCount(0);
+    await embed.locator(".embedded-events__actions button").click();
+    // The app-wide dialog defaults currently omit role="dialog", so locate the container.
+    const dialog = page.locator("mat-dialog-container");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Schweiz");
+    await expect(dialog.locator('a[href*="/embed"]')).toHaveCount(0);
+    await expect(dialog.getByRole("textbox")).toHaveValue(
+      "https://pkspot.app/calendar/events.ics?country=ch&lang=de",
+    );
+    await expect(dialog.locator('a[href^="webcal://"]')).toHaveAttribute(
+      "href", "webcal://pkspot.app/calendar/events.ics?country=ch&lang=de",
+    );
+    await expect(dialog).toHaveScreenshot("embedded-events-subscribe-dialog.png");
+
+    // The configurator keeps the filters from the Events page "Embed on a website" link.
+    await page.setViewportSize(desktopViewport);
+    await page.goto("/de/embed?embedType=events&country=ch", { waitUntil: "domcontentloaded" });
+    const preview = page.locator(".embed-preview iframe");
+    await expect(preview).toHaveAttribute("src", /\/embedded\/events\?country=ch$/u);
+    await expect(page.locator("app-code-block")).toContainText("/embedded/events?country=ch");
+    await expect(page.frameLocator(".embed-preview iframe").locator("app-embedded-events-page"))
+      .toContainText("Visual Santa Jam");
+    await expect(page.locator("#alainMenuButton")).toHaveCount(0);
+    // A full-page capture resizes the viewport, which briefly switches the shell to Alain mode.
+    await expect(page).toHaveScreenshot("embed-event-calendar.png", { maxDiffPixels: 2_000 });
+  });
+
+  test("filters the Events page by a community and subscribes to its calendar", async ({ page }) => {
+    // Community pages link here with only the key; the page loads the name.
+    await prepareRoute(page, {
+      name: "events-filtered-community", path: "/events?view=list&area=locality:ch:bs:basel",
+      viewport: mobileViewport, eventIndexFixture: true, fixedTime: "2026-07-20T12:00:00.000Z",
+    });
+
+    // The community shows as a selected chip in the filter row.
+    const chip = page.locator("app-event-discovery-toolbar .detail-filters mat-chip-option", { hasText: "Basel" });
+    await expect(chip).toHaveCount(1);
+    await expect(page.locator("app-event-discovery-toolbar")).toHaveScreenshot(
+      "events-filtered-community-toolbar.png", { maxDiffPixels: 500 },
+    );
+
+    await expect(page.locator("[ngh]")).toHaveCount(0);
+    // On a phone the button shows only its icon; its name stays.
+    await page.locator("app-event-discovery-toolbar").getByRole("button", { name: "Abonnieren" }).click();
+    const dialog = page.locator("mat-dialog-container");
+    await expect(dialog).toContainText("Basel");
+    await expect(dialog.getByRole("textbox")).toHaveValue(
+      "https://pkspot.app/calendar/events.ics?area=locality:ch:bs:basel&lang=de",
+    );
+    await expect(dialog.locator('a[href*="/embed"]')).toHaveAttribute(
+      "href", /embedType=events&area=locality(%3A|:)ch(%3A|:)bs(%3A|:)basel/u,
+    );
+
+    // Removing the chip clears the community from the URL.
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await chip.click();
+    await expect(page).not.toHaveURL(/area=/u);
   });
 
   for (const route of routeVisualCases) {
@@ -1041,6 +1264,12 @@ test.describe("Route visual regression @visual", () => {
       if (route.name.startsWith('training-session-detail')) {
         await expect(page.locator('.future-grid')).toHaveCount(0);
         await expect(page.locator('.description')).toContainText('precision practice');
+      }
+      if (route.name.startsWith("spot-stepper-")) {
+        await expect(page.locator("app-spot-stepper .step")).toHaveCount(1);
+        expect(
+          await page.locator("app-spot-stepper").evaluate((element) => element.scrollWidth <= element.clientWidth),
+        ).toBe(true);
       }
       await expect(page).toHaveScreenshot(`${route.name}-route.png`, {
         animations: "disabled",
@@ -1324,6 +1553,7 @@ test.describe("Route visual regression @visual", () => {
     const handle = sheet.locator(".handle-region");
     const areaTitle = sheet.locator(".area-title");
     const sectionTitles = sheet.locator(".peek-title");
+    // One tap raises the list to its half stop, where the headings are fully shown.
     await handle.click();
     await expect(areaTitle).toHaveCSS("opacity", "1");
     const expandedHeight = (await sectionTitles.first().boundingBox())!.height;
@@ -1332,7 +1562,8 @@ test.describe("Route visual regression @visual", () => {
     const y = box.y + box.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x, y + 180, { steps: 12 });
+    // Part of the way from the half stop down to the peek.
+    await page.mouse.move(x, y + 100, { steps: 12 });
     // Hold an intermediate drag position: headings must already fade and shrink,
     // rather than waiting for the old near-closed threshold to start hiding.
     await expect.poll(async () => Number(await areaTitle.evaluate(el => getComputedStyle(el).opacity)))
@@ -1366,8 +1597,18 @@ test.describe("Route visual regression @visual", () => {
     // very narrow screen makes the row scroll.
     await prepareRoute(page, { name: "sheet-chip-gesture", path: "/map", viewport: { width: 240, height: 650 } });
     const sheet = page.locator(".map-bottom-sheet .sheet");
+    const transform = () => sheet.evaluate(el => getComputedStyle(el).transform);
+    // The first tap raises the sheet to its half stop, the second opens it fully.
+    const closed = await transform();
     await sheet.locator(".handle-region").click();
-    await expect.poll(() => sheet.evaluate(el => getComputedStyle(el).transform)).toBe("matrix(1, 0, 0, 1, 0, 0)");
+    await expect.poll(transform).not.toBe(closed);
+    await expect.poll(async () => {
+      const first = await transform();
+      await page.waitForTimeout(120);
+      return first === (await transform());
+    }).toBe(true);
+    await sheet.locator(".handle-region").click();
+    await expect.poll(transform).toBe("matrix(1, 0, 0, 1, 0, 0)");
     const row = sheet.locator(".chips-scroll-area").first();
     await expect(row).toBeVisible();
     expect(await row.locator("button").first().evaluate(el => getComputedStyle(el).touchAction)).toBe("pan-x");
@@ -1439,6 +1680,36 @@ test.describe("Route visual regression @visual", () => {
   });
 });
 
+const visualCommunityDocuments: Record<string, unknown>[] = [
+  {
+    id: "country:ch", communityKey: "country:ch", displayName: "Switzerland", scope: "country",
+    preferredSlug: "switzerland", canonicalPath: "/map/communities/switzerland",
+    geography: { countryCode: "CH", countryName: "Switzerland", countryLocalName: "Switzerland" },
+    counts: { totalSpots: 555 }, image: { url: "/assets/banner_1200x630.png" },
+  },
+  {
+    id: "locality:ch:bs:basel", communityKey: "locality:ch:bs:basel", displayName: "Basel", scope: "locality",
+    preferredSlug: "basel", canonicalPath: "/map/communities/basel",
+    geography: {
+      countryCode: "CH", countryName: "Switzerland", countryLocalName: "Switzerland",
+      regionCode: "BS", regionName: "Basel-Stadt", regionLocalName: "Basel-Stadt",
+      localityName: "Basel", localityLocalName: "Basel",
+    },
+    counts: { totalSpots: 41 }, image: { url: "/assets/banner_1200x630.png" },
+    place_localization: { names: { de: "Basel", en: "Basel", fr: "Bâle", it: "Basilea" } },
+  },
+];
+
+/** Fixed open issues, so the contribute page never calls the real GitHub API. */
+const githubIssuesFixture = [
+  { number: 52, title: "Show opening hours for indoor Spots", html_url: "https://github.com/lukasbuehler/pkspot/issues/52",
+    comments: 4, labels: [{ name: "enhancement" }] },
+  { number: 51, title: "Nav button icons jiggle in Safari on hover", html_url: "https://github.com/lukasbuehler/pkspot/issues/51",
+    comments: 0, labels: [{ name: "enhancement" }, { name: "good first issue" }] },
+  { number: 49, title: "Map search loses focus after pasting a link", html_url: "https://github.com/lukasbuehler/pkspot/issues/49",
+    comments: 1, labels: [{ name: "bug" }] },
+];
+
 /**
  * Hides fixed, floating UI (bottom navigation, legal bar, page action
  * buttons) for a long screenshot, where it would land in an arbitrary place
@@ -1457,6 +1728,8 @@ async function hideFloatingUi(page: Page): Promise<() => Promise<void>> {
 async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
   await page.setViewportSize(route.viewport ?? desktopViewport);
   blockedProductionRequests.set(page, await guardProductionWrites(page));
+  await page.route("https://api.github.com/repos/lukasbuehler/pkspot/issues?**", (request) =>
+    request.fulfill({ contentType: "application/json", body: JSON.stringify(githubIssuesFixture) }));
   if (route.trainFixture) {
     // Keep locality labels deterministic and never geocode real locations in visual tests.
     await page.route("https://maps.googleapis.com/maps/api/js?**", route => route.fulfill({
@@ -1473,6 +1746,20 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
       latitude: 47.3769,
       longitude: 8.5417,
       accuracy: 20,
+    });
+  }
+  if (route.eventIndexFixture || route.communityFixture) {
+    // Community names and Spot counts come from search; keep them off the network.
+    const documents = route.communityFixture ?? visualCommunityDocuments;
+    await page.route("https://search.pkspot.app/collections/communities_v1/documents/search?**", (request) => {
+      const filter = new URL(request.request().url()).searchParams.get("filter_by") ?? "";
+      const hits = documents
+        .filter((document) => !filter.includes("communityKey:") || filter.includes(`\`${document["communityKey"]}\``))
+        .map((document) => ({ document }));
+      return request.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ found: hits.length, page: 1, hits }),
+      });
     });
   }
   if (route.fixedTime && route.flowingTime) {
@@ -2124,7 +2411,7 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
             ...(verifiedAdult
               ? {
                   adult_eligibility: "verified",
-                  age_range: { lower: 18, upper: 120 },
+                  age_band: "18_plus",
                   assurance: {
                     status: "active",
                     client_integrity: "play_integrity_request_bound",
@@ -2134,9 +2421,21 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
               : {}),
           },
           public_profile_enabled: publicProfile === true,
+          ...(verifiedAdult ? { adult_features: true } : {}),
           account_privacy: "public",
           profile_visibility: "public",
           is_admin: admin,
+        };
+        // A declared range, so the startup age prompt stays closed.
+        (screenshotWindow as typeof screenshotWindow & {
+          __PKSPOT_SCREENSHOT_USER_AGE__?: unknown;
+        }).__PKSPOT_SCREENSHOT_USER_AGE__ = {
+          age_declaration: {
+            band: "18_plus",
+            source: "pkspot_self_declaration",
+            declared_at_raw_ms: Date.UTC(2026, 0, 1),
+            version: 1,
+          },
         };
         screenshotWindow.__PKSPOT_SCREENSHOT_AUTH_USER__ = {
           uid: "visual-route-user",
@@ -2489,6 +2788,12 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
     });
   }
 
+  if (route.signUpAgeBlocked) {
+    await page.addInitScript(() => {
+      localStorage.setItem("pkspot.signUpAgeBlock.v1", String(Date.now()));
+    });
+  }
+
   if (route.path === "/finances") {
     await page.addInitScript(() => {
       (window as typeof window & { __PKSPOT_SCREENSHOT_FINANCES__?: unknown }).__PKSPOT_SCREENSHOT_FINANCES__ = {
@@ -2661,6 +2966,25 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
     await expect(options).toHaveCount(2);
     await expect(options.nth(0)).toContainText("Öffentlich");
     await expect(options.nth(1)).toContainText("Privat");
+  }
+
+  if (route.openAgeBandDialog) {
+    await page.locator("app-age-band-settings button").click();
+    const dialog = page.locator("app-age-band-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("mat-radio-button")).toHaveCount(4);
+    await page.locator(".cdk-overlay-container").evaluate(async (container) => {
+      await Promise.all(
+        container
+          .getAnimations({ subtree: true })
+          .filter((animation) => animation.timeline instanceof DocumentTimeline)
+          .map((animation) => animation.finished.catch(() => undefined)),
+      );
+    });
+  }
+
+  if (route.signUpAgeBlocked) {
+    await expect(page.locator("#sign-up-age-block-title")).toBeVisible();
   }
 
   if (route.ticketLayout) {

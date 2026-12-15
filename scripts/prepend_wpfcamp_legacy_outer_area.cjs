@@ -1,13 +1,8 @@
 const admin = require("firebase-admin");
 const path = require("path");
 
-const serviceAccountPath = path.resolve(__dirname, "serviceAccountKey.json");
-
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert(require(serviceAccountPath)),
-  });
-}
+// Uses gcloud Application Default Credentials; see lib/firebase-admin-app.cjs.
+require(path.resolve(__dirname, "lib/firebase-admin-app.cjs")).initAdminApp(admin);
 
 const db = admin.firestore();
 

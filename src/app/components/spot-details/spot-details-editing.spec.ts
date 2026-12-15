@@ -1,4 +1,9 @@
-import { CUSTOM_ELEMENTS_SCHEMA, LOCALE_ID, PLATFORM_ID } from "@angular/core";
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  LOCALE_ID,
+  PLATFORM_ID,
+  signal,
+} from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { provideNoopAnimations } from "@angular/platform-browser/animations";
@@ -8,6 +13,7 @@ import { MatSnackBar } from "@angular/material/snack-bar";
 import { MatSlideToggle } from "@angular/material/slide-toggle";
 import { of, Subject } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ExternalImage } from "../../../db/models/Media";
 import { LocalSpot, Spot } from "../../../db/models/Spot";
 import type { SpotId, SpotSchema } from "../../../db/schemas/SpotSchema";
 import { SpotAccess, SpotTypes } from "../../../db/schemas/SpotTypeAndAccess";
@@ -32,6 +38,7 @@ import { MetaTagService } from "../../services/meta-tag.service";
 import { NotificationOptInService } from "../../services/notification-opt-in.service";
 import { ShareCardService } from "../../services/share-card.service";
 import { StructuredDataService } from "../../services/structured-data.service";
+import { VisitorInteractionService } from "../../services/visitor-interaction.service";
 import { WeatherService } from "../../weather/weather.service";
 import { SpotAccessPickerComponent } from "../spot-access-picker/spot-access-picker.component";
 import { SpotTypePickerComponent } from "../spot-type-picker/spot-type-picker.component";
@@ -98,6 +105,10 @@ const dialog = { open: vi.fn(), closeAll: vi.fn() };
 let isAdmin = false;
 let liveSpot$ = new Subject<Spot>();
 let hasConsent = false;
+/** Extra or replaced members of the Maps API stub, per test. */
+let mapsApi: Record<string, unknown> = {};
+/** Whether the visitor has used the page; see VisitorInteractionService. */
+const interacted = signal(false);
 
 async function render(
   spot: Spot | LocalSpot,
@@ -141,7 +152,12 @@ async function render(
           loadGoogleMapsApi: vi.fn(),
           getNearbyPlacesByDistance: vi.fn(async () => []),
           autocompletePlaceSearch: vi.fn(async () => []),
+          ...mapsApi,
         },
+      },
+      {
+        provide: VisitorInteractionService,
+        useValue: { hasInteracted: interacted.asReadonly() },
       },
       {
         provide: MediaUploadStatusService,
@@ -243,7 +259,21 @@ async function render(
     fixture.componentRef.setInput(name, value);
   }
   await fixture.whenStable();
+  await editorLoaded(harness);
   return harness;
+}
+
+/**
+ * The editor sits in a `@defer` block, so it loads with the first edit
+ * instead of with every Spot page. Wait until it has loaded and rendered.
+ */
+async function editorLoaded(harness: Harness): Promise<void> {
+  if (!harness.fixture.componentInstance.isEditing()) return;
+  await vi.waitFor(() => {
+    harness.fixture.detectChanges();
+    expect(harness.host.querySelector("app-spot-editor")).not.toBeNull();
+  });
+  await harness.fixture.whenStable();
 }
 
 function buttons(harness: Harness, label: string): HTMLButtonElement[] {
@@ -257,6 +287,7 @@ async function click(harness: Harness, label: string): Promise<void> {
   expect(button, `button "${label}"`).toBeTruthy();
   button.click();
   await harness.fixture.whenStable();
+  await editorLoaded(harness);
 }
 
 /** Lets pending promises (organization saves) settle, then re-renders. */
@@ -271,6 +302,8 @@ describe("Spot editor behaviour (through app-spot-details)", () => {
   beforeEach(() => {
     isAdmin = false;
     hasConsent = false;
+    mapsApi = {};
+    interacted.set(false);
     liveSpot$ = new Subject<Spot>();
     vi.clearAllMocks();
   });
@@ -477,6 +510,22 @@ describe("Spot editor behaviour (through app-spot-details)", () => {
       expect(names).toEqual(["b", "new"]);
     });
 
+    it("follows a Google Place linked or unlinked mid-edit", async () => {
+      const linked = { external_references: { google_maps_place_id: "place-1" } } as Partial<SpotSchema>;
+      const spot = existingSpot(linked);
+      const harness = await render(spot, { liveUpdates: true });
+      spot.type.set(SpotTypes.Playground);
+
+      liveSpot$.next(existingSpot());
+      await harness.fixture.whenStable();
+      expect(spot.googlePlaceId()).toBeUndefined();
+      expect(spot.type()).toBe(SpotTypes.Playground);
+
+      liveSpot$.next(existingSpot({ external_references: { google_maps_place_id: "place-2" } } as Partial<SpotSchema>));
+      await harness.fixture.whenStable();
+      expect(spot.googlePlaceId()).toBe("place-2");
+    });
+
     it("shows the latest snapshot once editing ends", async () => {
       const harness = await render(existingSpot(), { liveUpdates: true });
 
@@ -675,5 +724,124 @@ describe("Spot editor behaviour (through app-spot-details)", () => {
 
       expect(spot.isIconic).toBe(true);
     });
+  });
+});
+
+/**
+ * The read-only view of a Spot without photos: where a Street View preview
+ * exists, a placeholder holds its place until the visitor uses the page.
+ */
+describe("Street View preview of a Spot without photos", () => {
+  const preview = new ExternalImage("https://example.test/preview", "streetview");
+
+  function streetViewApi(panoramaExists: boolean) {
+    return {
+      isApiLoaded: () => true,
+      isStreetViewDetailEnabled: () => true,
+      hasStreetViewPanoramaForLocation: vi.fn(async () => panoramaExists),
+      loadStreetviewForLocation: vi.fn(async () =>
+        panoramaExists ? preview : undefined,
+      ),
+    };
+  }
+
+  beforeEach(() => {
+    hasConsent = false;
+    interacted.set(false);
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it("holds the gallery's place and loads the preview on the first interaction", async () => {
+    const api = streetViewApi(true);
+    mapsApi = api;
+    const harness = await render(existingSpot(), { isEditing: false });
+    await settle(harness);
+
+    expect(harness.host.querySelector(".street-view-placeholder")).not.toBeNull();
+    expect(harness.host.querySelector("app-img-carousel")).toBeNull();
+    expect(api.loadStreetviewForLocation).not.toHaveBeenCalled();
+
+    interacted.set(true);
+    await settle(harness);
+
+    expect(api.loadStreetviewForLocation).toHaveBeenCalled();
+    expect(harness.host.querySelector(".street-view-placeholder")).toBeNull();
+    expect(harness.host.querySelector("app-img-carousel")).not.toBeNull();
+  });
+
+  it("loads the preview when the placeholder's button is clicked", async () => {
+    const api = streetViewApi(true);
+    mapsApi = api;
+    const harness = await render(existingSpot(), { isEditing: false });
+    await settle(harness);
+
+    await click(harness, "Street View");
+    await settle(harness);
+
+    expect(api.loadStreetviewForLocation).toHaveBeenCalled();
+    expect(harness.host.querySelector("app-img-carousel")).not.toBeNull();
+  });
+
+  it("shows no placeholder where no panorama exists", async () => {
+    mapsApi = streetViewApi(false);
+    const harness = await render(existingSpot(), { isEditing: false });
+    await settle(harness);
+
+    expect(harness.host.querySelector(".street-view-placeholder")).toBeNull();
+    expect(harness.host.querySelector("app-img-carousel")).toBeNull();
+  });
+
+  it("removes the placeholder when the preview cannot be loaded after all", async () => {
+    const api = streetViewApi(true);
+    api.loadStreetviewForLocation.mockResolvedValue(undefined);
+    mapsApi = api;
+    const harness = await render(existingSpot(), { isEditing: false });
+    await settle(harness);
+    expect(harness.host.querySelector(".street-view-placeholder")).not.toBeNull();
+
+    await click(harness, "Street View");
+    await settle(harness);
+
+    expect(harness.host.querySelector(".street-view-placeholder")).toBeNull();
+    expect(harness.host.querySelector("app-img-carousel")).toBeNull();
+  });
+
+  it("keeps the placeholder when the lookup for the previous Spot answers late", async () => {
+    const answers = new Map<string, (found: boolean) => void>();
+    mapsApi = {
+      ...streetViewApi(true),
+      hasStreetViewPanoramaForLocation: vi.fn(
+        (_location: unknown, spotId: string) =>
+          new Promise<boolean>((resolve) => answers.set(spotId, resolve)),
+      ),
+    };
+    const harness = await render(existingSpot(), { isEditing: false });
+    harness.fixture.componentRef.setInput(
+      "spot",
+      new Spot("spot-2" as SpotId, spotData(), "en"),
+    );
+    await settle(harness);
+
+    answers.get("spot-2")?.(true);
+    await settle(harness);
+    expect(harness.host.querySelector(".street-view-placeholder")).not.toBeNull();
+
+    answers.get("spot-1")?.(true);
+    await settle(harness);
+    expect(harness.host.querySelector(".street-view-placeholder")).not.toBeNull();
+  });
+
+  it("shows no placeholder for a Spot that hides Street View", async () => {
+    mapsApi = streetViewApi(true);
+    const harness = await render(existingSpot({ hide_streetview: true }), {
+      isEditing: false,
+    });
+    await settle(harness);
+
+    expect(harness.host.querySelector(".street-view-placeholder")).toBeNull();
   });
 });

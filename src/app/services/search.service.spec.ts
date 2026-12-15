@@ -3,6 +3,7 @@ import { TestBed } from "@angular/core/testing";
 import { PLATFORM_ID } from "@angular/core";
 import {
   getMapSpotSearchLimit,
+  getSpotPresenceGroupTileZoom,
   SearchService,
   SSR_TYPESENSE_TIMEOUT_MS,
 } from "./search.service";
@@ -476,6 +477,60 @@ describe("SearchService", () => {
         }),
         {},
       );
+    });
+  });
+
+  describe("searchSpotPresenceInRawBounds", () => {
+    const groupedHit = (id: string) => ({
+      hits: [{ document: { id, name: id, location: [47, 8] } }],
+    });
+
+    it("picks a tile level that makes squares of 16 or 32 screen pixels", () => {
+      expect(getSpotPresenceGroupTileZoom(6)).toBe(10);
+      expect(getSpotPresenceGroupTileZoom(7.6)).toBe(10);
+      expect(getSpotPresenceGroupTileZoom(12)).toBe(16);
+      expect(getSpotPresenceGroupTileZoom(13)).toBe(16);
+      expect(getSpotPresenceGroupTileZoom(0)).toBe(4);
+      expect(getSpotPresenceGroupTileZoom(14)).toBeUndefined();
+      expect(getSpotPresenceGroupTileZoom(undefined)).toBeUndefined();
+    });
+
+    it("asks for the best Spot per map tile when zoomed out", async () => {
+      typesenseSearchMock.mockResolvedValueOnce({
+        found: 2,
+        grouped_hits: [groupedHit("a"), groupedHit("b")],
+      });
+      const result = await service.searchSpotPresenceInRawBounds(48, 47, 9, 8, 1000, 6);
+      expect(typesenseSearchMock).toHaveBeenCalledTimes(1);
+      expect(typesenseSearchMock.mock.calls[0][0]).toMatchObject({
+        group_by: "tile_coordinates.z10.x,tile_coordinates.z10.y",
+        group_limit: 1,
+        sort_by: "rating:desc",
+        per_page: 250,
+      });
+      expect(result.map((spot) => spot.id)).toEqual(["a", "b"]);
+    });
+
+    it("pages through groups by the group count, not the Spot count", async () => {
+      const page = (prefix: string) => ({
+        // Top-level found counts groups; each group's found counts its Spots.
+        found: 300,
+        grouped_hits: Array.from({ length: 250 }, (_, i) => ({
+          found: 20,
+          ...groupedHit(`${prefix}${i}`),
+        })),
+      });
+      typesenseSearchMock
+        .mockResolvedValueOnce(page("p1-"))
+        .mockResolvedValueOnce({ found: 300, grouped_hits: [groupedHit("last")] });
+      const result = await service.searchSpotPresenceInRawBounds(48, 47, 9, 8, 1000, 6);
+      expect(typesenseSearchMock).toHaveBeenCalledTimes(2);
+      expect(result).toHaveLength(251);
+    });
+
+    it("loads ungrouped points when zoomed in", async () => {
+      await service.searchSpotPresenceInRawBounds(48, 47, 9, 8, 100, 15);
+      expect(typesenseSearchMock.mock.calls[0][0]).not.toHaveProperty("group_by");
     });
   });
 
@@ -1718,7 +1773,7 @@ describe("SearchService", () => {
           sort_by: "start_seconds:desc",
           facet_by:
             "event_categories,series_ids,community_keys,listing_tier," +
-            "region_keys",
+            "region_keys,country_code",
           page: 2,
           per_page: 40,
         }),
@@ -1736,7 +1791,36 @@ describe("SearchService", () => {
         communities: [{ value: "country:ch", count: 1 }],
         listingTiers: [],
         regions: [],
+        countries: [{ value: "CH", count: 1 }],
       });
+    });
+
+    it("filters countries through the country key or the explicit country code", async () => {
+      typesenseSearchMock.mockResolvedValueOnce({
+        hits: [],
+        found: 0,
+        page: 1,
+        facet_counts: [
+          { field_name: "community_keys", counts: [{ value: "country:ch", count: 3 }] },
+          { field_name: "country_code", counts: [{ value: "CH", count: 1 }, { value: "DE", count: 2 }] },
+        ],
+      });
+
+      const result = await service.searchEventDiscovery({
+        countryCodes: ["ch", "xx", "CH"],
+      });
+
+      expect(typesenseSearchMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filter_by:
+            "published:=true && (community_keys:=[`country:ch`] || country_code:=[`CH`])",
+        }),
+        expect.anything(),
+      );
+      expect(result.facets.countries).toEqual([
+        { value: "CH", count: 3 },
+        { value: "DE", count: 2 },
+      ]);
     });
 
     it("falls back safely when the deployed schema cannot filter discovery tiers", async () => {

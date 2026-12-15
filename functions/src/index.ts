@@ -195,6 +195,12 @@ export {
 // contact message functions
 export { onContactMessageCreate } from "./contactMessageFunctions";
 export { onContactMessageEmailCreate } from "./contactEmailFunctions";
+export {
+  onRootReportStaffEmailCreate,
+  onLegacyMediaReportStaffEmailCreate,
+  onSpotReportStaffEmailWrite,
+  onUserReportStaffEmailCreate,
+} from "./reportStaffEmailFunctions";
 export { onContactMessageReceiptCreate } from "./contactReceiptFunctions";
 
 // spot report functions
@@ -233,7 +239,12 @@ export { generateSitemapOnSchedule } from "./sitemapFunctions";
 //   onUserProfileUpdate,
 // } from "./socialCardFunctions";
 
-export { cleanupOnUserDelete } from "./authFunctions";
+export { exportMyUserData, finishUserDataExportDeletions } from "./userDataExportFunctions";
+export {
+  cleanupDeletedAccounts,
+  cleanupOnUserDocumentDelete,
+  deleteAccount,
+} from "./accountDeletionFunctions";
 export { assignSignupNumberOnCreate } from "./userSignupFunctions";
 // Restore Credentials are intentionally not exported until the security and
 // device-transfer checks in DEPLOYMENT_TASKS.md are complete.
@@ -265,6 +276,15 @@ export {
   invalidateAgeAssuranceApprovals,
   updateAgePolicyV3,
 } from "./ageAssuranceFunctions";
+export {onUserAgeNotice} from "./ageAccountEmailFunctions";
+export {
+  confirmAgeAfterHold,
+  onAgeRegionWritten,
+  onAgeSelfDeclarationSwitchWritten,
+  dailyAgeMaintenance,
+  refreshAgeEligibility,
+  setAgeDeclaration,
+} from "./ageEligibilityFunctions";
 export {
   beginExternalAgeVerification,
   cleanupExternalAgeVerificationAttempts,
@@ -278,6 +298,8 @@ export {
   getUserProfile,
   syncPublicUserProfileOnWrite,
 } from "./userProfileFunctions";
+
+export { refreshFollowerNameOnCreate, syncFollowEdgesOnUserWrite } from "./followEdgeFunctions";
 
 export { cleanupAllOrphanedMedia } from "./mediaCleanupFunctions";
 
@@ -335,6 +357,7 @@ export {
 } from "./communityNotificationFunctions";
 
 export {beginAppleAgeAssurance, finishAppleAgeAssurance} from "./appleAgeAssuranceFunctions";
+export {appStoreServerNotifications} from "./appStoreNotificationFunctions";
 
 export {
   enqueueCommunityPlaceLocalization,

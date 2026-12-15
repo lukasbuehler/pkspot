@@ -151,7 +151,7 @@ export class StructuredDataService {
       spotDirectory.length > 0
         ? this.generateSpotItemList(
             spotDirectory,
-            `${pageData.displayName} Parkour Spots`,
+            $localize`:@@seo.list.community_spots:${pageData.displayName}:name: Parkour Spots`,
           )
         : null;
 
@@ -179,11 +179,11 @@ export class StructuredDataService {
         ...(spotItemList ? [spotItemList] : []),
         {
           "@type": "Thing",
-          name: "Top Rated Spots",
+          name: $localize`:@@seo.list.top_rated_spots:Top Rated Spots`,
         },
         {
           "@type": "Thing",
-          name: "Dry Spots",
+          name: $localize`:@@seo.list.dry_spots_short:Dry Spots`,
         },
       ],
       ...(infoCardParts.length > 0 ? { hasPart: infoCardParts } : {}),
@@ -558,7 +558,7 @@ export class StructuredDataService {
    */
   generateSpotItemList(
     spots: (Spot | LocalSpot | SpotPreviewData)[],
-    listName: string = "Parkour Spots",
+    listName: string = $localize`:@@seo.list.spots:Parkour Spots`,
   ): Record<string, unknown> {
     const listItems = spots.map((spot, index) => {
       if (spot instanceof Spot || spot instanceof LocalSpot) {

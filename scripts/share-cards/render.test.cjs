@@ -80,6 +80,20 @@ test('media resolution cannot escape the published folders or fetch arbitrary ho
   for(const url of ['https://127.0.0.1/private','media_intake/a.jpg','spot_pictures/../secret.jpg',`https://firebasestorage.googleapis.com/v0/b/other/o/spot_pictures%2Fa.jpg`]) assert.equal(storageMediaPath(url,bucket),null);
 });
 
+test('bundled app images are allowed, external and escaping URLs are not', () => {
+  const { siteAssetPath, mediaReferenceCandidates } = require('../../functions/lib/functions/src/shareCards/source.js');
+  const bucket = 'test.appspot.com';
+  for (const value of ['assets/swissjam/banner.jpg', '/assets/swissjam/banner.jpg', 'https://pkspot.app/assets/swissjam/banner.jpg', 'https://test.pkspot.app/assets/swissjam/banner.jpg']) {
+    assert.equal(siteAssetPath(value), 'assets/swissjam/banner.jpg');
+  }
+  for (const value of ['https://evil.example/assets/a.jpg', 'https://pkspot.app/assets/a.jpg?x=1', 'assets/../secret.jpg', 'assets/a.svg', 'assets/a', 'other/a.jpg', 'http://pkspot.app.evil.example/assets/a.jpg', 'https://pkspot.app@evil.example/assets/a.jpg']) {
+    assert.equal(siteAssetPath(value), null, value);
+  }
+  assert.deepEqual(mediaReferenceCandidates('assets/swissjam/banner.jpg', bucket), ['site:assets/swissjam/banner.jpg']);
+  assert.deepEqual(mediaReferenceCandidates('event_media/photo.jpg', bucket), ['event_media/photo_800x800.jpg', 'event_media/photo.jpg']);
+  assert.deepEqual(mediaReferenceCandidates('https://127.0.0.1/private.jpg', bucket), []);
+});
+
 test('media candidates resolve extensionless legacy uploads and existing derivatives', () => {
   const { shareCardMediaCandidates } = require('../../functions/lib/functions/src/shareCards/source.js');
   for (const [path, resized] of [

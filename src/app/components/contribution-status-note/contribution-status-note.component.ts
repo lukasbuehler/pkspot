@@ -15,11 +15,9 @@ import { AgeAssuranceService } from "../../services/age-assurance.service";
         </p>
         <a
           class="contribution-status-note__action mat-label-large"
-          routerLink="/contact"
-          i18n
-        >
-          Ask us to review this restriction
-        </a>
+          routerLink="/settings/account"
+          i18n="@@age_pause.verify"
+        >Verify your age</a>
       </div>
     </div>
   `,

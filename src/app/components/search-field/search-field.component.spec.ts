@@ -79,6 +79,24 @@ describe("SearchFieldComponent", () => {
     }
   });
 
+  it("shows no results for a query without letters or digits instead of searching", async () => {
+    vi.useFakeTimers();
+    try {
+      fixture.detectChanges();
+      fixture.componentInstance.spotSearchControl.setValue(`<>"'&&?!`);
+      await vi.advanceTimersByTimeAsync(300);
+
+      const search = TestBed.inject(SearchService) as unknown as Record<string, ReturnType<typeof vi.fn>>;
+      expect(search["searchSpots"]).not.toHaveBeenCalled();
+      expect(search["searchPlaces"]).not.toHaveBeenCalled();
+      const results = fixture.componentInstance.spotAndPlaceSearchResults$.value;
+      expect(results).toEqual(expect.objectContaining({ isShortQuery: false, spotsLoaded: true }));
+      expect(results?.communities).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps the search status suffix inset from the field edge", () => {
     const styles = readFileSync(
       "src/app/components/search-field/search-field.component.scss",

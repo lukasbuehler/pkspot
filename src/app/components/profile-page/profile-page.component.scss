@@ -365,7 +365,7 @@
 
 .private-spot-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--app-card-column-min), 1fr));
   gap: 12px;
   margin-bottom: 10px;
 }

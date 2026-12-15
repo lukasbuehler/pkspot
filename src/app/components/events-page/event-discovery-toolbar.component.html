@@ -1,5 +1,5 @@
 <section class="discovery-toolbar" aria-label="Event discovery controls" i18n-aria-label>
-  <div class="secondary-controls">
+  <div class="secondary-controls" [class.without-period]="view() !== 'list'">
     @if (view() === "list") {
       <mat-button-toggle-group
         [value]="period()"
@@ -11,6 +11,20 @@
         <mat-button-toggle value="past" i18n>Past</mat-button-toggle>
       </mat-button-toggle-group>
     }
+
+    <!-- Ends the period row; the chips below take their own line. Without
+         the period toggle it moves to the end of the chip row instead. -->
+    <button
+      mat-button
+      type="button"
+      class="subscribe-button"
+      aria-label="Subscribe"
+      i18n-aria-label
+      (click)="subscribeRequested.emit()"
+    >
+      <mat-icon>event_repeat</mat-icon>
+      <span class="subscribe-label" i18n>Subscribe</span>
+    </button>
 
     @if (detailChips().length > 0 || hasDialogFilters()) {
       <!-- These lists shrink to the selected chips while hydrating; reusing the server chips scrambled their order. -->

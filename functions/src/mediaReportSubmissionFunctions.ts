@@ -18,6 +18,7 @@ import type {
 } from "../../src/db/schemas/ReportLifecycleSchema";
 import {
   isActiveReport,
+  fullAccountUid,
   recordValue,
   reportClaimId,
   reportReasons,
@@ -248,11 +249,21 @@ export const submitMediaReport = onCall(
     }
     const reasons = [...new Set(rawReasons)];
 
-    const uid = request.auth?.uid;
+    const uid = fullAccountUid(request.auth);
     if (!uid && !areGuestMediaReportReasons(reasons)) {
       throw new HttpsError(
         "unauthenticated",
         "Sign in to submit media quality reports.",
+      );
+    }
+
+    // Guests have no account to rate-limit or suspend, so they must come from
+    // a genuine app instance (reCAPTCHA Enterprise on web, App Attest / Play
+    // Integrity on native). Released clients already attach this token.
+    if (!uid && !request.app) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Guest reports require a verified app. Please sign in or reload the app.",
       );
     }
 

@@ -14,7 +14,7 @@
               {{ item.spot?.name() || "Spot" }}
             </mat-card-title>
             <mat-card-subtitle>
-              {{ item.organization.name }} · {{ item.edit.user.display_name || item.edit.user.uid }}
+              {{ item.organization.name }} · {{ item.edit.user?.display_name || item.edit.user?.uid || unknownEditor }}
             </mat-card-subtitle>
           </mat-card-header>
           <mat-card-content>

@@ -90,6 +90,21 @@ describe("FunctionsAdapterService", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("waits longer on the web when a call asks for a timeout", async () => {
+    vi.mocked(httpsCallable).mockReturnValue(
+      vi.fn().mockResolvedValue({ data: { ok: true } }),
+    );
+    const service = TestBed.inject(FunctionsAdapterService);
+
+    await service.call("rebuildThing", {}, { timeoutMs: 550_000 });
+
+    expect(httpsCallable).toHaveBeenCalledWith(
+      functionsInstance,
+      "rebuildThing",
+      { timeout: 550_000 },
+    );
+  });
+
   it("sends native callable requests with the native Firebase auth token", async () => {
     platformService.isNative.mockReturnValue(true);
     vi.mocked(FirebaseAuthentication.getIdToken).mockResolvedValue({

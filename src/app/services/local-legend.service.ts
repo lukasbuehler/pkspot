@@ -1,11 +1,13 @@
 import { Injectable, computed, inject, resource, signal } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { map } from "rxjs";
+import { AgeEligibilityService } from "./age-eligibility.service";
 import { AuthenticationService } from "./firebase/authentication.service";
 import { TrainingSummaryService } from "./firebase/firestore/training-summary.service";
 
 /**
- * - `undecided`: signed in, never chose; the app may invite them to join.
+ * - `undecided`: signed in, never chose, and a declared 16 or older; the app
+ *   may invite them to join. Without that age, a non-member counts as off.
  * - `on` / `off`: their choice. Off hides ranks but keeps past ranks.
  * - `unavailable`: signed out or still loading; show nothing about ranks.
  */
@@ -20,6 +22,10 @@ export type LocalLegendState = "unavailable" | "undecided" | "on" | "off";
 export class LocalLegendService {
   private readonly auth = inject(AuthenticationService);
   private readonly summaries = inject(TrainingSummaryService);
+  private readonly ageEligibility = inject(AgeEligibilityService);
+
+  /** Local Legend is consent-based: joining needs a declared 16 or older. */
+  readonly canJoin = computed(() => this.ageEligibility.consentFeaturesAllowed());
 
   private readonly uid = toSignal(
     this.auth.authState$.pipe(map((user) => user?.uid ?? null)),
@@ -45,7 +51,7 @@ export class LocalLegendService {
     if (!this.uid() || this.settings.isLoading()) return "unavailable";
     const settings = this.settings.value();
     if (settings === undefined) return "unavailable";
-    if (settings === null) return "undecided";
+    if (settings === null) return this.canJoin() ? "undecided" : "off";
     return settings.enabled ? "on" : "off";
   });
   readonly enabled = computed(() => this.state() === "on");
@@ -61,7 +67,8 @@ export class LocalLegendService {
     const settings = await this.summaries.getLocalLegend();
     if (this.uid() !== uid) throw new Error("The signed-in account changed.");
     this.settings.set(settings);
-    return settings === null ? "undecided" : settings.enabled ? "on" : "off";
+    if (settings === null) return this.canJoin() ? "undecided" : "off";
+    return settings.enabled ? "on" : "off";
   }
 
   async setEnabled(enabled: boolean): Promise<void> {

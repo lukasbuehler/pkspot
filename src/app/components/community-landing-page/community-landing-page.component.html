@@ -160,9 +160,20 @@
             >
               <mat-icon>share</mat-icon>
             </button>
+            <button
+              mat-icon-button
+              type="button"
+              matTooltip="Subscribe to this community's events"
+              i18n-matTooltip="@@community.subscribe_events_tooltip"
+              aria-label="Subscribe to this community's events"
+              i18n-aria-label="@@community.subscribe_events_tooltip"
+              (click)="openEventCalendarSubscribe(); $event.stopPropagation()"
+            >
+              <mat-icon>event_repeat</mat-icon>
+            </button>
           </div>
 
-          <div class="collapsible">
+          <div class="collapsible" data-sheet-progress>
             <div class="community-panel-body px-3 pb-3">
               @if (data.hasCustomImage && data.imageUrl) {
                 <div class="community-panel-media">
@@ -351,7 +362,7 @@
 
       @if (visibleEvents().length > 0) {
         <section class="content-section events-section">
-          <div class="collapsible">
+          <div class="collapsible" data-sheet-progress>
             <div
               class="section-heading d-flex align-items-baseline justify-content-between gap-3"
               [attr.data-collapsed]="openProgress() < 0.1 ? 'true' : null"
@@ -362,6 +373,7 @@
               <a
                 matButton
                 routerLink="/events"
+                [queryParams]="eventsQueryParams()"
                 class="mat-label-large"
                 i18n="@@community.discover_more_events"
               >
@@ -383,7 +395,7 @@
       @if (communityPickSections().length > 0) {
         @for (section of communityPickSections(); track section.category) {
           <section class="content-section">
-            <div class="collapsible">
+            <div class="collapsible" data-sheet-progress>
               <div class="section-heading">
                 <h2 class="mat-title-large m-0">{{ section.title }}</h2>
               </div>
@@ -446,6 +458,7 @@
           <section class="content-section">
             <div
               class="section-heading collapsible"
+              data-sheet-progress
               [attr.data-collapsed]="openProgress() < 0.1 ? 'true' : null"
             >
               <h2 class="mat-title-large m-0">Dry Spots</h2>
@@ -684,13 +697,16 @@
       </div>
 
       <div class="community-knowledge-dialog-content">
-        <app-community-knowledge-editor
-          [cards]="knowledgeEditorCards()"
-          [saving]="isSavingKnowledge()"
-          [publishesImmediately]="canEditKnowledge()"
-          (save)="saveKnowledgeCards($event)"
-          (cancel)="cancelKnowledgeEdit()"
-        ></app-community-knowledge-editor>
+        <!-- The editor loads with the first edit, not with every community page. -->
+        @defer (on immediate) {
+          <app-community-knowledge-editor
+            [cards]="knowledgeEditorCards()"
+            [saving]="isSavingKnowledge()"
+            [publishesImmediately]="canEditKnowledge()"
+            (save)="saveKnowledgeCards($event)"
+            (cancel)="cancelKnowledgeEdit()"
+          ></app-community-knowledge-editor>
+        }
 
         @if (communityData(); as dialogData) {
           @if (canEditKnowledge()) {
@@ -924,6 +940,7 @@
                           [disabled]="
                             !canSaveRegionOverride() || isSavingRegionOverride()
                           "
+                          [showProgress]="isSavingRegionOverride()"
                           (click)="saveRegionOverride()"
                         >
                           <mat-icon>merge_type</mat-icon>
@@ -934,6 +951,11 @@
                                 : "Save radius"
                             }}
                           </span>
+                          <mat-progress-spinner
+                            progressIndicator
+                            mode="indeterminate"
+                            diameter="20"
+                          />
                         </button>
                         @if (override.radiusKm !== null) {
                           <button
@@ -947,6 +969,16 @@
                           </button>
                         }
                       </div>
+                      @if (isSavingRegionOverride()) {
+                        <!-- The server merges and then rebuilds every
+                             community page; it finishes even if this page
+                             is closed. -->
+                        <p class="mat-body-small m-0" role="status">
+                          Saving and rebuilding all community pages. This
+                          takes about 2 minutes. You can leave this page; the
+                          update finishes anyway.
+                        </p>
+                      }
 
                       @if (regionOverridePreview(); as preview) {
                         <p class="mat-body-small m-0">

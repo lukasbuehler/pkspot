@@ -52,25 +52,30 @@ type StreetViewMetadataStatus = "OK" | "ZERO_RESULTS" | "UNKNOWN";
 
 import { AnalyticsService } from "./analytics.service";
 
-export type GooglePlaceFieldSet = "location" | "rich";
+export type GooglePlaceFieldSet = "location" | "card";
 
 const GOOGLE_PLACE_FIELDS: Record<GooglePlaceFieldSet, readonly string[]> = {
   // These fields stay within Place Details Essentials.
   location: ["location", "types", "viewport"],
-  // Rating, opening hours, and websiteURI intentionally make rich cards an
-  // Enterprise request. Do not use this field set for map positioning.
-  rich: [
+  // The Spot card's Google place preview stays within Place Details Pro:
+  // displayName, businessStatus and googleMapsURI are Pro, the rest cheaper.
+  // Never add rating, userRatingCount, regularOpeningHours or websiteURI:
+  // any one of them bills every card view as Enterprise. The card links to
+  // Google Maps, which shows hours, reviews and the website for free.
+  card: [
     "displayName",
     "location",
     "photos",
-    "rating",
-    "websiteURI",
     "businessStatus",
-    "regularOpeningHours",
+    "googleMapsURI",
     "types",
     "viewport",
   ],
 };
+
+// Google ends an autocomplete session a few minutes after it starts; start a
+// new one before that so a late pick is not billed as an expired session.
+const AUTOCOMPLETE_SESSION_MAX_MS = 3 * 60 * 1000;
 
 export function getGooglePlaceFields(
   fieldSet: GooglePlaceFieldSet,
@@ -79,6 +84,13 @@ export function getGooglePlaceFields(
 }
 
 const EARLY_MAPS_SCRIPT_ID = "pkspot-early-maps-api";
+
+/**
+ * The host of the styled raster tiles. The map asks for its first tiles only
+ * once the app has started and Google has answered a viewport request, and a
+ * new connection then costs three more round trips before the first byte.
+ */
+const MAP_TILE_ORIGIN = "https://mapsresources-pa.googleapis.com";
 
 function getGoogleMapsApiUrl(): string {
   const mapIdParam = environment.mapId ? `&map_ids=${environment.mapId}` : "";
@@ -95,14 +107,20 @@ function getGoogleMapsApiUrl(): string {
  * the browser knows whether this visitor has consented, so the check lives in
  * the script. reCAPTCHA stays out: it is three times larger, slowed hydration
  * more than it sped up tiles, and returning visitors reuse a stored token.
+ *
+ * It also opens the connection to the tile host, behind the same consent
+ * check, so the first tiles do not wait for it. Frames never preload: they
+ * ask first (embed-consent.ts).
  */
 export function getEarlyMapStartScript(): string {
   return (
-    `try{if(localStorage.getItem("acceptedVersion")===${JSON.stringify(CURRENT_TERMS_VERSION)}){` +
+    `try{if(window.self===window.top&&localStorage.getItem("acceptedVersion")===${JSON.stringify(CURRENT_TERMS_VERSION)}){` +
     `window.mapsCallback=function(){window.pkspotMapsReady=true};` +
     `var s=document.createElement("script");s.id=${JSON.stringify(EARLY_MAPS_SCRIPT_ID)};` +
     `s.src=${JSON.stringify(getGoogleMapsApiUrl())};s.async=true;s.onerror=function(){s.remove()};` +
-    `document.head.appendChild(s)}}catch(e){}`
+    `document.head.appendChild(s);` +
+    `var l=document.createElement("link");l.rel="preconnect";l.href=${JSON.stringify(MAP_TILE_ORIGIN)};` +
+    `document.head.appendChild(l)}}catch(e){}`
   );
 }
 
@@ -157,6 +175,17 @@ export class MapsApiService extends ConsentAwareService {
    */
   private streetViewMetadataInFlight = new Map<string, Promise<boolean>>();
   private readonly localityNames = new Map<string, Promise<string | null>>();
+
+  // Autocomplete session: requests that share a token and end in a Place
+  // Details request for one of their predictions are billed as one session,
+  // not per keystroke. The token rotates after that request, or after a
+  // pause, because Google ends a session after a few minutes.
+  private _autocompleteSessionToken: google.maps.places.AutocompleteSessionToken | null = null;
+  private _autocompleteSessionStartedAt = 0;
+  private readonly _autocompleteSessionPredictions = new Map<
+    string,
+    google.maps.places.PlacePrediction
+  >();
 
   /** City/town label only, never a street address. Cache for this app session. */
   getLocalityName(location: google.maps.LatLngLiteral): Promise<string | null> {
@@ -485,14 +514,14 @@ export class MapsApiService extends ConsentAwareService {
           return [];
         }
 
-        const { AutocompleteSuggestion } = await google.maps.importLibrary(
-          "places",
-        ) as google.maps.PlacesLibrary;
+        const { AutocompleteSuggestion, AutocompleteSessionToken } =
+          await google.maps.importLibrary("places") as google.maps.PlacesLibrary;
 
         // Use new AutocompleteSuggestion API instead of deprecated AutocompleteService
         const request: AutocompleteRequestWithOrigin = {
           input: input,
           language: "en",
+          sessionToken: this._autocompleteSession(AutocompleteSessionToken),
         };
 
         // Add location bias if provided
@@ -519,6 +548,12 @@ export class MapsApiService extends ConsentAwareService {
             .filter((s) => s.placePrediction)
             .map((suggestion) => {
               const placePrediction = suggestion.placePrediction!;
+              if (placePrediction.placeId) {
+                this._autocompleteSessionPredictions.set(
+                  placePrediction.placeId,
+                  placePrediction,
+                );
+              }
               const fullText = placePrediction.text.text || "";
               // Split into main text (first comma-separated part) and secondary text (rest)
               const commaIndex = fullText.indexOf(",");
@@ -563,6 +598,26 @@ export class MapsApiService extends ConsentAwareService {
     }
   }
 
+  private _autocompleteSession(
+    TokenClass: typeof google.maps.places.AutocompleteSessionToken,
+  ): google.maps.places.AutocompleteSessionToken {
+    const now = Date.now();
+    if (
+      !this._autocompleteSessionToken ||
+      now - this._autocompleteSessionStartedAt > AUTOCOMPLETE_SESSION_MAX_MS
+    ) {
+      this._endAutocompleteSession();
+      this._autocompleteSessionToken = new TokenClass();
+      this._autocompleteSessionStartedAt = now;
+    }
+    return this._autocompleteSessionToken;
+  }
+
+  private _endAutocompleteSession(): void {
+    this._autocompleteSessionToken = null;
+    this._autocompleteSessionPredictions.clear();
+  }
+
   async getGooglePlaceById(
     placeId: string,
     fieldSet: GooglePlaceFieldSet = "location",
@@ -579,10 +634,16 @@ export class MapsApiService extends ConsentAwareService {
     // Use consent-aware execution for Places API calls
     return this.executeWithConsent(async () => {
       const { Place } = await google.maps.importLibrary("places") as google.maps.PlacesLibrary;
-      const place = new Place({
-        id: placeId,
-        requestedLanguage: "en",
-      });
+      // A place picked from autocomplete ends the session: toPlace() carries
+      // the session token, so the earlier keystrokes are not billed.
+      const prediction = this._autocompleteSessionPredictions.get(placeId);
+      const place = prediction
+        ? prediction.toPlace()
+        : new Place({
+            id: placeId,
+            requestedLanguage: "en",
+          });
+      if (prediction) this._endAutocompleteSession();
 
       await place.fetchFields({
         fields: getGooglePlaceFields(fieldSet),

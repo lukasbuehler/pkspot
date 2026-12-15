@@ -1,0 +1,9 @@
+.age-band-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.age-band-error {
+  color: var(--mat-sys-error);
+}

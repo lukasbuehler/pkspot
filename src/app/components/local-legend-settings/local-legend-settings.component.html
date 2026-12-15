@@ -8,7 +8,7 @@
     </div>
     <mat-slide-toggle
       [checked]="localLegend.enabled()"
-      [disabled]="localLegend.saving() || localLegend.state() === 'unavailable'"
+      [disabled]="localLegend.saving() || localLegend.state() === 'unavailable' || (!localLegend.enabled() && !localLegend.canJoin())"
       (change)="toggle($event)"
       aria-labelledby="legend-settings-title"
     />

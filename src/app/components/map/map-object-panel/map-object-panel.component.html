@@ -1,10 +1,12 @@
 <!-- <mat-divider class="mx-3 mt-0 mb-3"></mat-divider> -->
 <div
   class="area-header"
+  data-sheet-progress
   [attr.data-collapsed]="titleCollapsed() ? 'true' : null"
 >
   <div
     class="area-title"
+    data-sheet-progress
     [attr.data-collapsed]="titleCollapsed() ? 'true' : null"
   >
     <h4 class="mat-title-large m-0 py-2" i18n="@@map.contents_heading">
@@ -14,6 +16,7 @@
 
   <div
     class="area-weather"
+    data-sheet-progress
     [attr.data-collapsed]="titleCollapsed() ? 'true' : null"
   >
     @if (weather(); as areaWeather) {
@@ -62,6 +65,7 @@
         <section class="object-panel-section px-3">
           <div
             class="peek-title"
+            data-sheet-progress
             [attr.data-collapsed]="titleCollapsed() ? 'true' : null"
           >
             <h2 class="mat-title-medium m-0" i18n="@@map.all_events_heading">
@@ -81,6 +85,7 @@
       >
         <div
           class="peek-title"
+          data-sheet-progress
           [class.peek-title--pending]="!areaKnown()"
           [attr.data-collapsed]="titleCollapsed() ? 'true' : null"
         >
@@ -116,6 +121,7 @@
         <section class="object-panel-section px-3">
           <div
             class="peek-title"
+            data-sheet-progress
             [attr.data-collapsed]="titleCollapsed() ? 'true' : null"
           >
             <h2

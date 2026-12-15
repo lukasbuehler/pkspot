@@ -21,11 +21,15 @@ import {
 import { Event as PkEvent } from "../../db/models/Event";
 import { AssetUrlService } from "./asset-url.service";
 import {
-  EVENT_ORGANIZER_KINDS,
   deriveEventOrganizerSearchFields,
+  isEventOrganizerKind,
   type EventOrganizerKind,
   type EventOrganizerSearchFields,
 } from "../../db/schemas/EventOrganizerSearchFields";
+import {
+  eventOrganizerPreviewFields,
+  type EventOrganizerPreviewFields,
+} from "../components/events-page/event-search-preview-from-event";
 import type { EventRSVPCountsSchema } from "../../db/schemas/EventRSVPSchema";
 import type {
   EventCategory,
@@ -44,6 +48,12 @@ import type {
 } from "../../db/schemas/EventSchema";
 import type { UserReferenceSchema } from "../../db/schemas/UserSchema";
 import { getSpotPriority } from "../../db/schemas/SpotPriority";
+import {
+  eventCountryCommunityKey,
+  eventCountryTypesenseFilter,
+  mergeEventCountryFacets,
+  parseEventCountryCodes,
+} from "../shared/event-calendar-filters";
 import {
   compareEventsByTiming,
   readTextMatch,
@@ -68,6 +78,21 @@ export function getMapSpotSearchLimit(viewportZoom: number | undefined): number 
   if (viewportZoom < 12) return 160;
   if (viewportZoom < 14) return 200;
   return 250;
+}
+
+/**
+ * The indexed tile level (even, z2–z16) that groups presence points into
+ * squares of 16 or 32 screen pixels at this map zoom, or undefined from map
+ * zoom 14, where a z16 tile is 64 px or more and Spots are sparse enough to
+ * load ungrouped.
+ */
+export function getSpotPresenceGroupTileZoom(
+  mapZoom: number | undefined,
+): number | undefined {
+  if (typeof mapZoom !== "number" || !Number.isFinite(mapZoom)) return undefined;
+  const zoom = Math.max(0, Math.floor(mapZoom));
+  if (zoom >= 14) return undefined;
+  return Math.max(2, (zoom + 4) & ~1);
 }
 
 @Injectable({
@@ -871,9 +896,11 @@ export class SearchService {
   }
 
   /**
-   * Lightweight Spot points for the map's presence dots: every Spot in the
-   * bounds, without the tile grouping that spreads the rating pills out, and
-   * with only the fields a dot needs. Top-rated Spots come first when capped.
+   * Lightweight points for the presence dots: only the fields a dot needs,
+   * best-rated first. Zoomed out, the points are grouped by indexed map tile
+   * so each square of 16–32 screen pixels yields its best Spot. Without that,
+   * the cap filled up with the Spots of a few dense cities and whole regions
+   * with Spots showed no dot at all.
    */
   public async searchSpotPresenceInRawBounds(
     north: number,
@@ -881,12 +908,21 @@ export class SearchService {
     east: number,
     west: number,
     maxSpots: number,
+    mapZoom?: number,
   ): Promise<SpotPreviewData[]> {
     const polygon = [north, east, south, east, south, west, north, west]
       .map((num) => SearchService._formatGeoFilterCoordinate(num))
       .join(", ");
     const MAX_PER_PAGE = 250;
     const perPage = Math.min(MAX_PER_PAGE, Math.max(1, maxSpots));
+    const groupZoom = getSpotPresenceGroupTileZoom(mapZoom);
+    const grouping =
+      groupZoom === undefined
+        ? {}
+        : {
+            group_by: `tile_coordinates.z${groupZoom}.x,tile_coordinates.z${groupZoom}.y`,
+            group_limit: 1,
+          };
     const previews: SpotPreviewData[] = [];
     for (let page = 1; previews.length < maxSpots; page++) {
       const result = await this.client
@@ -900,12 +936,17 @@ export class SearchService {
             include_fields: "id,name,slug,location",
             per_page: perPage,
             page,
+            ...grouping,
           },
           {},
         );
       const hits = SearchService._flattenTypesenseHits(result);
       previews.push(...hits.map((hit) => this.getSpotPreviewFromHit(hit)));
-      const found = SearchService._readFound(result) || 0;
+      // A grouped result counts groups at the top level, one hit per group.
+      const found =
+        groupZoom === undefined
+          ? SearchService._readFound(result) || 0
+          : SearchService._readTopLevelFound(result);
       if (hits.length < perPage || page * perPage >= found) break;
     }
     return previews.slice(0, maxSpots);
@@ -1411,17 +1452,7 @@ export class SearchService {
    */
   private _readEventOrganizer(
     doc: Record<string, unknown> | undefined,
-  ): Pick<
-    EventSearchPreview,
-    | "organizerKind"
-    | "organizerName"
-    | "organizerOrganizationId"
-    | "organizerSlug"
-    | "organizerLogoSrc"
-    | "organizerLogoBackgroundColor"
-    | "organizerUserId"
-    | "organizerAvatarSrc"
-  > {
+  ): EventOrganizerPreviewFields {
     const fields: EventOrganizerSearchFields = isEventOrganizerKind(
       doc?.["organizer_kind"],
     )
@@ -1435,26 +1466,9 @@ export class SearchService {
             : undefined,
           organizer_name: readString(doc?.["organizer_name"]),
         });
-    const kind = isEventOrganizerKind(fields.organizer_kind)
-      ? fields.organizer_kind
-      : undefined;
-    if (!kind) return {};
-
-    const logoUrl = readString(fields.organizer_logo_url);
-    return {
-      organizerKind: kind,
-      organizerName: readString(fields.organizer_display_name),
-      organizerOrganizationId: readString(fields.organizer_organization_id),
-      organizerSlug: readString(fields.organizer_organization_slug),
-      organizerLogoSrc: logoUrl
-        ? this._assetUrls.resolveBundledAssetUrl(logoUrl)
-        : undefined,
-      organizerLogoBackgroundColor: readString(
-        fields.organizer_logo_background_color,
-      ),
-      organizerUserId: readString(fields.organizer_user_id),
-      organizerAvatarSrc: readString(fields.organizer_user_avatar_url),
-    };
+    return eventOrganizerPreviewFields(fields, (url) =>
+      this._assetUrls.resolveBundledAssetUrl(url),
+    );
   }
 
   /**
@@ -1617,6 +1631,7 @@ export class SearchService {
     const categories = SearchService._uniqueFilterValues(options.categories);
     const regionKeys = SearchService._uniqueFilterValues(options.regionKeys);
     const seriesIds = SearchService._uniqueFilterValues(options.seriesIds);
+    const countryCodes = parseEventCountryCodes(options.countryCodes ?? []);
     const sortDirection =
       options.sort === "past" ? "desc" : "asc";
     const screenshotFixture = readScreenshotTrainPageFixture();
@@ -1636,6 +1651,7 @@ export class SearchService {
           communities: [],
           listingTiers: [],
           regions: [],
+          countries: [],
         },
         invalidItems: [],
         invalidItemCount: 0,
@@ -1659,6 +1675,7 @@ export class SearchService {
         ? SearchService._arrayFilter("listing_tier", options.listingTiers)
         : undefined,
       SearchService._arrayFilter("region_keys", regionKeys),
+      eventCountryTypesenseFilter(countryCodes),
     ]);
     const chronologicalSort = `start_seconds:${sortDirection}`;
 
@@ -1686,12 +1703,17 @@ export class SearchService {
                   SearchService._arrayFilter("community_keys", areaKeys),
                   SearchService._arrayFilter("event_categories", categories),
                   SearchService._arrayFilter("series_ids", seriesIds),
+                  // The legacy schema lacks `country_code`; every event still has its country key.
+                  SearchService._arrayFilter(
+                    "community_keys",
+                    countryCodes.map(eventCountryCommunityKey),
+                  ),
                 ])
               : filters,
             sort_by: chronologicalSort,
             facet_by: legacySchema
               ? "event_categories,series_ids,community_keys"
-              : "event_categories,series_ids,community_keys,listing_tier,region_keys",
+              : "event_categories,series_ids,community_keys,listing_tier,region_keys,country_code",
             max_facet_values: 100,
             per_page: perPage,
             page,
@@ -2623,14 +2645,24 @@ export class SearchService {
     return Number.isFinite(n) ? Math.trunc(n) : undefined;
   }
 
+  // Building an Intl.DateTimeFormat per hit cost tens of ms per map pan on
+  // Android; the answer per zone never changes.
+  private static readonly _timeZoneValidity = new Map<string, boolean>();
+
   private static _readTimeZone(value: unknown): string | undefined {
     if (typeof value !== "string" || value.length === 0) return undefined;
-    try {
-      new Intl.DateTimeFormat("en", { timeZone: value }).format(0);
-      return value;
-    } catch {
-      return undefined;
+    let valid = SearchService._timeZoneValidity.get(value);
+    if (valid === undefined) {
+      try {
+        // The constructor throws a RangeError for an unknown zone.
+        new Intl.DateTimeFormat("en", { timeZone: value });
+        valid = true;
+      } catch {
+        valid = false;
+      }
+      SearchService._timeZoneValidity.set(value, valid);
     }
+    return valid ? value : undefined;
   }
 
   private static _readEventTiming(value: unknown): EventTimingSchema | undefined {
@@ -2727,6 +2759,10 @@ export class SearchService {
       communities: values("community_keys"),
       listingTiers: values("listing_tier"),
       regions: values("region_keys"),
+      countries: mergeEventCountryFacets(
+        values("community_keys"),
+        values("country_code"),
+      ),
     };
   }
 
@@ -2746,7 +2782,7 @@ export class SearchService {
     return (
       (message.includes("Could not find a facet field") ||
         message.includes("Could not find a filter field")) &&
-      ["listing_tier", "region_keys"].some(
+      ["listing_tier", "region_keys", "country_code"].some(
         (field) => message.includes(field),
       )
     );
@@ -2832,10 +2868,6 @@ export class SearchService {
       places: null,
     };
   }
-}
-
-function isEventOrganizerKind(value: unknown): value is EventOrganizerKind {
-  return (EVENT_ORGANIZER_KINDS as readonly unknown[]).includes(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -3093,6 +3125,8 @@ export interface EventDiscoverySearchOptions {
   categories?: readonly EventCategory[];
   listingTiers?: readonly EventListingTier[];
   regionKeys?: readonly EventRegionKey[];
+  /** ISO 3166-1 alpha-2 codes; matches `country_code` or the `country:xx` key. */
+  countryCodes?: readonly string[];
   seriesIds?: readonly string[];
   sort?: EventDiscoverySort;
   page?: number;
@@ -3111,6 +3145,8 @@ export interface EventDiscoveryFacets {
   communities: EventDiscoveryFacetValue[];
   listingTiers: EventDiscoveryFacetValue[];
   regions: EventDiscoveryFacetValue[];
+  /** Uppercase ISO codes merged from `country_code` and `country:xx` keys. */
+  countries: EventDiscoveryFacetValue[];
 }
 
 export interface EventDiscoveryItem extends EventSearchPreview {

@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import {
   createEmulatorUser,
+  seedDeclaredAdult,
   enableFirebaseEmulatorsForPage,
   firebaseEmulatorE2eEnabled,
   seedAuthenticatedFirestoreDocument,
@@ -21,6 +22,7 @@ test.describe("authenticated image crop dialog", () => {
       password: "correct-horse-battery-staple",
       displayName: "Image Crop Test User",
     });
+    await seedDeclaredAdult(request, user.uid);
     await seedAuthenticatedFirestoreDocument(request, `users/${user.uid}`, {
       display_name: user.displayName,
       verified_email: true,

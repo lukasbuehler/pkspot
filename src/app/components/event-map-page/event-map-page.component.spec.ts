@@ -1,5 +1,5 @@
 import { LocationStrategy } from "@angular/common";
-import { LOCALE_ID, PLATFORM_ID, signal } from "@angular/core";
+import { LOCALE_ID, PLATFORM_ID, RESPONSE_INIT, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { MatSnackBar } from "@angular/material/snack-bar";
 import { MatDialog } from "@angular/material/dialog";
@@ -236,6 +236,79 @@ describe("EventMapPageComponent", () => {
     expect(metaTagService.setRobotsContent).toHaveBeenLastCalledWith(
       "noindex,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1",
     );
+  });
+
+  it("hands a missing event to the event page, which answers 404", async () => {
+    const router = { navigate: vi.fn(() => Promise.resolve(true)) };
+    const response: ResponseInit = {};
+    const eventPageData = {
+      loadEventBySlugOrId: vi.fn(() => Promise.resolve(null)),
+      eventCanonicalPath: vi.fn(() => "/events/swissjam26"),
+    };
+    const metaTagService = {
+      setEventMetaTags: vi.fn(),
+      setRobotsContent: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: EventPageDataService, useValue: eventPageData },
+        { provide: EventsService, useValue: {} },
+        { provide: SpotsService, useValue: {} },
+        { provide: SpotChallengesService, useValue: {} },
+        {
+          provide: AuthenticationService,
+          useValue: { user: { data: null }, isAdmin: signal(false) },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ slug: "missing-event" })),
+            queryParams: of({}),
+            data: of({ routeName: "Event Map" }),
+          },
+        },
+        { provide: Router, useValue: router },
+        { provide: LocationStrategy, useValue: {} },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+        { provide: MatDialog, useValue: { open: vi.fn() } },
+        { provide: WeatherService, useValue: weatherService },
+        { provide: MetaTagService, useValue: metaTagService },
+        {
+          provide: MapsApiService,
+          useValue: {
+            isApiLoaded: vi.fn(() => true),
+            loadGoogleMapsApi: vi.fn(),
+          },
+        },
+        {
+          provide: AnalyticsService,
+          useValue: {
+            addUtmToUrl: vi.fn((url?: string) => url),
+            trackEvent: vi.fn(),
+          },
+        },
+        { provide: ResponsiveService, useValue: { isDesktop: signal(true) } },
+        { provide: LOCALE_ID, useValue: "en" },
+        { provide: PLATFORM_ID, useValue: "server" },
+        { provide: RESPONSE_INIT, useValue: response },
+      ],
+    });
+
+    const component = TestBed.runInInjectionContext(
+      () => new EventMapPageComponent(),
+    );
+
+    component.ngOnInit();
+    await flushPromises();
+    flushSignalEffects();
+
+    expect(router.navigate).toHaveBeenCalledWith(
+      ["/events", "missing-event"],
+      { queryParamsHandling: "preserve", replaceUrl: true },
+    );
+    // A real redirect; a 404 redirect has no body and is not followed.
+    expect(response.status).toBe(302);
   });
 
   it("keeps custom pins and challenges in priority markers while event spots use preview markers", () => {

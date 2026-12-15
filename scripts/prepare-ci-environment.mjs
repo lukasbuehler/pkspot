@@ -16,11 +16,16 @@ if (!apiKey) {
   );
 }
 
-const content = `import { environment as ciEnvironment } from "./environment.ci";
+// Store screenshots and the App Preview video show what people get, so their
+// build takes the production feature flags (check-ins, share cards) while it
+// keeps the CI project, keys and App Check settings.
+const productionFeatures = process.argv.includes("--production-features");
 
+const content = `import { environment as ciEnvironment } from "./environment.ci";
+${productionFeatures ? 'import { environment as productionEnvironment } from "./environment.production";\n' : ""}
 export const environment = {
   ...ciEnvironment,
-  keys: {
+${productionFeatures ? "  features: productionEnvironment.features,\n" : ""}  keys: {
     ...ciEnvironment.keys,
     firebaseConfig: {
       ...ciEnvironment.keys.firebaseConfig,

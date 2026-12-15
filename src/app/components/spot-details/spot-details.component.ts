@@ -1,3 +1,4 @@
+import { serverOpenProgress } from "../bottom-sheet/server-open-progress";
 import { SpotEditLeaveService } from "../../guards/spot-edit-leave.guard";
 import { CommunityLinksComponent } from "../community-links/community-links.component";
 import { getSpotCommunityCandidates } from "../../../scripts/CommunityHelpers";
@@ -10,6 +11,7 @@ import {
   Component,
   OnInit,
   OnChanges,
+  SimpleChanges,
   ElementRef,
   viewChild,
   LOCALE_ID,
@@ -104,6 +106,7 @@ import { localizedPublicSpotWarning } from "./spot-public-warning";
 import { ImgCarouselComponent } from "../img-carousel/img-carousel.component";
 import type { GooglePlacePhoto } from "../google-place-preview/google-place-preview.component";
 import { googlePlacePhotoInGalleryEnabled } from "../../features/google-place-photo-feature";
+import { VisitorInteractionService } from "../../services/visitor-interaction.service";
 import { SpotRatingComponent } from "../spot-rating/spot-rating.component";
 import { MatIcon } from "@angular/material/icon";
 import { MatTooltip } from "@angular/material/tooltip";
@@ -298,7 +301,7 @@ export class AsRatingKeyPipe implements PipeTransform {
     SpotEditorComponent,
   ],
   host: {
-    "[style.--open-progress]": "openProgressStyle",
+    "[style.--open-progress]": "openProgressHostStyle()",
     "[@grow]": "grow",
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -328,14 +331,6 @@ export class SpotDetailsComponent
   private readonly _platformId = inject(PLATFORM_ID);
   private readonly _consentService = inject(ConsentService);
   private readonly _weatherService = inject(WeatherService);
-
-  /**
-   * Sets the --open-progress CSS custom property on the host element.
-   * This controls the visibility of collapsible header info sections.
-   */
-  get openProgressStyle(): number {
-    return this.openProgress();
-  }
 
   spot = model<Spot | LocalSpot | null>(null);
   readonly spotWeatherContext = computed(() =>
@@ -406,6 +401,19 @@ export class SpotDetailsComponent
     const response = this.weatherResource.value();
     return Boolean(response?.current ?? response?.forecast?.[0]);
   });
+  /**
+   * True while the weather button may still arrive: the Spot can show weather
+   * and no forecast request has ended without one. The header keeps the
+   * button's place for that time, so the facts beside it do not re-wrap when
+   * the forecast comes in. The server always keeps it, as it cannot know.
+   */
+  readonly weatherPending = computed(() => {
+    if (!this.spotWeatherContext().available || this.weatherAvailable()) {
+      return false;
+    }
+    const status = this.weatherResource.status();
+    return status !== "resolved" && status !== "error";
+  });
   notLocalSpotOrNull = computed(() => {
     const spot = this.spot();
 
@@ -429,6 +437,65 @@ export class SpotDetailsComponent
       return "";
     }
   });
+  private readonly _visitorInteraction = inject(VisitorInteractionService);
+
+  /**
+   * Whether the Spot has photos or videos people added. They are part of the
+   * server-rendered page. Imagery that only stands in for them (the Street
+   * View preview, a Google place photo) is shown in the same place, but
+   * arrives after the page, so the gallery then opens its place with a short
+   * transition instead of pushing the details down at once.
+   */
+  readonly hasOwnMedia = computed(() => {
+    const spot = this.spot();
+    if (!spot) return false;
+    return (
+      spot.userMedia().some((media) => !media.isReported) ||
+      this.processingSpotMedia().length > 0
+    );
+  });
+  readonly hasGallery = computed(
+    () =>
+      (this.spot()?.media().length ?? 0) > 0 ||
+      this.processingSpotMedia().length > 0 ||
+      !!this.galleryGooglePhoto(),
+  );
+
+  /** Id of the Spot for which the free lookup found a Street View panorama. */
+  private readonly _streetViewFoundFor = signal<string | null>(null);
+
+  /**
+   * Whether a Street View preview exists that the visitor's first
+   * interaction will load. A placeholder of the preview's size then holds
+   * the gallery's place, so the details do not move when the image replaces
+   * it. The server cannot know this, so the placeholder itself appears a
+   * moment after the page.
+   */
+  readonly streetViewWaiting = computed(() => {
+    const spot = this.spot();
+    return (
+      spot instanceof Spot &&
+      !this.hasGallery() &&
+      !spot.hideStreetview &&
+      this._streetViewFoundFor() === spot.id
+    );
+  });
+
+  /** The placeholder's button, for a click the interaction tracker did not see. */
+  loadStreetView(): void {
+    const spot = this.spot();
+    if (spot instanceof Spot) void this._loadStreetView(spot);
+  }
+
+  private async _loadStreetView(spot: Spot): Promise<void> {
+    await spot.loadStreetview(this._mapsApiService);
+    // Nothing came of it, for example because consent was withdrawn since
+    // the lookup: the placeholder must not stay as a button that does nothing.
+    if (!spot.hasMedia() && this._streetViewFoundFor() === spot.id) {
+      this._streetViewFoundFor.set(null);
+    }
+  }
+
   /** Photo loaded by the Google Place preview, shown at the end of the gallery. */
   private readonly _googlePlacePhoto = signal<GooglePlacePhoto | null>(null);
   readonly galleryGooglePhoto = computed(() => {
@@ -522,6 +589,8 @@ export class SpotDetailsComponent
    * On desktop sidebar this should always be 1.
    */
   openProgress = input<number>(1);
+  /** See serverOpenProgress. */
+  readonly openProgressHostStyle = serverOpenProgress(() => this.openProgress());
   pendingVoteCount = input<number>(0);
   mapQueryParams = input<Record<string, string> | null>(null);
 
@@ -744,14 +813,36 @@ export class SpotDetailsComponent
       }
     });
 
-    // Attempt to load streetview for spots when Maps API is available.
+    // Attempt to load streetview for spots when Maps API is available. It is
+    // a paid image the server never renders, so it waits for a person to
+    // use the page; see VisitorInteractionService.
     effect(() => {
       const spot = this.spot();
       const apiLoaded = this._mapsApiService.isApiLoaded();
+      if (!(spot instanceof Spot) || !apiLoaded) return;
 
-      if (spot instanceof Spot && apiLoaded) {
+      if (this._visitorInteraction.hasInteracted()) {
         // Fire-and-forget: Spot.loadStreetview will no-op if not needed.
-        void spot.loadStreetview(this._mapsApiService);
+        void this._loadStreetView(spot);
+      } else if (
+        this._mapsApiService.isStreetViewDetailEnabled() &&
+        !spot.hideStreetview &&
+        !spot.hasMedia()
+      ) {
+        // Whether a panorama exists is a free lookup. Asking now lets a
+        // placeholder hold the preview's place before the visitor touches
+        // the page; see `streetViewWaiting`.
+        const spotId = spot.id;
+        void this._mapsApiService
+          .hasStreetViewPanoramaForLocation(spot.location(), spotId)
+          .then((found) => {
+            // An answer for a Spot the panel has left must not replace the
+            // current Spot's.
+            const current = this.spot();
+            if (found && current instanceof Spot && current.id === spotId) {
+              this._streetViewFoundFor.set(spotId);
+            }
+          });
       }
     });
 
@@ -806,8 +897,12 @@ export class SpotDetailsComponent
     this._subscribeToPrivateData();
   }
 
-  ngOnChanges() {
-    //console.log(this._element.nativeElement.clientHeight);
+  ngOnChanges(changes: SimpleChanges) {
+    // Other inputs, `openProgress` above all, change on every frame of a
+    // sheet drag. Reading the height there forced a layout per frame, and
+    // the report was fetched again each time.
+    const firstChange = Object.values(changes).some((change) => change.firstChange);
+    if (!changes["spot"] && !firstChange) return;
 
     this.startHeight = this._element.nativeElement.clientHeight;
 
@@ -989,7 +1084,7 @@ export class SpotDetailsComponent
         spot_id: spot.id,
         enabled: shouldBookmark,
       });
-      this._confirmBookmark(shouldBookmark);
+      this._confirmBookmark(uid, spot.id, shouldBookmark);
     } catch (error) {
       this.bookmarked.set(!shouldBookmark);
       console.error("Failed to update saved spot", error);
@@ -1012,14 +1107,50 @@ export class SpotDetailsComponent
   }
 
   /** Confirms a save or removal and lets people undo an accidental tap. */
-  private _confirmBookmark(saved: boolean): void {
+  private _confirmBookmark(uid: string, spotId: string, saved: boolean): void {
     const message = saved
       ? $localize`:@@spot.bookmark.saved:Saved to your Spots`
       : $localize`:@@spot.bookmark.removed:Removed from your saved Spots`;
     this._snackbar
       .open(message, $localize`:@@spot.bookmark.undo:Undo`, { duration: 4000 })
       .onAction()
-      .subscribe(() => void this.bookmarkClick());
+      .subscribe(() => void this._undoBookmark(uid, spotId, saved));
+  }
+
+  /**
+   * Reverts the change the snackbar confirmed. The view may show another Spot
+   * by now, so undo that Spot's change instead of toggling the current one.
+   */
+  private async _undoBookmark(
+    uid: string,
+    spotId: string,
+    saved: boolean,
+  ): Promise<void> {
+    const current = this.spot();
+    if (current instanceof Spot && current.id === spotId) {
+      if (this.bookmarked() === saved) await this.bookmarkClick();
+      return;
+    }
+
+    // The saved list is read and rewritten as a whole. Hold the same guard as
+    // a save, so saving the Spot on screen can't overwrite this undo.
+    if (this.isBookmarkUpdating()) return;
+    this.isBookmarkUpdating.set(true);
+    try {
+      await this._usersService.updateSavedSpot(uid, spotId, !saved);
+      if (saved) {
+        this._bookmarkedSpotIds.delete(spotId);
+      } else {
+        this._bookmarkedSpotIds.add(spotId);
+      }
+    } catch (error) {
+      console.error("Failed to undo saved spot", error);
+      this._snackbar.open($localize`Failed to update saved spot`, undefined, {
+        duration: 2500,
+      });
+    } finally {
+      this.isBookmarkUpdating.set(false);
+    }
   }
 
   async visitedClick(event?: Event) {
@@ -1340,6 +1471,40 @@ export class SpotDetailsComponent
     this.markFactLineEnds();
   });
 
+  // The Spot's own signals (type, amenities, address, rating) can change
+  // while spot() stays the same object, and a fact can move to the next line
+  // without the header changing size (it already had two lines). Neither the
+  // effect above nor the resize observers notice that, so watch the facts'
+  // content too. Class toggles are attribute changes, which are not watched,
+  // so marking never re-triggers itself.
+  private _factLineEndsFrame: number | null = null;
+  private readonly _factsMutationEffect = effect((onCleanup) => {
+    const container = this._headerFacts()?.nativeElement;
+    if (!container || typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(() => this._scheduleFactLineEnds());
+    observer.observe(container, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    onCleanup(() => {
+      observer.disconnect();
+      if (this._factLineEndsFrame !== null) {
+        cancelAnimationFrame(this._factLineEndsFrame);
+        this._factLineEndsFrame = null;
+      }
+    });
+  });
+
+  /** Runs markFactLineEnds once per frame, however many changes arrive. */
+  private _scheduleFactLineEnds(): void {
+    if (this._factLineEndsFrame !== null) return;
+    this._factLineEndsFrame = requestAnimationFrame(() => {
+      this._factLineEndsFrame = null;
+      this.markFactLineEnds();
+    });
+  }
+
   /**
    * Marks header facts that end a wrapped line, so their trailing dot is
    * hidden. The dot keeps its space (only made invisible), and that space sits
@@ -1588,6 +1753,7 @@ export class SpotDetailsComponent
 
   mediaRemoved(media: AnyMedia) {
     if (media instanceof ExternalImage && media.userId === "streetview") {
+      this._streetViewFoundFor.set(null);
       const spot = this.spot();
       if (spot instanceof LocalSpot) {
         spot.removeStreetView();
@@ -1614,6 +1780,12 @@ export class SpotDetailsComponent
           if (!(current instanceof Spot) || current.id !== incoming.id) return;
           if (this.isEditing()) {
             this._mergeNewlyPublishedMedia(current, incoming);
+            // The editor links and unlinks a Google Place with its own edit,
+            // saved at once, so the draft never holds an unsaved place id and
+            // can follow the server's.
+            if (current.googlePlaceId() !== incoming.googlePlaceId()) {
+              current.googlePlaceId.set(incoming.googlePlaceId());
+            }
             this._snapshotHeldDuringEdit = incoming;
             return;
           }
@@ -1664,9 +1836,16 @@ export class SpotDetailsComponent
 
   private _subscribeToPrivateData() {
     this._unsubscribeFromPrivateData();
+    let lastUid: string | null | undefined;
     this._authStateSub = this.authenticationService.authState$.subscribe(
       (authState) => {
         const uid = authState?.uid;
+        // Signing in or out changes whose report this Spot shows. ngOnChanges
+        // only reloads it when the Spot changes, not on sheet drags.
+        if (lastUid !== undefined && (uid ?? null) !== lastUid) {
+          void this.loadReportForSpot();
+        }
+        lastUid = uid ?? null;
         this._privateDataSub?.unsubscribe();
         this._privateDataSub = null;
         this._bookmarkedSpotIds.clear();

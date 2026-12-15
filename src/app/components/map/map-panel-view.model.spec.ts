@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Spot } from "../../../db/models/Spot";
 import { SpotChallenge } from "../../../db/models/SpotChallenge";
 import { PoiData } from "../../../db/models/PoiData";
-import { getMapPanelView, MapPanelViewState } from "./map-panel-view.model";
+import { getMapPanelView, isAnnouncedSpot, MapPanelViewState } from "./map-panel-view.model";
 
 const spot = {
   name: () => "Josefhalle",
@@ -25,6 +25,20 @@ const baseState = (): MapPanelViewState => ({
 describe("getMapPanelView", () => {
   it("falls back to the object list when no routed or preview panel is active", () => {
     expect(getMapPanelView(baseState()).kind).toBe("objects");
+  });
+
+  it("keeps a new Spot in the stepper above every other panel", () => {
+    const state = baseState();
+    const draft = {} as Spot;
+    state.poi = { name: "Water fountain" } as PoiData;
+    state.spot = spot;
+    state.spotStepper = { draft, saved: spot };
+
+    expect(getMapPanelView(state)).toEqual({
+      kind: "spot-stepper",
+      draft,
+      saved: spot,
+    });
   });
 
   it("prioritizes point-of-interest panels above spot previews", () => {
@@ -65,5 +79,21 @@ describe("getMapPanelView", () => {
       kind: "spot-edits",
       spotName: "Josefhalle",
     });
+  });
+});
+
+describe("isAnnouncedSpot", () => {
+  const loaded = { id: "abc123", slug: "josefhalle" };
+
+  it("recognises a Spot that was opened by its slug once it has loaded", () => {
+    expect(isAnnouncedSpot({ id: "josefhalle", slug: "josefhalle" }, loaded)).toBe(true);
+    expect(isAnnouncedSpot({ id: "josefhalle" }, loaded)).toBe(true);
+    expect(isAnnouncedSpot({ id: "abc123" }, loaded)).toBe(true);
+  });
+
+  it("treats any other Spot as a new selection", () => {
+    expect(isAnnouncedSpot(null, loaded)).toBe(false);
+    expect(isAnnouncedSpot({ id: "other", slug: "other" }, loaded)).toBe(false);
+    expect(isAnnouncedSpot({ id: "other" }, { id: "abc123", slug: null })).toBe(false);
   });
 });

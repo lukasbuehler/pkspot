@@ -24,6 +24,9 @@ export const assignSignupNumberOnCreate = onDocumentCreated(
     try {
       const signupNumber = await db.runTransaction(async (transaction) => {
         const freshUserDoc = await transaction.get(userRef);
+        // The account may be deleted before this runs. A merge write would
+        // bring back its user document with only the number in it.
+        if (!freshUserDoc.exists) return null;
         if (typeof freshUserDoc.data()?.["signup_number"] === "number") {
           return freshUserDoc.data()?.["signup_number"] as number;
         }
@@ -41,6 +44,7 @@ export const assignSignupNumberOnCreate = onDocumentCreated(
         return nextNumber;
       });
 
+      if (signupNumber === null) return;
       console.log(`Assigned signup number ${signupNumber} to user ${userId}`);
     } catch (error) {
       console.error(`Error assigning signup number to user ${userId}:`, error);

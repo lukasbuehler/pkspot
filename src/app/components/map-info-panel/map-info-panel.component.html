@@ -77,6 +77,7 @@
       >
         <div
           class="collapsible-header-info"
+          data-sheet-progress
           [attr.data-collapsed]="openProgress() < 0.1 ? 'true' : null"
         >
           <ng-content select="[mapInfoMeta]"></ng-content>
@@ -85,6 +86,7 @@
 
       <div
         class="map-info-panel-actions collapsible-header-info flex-shrink-0"
+        data-sheet-progress
         [attr.data-collapsed]="openProgress() < 0.1 ? 'true' : null"
       >
         <ng-content select="[mapInfoActions]"></ng-content>

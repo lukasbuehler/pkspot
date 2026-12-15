@@ -66,6 +66,13 @@ async function openSpotFixture(
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     ));
   }
+  // The fixture opens its sheet once the browser has taken over the
+  // server-rendered page. The text above is already in that HTML, so wait
+  // for the sheet itself: measured while still rising, it is cut off-place.
+  await expect(page.locator("app-bottom-sheet .sheet")).toHaveAttribute(
+    "style",
+    /translateY\(0px\)/u,
+  );
   await page.waitForTimeout(700);
 }
 
@@ -393,6 +400,14 @@ for (const legend of [true, false]) {
         time_updated_raw_ms: august(day, 16 + hours),
       });
       const screenshotWindow = window as typeof window & Record<string, unknown>;
+      screenshotWindow.__PKSPOT_SCREENSHOT_USER_AGE__ = {
+        age_declaration: {
+          band: "18_plus",
+          source: "pkspot_self_declaration",
+          declared_at_raw_ms: Date.UTC(2026, 0, 1),
+          version: 1,
+      },
+      };
       screenshotWindow.__PKSPOT_SCREENSHOT_AUTH_USER__ = {
         uid: "visual-spot-user",
         email: "visual-spot-user@example.test",

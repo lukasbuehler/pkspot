@@ -23,7 +23,7 @@ import {
 import { MAT_DIALOG_DEFAULT_OPTIONS } from "@angular/material/dialog";
 import { MAT_MENU_SCROLL_STRATEGY } from "@angular/material/menu";
 import { Overlay } from "@angular/cdk/overlay";
-import { provideNativeDateAdapter } from "@angular/material/core";
+import { provideLocaleDateAdapter } from "./shared/locale-date-adapter";
 
 import { routes } from "./app.routes";
 import {
@@ -38,10 +38,9 @@ import {
 } from "./services/application-error-handler.service";
 import { MapPerformanceProfilerService } from "./services/map-performance-profiler.service";
 import { DateTimeFormatService } from "./services/date-time-format.service";
+import { VisitorInteractionService } from "./services/visitor-interaction.service";
 import { provideFirebaseClient } from "./services/firebase/firebase-client.providers";
 
-import { MatDatepickerIntl } from "@angular/material/datepicker";
-import { LocalizedDatepickerIntl } from "./localization/material-datepicker-intl";
 export const appConfig: ApplicationConfig = {
   providers: [
     provideFirebaseClient(),
@@ -49,6 +48,11 @@ export const appConfig: ApplicationConfig = {
       inject(MapPerformanceProfilerService).ensureInstalled();
     }),
     provideAppInitializer(() => inject(DateTimeFormatService).initialize()),
+    // Listens from the start: created only by the first Spot panel, it
+    // would miss the tap that opened that panel from the map.
+    provideAppInitializer(() => {
+      inject(VisitorInteractionService);
+    }),
     provideRouter(
       routes,
       withInMemoryScrolling({
@@ -58,7 +62,6 @@ export const appConfig: ApplicationConfig = {
       withNavigationErrorHandler(rememberFailedNavigationTarget),
     ),
     BrowserModule,
-    { provide: MatDatepickerIntl, useClass: LocalizedDatepickerIntl },
     {
       provide: MAT_DIALOG_DEFAULT_OPTIONS,
       useValue: {
@@ -70,7 +73,7 @@ export const appConfig: ApplicationConfig = {
       useFactory: (overlay: Overlay) => () => overlay.scrollStrategies.block(),
       deps: [Overlay],
     },
-    provideNativeDateAdapter(),
+    provideLocaleDateAdapter(),
     // The app has no `@defer (... hydrate ...)` blocks. Disabling incremental
     // hydration also keeps its browser-only event replay initializer out of
     // Vite's dev SSR runtime, where it would otherwise access `window`.

@@ -24,6 +24,49 @@
         <app-entity-reference-autocomplete kind="community" [value]="communityId()"
           (selectionChange)="onCommunitySelection($event)" />
       }
+      @if (tab() === "events") {
+        <div class="mb-3">
+          <app-entity-reference-autocomplete
+            kind="community"
+            label="Community"
+            i18n-label="@@embed.event_community_label"
+            [value]="eventCommunityKey()"
+            (selectionChange)="onEventCommunitySelection($event)"
+          />
+        </div>
+        <mat-form-field class="w-100 mb-3" appearance="outline">
+          <mat-label i18n>Countries</mat-label>
+          <mat-select
+            multiple
+            [ngModel]="eventFilters().countries"
+            (ngModelChange)="onEventCountriesChange($event)"
+          >
+            @for (country of countryOptions; track country.code) {
+              <mat-option
+                [value]="country.code"
+                [disabled]="eventCountryLimitReached() && !selectedEventCountries().has(country.code)"
+              >{{ country.label }}</mat-option>
+            }
+          </mat-select>
+          @if (eventCountryLimitReached()) {
+            <mat-hint i18n="@@embed.event_countries_limit">You can choose up to {{ maxEventCountries }} countries.</mat-hint>
+          } @else {
+            <mat-hint i18n>Leave empty to show events from every country.</mat-hint>
+          }
+        </mat-form-field>
+        <mat-form-field class="w-100 mb-3" appearance="outline">
+          <mat-label i18n>Continents</mat-label>
+          <mat-select
+            multiple
+            [ngModel]="eventFilters().regions"
+            (ngModelChange)="onEventRegionsChange($event)"
+          >
+            @for (region of regionOptions; track region.value) {
+              <mat-option [value]="region.value">{{ region.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
       @if(tab() == "event" || tab() == "event-map") {
         <mat-form-field class="w-100 mb-3" appearance="outline">
           <mat-label i18n>Event</mat-label>
@@ -64,6 +107,29 @@
           </mat-select>
         </mat-form-field>
 
+        <fieldset class="embed-safe-area mb-3">
+          <legend class="mat-title-small" i18n="@@embed.safe_area.title">Device safe area</legend>
+          <p class="mat-body-small embed-safe-area__hint" i18n="@@embed.safe_area.hint">
+            Only for a page that shows the embed inside a drawn phone: the space in pixels that its notch and home indicator cover.
+          </p>
+          <div class="embed-safe-area__fields">
+            @for (edge of safeAreaEdges; track edge.index) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ edge.label }}</mat-label>
+              <input
+                matInput
+                type="number"
+                min="0"
+                max="200"
+                step="1"
+                [ngModel]="safeArea()[edge.index]"
+                (ngModelChange)="onSafeAreaInsetChange(edge.index, $event)"
+              />
+            </mat-form-field>
+            }
+          </div>
+        </fieldset>
+
         @switch (tab()) { @case ("map") {
         <mat-slide-toggle
           [ngModel]="showSatelliteToggle()"
@@ -76,6 +142,13 @@
           (change)="onShowGeolocationChange($event)"
           i18n
           >Show geolocation</mat-slide-toggle
+        >
+        } @case ("events") {
+        <mat-slide-toggle
+          [checked]="showSubscribeButton()"
+          (change)="onShowSubscribeChange($event)"
+          i18n
+          >Show subscribe button</mat-slide-toggle
         >
         } @case ("event") {
         <mat-slide-toggle
@@ -124,12 +197,17 @@
   <div class="row my-5">
     <div class="col-md-12">
       <h3 class="mat-title-large" i18n>HTML Embed Code</h3>
-      <div class="p-3 border rounded mb-3" i18n>
-        <strong>⚠️ Important:</strong> When embedding this content on your
-        website, you are responsible for obtaining user consent for third-party
-        services (Google Maps, analytics, etc.). Ensure your site has a clear
-        consent banner or terms that users agree to before viewing embedded
-        content.
+      <div class="p-3 border rounded mb-3">
+        <p class="mb-2" i18n="@@embed.consent.note">
+          PK Spot asks your visitors before it loads maps or any third-party
+          service, so you don't need extra consent for what happens inside the
+          frame. Loading the frame still sends your visitors' IP address to
+          PK Spot. Mention the embedded PK Spot content in your privacy policy
+          and link to the PK Spot Privacy Policy.
+        </p>
+        <a routerLink="/privacy-policy" i18n="@@embed.consent.policyLink"
+          >PK Spot Privacy Policy</a
+        >
       </div>
       @if (iframeCode()) {
       <app-code-block

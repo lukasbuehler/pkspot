@@ -305,7 +305,12 @@
                 </mat-select>
               </mat-form-field>
 
-              @if (!ageAssurance.hasVerifiedAdultEligibility()) {
+              @if (adultActionsPaused) {
+                <p class="profile-access-help mat-body-small" role="status">
+                  {{ adultActionsPausedText }}
+                </p>
+                <a matButton="text" routerLink="/contact" i18n="@@age_pause.support">Contact support</a>
+              } @else if (!canSelectPublicProfile) {
                 <p class="profile-access-help mat-body-small" i18n="@@settings.profileAccess.verificationRequired">
                   Verify that you are 18 or older to enable a public profile and search discovery. Your profile stays private until then.
                 </p>
@@ -344,10 +349,31 @@
                 <mat-slide-toggle
                   color="primary"
                   [checked]="publicSearch"
-                  [disabled]="!canSelectPublicProfile || profilePrivacy !== 'public'"
+                  [disabled]="!canEnablePublicSearch"
                   (change)="setPublicSearch($event.checked)"
                   aria-label="Allow profile search indexing"
                   i18n-aria-label
+                ></mat-slide-toggle>
+              </div>
+
+              <div class="profile-access-option">
+                <div>
+                  <h4 class="mat-title-medium m-0" i18n="@@settings.leaderboard.title">
+                    Show me on the leaderboard
+                  </h4>
+                  <p class="mat-body-small m-0 text-muted" i18n="@@settings.leaderboard.description">
+                    List your name, picture and contribution counts on the
+                    public leaderboard. Off by default. This needs the same
+                    18+ check as a public profile.
+                  </p>
+                </div>
+                <mat-slide-toggle
+                  color="primary"
+                  [checked]="leaderboardOptIn"
+                  [disabled]="!canJoinLeaderboard"
+                  (change)="setLeaderboardOptIn($event.checked)"
+                  aria-label="Show me on the leaderboard"
+                  i18n-aria-label="@@settings.leaderboard.title"
                 ></mat-slide-toggle>
               </div>
             </div>
@@ -366,6 +392,8 @@
               <mat-spinner progressIndicator diameter="20" strokeWidth="2" />
             </button>
           </section>
+
+          <app-blocked-users-settings class="my-4" />
 
           <div class="account-id-card my-4">
             <div class="account-id-card__icon" aria-hidden="true">
@@ -399,8 +427,10 @@
             </div>
           </div>
 
+          <app-data-export-card class="my-4" />
+
           <!-- Delete Account Section -->
-          <div class="my-4 p-3 settings-box border border-danger">
+          <div #deleteAccountSection class="my-4 p-3 settings-box border border-danger">
             <h3 class="mat-title-medium text-danger" i18n>Delete Account</h3>
             <p class="mat-body" i18n>
               Permanently delete your account and all associated data. This
@@ -610,7 +640,13 @@
           <section class="my-4 p-3 settings-box border">
             <h3 class="mat-title-medium m-0" i18n="@@analytics.settings.title">Analytics</h3>
             <p class="mat-body mt-2" i18n="@@analytics.settings.description">PK Spot counts visits anonymously and stores nothing on your device for it, so a visit cannot be linked to earlier ones. Optionally, you can let analytics remember this device and link it to your account. This helps us understand how people come back to PK Spot. It is off unless you turn it on, and you can turn it off at any time.</p>
-            <mat-slide-toggle [checked]="persistentAnalytics()" (change)="setPersistentAnalytics($event.checked)" i18n="@@analytics.settings.persistent">Remember this device for analytics</mat-slide-toggle>
+            @if (ageEligibility.recordLoaded() && !ageEligibility.declaration()) {
+              <p class="mat-body-small m-0" i18n="@@analytics.settings.needs_age">Add your age range under Account to turn this on.</p>
+            } @else if (ageEligibility.recordLoaded() && !ageEligibility.consentFeaturesAllowed()) {
+              <p class="mat-body-small m-0" i18n="@@analytics.settings.young_teen">Remembering this device is not offered for your age range.</p>
+            } @else {
+              <mat-slide-toggle [checked]="persistentAnalytics()" (change)="setPersistentAnalytics($event.checked)" i18n="@@analytics.settings.persistent">Remember this device for analytics</mat-slide-toggle>
+            }
           </section>
 
           <div class="my-4 p-3 settings-box border">
@@ -629,6 +665,21 @@
             </div>
           </div>
 
+          <div class="my-4 p-3 settings-box border">
+            <h3 class="mat-title-medium m-0" i18n="@@settings.spotEditor.title">Adding Spots</h3>
+            <p class="mat-body mt-2" i18n="@@settings.spotEditor.description">
+              New Spots open a guided set of questions. Turn this on to add them with the classic editor that shows every field at once.
+            </p>
+            <mat-slide-toggle
+              [checked]="appSettings.useClassicSpotEditor()"
+              (change)="appSettings.useClassicSpotEditor.set($event.checked)"
+              color="primary"
+              i18n="@@settings.spotEditor.toggle"
+            >
+              Use the classic editor for new Spots
+            </mat-slide-toggle>
+          </div>
+
           <mat-expansion-panel class="my-4">
             <mat-expansion-panel-header>
               <mat-panel-title i18n="@@settings.group.display">Advanced map display</mat-panel-title>
@@ -636,7 +687,7 @@
           <div class="my-4 p-3 settings-box border">
             <h3 class="mat-title-medium" i18n>Vector map rendering</h3>
             <p class="mat-body" i18n>
-              Use smoother zoom and map effects. Leave this off if the map becomes unstable.
+              Use smoother zoom and map effects. Turn this off if the map becomes unstable.
             </p>
             <mat-slide-toggle
               i18n
@@ -758,6 +809,18 @@
                 </p>
               </div>
             </div>
+
+            @if (appUpdate.updateAvailable()) {
+              <div class="d-flex align-items-center gap-3 flex-wrap">
+                <p class="mat-body-medium m-0 flex-grow-1" i18n="@@settings.about.update_available">
+                  A new version of PK Spot is available.
+                </p>
+                <button mat-flat-button (click)="appUpdate.update()">
+                  <mat-icon>download</mat-icon>
+                  <span i18n="@@app_update.update_action">Update</span>
+                </button>
+              </div>
+            }
 
             <div
               class="app-check-status"

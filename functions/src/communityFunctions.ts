@@ -95,9 +95,10 @@ const COMMUNITY_MERGE_CALLABLE_OPTIONS = {
   invoker: "public" as const,
   timeoutSeconds: 540,
 };
-// Saving an override merges every qualifying locality and then rebuilds all
-// community pages, which loads the full Spot inventory like the manual rebuild.
-const COMMUNITY_REGION_OVERRIDE_CALLABLE_OPTIONS = {
+// Merging, unmerging and saving an override all end by rebuilding every
+// community page, which loads the full Spot inventory like the manual rebuild.
+// 256 MiB ran out of memory there after the merge was already saved.
+const COMMUNITY_REBUILDING_CALLABLE_OPTIONS = {
   ...COMMUNITY_MERGE_CALLABLE_OPTIONS,
   memory: "1GiB" as const,
 };
@@ -229,6 +230,10 @@ const isTimestampValue = (
 };
 
 const removeUndefinedValues = <T>(value: T): T => {
+  // Sentinels such as FieldValue.serverTimestamp() must reach Firestore as
+  // they are; copying their fields stored merged_at and applied_at as {}.
+  if (value instanceof FieldValue) return value;
+
   if (Array.isArray(value)) {
     return value
       .map((entry) => removeUndefinedValues(entry))
@@ -306,22 +311,23 @@ const areValuesEqual = (left: unknown, right: unknown): boolean =>
   JSON.stringify(normalizeComparableValue(left)) ===
   JSON.stringify(normalizeComparableValue(right));
 
-const stripGeneratedPageFields = (
-  page: Partial<CommunityPageSchema> | undefined | null
-): Partial<CommunityPageSchema> | null => {
-  if (!page) return null;
-  const { generatedAt: _generatedAt, ...rest } = page;
-  return rest;
-};
-
+/**
+ * Pages are written with `{ merge: true }`, so only the fields the new page
+ * carries can change. Every page write starts four triggers (page patch,
+ * Typesense, share card, place names), and a full rebuild touches every page,
+ * so a page whose fields are the same apart from `generatedAt` is left alone.
+ */
 const shouldWriteCommunityPage = (
   existingPage: CommunityPageSchema | undefined,
   nextPage: CommunityPageSchema
-): boolean =>
-  !areValuesEqual(
-    stripGeneratedPageFields(existingPage),
-    stripGeneratedPageFields(nextPage)
+): boolean => {
+  if (!existingPage) return true;
+  const existing = existingPage as unknown as Record<string, unknown>;
+  return Object.entries(nextPage).some(
+    ([field, value]) =>
+      field !== "generatedAt" && !areValuesEqual(existing[field], value)
   );
+};
 
 const didAnyFieldChange = <T extends Record<string, unknown>>(
   beforeData: T | null,
@@ -2301,6 +2307,12 @@ const rebuildAllCommunityPagesForDb = async (
     }));
   const activeMerges = await getActiveCommunityMerges(db);
   const communities = collectGeneratedCommunities(spots, activeMerges);
+  const existingPages = await db.collection(COMMUNITY_PAGES_COLLECTION).get();
+  const existingPagesByKey = new Map(
+    existingPages.docs.map((page) => [page.id, page.data() as CommunityPageSchema])
+  );
+  // Every generated page, written or already current. Pages missing from this
+  // set are deactivated or redirected below.
   const writtenKeys = new Set<string>();
   const writtenCountryKeys = new Set<string>();
 
@@ -2318,14 +2330,20 @@ const rebuildAllCommunityPagesForDb = async (
       continue;
     }
 
-    await pageRef.set(pageDoc, { merge: true });
+    if (
+      shouldWriteCommunityPage(
+        existingPagesByKey.get(candidate.communityKey),
+        pageDoc
+      )
+    ) {
+      await pageRef.set(pageDoc, { merge: true });
+    }
     writtenKeys.add(candidate.communityKey);
     if (candidate.scope === "country") {
       writtenCountryKeys.add(candidate.communityKey);
     }
   }
 
-  const existingPages = await db.collection(COMMUNITY_PAGES_COLLECTION).get();
   for (const page of existingPages.docs) {
     if (page.id.startsWith("run-")) {
       continue;
@@ -2333,24 +2351,41 @@ const rebuildAllCommunityPagesForDb = async (
     if (!writtenKeys.has(page.id)) {
       const activeMerge = activeMerges.get(page.id);
       if (activeMerge) {
-        await page.ref.set(
-          {
-            published: false,
-            redirect_to_community_key: activeMerge.target_community_key,
-            redirect_to_path: buildCommunityLandingPath(
-              buildCommunitySlugCandidates(
-                buildCommunityCandidateFromMergeTarget(activeMerge)
-              )[0] || activeMerge.target_display_name
-            ),
-            merge_into: {
-              target_community_key: activeMerge.target_community_key,
-              info_cards: activeMerge.info_cards,
-              status: "active",
-              applied_at: FieldValue.serverTimestamp(),
+        const redirect = {
+          published: false,
+          redirect_to_community_key: activeMerge.target_community_key,
+          redirect_to_path: buildCommunityLandingPath(
+            buildCommunitySlugCandidates(
+              buildCommunityCandidateFromMergeTarget(activeMerge)
+            )[0] || activeMerge.target_display_name
+          ),
+        };
+        const current = page.data() as CommunityPageSchema;
+        // Already redirected to the same place: rewriting would only move
+        // `applied_at` and start the page triggers again.
+        const alreadyApplied =
+          current.published === redirect.published &&
+          current.redirect_to_community_key ===
+            redirect.redirect_to_community_key &&
+          current.redirect_to_path === redirect.redirect_to_path &&
+          current.merge_into?.status === "active" &&
+          current.merge_into?.target_community_key ===
+            activeMerge.target_community_key &&
+          areValuesEqual(current.merge_into?.info_cards, activeMerge.info_cards);
+        if (!alreadyApplied) {
+          await page.ref.set(
+            {
+              ...redirect,
+              merge_into: {
+                target_community_key: activeMerge.target_community_key,
+                info_cards: activeMerge.info_cards,
+                status: "active",
+                applied_at: FieldValue.serverTimestamp(),
+              },
             },
-          },
-          { merge: true }
-        );
+            { merge: true }
+          );
+        }
         continue;
       }
       await deactivateCommunityPage(page.ref);
@@ -2384,7 +2419,14 @@ const rebuildAllCommunityPagesForDb = async (
 };
 
 export const patchCommunityPageOnWrite = onDocumentWritten(
-  { document: "community_pages/{communityKey}" },
+  // A merge ends with a full rebuild, which loads the Spot inventory like the
+  // manual rebuild. At the default 256 MiB and 60 s it ran out of memory after
+  // the merge itself was applied, so the target page never got the Spots.
+  {
+    document: "community_pages/{communityKey}",
+    timeoutSeconds: 540,
+    memory: "1GiB",
+  },
   async (event) => {
     const source_community_key = String(event.params.communityKey ?? "");
     if (!source_community_key || source_community_key.startsWith("run-")) {
@@ -3318,13 +3360,14 @@ const removeCommunityRegionOverrideImpl = async (
   const existing = (await overrideRef.get()).data() as
     | CommunityRegionOverrideSchema
     | undefined;
-  if (!existing) {
-    return { ok: true, addedLocalityCount: 0, removedLocalityCount: 0 };
+  // A removal that failed after the delete leaves merges or pages behind. A
+  // retry then finds no override, so it still reconciles (every country with
+  // region merges, since the override's country is gone) and rebuilds.
+  if (existing) {
+    await overrideRef.delete();
   }
-
-  await overrideRef.delete();
   const result = await reconcileCommunityRegionOverrides(db, {
-    countryCodes: [existing.country_code],
+    countryCodes: existing ? [existing.country_code] : undefined,
   });
   const rebuild = await rebuildAllCommunityPagesForDb(db);
   await recordRegionOverrideRun(db, targetCommunityKey, result, rebuild);
@@ -3612,21 +3655,21 @@ export const getCommunityMergeAdminState = onCall(
 );
 
 export const mergeUnpublishedLocality = onCall(
-  COMMUNITY_MERGE_CALLABLE_OPTIONS,
+  COMMUNITY_REBUILDING_CALLABLE_OPTIONS,
   mergeUnpublishedLocalityImpl
 );
 
 export const setCommunityRegionOverride = onCall(
-  COMMUNITY_REGION_OVERRIDE_CALLABLE_OPTIONS,
+  COMMUNITY_REBUILDING_CALLABLE_OPTIONS,
   setCommunityRegionOverrideImpl
 );
 
 export const removeCommunityRegionOverride = onCall(
-  COMMUNITY_REGION_OVERRIDE_CALLABLE_OPTIONS,
+  COMMUNITY_REBUILDING_CALLABLE_OPTIONS,
   removeCommunityRegionOverrideImpl
 );
 
 export const unmergeUnpublishedLocality = onCall(
-  COMMUNITY_MERGE_CALLABLE_OPTIONS,
+  COMMUNITY_REBUILDING_CALLABLE_OPTIONS,
   unmergeUnpublishedLocalityImpl
 );

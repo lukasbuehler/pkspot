@@ -1,4 +1,4 @@
-import { Injectable } from "@angular/core";
+import { Injectable, Provider } from "@angular/core";
 import { MatDatepickerIntl } from "@angular/material/datepicker";
 
 /** Translates the date picker's built-in screen-reader labels. */
@@ -17,4 +17,13 @@ export class LocalizedDatepickerIntl extends MatDatepickerIntl {
   override switchToMultiYearViewLabel = $localize`:@@datepicker.choose_month_year:Choose month and year`;
   override startDateLabel = $localize`:@@datepicker.start_date:Start date`;
   override endDateLabel = $localize`:@@datepicker.end_date:End date`;
+}
+
+/**
+ * For the `providers` of every component with a date picker. It is not
+ * provided in app.config: that import would load the whole date picker with
+ * the app, on every page, for the three forms that use one.
+ */
+export function provideLocalizedDatepickerIntl(): Provider {
+  return { provide: MatDatepickerIntl, useClass: LocalizedDatepickerIntl };
 }

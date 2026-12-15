@@ -1,11 +1,13 @@
 import { environment } from "../../environments/environment.default";
 import { Injectable, inject } from "@angular/core";
+import { AgeEligibilityService } from "./age-eligibility.service";
 import { FunctionsAdapterService } from "./firebase/functions-adapter.service";
 import type { PlannedSessionInput, PlannedSessionView, SessionPlan } from "../../db/schemas/PlannedSessionSchema";
 
 @Injectable({ providedIn: "root" })
 export class PlannedSessionsService {
   private readonly functions = inject(FunctionsAdapterService);
+  private readonly ageEligibility = inject(AgeEligibilityService);
   // Visual fixtures are confined to the CI build and never authorize a write.
   readonly visualFixture = environment.name === "CI" && !environment.production
     ? (globalThis as typeof globalThis & { __PKSPOT_PLANNED_SESSION_FIXTURE__?: PlannedSessionView }).__PKSPOT_PLANNED_SESSION_FIXTURE__
@@ -18,7 +20,11 @@ export class PlannedSessionsService {
     if (this.visualFixture) return Promise.resolve([this.visualFixture]);
     return this.call({ action: "list", scope });
   }
-  create(session: PlannedSessionInput): Promise<{ id: string }> { return this.call({ action: "create", session }); }
+  /** A community session on a self-declared 18+ basis also sends a fresh IP region. */
+  async create(session: PlannedSessionInput): Promise<{ id: string }> {
+    const evidence = session.audience === "community" ? await this.ageEligibility.actionEvidence() : {};
+    return this.call({ action: "create", session, ...evidence });
+  }
   update(id: string, session: PlannedSessionInput): Promise<void> { return this.call({ action: "update", id, session }); }
   save(id: string, plan: SessionPlan): Promise<void> { return this.call({ action: "save", id, plan }); }
   cancel(id: string): Promise<void> { return this.call({ action: "cancel", id }); }

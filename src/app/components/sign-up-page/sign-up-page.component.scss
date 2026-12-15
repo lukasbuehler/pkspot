@@ -32,3 +32,19 @@
 mat-form-field {
   margin-top: 10px;
 }
+
+.age-band-question {
+  border: 0;
+  margin: 0;
+  padding-inline: 0;
+
+  legend {
+    padding: 0;
+  }
+}
+
+.age-band-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

@@ -35,3 +35,20 @@
 @media (max-height: 499px), (max-width: 767px) and (max-height: 699px) {
   :host > .container { padding-block-start: max(80px, calc(72px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))) !important; }
 }
+
+.embed-safe-area {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.embed-safe-area__hint {
+  color: var(--mat-sys-on-surface-variant);
+  margin: 0 0 12px;
+}
+
+.embed-safe-area__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 8px;
+}

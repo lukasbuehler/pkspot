@@ -1,0 +1,54 @@
+:host {
+  display: block;
+  min-height: 100%;
+  color: var(--mat-sys-on-surface);
+}
+
+.spot-stepper-visual-page {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+.map-backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(140deg, rgba(23, 77, 87, 0.92), rgba(18, 36, 52, 0.96)),
+    var(--mat-sys-surface-container);
+}
+
+.map-marker {
+  position: absolute;
+  top: 30%;
+  left: 62%;
+  width: 36px;
+  height: 36px;
+  border: 4px solid var(--mat-sys-on-primary);
+  border-radius: 999px;
+  background: var(--mat-sys-primary);
+}
+
+// The same surface and width as the map's side panel and bottom sheet.
+.visual-panel {
+  position: absolute;
+  z-index: 1;
+  overflow-y: auto;
+  background: var(--mat-sys-surface-container-low);
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 420px;
+}
+
+@media (max-width: 767px) {
+  .visual-panel {
+    inset-block: auto 0;
+    inset-inline: 0;
+    width: auto;
+    max-height: 86vh;
+    border-radius: 28px 28px 0 0;
+    padding-block-start: 16px;
+    // Room for the floating navigation, as the map's sheet reserves.
+    padding-block-end: 112px;
+  }
+}

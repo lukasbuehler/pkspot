@@ -10,7 +10,7 @@ import { resolve } from "node:path";
 import { DEFAULT_STORAGE_BUCKET } from "../storageBucket";
 import { renderShareCard, shareCardImageType } from "./render";
 import { cachedContentMatches, cachedMediaReferences, contentFingerprint, legacyRevisions } from "./cache";
-import { collections, EntityKind, projectCard, resolveCardSource, sourceFingerprint, storageMediaPath, shareCardMediaCandidates } from "./source";
+import { collections, EntityKind, mediaReferenceCandidates, projectCard, resolveCardSource, SITE_ASSET_PREFIX, sourceFingerprint } from "./source";
 
 const db = admin.firestore();
 const bucket = () => admin.storage().bucket(DEFAULT_STORAGE_BUCKET);
@@ -44,14 +44,33 @@ async function load(kind: EntityKind, id: string, transaction?: Transaction) {
 async function removeFile(path: unknown) {
   if (typeof path === "string" && path.startsWith("share_cards/")) await bucket().file(path).delete({ ignoreNotFound: true });
 }
+const MAX_MEDIA_BYTES = 12 * 1024 * 1024;
+/** Static files come from this project's own web origin, never a stored URL. */
+const siteOrigin = () => process.env.GCLOUD_PROJECT === "parkour-base-project" ? "https://pkspot.app" : "https://test.pkspot.app";
+
+/** Images bundled with the app are part of a reviewed release, so they need no
+ * moderation state. Their content hash stands in for a Storage generation. */
+async function fetchSiteAsset(reference: string): Promise<{ bytes: Buffer; generation: string } | null> {
+  const path = reference.slice(SITE_ASSET_PREFIX.length);
+  const response = await fetch(`${siteOrigin()}/${path}`, { redirect: "error", signal: AbortSignal.timeout(8_000) });
+  if (!response.ok || !response.headers.get("content-type")?.startsWith("image/")) return null;
+  if (Number(response.headers.get("content-length") ?? 0) > MAX_MEDIA_BYTES) return null;
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length > MAX_MEDIA_BYTES) return null;
+  return { bytes, generation: createHash("sha256").update(bytes).digest("hex").slice(0, 32) };
+}
+
 async function mediaState(media: string[]) {
   return Promise.all(media.map(async src => {
-    const path = storageMediaPath(src, bucket().name);
-    if (!path) return null;
-    for (const candidate of shareCardMediaCandidates(path)) {
+    for (const candidate of mediaReferenceCandidates(src, bucket().name)) {
+      if (candidate.startsWith(SITE_ASSET_PREFIX)) {
+        const asset = await fetchSiteAsset(candidate).catch(() => null);
+        if (asset) return { path: candidate, generation: asset.generation };
+        continue;
+      }
       try {
         const [metadata] = await bucket().file(candidate).getMetadata();
-        if (Number(metadata.size) > 12 * 1024 * 1024 || !metadata.contentType?.startsWith("image/")) continue;
+        if (Number(metadata.size) > MAX_MEDIA_BYTES || !metadata.contentType?.startsWith("image/")) continue;
         return { path: candidate, generation: String(metadata.generation) };
       } catch (error) {
         if ((error as { code?: number }).code !== 404) throw error;
@@ -65,16 +84,16 @@ async function mediaState(media: string[]) {
  * photo must still be approved and have exactly the stored object generation. */
 async function canServeCard(card: Record<string, unknown>, current: NonNullable<Awaited<ReturnType<typeof load>>>): Promise<boolean> {
   if (typeof card.path !== "string" || !card.path.startsWith("share_cards/") || !cachedContentMatches(card, current)) return false;
-  const eligible = new Set((current.source.eligibleMedia ?? current.source.media).flatMap((src) => {
-    const path = storageMediaPath(src, bucket().name);
-    return path ? shareCardMediaCandidates(path) : [];
-  }));
+  const eligible = new Set((current.source.eligibleMedia ?? current.source.media)
+    .flatMap((src) => mediaReferenceCandidates(src, bucket().name)));
   const references = cachedMediaReferences(card.media, eligible);
   if (!references) return false;
   const valid = await Promise.all(references.map(async (item) => {
+    // A bundled image only needs to still be the entity's chosen image.
+    if (item.path.startsWith(SITE_ASSET_PREFIX)) return true;
     try {
       const [metadata] = await bucket().file(item.path).getMetadata();
-      return String(metadata.generation) === item.generation && Number(metadata.size) <= 12 * 1024 * 1024 && !!metadata.contentType?.startsWith("image/");
+      return String(metadata.generation) === item.generation && Number(metadata.size) <= MAX_MEDIA_BYTES && !!metadata.contentType?.startsWith("image/");
     } catch (error) {
       if ((error as {code?: number}).code !== 404) throw error;
       return false;
@@ -120,6 +139,13 @@ export const prepareShareCard = onCall({ region: "europe-west1", cors: true, enf
     }
     const photos: Buffer[] = [];
     for (const item of media) if (item) {
+      if (item.path.startsWith(SITE_ASSET_PREFIX)) {
+        // Same pinning as Storage: the bytes must match the hash recorded above.
+        const asset = await fetchSiteAsset(item.path);
+        if (asset?.generation !== item.generation) throw new HttpsError("aborted", "Preview changed during preparation");
+        photos.push(asset.bytes);
+        continue;
+      }
       // Pin the generation, avoiding a race with replacement during download.
       const [bytes] = await bucket().file(item.path, { generation: item.generation }).download();
       photos.push(bytes);

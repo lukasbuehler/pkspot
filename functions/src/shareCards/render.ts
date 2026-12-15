@@ -29,9 +29,12 @@ export interface ShareCardAssets { fontFile: string; logo?: Buffer; icon?: Buffe
  * assets, such as the checked-in fallback, and pixel-exact layout tests. */
 export type ShareCardFormat = "jpeg" | "png";
 export interface ShareCardRenderOptions { format?: ShareCardFormat }
-// Bumped for the JPEG output, so the next explicit Share replaces a cached PNG.
-export const SHARE_CARD_VERSION = "prototype-14";
+// Bumped when the layout changes, so the next explicit Share replaces a cached card.
+export const SHARE_CARD_VERSION = "prototype-15";
 export const SHARE_CARD_SIZE = { width: 1200, height: 630 };
+/** Tried in order until the subtitle fits in two lines. */
+const SUBTITLE_SIZES = [38, 34, 30];
+const SUBTITLE_MAX_HEIGHT = 100;
 
 /** No network, Firebase, or filesystem writes. The local lab and future worker
  * call this exact renderer with resolved, publication-approved asset buffers.
@@ -104,8 +107,26 @@ export async function renderShareCard(input: ShareCardInput, assets: ShareCardAs
   if (input.locationLabel) {
     await addText(input.locationLabel, 58, 155 + title.info.height + 18, titleWidth, 36, 30, "#e2e0eb");
   }
-  await addText(input.subtitle, 58, 429, 1020, 72, 38, "#e2e0eb");
-  await addText(input.detail ?? "", 58, 510, 1020, 42, 30, "#b9bdff");
+  // The date and venue keep to the text column, so they never run over the
+  // photo. A long venue wraps to a second line in a smaller size, and the
+  // detail line moves down below it.
+  let subtitleBottom = 429;
+  if (input.subtitle) {
+    let subtitle: { data: Buffer; info: { height: number } } | undefined;
+    for (const size of SUBTITLE_SIZES) {
+      subtitle = await sharp({ text: {
+        text: `<span foreground="#e2e0eb">${escapeText(input.subtitle)}</span>`,
+        font: `Roboto ${size}`, fontfile: assets.fontFile,
+        width: titleWidth, rgba: true, wrap: "word-char", align: "left",
+      } }).png().toBuffer({ resolveWithObject: true });
+      if (subtitle.info.height <= SUBTITLE_MAX_HEIGHT) break;
+    }
+    const fitted = subtitle!.info.height <= SUBTITLE_MAX_HEIGHT ? subtitle!
+      : await sharp(subtitle!.data).resize({ height: SUBTITLE_MAX_HEIGHT, fit: "inside" }).png().toBuffer({ resolveWithObject: true });
+    layers.push({ input: fitted.data, left: 58, top: 429 });
+    subtitleBottom = 429 + fitted.info.height;
+  }
+  await addText(input.detail ?? "", 58, Math.max(510, subtitleBottom + 14), titleWidth, 42, 30, "#b9bdff");
   if (input.showBrandIcon && assets.icon) {
     const icon = await sharp(assets.icon).resize(200, 200, { fit: "inside" }).png().toBuffer();
     layers.push({ input: icon, left: 944, top: 108 });

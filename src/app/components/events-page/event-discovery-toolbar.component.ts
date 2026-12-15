@@ -17,6 +17,7 @@ import type {
 } from "../../../db/schemas/EventSchema";
 import type { EventsDiscoveryView } from "./event-discovery-view-toggle.component";
 import { FilterChipsBarComponent } from "../filter-chips-bar/filter-chips-bar.component";
+import { communityKeyFallbackName, isCommunityKey } from "../../../db/schemas/EventCommunities";
 import { eventDateRangeLabel, type EventDateRange } from "./event-date-range";
 import {
   EventFiltersDialogComponent,
@@ -52,6 +53,14 @@ export interface EventRegionFilterOption {
   count: number;
 }
 
+export interface EventCountryFilterOption {
+  /** Uppercase ISO 3166-1 alpha-2 code. */
+  id: string;
+  label: string;
+  flag: string;
+  count: number;
+}
+
 @Component({
   selector: "app-event-discovery-toolbar",
   imports: [
@@ -69,12 +78,16 @@ export class EventDiscoveryToolbarComponent {
   readonly view = input.required<EventsDiscoveryView>();
   readonly period = input<EventsListPeriod>("upcoming");
   readonly areaKey = input("");
+  /** Name of the community in `areaKey`, once it has loaded. */
+  readonly areaLabel = input("");
   readonly categoryOptions = input<readonly EventCategoryFilterOption[]>([]);
   readonly seriesOptions = input<readonly EventSeriesFilterOption[]>([]);
   readonly listingTierOptions = input<readonly EventListingTierFilterOption[]>(
     [],
   );
   readonly regionOptions = input<readonly EventRegionFilterOption[]>([]);
+  readonly countryOptions = input<readonly EventCountryFilterOption[]>([]);
+  readonly selectedCountries = input<readonly string[]>([]);
   readonly selectedCategories = input<readonly EventCategory[]>([]);
   readonly selectedSeriesIds = input<readonly string[]>([]);
   readonly selectedListingTiers = input<readonly EventListingTier[]>([]);
@@ -90,9 +103,10 @@ export class EventDiscoveryToolbarComponent {
   private readonly _dialog = inject(MatDialog);
 
   /**
-   * The row holds event types. Region, series and organiser live in the
-   * Filter dialog; once chosen they also show here, so they can be removed
-   * with one tap.
+   * The row holds event types. Country, region, series and organiser live in
+   * the Filter dialog; once chosen they also show here, so they can be removed
+   * with one tap. A community comes from a community page link and shows here
+   * the same way.
    */
   readonly detailChips = computed(() => [
     ...this.categoryOptions().map(option => ({
@@ -106,6 +120,10 @@ export class EventDiscoveryToolbarComponent {
     ...this.listingTierOptions()
       .filter(option => this.selectedListingTiers().includes(option.id))
       .map(option => ({ urlParam: `tier:${option.id}`, label: option.label, icon: "groups" })),
+    ...this.areaChips(),
+    ...this.countryOptions()
+      .filter(option => this.selectedCountries().includes(option.id))
+      .map(country => ({ urlParam: `country:${country.id}`, label: `${country.flag} ${country.label}`.trim() })),
     ...this.regionOptions()
       .filter(option => this.selectedRegions().includes(option.id))
       .map(region => ({ urlParam: `region:${region.id}`, label: region.label, icon: "public" })),
@@ -113,6 +131,13 @@ export class EventDiscoveryToolbarComponent {
       urlParam: `date:${range}`, label: eventDateRangeLabel(range), icon: "date_range",
     })),
   ]);
+  /** Only community keys get a chip; other `area` values are map areas. */
+  private readonly areaChips = computed(() => {
+    const key = this.areaKey();
+    return isCommunityKey(key)
+      ? [{ urlParam: `community:${key}`, label: this.areaLabel() || communityKeyFallbackName(key), icon: "location_city" }]
+      : [];
+  });
   private readonly activeDateRanges = computed(() => {
     const range = this.dateRange();
     return range && this.showDateRange() ? [range] : [];
@@ -123,19 +148,23 @@ export class EventDiscoveryToolbarComponent {
       this.showDateRange() ||
       this.seriesOptions().length > 0 ||
       this.listingTierOptions().length > 0 ||
-      this.regionOptions().length > 0,
+      this.regionOptions().length > 0 ||
+      this.countryOptions().length > 0,
   );
   readonly dialogFiltersActive = computed(
     () =>
       this.activeDateRanges().length > 0 ||
       this.selectedSeriesIds().length > 0 ||
       this.selectedListingTiers().length > 0 ||
-      this.selectedRegions().length > 0,
+      this.selectedRegions().length > 0 ||
+      this.selectedCountries().length > 0,
   );
   readonly selectedDetails = computed(() => [
     ...this.selectedCategories().map(id => `category:${id}`),
     ...this.selectedSeriesIds().map(id => `series:${id}`),
     ...this.selectedListingTiers().map(id => `tier:${id}`),
+    ...this.areaChips().map(chip => chip.urlParam),
+    ...this.selectedCountries().map(code => `country:${code}`),
     ...this.selectedRegions().map(id => `region:${id}`),
     ...this.activeDateRanges().map(range => `date:${range}`),
   ]);
@@ -149,15 +178,20 @@ export class EventDiscoveryToolbarComponent {
     if (tier) { this.listingTierToggled.emit(tier.id); return; }
     const region = this.regionOptions().find(option => `region:${option.id}` === value);
     if (region) { this.regionToggled.emit(region.id); return; }
+    const country = this.countryOptions().find(option => `country:${option.id}` === value);
+    if (country) { this.countryToggled.emit(country.id); return; }
+    if (value.startsWith("community:")) { this.areaCleared.emit(); return; }
     if (value.startsWith("date:")) this.dateRangeCleared.emit();
   }
 
   openFilters(): void {
     const data: EventFiltersDialogData = {
       regions: this.regionOptions(),
+      countries: this.countryOptions(),
       series: this.seriesOptions(),
       listingTiers: this.listingTierOptions(),
       selectedRegions: this.selectedRegions(),
+      selectedCountries: this.selectedCountries(),
       selectedSeriesIds: this.selectedSeriesIds(),
       selectedListingTiers: this.selectedListingTiers(),
       showDateRange: this.showDateRange(),
@@ -180,7 +214,10 @@ export class EventDiscoveryToolbarComponent {
   readonly seriesToggled = output<string>();
   readonly listingTierToggled = output<EventListingTier>();
   readonly regionToggled = output<EventRegionKey>();
+  readonly countryToggled = output<string>();
+  readonly areaCleared = output<void>();
   readonly filtersCleared = output<void>();
+  readonly subscribeRequested = output<void>();
   readonly dateRangeCleared = output<void>();
   readonly dialogFiltersApplied = output<EventFiltersDialogResult>();
 
@@ -191,6 +228,7 @@ export class EventDiscoveryToolbarComponent {
       this.selectedSeriesIds().length > 0 ||
       this.selectedListingTiers().length > 0 ||
       this.selectedRegions().length > 0 ||
+      this.selectedCountries().length > 0 ||
       this.activeDateRanges().length > 0 ||
       !!this.query()
     );

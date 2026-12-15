@@ -17,6 +17,7 @@ import { AuthenticationService } from "../authentication.service";
 import { FirestoreAdapterService } from "../firestore-adapter.service";
 import { FunctionsAdapterService } from "../functions-adapter.service";
 import { Spot } from "../../../../db/models/Spot";
+import { withoutScreenshotLinkedPlace } from "../../../shared/local-screenshot-run";
 import { LocaleCode } from "../../../../db/models/Interfaces";
 import { SpotId, SpotSchema } from "../../../../db/schemas/SpotSchema";
 
@@ -110,7 +111,7 @@ export class OrganizationsService {
         .map(({ verifiedSpot, spotData }) => {
           if (!spotData) return null;
           try {
-            return new Spot(verifiedSpot.spot_id as SpotId, spotData, locale);
+            return new Spot(verifiedSpot.spot_id as SpotId, withoutScreenshotLinkedPlace(spotData), locale);
           } catch (error) {
             console.warn(
               `[OrganizationsService] Ignoring incomplete verified spot ${verifiedSpot.spot_id}`,
@@ -145,7 +146,7 @@ export class OrganizationsService {
       .map(({ managedSpot, spotData }) => {
         if (!spotData) return null;
         try {
-          return new Spot(managedSpot.spot_id as SpotId, spotData, locale);
+          return new Spot(managedSpot.spot_id as SpotId, withoutScreenshotLinkedPlace(spotData), locale);
         } catch (error) {
           console.warn(
             `[OrganizationsService] Ignoring incomplete managed spot ${managedSpot.spot_id}`,
@@ -177,7 +178,7 @@ export class OrganizationsService {
       .map(({ usedSpot, spotData }) => {
         if (!spotData) return null;
         try {
-          return new Spot(usedSpot.spot_id as SpotId, spotData, locale);
+          return new Spot(usedSpot.spot_id as SpotId, withoutScreenshotLinkedPlace(spotData), locale);
         } catch (error) {
           console.warn(
             `[OrganizationsService] Ignoring incomplete used spot ${usedSpot.spot_id}`,
@@ -216,7 +217,7 @@ export class OrganizationsService {
     return spotDocs
       .map((spotDoc) => {
         try {
-          return new Spot(spotDoc.id as SpotId, spotDoc, locale);
+          return new Spot(spotDoc.id as SpotId, withoutScreenshotLinkedPlace(spotDoc), locale);
         } catch (error) {
           console.warn(
             `[OrganizationsService] Ignoring incomplete verified spot ${spotDoc.id}`,
@@ -229,6 +230,9 @@ export class OrganizationsService {
   }
 
   async getReviewerOrganizations(): Promise<OrganizationDocument[]> {
+    // On a reload the session and admin flag arrive after the page asks;
+    // without waiting, a reviewer gets an empty inbox.
+    await this._authService.waitForAuthorizationState();
     if (this._authService.user.data?.isAdmin === true) {
       return this.getOrganizations();
     }
@@ -255,6 +259,9 @@ export class OrganizationsService {
   }
 
   async getManagerOrganizations(): Promise<OrganizationDocument[]> {
+    // On a reload the session arrives after the page asks; without waiting,
+    // an organization owner gets no organizations to create events for.
+    await this._authService.waitForAuthorizationState();
     const uid = this._authService.user.uid;
     if (!uid) return [];
     const organizations = await this.getOrganizations();

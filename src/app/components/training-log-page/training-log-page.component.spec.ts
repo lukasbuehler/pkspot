@@ -15,6 +15,7 @@ import { AuthenticationService } from "../../services/firebase/authentication.se
 import { LogEntriesService } from "../../services/firebase/firestore/log-entries.service";
 import { RecoveryPausesService } from "../../services/firebase/firestore/recovery-pauses.service";
 import { SessionRecordsService } from "../../services/firebase/firestore/session-records.service";
+import { TrainingSessionDetailComponent } from "../training-session-detail/training-session-detail.component";
 import { TrainingLogPageComponent } from "./training-log-page.component";
 
 const trainingEntry: LogEntryDocument = {
@@ -67,6 +68,30 @@ describe("TrainingLogPageComponent", () => {
     await component.removeCheckIn({...visit, arrivedAtRawMs: 500});
     expect(confirm).toHaveBeenLastCalledWith("Delete this check-in from your private history?");
     confirm.mockRestore();
+  });
+
+  it("shows no duration on a session logged without one", async () => {
+    createComponent();
+    const fixture = TestBed.createComponent(TrainingLogPageComponent);
+    await fixture.whenStable();
+    fixture.componentInstance.logs.set([{
+      ...trainingEntry,
+      session_summaries: [{...trainingEntry.session_summaries![0], duration_minutes: 0}],
+    }]);
+    await fixture.whenStable();
+    const stats = (fixture.nativeElement as HTMLElement).querySelector(".session-card__stats");
+    expect(stats?.textContent).toContain("2 Spots");
+    expect(stats?.textContent).not.toContain("0 min");
+
+    fixture.componentInstance.logs.set([trainingEntry]);
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector(".session-card__stats")?.textContent)
+      .toContain("1 h 30 min");
+  });
+
+  it("shows a dash for a missing duration on the session detail", () => {
+    expect(TrainingSessionDetailComponent.prototype.durationLabel.call({}, 0)).toBe("–");
+    expect(TrainingSessionDetailComponent.prototype.durationLabel.call({}, 45)).toBe("45 min");
   });
 
   it("renders legacy notes as private without changing the saved audience field", async () => {

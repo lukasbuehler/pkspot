@@ -34,20 +34,40 @@ import {
 } from "../../chip-selector/chip-selector.component";
 import { buildUnembeddedUrlFromHref } from "../../../shared/embedded-url";
 import { AnalyticsService } from "../../../services/analytics.service";
-import { ActivatedRoute, ParamMap, Router } from "@angular/router";
+import { ActivatedRoute, ParamMap, Router, RouterLink } from "@angular/router";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
+  EMPTY_EVENT_CALENDAR_FILTERS,
+  EVENT_CALENDAR_MAX_VALUES_PER_FILTER,
+  type EventCalendarFilters,
+  eventCalendarFilterParams,
+  eventCountryFlag,
+  eventCountryName,
+  readEventCalendarFilters,
+} from "../../../shared/event-calendar-filters";
+import { EVENT_COUNTRY_CODES } from "../../../../db/schemas/EventGeography";
+import {
+  EVENT_REGION_KEYS,
+  type EventRegionKey,
+} from "../../../../db/schemas/EventSchema";
+import {
   buildEmbedPageQueryParams,
+  clampSafeAreaInset,
   defaultEmbedType as defaultEmbedTypeValue,
   embedCreditTextForLanguage,
+  eventCommunitiesAfterSelection,
   EmbedLanguage,
   EmbedType,
+  NO_SAFE_AREA,
   normalizeEmbedLanguage,
+  parseSafeAreaInsets,
   readEmbedPageEventId,
   readEmbedPageLanguage,
   readEmbedPageType,
+  SafeAreaInsets,
   SupportedEmbedLanguage,
   supportedEmbedLanguageCodes,
+  withSafeAreaQuery,
 } from "./embed-page.helpers";
 
 @Component({
@@ -66,6 +86,7 @@ import {
     MatInputModule,
     MatSelectModule,
     MatSlideToggleModule,
+    RouterLink,
   ],
   templateUrl: "./embed-page.component.html",
   styleUrls: ["./embed-page.component.scss"],
@@ -118,11 +139,12 @@ export class EmbedPageComponent {
   });
 
   defaultEmbedType: EmbedType = defaultEmbedTypeValue;
-  embedTypes: EmbedType[] = ["spot", "community", "event", "event-map", "map"];
+  embedTypes: EmbedType[] = ["spot", "community", "events", "event", "event-map", "map"];
   embedTypeName: Record<EmbedType, string> = {
     spot: $localize`Spots`,
     community: $localize`Community`,
     map: $localize`Map`,
+    events: $localize`Event calendar`,
     event: $localize`Event info`,
     "event-map": $localize`Event map`,
   };
@@ -138,8 +160,36 @@ export class EmbedPageComponent {
   communityId = signal("");
   communitySlug = signal("");
   showSelectionMap = signal(true);
+  /** Device insets for embeds shown inside a drawn phone; 0 everywhere by default. */
+  safeArea = signal<SafeAreaInsets>(NO_SAFE_AREA);
+  readonly safeAreaEdges = [
+    { index: 0, label: $localize`:@@embed.safe_area.top:Top` },
+    { index: 1, label: $localize`:@@embed.safe_area.right:Right` },
+    { index: 2, label: $localize`:@@embed.safe_area.bottom:Bottom` },
+    { index: 3, label: $localize`:@@embed.safe_area.left:Left` },
+  ] as const;
 
   tab = signal<EmbedType>(this.defaultEmbedType);
+
+  /** Filters for the event calendar embed, shared with the iCal feed. */
+  eventFilters = signal<EventCalendarFilters>(EMPTY_EVENT_CALENDAR_FILTERS);
+  showSubscribeButton = signal(true);
+  readonly eventCommunityKey = computed(() => this.eventFilters().communities[0] ?? "");
+  readonly maxEventCountries = EVENT_CALENDAR_MAX_VALUES_PER_FILTER;
+  /** The feed and the embed read at most this many countries. */
+  readonly eventCountryLimitReached = computed(
+    () => this.eventFilters().countries.length >= this.maxEventCountries,
+  );
+  readonly selectedEventCountries = computed(() => new Set(this.eventFilters().countries));
+  readonly countryOptions = EVENT_COUNTRY_CODES.map((code) => ({
+    code,
+    label: `${eventCountryFlag(code)} ${eventCountryName(code, this._locale)}`,
+    name: eventCountryName(code, this._locale),
+  })).sort((left, right) => left.name.localeCompare(right.name, this._locale));
+  readonly regionOptions = EVENT_REGION_KEYS.map((region) => ({
+    value: region,
+    label: this._regionLabel(region),
+  }));
 
   effectiveEmbedLanguage = computed<SupportedEmbedLanguage>(() => {
     const language = this.embedLanguage();
@@ -147,11 +197,16 @@ export class EmbedPageComponent {
   });
 
   embedCreditText = computed(() => {
-    if (this.tab() === "event" || this.tab() === "event-map") return embedCreditTextForLanguage(this.effectiveEmbedLanguage());
+    if (this.tab() === "event" || this.tab() === "event-map" || this.tab() === "events") return embedCreditTextForLanguage(this.effectiveEmbedLanguage());
     return { iframeTitle: $localize`PK Spot embedded content`, interactiveLabel: this.embedTypeName[this.tab()], dataByLabel: $localize`Data by` };
   });
 
-  unsafeIframeUrl = computed<string>(() => {
+  /** The embed URL with the device insets, as the iframe and the code load it. */
+  unsafeIframeUrl = computed<string>(() =>
+    withSafeAreaQuery(this._contentUrl(), this.safeArea()),
+  );
+
+  private readonly _contentUrl = computed<string>(() => {
     const baseUrl = `${this.baseHref}`;
     const tab = this.tab();
     const language = this.embedLanguage();
@@ -169,6 +224,14 @@ export class EmbedPageComponent {
         if (!this.communitySlug()) return "";
         url += "results?" + embedSelectionQuery([{ kind: "community", id: this.communitySlug() }], false);
         break;
+      case "events": {
+        const params = new URLSearchParams(
+          eventCalendarFilterParams(this.eventFilters()),
+        );
+        if (!this.showSubscribeButton()) params.set("showSubscribe", "false");
+        url += "events" + (params.size ? `?${params}` : "");
+        break;
+      }
       case "map":
         url += "map?" + new URLSearchParams({ showSatelliteToggle: String(this.showSatelliteToggle()), showGeolocation: String(this.showGeolocation()) });
         break;
@@ -200,7 +263,8 @@ export class EmbedPageComponent {
   });
 
   publicContentUrl = computed<string>(() => {
-    const url = this.unsafeIframeUrl();
+    // The insets only matter inside a frame, so the public link leaves them out.
+    const url = this._contentUrl();
     if (!url) return "";
     return buildUnembeddedUrlFromHref(url, { includeEmbedCtaUtm: false });
   });
@@ -244,6 +308,9 @@ export class EmbedPageComponent {
         embedType: this.tab(),
         language: this.embedLanguage(),
         spotIds: this.spotIds(), communityId: this.communityId(), communitySlug: this.communitySlug(), showMap: this.showSelectionMap(),
+        eventFilters: this.eventFilters(),
+        showSubscribe: this.showSubscribeButton(),
+        safeArea: this.safeArea(),
       });
 
       if (this._queryParamsMatch(queryParams)) {
@@ -264,14 +331,78 @@ export class EmbedPageComponent {
     }
   }
 
+  onSafeAreaInsetChange(index: number, value: unknown): void {
+    const next = [...this.safeArea()] as [number, number, number, number];
+    next[index] = clampSafeAreaInset(value);
+    this.safeArea.set(next);
+  }
+
   onEmbedTypeChange(value: string | null): void {
-    if (value === "map" || value === "event" || value === "event-map" || value === "spot" || value === "community") {
+    if (value === "map" || value === "event" || value === "event-map" || value === "events" || value === "spot" || value === "community") {
       this.tab.set(value);
       this._analytics.trackEvent("embed_option_changed", {
         ...this.embedAnalyticsProperties(),
         option: "embed_type",
         value,
       });
+    }
+  }
+
+  onEventCommunitySelection(option: EntityReferenceOption | null): void {
+    const key = option?.communityPreview?.communityKey ?? option?.id ?? "";
+    const current = this.eventFilters().communities;
+    const communities = eventCommunitiesAfterSelection(current, key);
+    if (communities === current) return;
+    this.eventFilters.update((filters) => ({ ...filters, communities: [...communities] }));
+    this._analytics.trackEvent("embed_option_changed", {
+      ...this.embedAnalyticsProperties(),
+      option: "event_community",
+      value: communities.join(","),
+    });
+  }
+
+  onEventCountriesChange(selection: string[]): void {
+    const countries = selection.slice(0, this.maxEventCountries);
+    this.eventFilters.update((filters) => ({ ...filters, countries }));
+    this._analytics.trackEvent("embed_option_changed", {
+      ...this.embedAnalyticsProperties(),
+      option: "event_countries",
+      value: countries.join(","),
+    });
+  }
+
+  onEventRegionsChange(regions: EventRegionKey[]): void {
+    this.eventFilters.update((filters) => ({ ...filters, regions }));
+    this._analytics.trackEvent("embed_option_changed", {
+      ...this.embedAnalyticsProperties(),
+      option: "event_regions",
+      value: regions.join(","),
+    });
+  }
+
+  onShowSubscribeChange(event: MatSlideToggleChange): void {
+    this.showSubscribeButton.set(event.checked);
+    this._analytics.trackEvent("embed_option_changed", {
+      ...this.embedAnalyticsProperties(),
+      option: "show_subscribe",
+      value: event.checked,
+    });
+  }
+
+  private _regionLabel(region: EventRegionKey): string {
+    switch (region) {
+      case "africa":
+        return $localize`:@@event_region.africa:Africa`;
+      case "asia":
+        return $localize`:@@event_region.asia:Asia`;
+      case "europe":
+        return $localize`:@@event_region.europe:Europe`;
+      case "north-america":
+        return $localize`:@@event_region.north_america:North America`;
+      case "south-america":
+        return $localize`:@@event_region.south_america:South America`;
+      case "oceania":
+        return $localize`:@@event_region.oceania:Oceania`;
     }
   }
 
@@ -359,6 +490,9 @@ export class EmbedPageComponent {
     this.communityId.set(paramMap.get("communityId") ?? "");
     this.communitySlug.set(paramMap.get("communitySlug") ?? "");
     this.showSelectionMap.set(paramMap.get("showMap") !== "false");
+    this.eventFilters.set(readEventCalendarFilters((key) => paramMap.getAll(key)));
+    this.showSubscribeButton.set(paramMap.get("showSubscribe") !== "false");
+    this.safeArea.set(parseSafeAreaInsets(paramMap.get("safeArea")));
     const language = readEmbedPageLanguage(paramMap);
     this.embedLanguage.set(language ?? "auto");
 

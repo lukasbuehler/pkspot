@@ -1,7 +1,9 @@
-PK Spot 1.2.1: Feinschliff und Fehlerbehebungen
+PK Spot 1.3: Dezember-Update
 
-• Verbesserte Suche: Die Suche nach Namen liefert jetzt bessere Ergebnisse
-• Firebase-Sicherheitsupdate
-• Native Tab-Leiste auf iPhone und iPhone Duo.
-• Bessere Share Cards, und du kannst Communities jetzt teilen und ihnen folgen.
-• Übersetzungen und allgemeine Fehlerbehebungen.
+• Füge Spots Schritt für Schritt hinzu, mit optionalen Fotos und einer Bewertung.
+• Abonniere Event-Kalender für dein Land oder deine Community in deiner Kalender-App.
+• Tippe auf einen Spot und er öffnet sich zur Hälfte, die Karte bleibt im Blick.
+• Eine schnellere Karte mit übersichtlicheren Spot-Punkten.
+• Wähle eine Altersgruppe; nach deinem Geburtsdatum fragen wir nie. Folgen ist ab 16 Jahren möglich.
+• Dein Name erscheint bei Spot-Änderungen und in Bestenlisten nur, wenn du das willst.
+• Fehlerbehebungen und Übersetzungen.

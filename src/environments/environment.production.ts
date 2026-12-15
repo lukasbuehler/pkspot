@@ -10,6 +10,9 @@ export const environment = {
     ageVerification: { ...ageVerificationProviders },
     shareCards: true,
     plannedSessions: false,
+    // Event publishing by members (non-admins); off for 1.3.0. Functions
+    // check MEMBER_EVENT_PUBLISHING_ENABLED, this only hides the entry points.
+    memberEventPublishing: false,
     training: true,
     googlePlacePhotoInGallery: false,
     checkIns: true,

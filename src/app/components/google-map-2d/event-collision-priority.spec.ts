@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { GoogleMap2dComponent } from "./google-map-2d.component";
 
 describe("event collision priority", () => {
-  it("ranks events above every Spot pill (Spot priorities stop at 999)", () => {
+  it("compares events with Spots on the shared priority scale", () => {
     const event = { id: "event:jam", location: { lat: 0, lng: 0 }, priority: 300 };
     const map = {
       pointMarkers: () => [event],
@@ -15,7 +15,7 @@ describe("event collision priority", () => {
         _getEventCollisionCandidates(this: unknown, zoom: number): { priority: number }[];
       }
     )._getEventCollisionCandidates.call(map, 12);
-    expect(candidate.priority).toBe(1300);
-    expect(candidate.priority).toBeGreaterThan(999);
+    // No fixed offset: a far-off event (300) can lose to a strong Spot.
+    expect(candidate.priority).toBe(300);
   });
 });

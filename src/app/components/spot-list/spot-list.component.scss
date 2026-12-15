@@ -28,7 +28,7 @@
 // auto-fill keeps empty columns, so one or two results stay normal-sized
 // cards instead of stretching across the panel like a selected Spot.
 .spot-container:not(.compact) {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--app-card-column-min), 1fr));
 }
 
 a {

@@ -1,7 +1,9 @@
-PK Spot 1.2.1: Verfijning en bugfixes
+PK Spot 1.3: december-update
 
-• Verbeterd zoeken: zoeken op naam geeft nu betere resultaten
-• Firebase-beveiligingsupdate
-• Native tabbalk op iPhone en iPhone Duo.
-• Betere deelkaarten, en je kunt nu community’s delen en volgen.
-• Vertalingen en algemene bugfixes.
+• Voeg een Spot stap voor stap toe, met optionele foto’s en een beoordeling.
+• Abonneer je op evenementenkalenders voor jouw land of community in je agenda-app.
+• Tik op een Spot en hij opent half, met de kaart nog in beeld.
+• Een snellere kaart met duidelijkere Spot-stippen.
+• Kies een leeftijdsgroep; we vragen nooit naar je geboortedatum. Volgen kan vanaf 16 jaar.
+• Je naam staat alleen bij Spot-wijzigingen en in ranglijsten als jij dat wilt.
+• Bugfixes en vertalingen.

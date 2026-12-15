@@ -26,6 +26,38 @@
   min-width: 0;
 }
 
+.subscribe-button {
+  margin-inline-start: auto;
+}
+
+.without-period {
+  .detail-filters {
+    flex: 1 1 0;
+  }
+
+  .subscribe-button {
+    order: 1;
+  }
+}
+
+// On a phone the label would push the button onto its own line below the
+// Upcoming/Past toggle; the icon alone keeps it in that row. The button keeps
+// its accessible name through `aria-label`.
+@container events-toolbar (max-width: 30em) {
+  .subscribe-button {
+    min-width: 40px;
+    padding-inline: 8px;
+  }
+
+  .subscribe-button .subscribe-label {
+    display: none;
+  }
+
+  .subscribe-button .mat-icon {
+    margin-inline: 0;
+  }
+}
+
 // With enlarged text the Upcoming/Past labels wrap instead of being cut off.
 // The 20px line plus 10px padding keeps the normal 40px height.
 .mat-button-toggle-group {
