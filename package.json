@@ -20,7 +20,7 @@
     "build:prod": "node scripts/run-angular-build.mjs --configuration=production && node copy-proxy-server.js",
     "build:android:prod": "node scripts/build-mobile.js android && npx cap sync android",
     "build:android:dev": "node scripts/build-mobile.js androiddev && npx cap sync android",
-    "icons:optimize": ".venv/bin/python3 scripts/optimize_icons.py",
+    "icons:optimize": "node scripts/icons/add-used-icons.mjs && .venv/bin/python3 scripts/optimize_icons.py",
     "badges:generate": "node scripts/generate-badges.mjs",
     "build:ios:prod": "node scripts/build-mobile.js ios && npx cap sync ios",
     "build:ios:dev": "node scripts/build-mobile.js iosdev && npx cap sync ios",
