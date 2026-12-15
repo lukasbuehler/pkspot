@@ -1,6 +1,6 @@
 {
   "filled": {
-    "sha256": "2d31ca2e836a429124c4cace51877834654747b72909b99eab80a441aa45c34d",
+    "sha256": "ce2fe010fe65d8cc4e75665c7567bccaede0fa831bfbabe8e6965da13f48bc10",
     "icons": [
       "ac_unit",
       "account_circle",
@@ -285,7 +285,7 @@
     ]
   },
   "outlined": {
-    "sha256": "e800db94bdb442cd5ad2a8d174bdceef51e45ece8a384ffcce7358633bcdd3d9",
+    "sha256": "c74722bd47dd02ffed64068d30353d9677137a62d42b25899bccc14b44e38f88",
     "icons": [
       "block",
       "block_border",

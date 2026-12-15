@@ -81,17 +81,46 @@ def _read_icons(path: str, default_icons: set[str]) -> set[str]:
     return requested_icons
 
 
+def _filled_glyphs(font: TTFont) -> dict[str, str]:
+    """Map glyphs to the separate shapes the font swaps in near FILL 1."""
+    filled: dict[str, str] = {}
+    gsub = font["GSUB"].table
+    for record in gsub.FeatureVariations.FeatureVariationRecord:
+        if not all(
+            font["fvar"].axes[condition.AxisIndex].axisTag == "FILL"
+            and condition.FilterRangeMaxValue == 1
+            for condition in record.ConditionSet.ConditionTable
+        ):
+            continue
+        for substitution in record.FeatureTableSubstitution.SubstitutionRecord:
+            for index in substitution.Feature.LookupListIndex:
+                for subtable in gsub.LookupList.Lookup[index].SubTable:
+                    filled.update(getattr(subtable, "ExtSubTable", subtable).mapping)
+    return filled
+
+
 def _make_static_instance(source_path: str, fill: int) -> str:
     # Keeping the timestamp makes the same lists build the same bytes.
     font = TTFont(source_path, recalcTimestamp=False)
     if "fvar" not in font:
         return source_path
 
+    filled_glyphs = _filled_glyphs(font) if fill == 1 else {}
+    if fill == 1 and not filled_glyphs:
+        print("Error: the source font has no filled shapes. Did its format change?")
+        sys.exit(1)
+
     instance = instantiateVariableFont(
         font,
         {"FILL": fill, "GRAD": 0, "opsz": 24, "wght": 400},
         inplace=False,
     )
+    # The subset drops the rule that swaps these shapes in. Without them, the fill
+    # and the border are two shapes with a thin light line between them.
+    for glyph, filled_glyph in filled_glyphs.items():
+        instance["glyf"][glyph] = instance["glyf"][filled_glyph]
+        instance["hmtx"][glyph] = instance["hmtx"][filled_glyph]
+
     tmp = tempfile.NamedTemporaryFile(suffix=".ttf", delete=False)
     tmp.close()
     instance.save(tmp.name)
@@ -173,9 +202,6 @@ def _build_subset(
         f"--text={icon_text}",
         f"--unicodes={unicode_list}",
         "--layout-features=",
-        # Material Symbols' rendered outlines depend on their original glyph IDs.
-        # Renumbered subsets can show detached fill and border shapes in Chromium.
-        "--retain-gids",
         "--no-hinting",
     ]
 
