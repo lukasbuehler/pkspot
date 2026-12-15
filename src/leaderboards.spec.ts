@@ -5,6 +5,7 @@ import {
   leaderboardEntry,
   leaderboardSyncNeeded,
   nextLeaderboardEntries,
+  syncUserLeaderboards,
 } from "../functions/src/leaderboards";
 
 const optedIn = {
@@ -60,6 +61,52 @@ describe("opt-in leaderboards", () => {
     expect(leaderboardSyncNeeded(optedIn, null)).toBe(true);
     expect(leaderboardSyncNeeded(optedIn, { ...optedIn, biography: "new" })).toBe(false);
     expect(leaderboardSyncNeeded(optedIn, { ...optedIn, spot_edits_count: 5 })).toBe(true);
+  });
+});
+
+describe("syncUserLeaderboards", () => {
+  /** Just enough Firestore for one transaction over a map of documents. */
+  const fakeDb = (docs: Map<string, Record<string, unknown>>) => {
+    const snapshot = (path: string) => ({
+      exists: docs.has(path),
+      data: () => docs.get(path),
+    });
+    return {
+      doc: (path: string) => ({ path }),
+      runTransaction: (run: (transaction: unknown) => Promise<void>) =>
+        run({
+          get: async (ref: { path: string }) => snapshot(ref.path),
+          set: (ref: { path: string }, data: Record<string, unknown>) =>
+            docs.set(ref.path, data),
+        }),
+    } as unknown as Parameters<typeof syncUserLeaderboards>[0];
+  };
+  const uids = (docs: Map<string, Record<string, unknown>>) =>
+    ((docs.get("leaderboards/spots_edited")?.["entries"] ?? []) as { uid: string }[]).map(
+      (entry) => entry.uid,
+    );
+
+  it("lists the user from their current document", async () => {
+    const docs = new Map<string, Record<string, unknown>>([["users/u1", optedIn]]);
+    await syncUserLeaderboards(fakeDb(docs), "u1");
+    expect(uids(docs)).toEqual(["u1"]);
+  });
+
+  it.each([
+    ["opted out", { ...optedIn, leaderboard_opt_in: false }],
+    ["lost 18+ access", { ...optedIn, adult_features: false }],
+    ["was deleted", null],
+  ])("a late event cannot list someone again who %s", async (_, current) => {
+    const docs = new Map<string, Record<string, unknown>>([["users/u1", optedIn]]);
+    const db = fakeDb(docs);
+    await syncUserLeaderboards(db, "u1");
+    if (current) docs.set("users/u1", current);
+    else docs.delete("users/u1");
+    // The event for the removal runs first, the delayed one for an earlier
+    // contribution after it.
+    await syncUserLeaderboards(db, "u1");
+    await syncUserLeaderboards(db, "u1");
+    expect(uids(docs)).toEqual([]);
   });
 });
 

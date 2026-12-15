@@ -107,15 +107,23 @@ export function leaderboardSyncNeeded(before: UserData, after: UserData): boolea
   );
 }
 
-/** Writes the user's current entries to all three boards in one transaction. */
+/**
+ * Writes the user's current entries to all three boards in one transaction.
+ * The user document is read in that transaction, never taken from a trigger
+ * event: events can arrive late or out of order, and an old snapshot could
+ * list someone again after they opted out, lost 18+ access or left.
+ */
 export async function syncUserLeaderboards(
   db: FirebaseFirestore.Firestore,
   uid: string,
-  user: UserData,
 ): Promise<void> {
+  const userRef = db.doc(`users/${uid}`);
   const refs = LEADERBOARD_IDS.map((id) => db.doc(`leaderboards/${id}`));
   await db.runTransaction(async (transaction) => {
-    const boards = await Promise.all(refs.map((ref) => transaction.get(ref)));
+    const [userSnapshot, ...boards] = await Promise.all(
+      [userRef, ...refs].map((ref) => transaction.get(ref)),
+    );
+    const user = userSnapshot.exists ? userSnapshot.data() : null;
     boards.forEach((board, index) => {
       const id = LEADERBOARD_IDS[index];
       const current = Array.isArray(board.data()?.["entries"]) ?

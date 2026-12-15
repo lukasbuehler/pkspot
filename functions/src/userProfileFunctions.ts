@@ -179,7 +179,7 @@ export const syncPublicUserProfileOnWrite = onDocumentWritten(
     const before = event.data?.before?.exists ? event.data.before.data() : null;
     const after = event.data?.after?.exists ? event.data.after.data() : null;
     if (leaderboardSyncNeeded(before, after)) {
-      await syncUserLeaderboards(db, userId, after);
+      await syncUserLeaderboards(db, userId);
     }
   }
 );
