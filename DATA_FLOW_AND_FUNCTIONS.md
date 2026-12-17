@@ -1141,7 +1141,7 @@ Source: [`eventRegistrationFunctions.ts`](functions/src/eventRegistrationFunctio
 | `rebuildCommunityEventPreviewsOnEventWrite` | write `event_discovery/{eventId}` | Per impacted key `E_c + 1 R + 0..1 W`. |
 | `patchCommunityPageOnWrite` | write `community_pages/{key}` | Applies requested legacy merge patch, then runs full rebuild and status write. |
 | `rebuildAllCommunityPages` | create `maintenance/run-rebuild-community-pages` | Full high-fan-out rebuild described in section 7. |
-| `runCommunityRebuildRequest` | create `community_rebuild_requests/{id}` | Takes the lease in `maintenance/community-rebuild-state`, runs the full rebuild, runs again while newer requests arrive (within 4 minutes), then deletes its request. |
+| `runCommunityRebuildRequest` | create `community_rebuild_requests/{id}` | Takes the lease in `maintenance/community-rebuild-state`, runs the full rebuild, runs again while newer requests arrive (within 4 minutes), then deletes its request. Retries for up to an hour when the run fails or another run holds the lease. |
 | `getCommunityMergeAdminState` | admin callable | Reads target/source pages, Spot groups, aliases, and merge state to preview choices. |
 | `mergeUnpublishedLocality` | admin callable | Validates pages/groups, writes merge/redirect/aliases/authored-card changes, then queues the full rebuild. |
 | `unmergeUnpublishedLocality` | admin callable | Reads merge/source aliases, restores source and aliases, removes merge, then queues the full rebuild. |

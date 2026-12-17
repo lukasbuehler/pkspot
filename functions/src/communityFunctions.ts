@@ -95,6 +95,11 @@ const COMMUNITY_REBUILD_LEASE_MS = 10 * 60 * 1000;
  * time. After it, it queues a fresh run instead of nearing its timeout.
  */
 const COMMUNITY_REBUILD_LOOP_BUDGET_MS = 4 * 60 * 1000;
+/**
+ * Failed deliveries of a request are retried until this age. That outlasts an
+ * abandoned lease, and a rebuild that always fails does not repeat for a day.
+ */
+const COMMUNITY_REBUILD_RETRY_WINDOW_MS = 60 * 60 * 1000;
 const DEFAULT_LOCALE = "en";
 const MAX_SPOTS_PER_LEGACY_SECTION = 10;
 const MAX_STANDOUT_COMMUNITY_PICKS = 4;
@@ -2540,7 +2545,12 @@ const requestCommunityRebuild = async (
   return seq;
 };
 
-/** Takes the lease when a rebuild is due; returns the seq it will cover. */
+/**
+ * Takes the lease when a rebuild is due; returns the seq it will cover, or
+ * null when every request is covered. Throws while another runner holds the
+ * lease, so the delivery is retried: that runner normally covers the request,
+ * but if it crashed, only a retry after its lease ends rebuilds the pages.
+ */
 const acquireCommunityRebuildLease = (
   db: admin.firestore.Firestore,
   owner: string
@@ -2551,16 +2561,15 @@ const acquireCommunityRebuildLease = (
       | CommunityRebuildStateSchema
       | undefined;
     const now = Date.now();
+    const requested = state?.requested_seq ?? 0;
+    if ((state?.completed_seq ?? 0) >= requested) return null;
     if (
       state?.lease_owner &&
       state.lease_owner !== owner &&
       (state.lease_until_raw_ms ?? 0) > now
     ) {
-      // The running rebuild sees the newer request and runs once more.
-      return null;
+      throw new Error("Another community rebuild is running; retrying later.");
     }
-    const requested = state?.requested_seq ?? 0;
-    if ((state?.completed_seq ?? 0) >= requested) return null;
     transaction.set(
       stateRef,
       {
@@ -2658,12 +2667,19 @@ export const runCommunityRebuildRequest = onDocumentCreated(
     document: `${COMMUNITY_REBUILD_REQUESTS_COLLECTION}/{requestId}`,
     timeoutSeconds: 540,
     memory: "1GiB",
+    retry: true,
   },
   async (event) => {
     const db = admin.firestore();
     try {
+      const ageMs = Date.now() - Date.parse(event.time);
+      if (ageMs > COMMUNITY_REBUILD_RETRY_WINDOW_MS) {
+        console.error("Gave up on a community rebuild request", event.id);
+        return;
+      }
       await runQueuedCommunityRebuilds(db, event.id);
     } finally {
+      // Retries redeliver the event and do not need the document.
       await event.data?.ref.delete().catch(() => undefined);
     }
   }
