@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { BehaviorSubject, NEVER, of } from "rxjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import { AnalyticsService } from "../../services/analytics.service";
 import { BadgeService } from "../../services/badge.service";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
@@ -41,6 +42,15 @@ describe("ProfilePageComponent", () => {
     const beforeLists = template.slice(0, template.indexOf("Your Private Spot Lists"));
     const conditions = [...beforeLists.matchAll(/@if \(([^{]*)\) \{/g)].map((match) => match[1].trim());
     expect(conditions.at(-1)).toBe("isMyProfile");
+  });
+  it("hides the follow button and the owner's follow counts when follows are not allowed (under 16)", () => {
+    const template = readFileSync(join(process.cwd(), "src/app/components/profile-page/profile-page.component.html"), "utf8");
+    const conditionsBefore = (marker: string) =>
+      [...template.slice(0, template.indexOf(marker)).matchAll(/@if \(([^{]*)\) \{/g)].map((match) => match[1].trim());
+    expect(conditionsBefore('data-testid="follow-action"').at(-1))
+      .toBe("ageAssurance.canParticipatePublicly() && ageEligibility.followsAllowed()");
+    expect(conditionsBefore('(click)="viewFollowers()"').at(-1))
+      .toBe("!isMyProfile || ageEligibility.followsAllowed()");
   });
   it("shows the visited Spot count only on the owner's profile", () => {
     const template = readFileSync(join(process.cwd(), "src/app/components/profile-page/profile-page.component.html"), "utf8");
@@ -121,6 +131,10 @@ describe("ProfilePageComponent", () => {
           useValue: { unreadCount: signal(0) },
         },
         { provide: AgeAssuranceService, useValue: {} },
+        {
+          provide: AgeEligibilityService,
+          useValue: { followsAllowed: signal(true) },
+        },
         {
           provide: StructuredDataService,
           useValue: { removeStructuredData: vi.fn() },

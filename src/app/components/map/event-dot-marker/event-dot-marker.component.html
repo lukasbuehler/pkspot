@@ -64,10 +64,11 @@
 </div>
 
 <map-advanced-marker
+  appMapHitTarget
   [position]="marker().location"
   [content]="eventMarker"
   [title]="ariaLabel()"
-  [gmpClickable]="true"
+  [gmpClickable]="googleMarkerClicks"
   [zIndex]="zIndex()"
   [options]="markerOptions()"
   (appNativeMarkerClick)="markerClick.emit(marker())"

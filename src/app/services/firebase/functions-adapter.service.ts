@@ -185,6 +185,18 @@ export class FunctionsAdapterService {
     payload: TRequest,
     timeoutMs?: number,
   ): Promise<TResponse> {
+    if (getFirebaseEmulatorSettings()) {
+      // The web SDK sends no App Check token without a reCAPTCHA provider,
+      // so callables with `enforceAppCheck` would refuse every emulator call.
+      const [appCheckToken, authToken] = await Promise.all([
+        this.appCheckService.getTokenForRequest(),
+        this.getAuthenticationToken(),
+      ]);
+      return this.callDirect<TRequest, TResponse>(functionName, payload, {
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        "X-Firebase-AppCheck": appCheckToken,
+      });
+    }
     const callable = timeoutMs
       ? httpsCallable<TRequest, TResponse>(this.functions, functionName, {
           timeout: timeoutMs,

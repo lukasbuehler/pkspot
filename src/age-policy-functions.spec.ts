@@ -36,6 +36,52 @@ describe("server age policy", () => {
     ).toBe(strength);
   });
 
+  // Apple's sandbox "18+, age confirmed" scenarios return `confirmed`
+  // (iOS 26.5+), which replaces paymentChecked and governmentIDChecked.
+  it.each([
+    ["confirmed", "independently_checked"],
+    ["selfDeclared", "self_declared"],
+    ["guardianDeclared", "guardian_managed"],
+    ["paymentChecked", "independently_checked"],
+    ["governmentIDChecked", "verified_identity"],
+    ["somethingNew", "unknown"],
+  ] as const)("maps Apple %s to %s", (declaration, strength) => {
+    expect(
+      evidenceStrengthForSignal(
+        sanitizeNativeAgeSignal({
+          platform: "ios",
+          source: "ios_declared_age_range",
+          available: true,
+          response: "shared",
+          ageLower: 18,
+          ageRangeDeclaration: declaration,
+        }),
+      ),
+    ).toBe(strength);
+  });
+
+  it("verifies a request-bound Apple 18+ with a confirmed declaration", () => {
+    const policy = buildServerAgePolicy(
+      sanitizeNativeAgeSignal({
+        platform: "ios",
+        source: "ios_declared_age_range",
+        available: true,
+        response: "shared",
+        ageLower: 18,
+        ageRangeDeclaration: "confirmed",
+        requiredRegulatoryFeatures: ["declaredAgeRangeRequired"],
+      }),
+      {
+        appId: "ios-app",
+        signalVersion: 3,
+        clientIntegrity: "apple_app_attest_request_bound",
+        cryptographicallyBound: true,
+      },
+    );
+    expect(policy.adult_eligibility).toBe("verified");
+    expect(policy.participation_state).toBe("allowed");
+  });
+
   it("only verifies request-bound 18+ independently checked evidence", () => {
     const selfDeclared = buildServerAgePolicy(
       androidSignal({ ageRangeSource: "tier_a" }),

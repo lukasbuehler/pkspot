@@ -18,34 +18,23 @@
       </button>
     </div>
 
-    <p class="mat-body-small m-0" aria-live="polite">
-      {{ statusText() }}
-    </p>
+    @if (statusText()) {
+      <p class="mat-body-small m-0" aria-live="polite">
+        {{ statusText() }}
+      </p>
+    }
 
     <app-age-band-settings />
 
     <!-- The verify button follows right below, so no link of its own. -->
     <app-age-upcoming-notice [showVerifyLink]="false" />
 
-    @if (!ageAssurance.hasVerifiedAdultEligibility()) {
-      <div class="age-assurance-card__actions">
-        <button matButton="filled" type="button" (click)="openVerification()">
-          <mat-icon>verified_user</mat-icon>
-          <span i18n>Verify my age</span>
-        </button>
-      </div>
-    }
-
     <div class="age-assurance-card__actions">
-      <a matButton="text" class="wrap-label" routerLink="/contact" i18n>
-        Report an incorrect age-assurance decision
-      </a>
-    </div>
-
-    @if (isNativeAgeAssuranceApp) {
-      <div class="age-assurance-card__actions">
+      @if (isNativeAgeAssuranceApp) {
+        <!-- In the app, checking with Apple or Google is the verification,
+             so it is always offered, whatever range was found before. -->
         <button
-          matButton="outlined"
+          matButton="filled"
           type="button"
           [disabled]="isChecking()"
           [showProgress]="isChecking()"
@@ -60,26 +49,58 @@
           <mat-spinner progressIndicator diameter="18" strokeWidth="2" />
         </button>
 
+        @if (isIosApp && waitsForParent() && !parentWithdrew()) {
+          <button
+            matButton="outlined"
+            type="button"
+            [disabled]="askingParent()"
+            [showProgress]="askingParent()"
+            (click)="askParent()"
+          >
+            <mat-icon>mail</mat-icon>
+            <span i18n="@@age_card.ask_parent">Ask a parent again</span>
+            <mat-spinner progressIndicator diameter="18" strokeWidth="2" />
+          </button>
+        }
+
         @if (showPlayStoreAction()) {
-          <button matButton="text" type="button" (click)="openPlayStore()">
+          <button matButton="outlined" type="button" (click)="openPlayStore()">
             <mat-icon>open_in_new</mat-icon>
             <span i18n>Open Google Play</span>
           </button>
         }
-      </div>
-
-      @if (showPlayStoreAction()) {
-        <p class="age-assurance-card__instructions mat-body-small m-0">
-          {{ playStoreInstructions() }}
-        </p>
+      } @else if (!ageAssurance.hasVerifiedAdultEligibility()) {
+        <button matButton="filled" type="button" (click)="openVerification()">
+          <mat-icon>verified_user</mat-icon>
+          <span i18n>Verify my age</span>
+        </button>
       }
 
-      @if (storeOpenFailed()) {
-        <p class="age-assurance-card__error mat-body-small m-0" role="alert" i18n>
-          Google Play could not be opened. Open the Play Store manually and
-          search for PK Spot.
-        </p>
-      }
+      <a matButton="outlined" routerLink="/contact">
+        <mat-icon>flag</mat-icon>
+        <span i18n="@@age_card.report">Report a wrong result</span>
+      </a>
+    </div>
+
+    <!-- Only while the update still waits: an approval ends the note. -->
+    @if (parentAsked() && waitsForParent()) {
+      <p class="age-assurance-card__instructions mat-body-small m-0" role="status" i18n="@@age_card.parent_asked">
+        Apple sent the request to your parent. When they have answered, tap
+        Check again.
+      </p>
+    }
+
+    @if (isNativeAgeAssuranceApp && showPlayStoreAction()) {
+      <p class="age-assurance-card__instructions mat-body-small m-0">
+        {{ playStoreInstructions() }}
+      </p>
+    }
+
+    @if (storeOpenFailed()) {
+      <p class="age-assurance-card__error mat-body-small m-0" role="alert" i18n>
+        Google Play could not be opened. Open the Play Store manually and
+        search for PK Spot.
+      </p>
     }
   </div>
 </section>

@@ -1,4 +1,5 @@
 import { inject as injectFeatureTelemetry } from "@angular/core";
+import { AppSettingsService } from "../../services/app-settings.service";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import {
   AfterViewInit,
@@ -149,6 +150,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
 
   private _router = inject(Router);
   private _mapProfiler = inject(MapPerformanceProfilerService);
+  private _appSettings = inject(AppSettingsService);
 
   private _isDestroyed = false;
   private readonly _pendingTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -422,7 +424,14 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
 
   readonly activeAreaCircleOverlays = computed<MapCircleOverlay[]>(() => {
     const communityArea = this.communityArea();
-    if (!communityArea || communityArea.googleBoundary) return [];
+    // Google draws boundaries only on vector maps (data-driven styling).
+    // Raster maps, the Android app's default, show the circle instead.
+    if (
+      !communityArea ||
+      (communityArea.googleBoundary && this._appSettings.enableVectorMaps())
+    ) {
+      return [];
+    }
 
     return [
       {

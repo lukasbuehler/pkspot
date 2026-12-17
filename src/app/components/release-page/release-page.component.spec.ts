@@ -24,14 +24,16 @@ function render(version: string) {
 describe("ReleasePageComponent", () => {
   it("shows a release's hero, translated highlights and full notes", () => {
     const { element, setStaticPageMetaTags } = render("1.2");
-    expect(element.querySelector("h1")?.textContent).toContain("PK Spot 1.2");
+    // The name is the title; the version sits below it.
+    expect(element.querySelector("h1")?.textContent).toContain("Training Update");
+    expect(element.querySelector(".release-page__meta")?.textContent).toContain("PK Spot 1.2");
     // A calendar date: never shifted by the viewer's time zone.
     expect(element.querySelector("time")?.textContent).toBe("October 26, 2026");
     expect(element.querySelector("app-release-hero")).not.toBeNull();
     expect(element.textContent).toContain("Become the local legend");
     expect(element.querySelector(".release-notes")?.getAttribute("lang")).toBe("en");
     expect(setStaticPageMetaTags).toHaveBeenCalledWith(
-      "Version 1.2 – Training Update",
+      "Training Update – PK Spot 1.2",
       expect.stringContaining("Train tab"),
       undefined,
       "/releases/1.2",
@@ -46,7 +48,8 @@ describe("ReleasePageComponent", () => {
     params.next(convertToParamMap({ version: "1.1.1" }));
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(element.querySelector("h1")?.textContent).toContain("PK Spot 1.1.0 and 1.1.1");
+    expect(element.querySelector("h1")?.textContent).toContain("Communities & More");
+    expect(element.querySelector(".release-page__meta")?.textContent).toContain("PK Spot 1.1.0 and 1.1.1");
     expect(element.textContent).toContain("Save Spots");
   });
 

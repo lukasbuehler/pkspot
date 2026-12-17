@@ -4,6 +4,7 @@ import { createFrontWorker } from "./cloudflare-front-worker";
 import { GEO_TOKEN_PATH, handleGeoTokenRequest } from "./cloudflare-geo-token";
 import {
   GEO_REGION_TOKEN_TTL_MS,
+  readGeoRegionToken,
   signGeoRegionToken,
   verifyGeoRegionToken,
 } from "./db/utils/geo-region-token";
@@ -21,6 +22,13 @@ const requestWithGeo = (
 };
 
 describe("geo region token", () => {
+  it("lets the app read the country without the secret, for a warning only", async () => {
+    const token = await signGeoRegionToken({ country: "AU" }, SECRET, NOW);
+    expect(readGeoRegionToken(token)).toEqual({ country: "AU" });
+    expect(readGeoRegionToken("not a token")).toBeUndefined();
+    expect(readGeoRegionToken(undefined)).toBeUndefined();
+  });
+
   it("round-trips a country and subdivision", async () => {
     const token = await signGeoRegionToken(
       { country: "US", subdivision: "US-CA" },

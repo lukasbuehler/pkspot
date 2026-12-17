@@ -14,6 +14,7 @@ import { map } from "rxjs";
 import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
 import { MatSnackBar } from "@angular/material/snack-bar";
+import { MatDialog } from "@angular/material/dialog";
 import { ProfileButtonComponent } from "../profile-button/profile-button.component";
 import { SpotEdit } from "../../../db/models/SpotEdit";
 import { SpotEditSummaryComponent } from "../spot-edit-summary/spot-edit-summary.component";
@@ -47,6 +48,8 @@ export class SpotEditDetailsComponent {
 
   spotEdit = input<SpotEdit>();
   spotId = input<string | null>(null);
+  spotName = input("");
+  private readonly _dialog = inject(MatDialog);
   private readonly _dateTime = inject(DateTimeFormatService);
   authenticationService = inject(AuthenticationService);
   /** Follows the session, which a reload restores after the first render. */
@@ -64,7 +67,17 @@ export class SpotEditDetailsComponent {
   isLoadingReviewEligibility = signal(false);
   userVoteValue = signal<SpotEditVoteValue | null>(null);
   reviewerOrganizationIds = signal<ReadonlySet<string>>(new Set());
-  private _hydratedUser = signal<UserReferenceSchema | null>(null);
+  private _publicAuthor = signal<UserReferenceSchema | null>(null);
+  private readonly _ownUser = toSignal(
+    this.authenticationService.authState$.pipe(
+      map((user) =>
+        user?.uid && user.data
+          ? this._withoutEmailLikeDisplayName(createUserReference(user.data))
+          : null
+      )
+    ),
+    { initialValue: null }
+  );
 
   formatTimestamp(edit: SpotEdit): string {
     const date = parseFirestoreTimestamp(edit.timestamp);
@@ -104,11 +117,60 @@ export class SpotEditDetailsComponent {
       ? $localize`Review for your organization`
       : $localize`Organization review`
   );
-  displayUser = computed(() => {
+  /**
+   * The editor is named only on their own edits or when their profile is
+   * public (a public_user_profiles document exists). Everyone else shows as
+   * "PK Spot member" without a link, so private profiles cannot be found
+   * through Spot edits. Moderators see the real author in moderation.
+   */
+  displayUser = computed<UserReferenceSchema | null>(() => {
     const edit = this.spotEdit();
-    if (!edit) return null;
-    return this._hydratedUser() ?? this._withoutEmailLikeDisplayName(edit.user);
+    const uid = edit?.user?.uid;
+    if (!uid) return null;
+    const own = this._ownUser();
+    if (own?.uid === uid) return own;
+    const author = this._publicAuthor();
+    return author?.uid === uid ? author : null;
   });
+
+  /** Signed-in people can report someone else's edit to the moderators. */
+  canReport = computed(() => {
+    const edit = this.spotEdit();
+    return (
+      !!edit &&
+      !!this.spotId() &&
+      this._signedIn() &&
+      edit.user?.uid !== this._ownUser()?.uid
+    );
+  });
+
+  async reportEdit(): Promise<void> {
+    const edit = this.spotEdit();
+    const spotId = this.spotId();
+    if (!edit || !spotId || !this.canReport()) return;
+    const { SpotReportDialogComponent } = await import(
+      "../spot-report-dialog/spot-report-dialog.component"
+    );
+    this._dialog
+      .open(SpotReportDialogComponent, {
+        width: "560px",
+        maxWidth: "calc(100vw - 32px)",
+        data: {
+          spotId,
+          spotName: this.spotName(),
+          edit: { id: edit.id, when: this.formatTimestamp(edit) },
+        },
+      })
+      .afterClosed()
+      .subscribe((result?: { reportId?: string }) => {
+        if (!result?.reportId) return;
+        this._snackBar.open(
+          $localize`:@@spotEdit.reportSent:Thanks. A moderator will look at this edit.`,
+          undefined,
+          { duration: 4000 }
+        );
+      });
+  }
 
   statusText = computed(() => {
     const edit = this.spotEdit();
@@ -156,29 +218,24 @@ export class SpotEditDetailsComponent {
     void this._loadReviewerOrganizations();
 
     effect(() => {
-      const editUser = this.spotEdit()?.user;
-      this._hydratedUser.set(null);
-
-      if (
-        !editUser?.uid ||
-        this._hasPublicDisplayName(editUser.display_name)
-      ) {
-        return;
-      }
+      const uid = this.spotEdit()?.user?.uid;
+      this._publicAuthor.set(null);
+      if (!uid) return;
 
       void this._usersService
-        .getUserRefernceById(editUser.uid)
-        .then((profileUser) => {
-          if (!profileUser || this.spotEdit()?.user.uid !== editUser.uid) {
-            return;
-          }
-
-          this._hydratedUser.set(
-            this._mergeUserReference(editUser, profileUser)
+        .getPublicUserProfileByIdOnce(uid)
+        .then((profile) => {
+          if (!profile || this.spotEdit()?.user?.uid !== uid) return;
+          this._publicAuthor.set(
+            this._withoutEmailLikeDisplayName({
+              uid,
+              display_name: profile.displayName || undefined,
+              profile_picture: profile.profilePicture?.getSrc(200),
+            })
           );
         })
         .catch((error) => {
-          console.warn("Could not load spot edit user profile", error);
+          console.warn("Could not load the Spot edit author", error);
         });
     });
 
@@ -209,21 +266,6 @@ export class SpotEditDetailsComponent {
     });
   }
 
-  private _mergeUserReference(
-    editUser: UserReferenceSchema,
-    profileUser: UserReferenceSchema
-  ): UserReferenceSchema {
-    const displayName = this._hasPublicDisplayName(profileUser.display_name)
-      ? profileUser.display_name
-      : undefined;
-
-    return this._withoutEmailLikeDisplayName({
-      ...editUser,
-      ...(displayName ? { display_name: displayName } : {}),
-      profile_picture: profileUser.profile_picture ?? editUser.profile_picture,
-    });
-  }
-
   private _withoutEmailLikeDisplayName(
     user: UserReferenceSchema
   ): UserReferenceSchema {
@@ -233,10 +275,6 @@ export class SpotEditDetailsComponent {
 
     const { display_name: _displayName, ...safeUser } = user;
     return safeUser;
-  }
-
-  private _hasPublicDisplayName(displayName: string | undefined): boolean {
-    return !!displayName?.trim() && !this._looksLikeEmail(displayName);
   }
 
   private _looksLikeEmail(value: string): boolean {

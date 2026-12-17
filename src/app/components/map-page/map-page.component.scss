@@ -26,8 +26,9 @@
   // The sheet and floating navigation share the physical bottom edge. Map
   // controls only clear the sheet's visible peek height, not the navigation
   // pill that floats above both layers.
-  // Its peek plus how far it is raised, up to the half stop, frame by frame.
-  --map-bottom-obstruction: calc(var(--map-sheet-closed-height, 0px) + var(--sheet-lift, 0px));
+  // Its peek. Controls add --sheet-lift (how far it is raised, up to the half
+  // stop) where they use it: the sheet writes the lift to them while it moves.
+  --map-sheet-rest-obstruction: var(--map-sheet-closed-height, 0px);
 }
 
 app-spot-map {

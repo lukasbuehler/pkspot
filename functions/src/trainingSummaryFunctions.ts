@@ -28,8 +28,8 @@ import {
   type TrainingSummarySession,
 } from "../../src/db/utils/training-summary";
 import {deleteCheckInForUser} from "./checkInFunctions";
-import type {UserAgeSchema} from "../../src/db/schemas/UserSchema";
-import {consentAgeConfirmed} from "../../src/db/utils/age-eligibility";
+import type {UserAgePolicySchema, UserAgeSchema} from "../../src/db/schemas/UserSchema";
+import {consentAgeAllowed} from "../../src/db/utils/age-eligibility";
 
 /**
  * Private training summaries and private Spot ranks.
@@ -401,10 +401,24 @@ export const setLocalLegendParticipation = onCall(
     const enabled = isRecord(request.data) ? request.data["enabled"] : undefined;
     if (typeof enabled !== "boolean") throw new HttpsError("invalid-argument", "Choose on or off.");
     if (enabled) {
-      // Consent-based: joining needs a declared 16 or older.
-      const age = (await db().doc(`user_age/${uid}`).get()).data() as UserAgeSchema | undefined;
-      if (!consentAgeConfirmed(age?.age_declaration?.band)) {
+      // Consent-based: joining needs a declared 16 or older, and no Apple
+      // or Google range under 16 (the lower age wins).
+      const [age, user] = await Promise.all([
+        db().doc(`user_age/${uid}`).get(),
+        db().doc(`users/${uid}`).get(),
+      ]);
+      if (!consentAgeAllowed(
+        (age.data() as UserAgeSchema | undefined)?.age_declaration?.band,
+        user.get("age_policy") as UserAgePolicySchema | undefined,
+      )) {
         throw new HttpsError("failed-precondition", "Local Legend is for people aged 16 and older.");
+      }
+      // A parent or guardian withdrew the store approval: joining waits
+      // until the store reports the person again. Someone who joined
+      // before stays in; check-ins are blocked, so nothing new counts.
+      const {hasConsentRevocation} = await import("./ageConsentRevocation");
+      if (hasConsentRevocation(user.get("age_policy"))) {
+        throw new HttpsError("failed-precondition", "Local Legend is paused for this account.");
       }
     }
     const choice = await db().runTransaction(async (transaction) => {

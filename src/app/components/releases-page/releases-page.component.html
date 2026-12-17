@@ -4,7 +4,20 @@
     <p class="mat-title-medium" i18n="@@releases.subtitle">Every update, newest first. Full release notes are in English.</p>
   </header>
 
-  @for (item of releases; track item.release.version; let first = $first) {
-    <app-release-card [view]="item" [latest]="first" />
+  @for (entry of entries; track $index; let first = $first) {
+    @if (entry.kind === "release") {
+      <app-release-card [view]="entry.view" [latest]="first" />
+    } @else {
+      <mat-expansion-panel class="releases-page__web-updates">
+        <mat-expansion-panel-header>
+          <mat-panel-title i18n="@@releases.webUpdates">{entry.views.length, plural, =1 {1 web update} other {{{ entry.views.length }} web updates}}</mat-panel-title>
+        </mat-expansion-panel-header>
+        <div class="releases-page__web-list">
+          @for (view of entry.views; track view.release.version) {
+            <app-release-card [view]="view" />
+          }
+        </div>
+      </mat-expansion-panel>
+    }
   }
 </div>

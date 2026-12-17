@@ -109,11 +109,12 @@ function getGoogleMapsApiUrl(): string {
  * more than it sped up tiles, and returning visitors reuse a stored token.
  *
  * It also opens the connection to the tile host, behind the same consent
- * check, so the first tiles do not wait for it.
+ * check, so the first tiles do not wait for it. Frames never preload: they
+ * ask first (embed-consent.ts).
  */
 export function getEarlyMapStartScript(): string {
   return (
-    `try{if(localStorage.getItem("acceptedVersion")===${JSON.stringify(CURRENT_TERMS_VERSION)}){` +
+    `try{if(window.self===window.top&&localStorage.getItem("acceptedVersion")===${JSON.stringify(CURRENT_TERMS_VERSION)}){` +
     `window.mapsCallback=function(){window.pkspotMapsReady=true};` +
     `var s=document.createElement("script");s.id=${JSON.stringify(EARLY_MAPS_SCRIPT_ID)};` +
     `s.src=${JSON.stringify(getGoogleMapsApiUrl())};s.async=true;s.onerror=function(){s.remove()};` +

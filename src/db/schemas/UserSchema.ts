@@ -82,9 +82,19 @@ export type AgeAssuranceMethodCategory =
 
 /**
  * Age bands a person can declare. Under 13 blocks sign-up; an existing
- * account that declares it is frozen and deleted after a grace period.
+ * account that declares it is suspended and deleted after a grace period.
  */
 export type DeclaredAgeBand = "under_13" | "13_to_15" | "16_to_17" | "18_plus";
+
+/**
+ * Why an account is suspended and due for deletion: it declared under 13,
+ * Apple or Google report under 13, or it is below the minimum account age
+ * where the person lives (`age_regions` `minimum_account_age`).
+ */
+export type AgeHoldReason =
+  | "declared_under_13"
+  | "platform_under_13"
+  | "regional_minimum_age";
 
 /**
  * Server-owned self-declared age band. No birth date is collected. A
@@ -101,6 +111,11 @@ export interface UserAgeDeclarationSchema {
    * confirmed the store's range. Kept instead of the store's own data.
    */
   matches_store?: true;
+  /**
+   * The range was raised before the 7-day wait ended, because a checked
+   * Apple, Google or OneID result taken after the lower choice showed it.
+   */
+  raised_on?: "checked_evidence";
 }
 
 /**
@@ -110,13 +125,68 @@ export interface UserAgeDeclarationSchema {
 export interface UserAgeSchema {
   age_declaration?: UserAgeDeclarationSchema;
   age_eligibility?: UserAgeEligibilitySchema;
-  /** Set when the account declared under 13: it is deleted at this time. */
+  /**
+   * Set while the account is held: it declared under 13, Apple or Google
+   * reported under 13, or it is below the minimum account age where the
+   * person lives. It is suspended and deleted at this time.
+   */
   deletion_due_raw_ms?: number;
+  /** Why `deletion_due_raw_ms` is set. Missing on older holds: declared. */
+  deletion_reason?: AgeHoldReason;
+  /**
+   * When the hold suspended the account, and the moderation status it
+   * replaced. Lifting the hold (a corrected store signal, or evidence that
+   * undoes a declared under 13) restores that status, unless moderation
+   * changed the account since. Older declared holds lack both.
+   */
+  held_at_raw_ms?: number;
+  held_from_moderation_status?: UserModerationStatus;
+  /**
+   * The one deletion reminder email was handled: the provider accepted it,
+   * or the account has no verified address. Unset while it still has to be
+   * sent, so a failed attempt is tried again the next day.
+   */
+  deletion_reminder_sent_raw_ms?: number;
+  /**
+   * Set by the daily job, in a transaction, when it starts deleting the
+   * account after its 30 days. From then on the hold cannot be lifted or
+   * undone, so recovery and deletion exclude each other.
+   */
+  deletion_started_raw_ms?: number;
+  /**
+   * A declared under 13 or a minimum-age hold undone with fresh, checked
+   * Apple, Google or OneID evidence during its 30 days. Kept as a note while
+   * the account exists.
+   */
+  hold_correction?: {
+    reason: AgeHoldReason;
+    declared_at_raw_ms?: number;
+    corrected_at_raw_ms: number;
+    evidence: string;
+  };
+  /**
+   * The last minimum-account-age check. `app_store`: the store country at
+   * an app open, which stands for where the person lives and always wins.
+   * `ip`: the IP country, only for accounts never checked in the app.
+   * `minimum_band` is the lowest band allowed to hold an account there and
+   * `region` the `age_regions` entry that set it; both are absent where only
+   * the general 13+ rule applies, so for most people no region is kept.
+   * Rewritten only when the result changes.
+   */
+  minimum_age_check?: {
+    source: "app_store" | "ip";
+    minimum_band?: DeclaredAgeBand;
+    region?: string;
+    checked_at_raw_ms: number;
+  };
   // There is deliberately no store country here. Google Play Billing asks
   // apps not to cache or store it (Apple's storefront is treated the same):
-  // it is used only during the native evaluation that receives it, and only
-  // the decision (`age_eligibility`, whose `signals.store` keeps the state,
-  // never the country) is stored.
+  // it is used only during the evaluation that receives it, and only the
+  // decision is stored (`age_eligibility.signals.store` keeps the state,
+  // never the country). The one exception is a minimum account age that
+  // applies: `minimum_age_check.region` names its rule, because a
+  // suspension must say which law caused it, and it is rewritten at every
+  // app open that sees a different result.
 }
 
 /** State of one location signal at the last evaluation. */
@@ -221,6 +291,17 @@ export interface UserAgePolicySchema {
     upper?: number;
   };
   required_regulatory_features?: string[];
+  /**
+   * Apple or Google reported that a parent or guardian withdrew their
+   * approval for PK Spot. Present while that restriction stands; the next
+   * conclusive age check through the same store removes it. Server-written.
+   */
+  consent_revocation?: {
+    platform?: "ios" | "android";
+    source?: string;
+    revoked_at?: Timestamp | Date;
+    applied_at?: Timestamp | Date;
+  };
   assurance?: {
     signal_version?: 1 | 2 | 3;
     policy_version?: 1;
@@ -307,6 +388,12 @@ export interface UserSchema {
    * It is only effective while public_profile_enabled is also effective.
    */
   public_search?: boolean;
+  /**
+   * "Show me on the leaderboard". Off unless the person switches it on, and
+   * only effective with adult_features; the server lists only these people
+   * on `leaderboards/*`.
+   */
+  leaderboard_opt_in?: boolean;
   /**
    * Server-returned access marker used by viewer-specific profile responses.
    * It is not a client-writable field on the authoritative user document.

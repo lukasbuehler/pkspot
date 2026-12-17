@@ -65,6 +65,7 @@
   // Green marks live presence (check-ins) only.
   &.is-live { color: var(--mat-sys-secondary); }
   &.is-gold { color: var(--app-rank-gold, #e9b82c); }
+  &.is-tertiary { color: var(--mat-sys-tertiary); }
 }
 
 // Major: six icons scattered around the centerpiece.
@@ -116,6 +117,7 @@
 
   &.is-gold mat-icon { color: var(--app-rank-gold, #e9b82c); }
   &.is-live mat-icon { color: var(--mat-sys-secondary); }
+  &.is-tertiary mat-icon { color: var(--mat-sys-tertiary); }
 
   &::after {
     position: absolute;

@@ -39,6 +39,7 @@ describe("SettingsPageComponent", () => {
   let user: StubUser;
   let authState$: BehaviorSubject<StubUser | null>;
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let changePassword: ReturnType<typeof vi.fn>;
   let deleteAccount: ReturnType<typeof vi.fn>;
   let snackbarOpen: ReturnType<typeof vi.fn>;
@@ -51,6 +52,7 @@ describe("SettingsPageComponent", () => {
     paused = signal(false);
     authState$ = new BehaviorSubject<StubUser | null>(user);
     paramMap$ = new BehaviorSubject(convertToParamMap({}));
+    queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
     changePassword = vi.fn();
     deleteAccount = vi.fn();
     snackbarOpen = vi.fn();
@@ -78,6 +80,7 @@ describe("SettingsPageComponent", () => {
               queryParamMap: convertToParamMap({}),
             },
             paramMap: paramMap$,
+            queryParamMap: queryParamMap$,
           },
         },
         { provide: Router, useValue: { navigate: vi.fn() } },
@@ -124,6 +127,14 @@ describe("SettingsPageComponent", () => {
     TestBed.overrideComponent(SettingsPageComponent, {
       set: { template: "{{ profilePrivacy }}", imports: [] },
     });
+  });
+
+  it("opens the account deletion confirmation from the under-13 notice link", async () => {
+    queryParamMap$.next(convertToParamMap({ delete: "1" }));
+    const fixture = TestBed.createComponent(SettingsPageComponent);
+    await fixture.whenStable();
+    expect(fixture.componentInstance.selectedPoint).toBe("account");
+    expect(fixture.componentInstance.showDeleteConfirmation).toBe(true);
   });
 
   it("shows the stored profile access once the profile loads after the first render", async () => {

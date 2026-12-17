@@ -83,6 +83,7 @@ import {
 import { EventNowNextCardComponent } from "../event-now-next-card/event-now-next-card.component";
 import { MyEventContextService } from "../../services/my-event-context.service";
 import { environment } from "../../../environments/environment.default";
+import { memberEventPublishing } from "../../shared/member-event-publishing";
 import {
   ContinuousEventCalendarComponent,
   type ContinuousEventCalendarLoader,
@@ -221,7 +222,9 @@ export class EventsPageComponent {
   readonly canAuthorFormal = computed(
     () =>
       this.isSignedIn() && (this.isAdmin() ||
-      (this.canAuthorCommunity() && this.managedFormalOrganizationCount() > 0)),
+      (memberEventPublishing() &&
+        this.canAuthorCommunity() &&
+        this.managedFormalOrganizationCount() > 0)),
   );
   readonly nonLiveGoingEvents = computed(() =>
     this.myEventContext
@@ -249,11 +252,15 @@ export class EventsPageComponent {
     // still protected by the server-side authoring checks.
     if (!this.isSignedIn()) return [];
     const actions: EventFabMenuAction[] = [
-      {
-        id: "session",
-        icon: "groups",
-        label: $localize`:@@planned.plan:Plan a session`,
-      },
+      ...(environment.features.plannedSessions
+        ? [
+            {
+              id: "session" as const,
+              icon: "groups",
+              label: $localize`:@@planned.plan:Plan a session`,
+            },
+          ]
+        : []),
       {
         id: "suggest",
         icon: "rate_review",

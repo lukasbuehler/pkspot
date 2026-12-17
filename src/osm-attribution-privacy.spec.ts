@@ -32,8 +32,13 @@ describe("OSM attribution and privacy disclosure", () => {
       /\.osm-attribution\s*\{[\s\S]*bottom:\s*calc\(var\(--map-attribution-bottom\) \+ 14px\)[\s\S]*right:\s*var\(--map-attribution-right/u,
     );
     expect(mapStyles).toContain("bottom: var(--map-attribution-bottom) !important;");
+    // The page holds the sheet's resting height; the credits add the lift the
+    // sheet writes to them while it moves.
     expect(mapPageStyles).toMatch(
-      /:host\.map-with-bottom-sheet\s*\{[\s\S]*--map-bottom-obstruction:\s*calc\(var\(--map-sheet-closed-height, 0px\) \+ var\(--sheet-lift, 0px\)\)/u,
+      /:host\.map-with-bottom-sheet\s*\{[\s\S]*--map-sheet-rest-obstruction:\s*var\(--map-sheet-closed-height, 0px\)/u,
+    );
+    expect(mapStyles).toContain(
+      "--map-bottom-obstruction: calc(var(--map-sheet-rest-obstruction, 0px) + var(--sheet-lift, 0px));",
     );
     expect(mapPageStyles).toMatch(
       /\.map-bottom-sheet\s*\{[\s\S]*bottom:\s*0;/u,

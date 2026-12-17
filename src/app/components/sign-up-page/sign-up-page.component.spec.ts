@@ -25,6 +25,7 @@ describe("SignUpPageComponent", () => {
   let component: SignUpPageComponent;
   let createAccount: ReturnType<typeof vi.fn>;
   let declare: ReturnType<typeof vi.fn>;
+  let minimumAccountAgeHere: ReturnType<typeof vi.fn>;
   let navigateByUrl: ReturnType<typeof vi.fn>;
   let analytics: {
     trackEvent: ReturnType<typeof vi.fn>;
@@ -34,6 +35,7 @@ describe("SignUpPageComponent", () => {
   beforeEach(() => {
     createAccount = vi.fn();
     declare = vi.fn(async () => ({ ok: true }));
+    minimumAccountAgeHere = vi.fn(async () => undefined);
     navigateByUrl = vi.fn();
     localStorage.removeItem(SIGN_UP_AGE_BLOCK_STORAGE_KEY);
     analytics = { trackEvent: vi.fn(), setPersistentAnalytics: vi.fn() };
@@ -48,7 +50,10 @@ describe("SignUpPageComponent", () => {
           provide: AnalyticsService,
           useValue: analytics,
         },
-        { provide: AgeEligibilityService, useValue: { declare, declarationPromptPaused: signal(false) } },
+        {
+          provide: AgeEligibilityService,
+          useValue: { declare, minimumAccountAgeHere, declarationPromptPaused: signal(false) },
+        },
       ],
     });
 
@@ -220,11 +225,52 @@ describe("SignUpPageComponent", () => {
     expect(Number(localStorage.getItem(SIGN_UP_AGE_BLOCK_STORAGE_KEY))).toBeGreaterThan(0);
   });
 
+  it("refuses a range below the minimum account age where the person is, before creating anything", async () => {
+    minimumAccountAgeHere.mockResolvedValue({ band: "16_to_17", region: "AU", age: 16 });
+    const formValue = {
+      displayName: "Teen",
+      email: "teen@example.test",
+      password: "correct-horse",
+      repeatPassword: "correct-horse",
+      agreeCheck: true,
+      analyticsCheck: false,
+      ageBand: "13_to_15" as AgeBandChoice | null,
+    };
+    component.createAccountForm?.setValue(formValue);
+    component.tryCreateAccount(formValue);
+
+    await vi.waitFor(() => expect(component.ageBlocked()).toBe(true));
+    expect(component.ageBlockRegion()).toEqual({ label: "Australia", age: 16 });
+    expect(createAccount).not.toHaveBeenCalled();
+    expect(declare).not.toHaveBeenCalled();
+    expect(localStorage.getItem(SIGN_UP_AGE_BLOCK_STORAGE_KEY)).toMatch(/^\d+:AU:16$/);
+    // The explanation stays for a day, with the country.
+    expect(component["_recentAgeBlock"]()).toEqual({ region: { label: "Australia", age: 16 } });
+  });
+
+  it("creates the account when the range is old enough there, or the lookup fails", async () => {
+    createAccount.mockResolvedValue(undefined);
+    minimumAccountAgeHere.mockResolvedValue({ band: "16_to_17", region: "AU", age: 16 });
+    const formValue = {
+      displayName: "Teen",
+      email: "teen@example.test",
+      password: "correct-horse",
+      repeatPassword: "correct-horse",
+      agreeCheck: true,
+      analyticsCheck: false,
+      ageBand: "16_to_17" as AgeBandChoice | null,
+    };
+    component.createAccountForm?.setValue(formValue);
+    component.tryCreateAccount(formValue);
+    await vi.waitFor(() => expect(declare).toHaveBeenCalledWith("16_to_17"));
+    expect(component.ageBlocked()).toBe(false);
+  });
+
   it("stays blocked when Apple said under 13 on this device", () => {
-    expect(component["_recentAgeBlock"]()).toBe(false);
+    expect(component["_recentAgeBlock"]()).toBeNull();
     writeDeviceAppleAgeRange({ band: "under_13", checked_at_ms: 1 });
     try {
-      expect(component["_recentAgeBlock"]()).toBe(true);
+      expect(component["_recentAgeBlock"]()).toEqual({});
     } finally {
       localStorage.removeItem(DEVICE_APPLE_AGE_RANGE_STORAGE_KEY);
     }

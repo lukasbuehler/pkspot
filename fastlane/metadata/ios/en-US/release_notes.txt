@@ -1,7 +1,9 @@
-PK Spot 1.2.1: Polish & Bug Fixes
+PK Spot 1.3: December Update
 
-• Improved search: Searching by names now yields better results
-• Firebase Security update
-• Native tab bar on iPhone and iPhone Duo.
-• Better share cards, and you can now share and follow communities.
-• Translations and general bug fixes.
+• Add a Spot step by step, with optional photos and a rating.
+• Subscribe to event calendars for your country or community in your calendar app.
+• Tap a Spot and it opens halfway, with the map still in view.
+• A faster map with clearer Spot dots.
+• Pick an age range; we never ask for your birthday. Following is for ages 16 and over.
+• Your name shows on Spot edits and leaderboards only if you choose.
+• Bug fixes and translations.

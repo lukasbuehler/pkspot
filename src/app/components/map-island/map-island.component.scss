@@ -28,10 +28,6 @@
   --map-island-max-width: 480px;
 
   background: var(--map-glass-surface) !important;
-  transform: translateZ(0);
-  -webkit-transform: translateZ(0);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
   box-sizing: border-box;
   pointer-events: auto;
   border-radius: 34px;
@@ -46,7 +42,15 @@
     gap 220ms ease;
 }
 
-html.map-glass-blur-enabled .map-island {
+// `:host-context`: a plain `html.…` selector gets this component's scope
+// attribute and never matches.
+:host-context(html.map-glass-blur-enabled) .map-island {
+  // Only the blur needs the GPU layer (it stops WebKit flicker). Without
+  // blur, it cost an offscreen GPU pass on every frame of a map pan.
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   backdrop-filter: blur(10px) !important;
   -webkit-backdrop-filter: blur(10px) !important;
 }

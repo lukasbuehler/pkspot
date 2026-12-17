@@ -1,5 +1,6 @@
 import { Injectable, signal, effect, PLATFORM_ID, Inject } from "@angular/core";
 import { isPlatformBrowser } from "@angular/common";
+import { Capacitor } from "@capacitor/core";
 
 export type TimeFormatPreference = "automatic" | "12-hour" | "24-hour";
 /**
@@ -18,8 +19,15 @@ const MAPS_APP_PREFERENCES: readonly MapsAppPreference[] = ["automatic", "google
  *
  * Tiles were the default from June 2026 as a possible fix for a rendering
  * glitch in the apps. They did not fix it.
+ *
+ * The Android app keeps tiles. In its WebView, Google's vector renderer
+ * halved the frame rate of map pans (Pixel 8 Pro, Europe at zoom 6: 30 fps
+ * with vector, 62 with tiles; sheet drags were the same), and the LCP does
+ * not matter inside the app. iOS draws vector maps smoothly.
  */
-const VECTOR_MAPS_BY_DEFAULT = true;
+function vectorMapsByDefault(): boolean {
+  return Capacitor.getPlatform() !== "android";
+}
 
 type StoredAppSettings = {
   debugMode?: unknown;
@@ -44,9 +52,11 @@ type StoredAppSettings = {
 export class AppSettingsService {
   private readonly STORAGE_KEY = "pkspot_app_settings";
 
+  private readonly vectorMapsDefault = vectorMapsByDefault();
+
   // Signals for settings
   debugMode = signal<boolean>(false);
-  enableVectorMaps = signal<boolean>(VECTOR_MAPS_BY_DEFAULT);
+  enableVectorMaps = signal<boolean>(this.vectorMapsDefault);
   enableMapGlassBlur = signal<boolean>(false);
   timeFormat = signal<TimeFormatPreference>("automatic");
   mapsApp = signal<MapsAppPreference>("automatic");
@@ -121,7 +131,7 @@ export class AppSettingsService {
         debugMode: this.debugMode(),
         // Saved only as a choice against the default, so that a later change
         // of the default still reaches everyone who never chose.
-        ...(vectorMaps === VECTOR_MAPS_BY_DEFAULT ? {} : { vectorMaps }),
+        ...(vectorMaps === this.vectorMapsDefault ? {} : { vectorMaps }),
         enableMapGlassBlur: this.enableMapGlassBlur(),
         timeFormat: this.timeFormat(),
         mapsApp: this.mapsApp(),

@@ -21,6 +21,8 @@ import {
  */
 const FONT_RENDERING_MAX_DIFF_PIXELS = 750;
 const screenshotDir = "output/playwright";
+/** Requests that carry the app's Firestore writes (WebChannel, POST). */
+const FIRESTORE_WRITE_CHANNEL = /\/google\.firestore\.v1\.Firestore\/Write\/channel/u;
 
 test.describe("profile privacy follow request workflows", () => {
   test.describe.configure({ mode: "serial" });
@@ -73,7 +75,6 @@ test.describe("profile privacy follow request workflows", () => {
 
   test("requester sees a stable follow request loading state", async ({
     page,
-    context,
   }) => {
     await signInThroughAccount(page, requester, `/u/${owner.uid}`);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -98,13 +99,17 @@ test.describe("profile privacy follow request workflows", () => {
       maxDiffPixels: FONT_RENDERING_MAX_DIFF_PIXELS,
     });
 
-    const devtools = await context.newCDPSession(page);
-    await devtools.send("Network.enable");
-    await devtools.send("Network.emulateNetworkConditions", {
-      offline: false,
-      latency: 1_500,
-      downloadThroughput: -1,
-      uploadThroughput: -1,
+    // Hold the follow request on its way to Firestore until the loading
+    // state is checked. Slowing the whole network does not do this: the app
+    // saves the account language after sign-in, so the write stream is
+    // already open and Firestore confirms the next write at once.
+    let releaseFollowRequest: () => void = () => undefined;
+    const followRequestHeld = new Promise<void>((resolve) => {
+      releaseFollowRequest = resolve;
+    });
+    await page.route(FIRESTORE_WRITE_CHANNEL, async (route) => {
+      if (route.request().method() === "POST") await followRequestHeld;
+      await route.continue();
     });
     await followButton.click();
     const spinner = followButton.locator("mat-spinner");
@@ -128,6 +133,10 @@ test.describe("profile privacy follow request workflows", () => {
       buttonBox!.y + buttonBox!.height / 2 -
         (spinnerBox!.y + spinnerBox!.height / 2),
     )).toBeLessThanOrEqual(1);
+
+    releaseFollowRequest();
+    await expect(followButton).toContainText(/Requested|Angefragt/u);
+    await expect(spinner).toBeHidden();
   });
 
   test("requester can send a follow request", async ({ page }) => {
@@ -221,9 +230,11 @@ test.describe("profile privacy follow request workflows", () => {
 
     await page.goBack();
     // With nothing left to review, the follow requests card goes away and the
-    // approved requester counts as a follower.
+    // approved requester counts as a follower. A Cloud Function counts the
+    // followers, and its first run in the Functions emulator waits behind
+    // the cold starts of the other follow triggers, so give it time.
     await expect(profile.getByRole("button", { name: /^1 (Follower|Followers)$/u }))
-      .toBeVisible();
+      .toBeVisible({ timeout: 30_000 });
     await expect(profile).not.toContainText(/Follow requests|Folgeanfragen/u);
   });
 });

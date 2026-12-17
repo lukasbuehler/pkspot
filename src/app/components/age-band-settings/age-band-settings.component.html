@@ -4,12 +4,92 @@
     <strong class="ms-1">{{ bandLabel() }}</strong>
   </p>
   @if (deletionDate(); as date) {
-    <p class="mat-body-small m-0" i18n="@@age_band.settings.held">
-      This account is suspended and will be deleted on {{ date }}. A parent
-      or guardian can contact us if this was a mistake.
-    </p>
+    @if (ageEligibility.hold()?.kind === "regional") {
+      <p class="mat-body-small m-0" i18n="@@age_band.settings.held_regional">
+        Where you live ({{ regionLabel() }}), PK Spot accounts are for people
+        aged {{ minimumAge() }} and over. This account is suspended and will
+        be deleted on {{ date }}.
+      </p>
+    } @else if (ageEligibility.hold()?.kind === "platform") {
+      <p class="mat-body-small m-0" i18n="@@age_band.settings.held_platform">
+        Your app store reports that this account belongs to someone under 13.
+        It is suspended and will be deleted on {{ date }}, unless the app
+        store reports a different age before then.
+      </p>
+    } @else {
+      <p class="mat-body-small m-0" i18n="@@age_band.settings.held">
+        This account is suspended and will be deleted on {{ date }}.
+      </p>
+    }
+    <div>
+      <button matButton="outlined" type="button" (click)="openHoldNotice()">
+        <mat-icon>info</mat-icon>
+        <span i18n="@@age_band.settings.hold_details">Details</span>
+      </button>
+    </div>
   } @else {
+  @if (overriddenDeclaredLabel(); as declaredLabel) {
+    @if (ageEligibility.storeSource() === "google") {
+      <p class="mat-body-small m-0" i18n="@@age_band.settings.store_lower_google">
+        Google Play reports this age range for your account. It is lower than
+        the one you chose ({{ declaredLabel }}), so PK Spot uses it.
+      </p>
+    } @else {
+      <p class="mat-body-small m-0" i18n="@@age_band.settings.store_lower_apple">
+        Apple reports this age range for your account. It is lower than the
+        one you chose ({{ declaredLabel }}), so PK Spot uses it.
+      </p>
+    }
+  }
+  @if (ageEligibility.parentWithdrew(); as store) {
+    <!-- Says what the store told us, never why, and does not push to get
+         the approval back. -->
+    @if (store === "google") {
+      <p class="mat-body-small m-0" i18n="@@age_band.settings.parent_withdrew_google">
+        Public features are paused for this account. Google Play told us that
+        a parent or guardian withdrew their approval for PK Spot. They return
+        when Google Play confirms your age range again in the app. You can
+        download or delete your data in Settings. A parent or guardian can
+        write to
+        <a href="mailto:support@pkspot.app">support&#64;pkspot.app</a>.
+      </p>
+    } @else {
+      <p class="mat-body-small m-0" i18n="@@age_band.settings.parent_withdrew_apple">
+        Public features are paused for this account. Apple told us that a
+        parent or guardian withdrew their approval for PK Spot. They return
+        when Apple confirms your age range again in the app. You can download
+        or delete your data in Settings. A parent or guardian can write to
+        <a href="mailto:support@pkspot.app">support&#64;pkspot.app</a>.
+      </p>
+    }
+  } @else if (ageEligibility.waitsForParent()) {
+    @if (ageEligibility.storeSource() === "google") {
+      <p class="mat-body-small m-0" i18n="@@age_band.settings.parent_google">
+        Google Play reports that a parent has not approved this PK Spot update
+        yet. Until they do, you cannot add or edit Spots, write reviews, send
+        follow requests or reply to events.
+      </p>
+    } @else {
+      <p class="mat-body-small m-0" i18n="@@age_band.settings.parent_apple">
+        Apple reports that a parent has not approved this PK Spot update yet.
+        Until they do, you cannot add or edit Spots, write reviews, send
+        follow requests or reply to events.
+      </p>
+    }
+  }
   <p class="mat-body-small m-0" aria-live="polite">{{ gateText() }}</p>
+  @if (ageEligibility.followsOff() === "store") {
+    <p class="mat-body-small m-0" i18n="@@age_band.settings.follows_off_store">
+      Your app store reports an age range under 16. Following is for people
+      aged 16 and over, so your follows, followers and follow requests were
+      removed.
+    </p>
+  } @else if (ageEligibility.followsOff() === "declared") {
+    <p class="mat-body-small m-0" i18n="@@age_band.settings.follows_off">
+      Following is for people aged 16 and over, so this account cannot follow
+      anyone or be followed.
+    </p>
+  }
   <div>
     <button matButton="outlined" type="button" (click)="openDialog()">
       <mat-icon>edit</mat-icon>

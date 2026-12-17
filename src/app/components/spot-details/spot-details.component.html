@@ -51,6 +51,7 @@
         >
           <div
             class="collapsible-header-info"
+            data-sheet-progress
             [attr.data-collapsed]="openProgress() < 0.1 ? 'true' : null"
           >
             <span class="spot-loading-header-reserve" aria-hidden="true"></span>
@@ -217,6 +218,7 @@
              A mat-card-subtitle so the card header keeps it in source order. -->
         <mat-card-subtitle
           class="spot-header-badges collapsible-header-info"
+          data-sheet-progress
           [attr.data-collapsed]="openProgress() < 0.1 ? 'true' : null"
         >
           <!-- The actions come first so they can float at the end of line 2
@@ -227,6 +229,7 @@
                  weather button arrives) re-checks the line ends too. -->
             <div
               class="spot-button-row collapsible-header-info"
+              data-sheet-progress
               [attr.data-collapsed]="openProgress() < 0.1 ? 'true' : null"
               appResizeObserver
               (resize)="markFactLineEnds()"
@@ -476,6 +479,7 @@
         </mat-card-subtitle>
         <div
           class="spot-activity-reveal collapsible-header-info"
+          data-sheet-progress
           [attr.data-collapsed]="openProgress() < 0.1"
           [attr.aria-hidden]="openProgress() < 0.1"
         >

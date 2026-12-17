@@ -3,7 +3,9 @@ import {NativePhotoShareService} from "./media-ingestion/native-photo-share.serv
 import {NativeMapShareService} from "./services/native-map-share.service";
 import { FabMenuComponent, type FabMenuAction } from "./components/fab-menu/fab-menu.component";
 import { StoreReviewService } from "./reviews/store-review.service";
+import { EmbedConsentGateComponent } from "./components/embedding/embed-consent-gate/embed-consent-gate.component";
 import {
+  afterNextRender,
   AfterViewInit,
   ApplicationRef,
   Component,
@@ -55,7 +57,7 @@ import { StorageService } from "./services/firebase/storage.service";
 import { ResponsiveService } from "./services/responsive.service";
 import { environment } from "../environments/environment.default";
 import { isBot } from "../scripts/Helpers";
-import { isAcceptanceFreePath, withoutLocalePrefix } from "./startup/welcome-policy";
+import { isAcceptanceFreePath, isEmbeddedPath, withoutLocalePrefix } from "./startup/welcome-policy";
 import { EARLY_WELCOME_CONTEXT } from "./startup/welcome-acceptance";
 import { WELCOME_DIALOG_OPTIONS } from "./startup/welcome-dialog-options";
 import {
@@ -110,6 +112,7 @@ import { KeyboardService } from "./services/keyboard.service";
 import { AgeAssuranceService } from "./services/age-assurance.service";
 import { AgeEligibilityService } from "./services/age-eligibility.service";
 import { AgeDeclarationPromptService } from "./services/age-declaration-prompt.service";
+import { AccountLocaleService } from "./services/account-locale.service";
 import { AppUpdateService } from "./services/app-update.service";
 import { AppUpdateRequiredComponent } from "./components/app-update-required/app-update-required.component";
 import type { ContentType } from "./resolvers/content.resolver";
@@ -192,6 +195,7 @@ type NavigationPerfDetails = Record<string, unknown>;
   templateUrl: "./app.component.html",
   styleUrls: ["./app.component.scss"],
   imports: [
+    EmbedConsentGateComponent,
     NavigationProgressComponent,
     AppUpdateRequiredComponent,
     WelcomePrerenderComponent,
@@ -278,6 +282,8 @@ export class AppComponent implements OnInit, AfterViewInit {
   private _ageEligibility = inject(AgeEligibilityService);
   /** Asks for a missing age range once per sign-in. */
   private readonly _agePrompt = inject(AgeDeclarationPromptService);
+  // Saves the app language on the account for emails; starts with the app.
+  private readonly _accountLocale = inject(AccountLocaleService);
   /** Native builds only: newer-version notice and the minimum supported build. */
   readonly appUpdate = inject(AppUpdateService);
   private _appSettings = inject(AppSettingsService);
@@ -318,6 +324,9 @@ export class AppComponent implements OnInit, AfterViewInit {
     private _metaTagService: MetaTagService,
   ) {
     this.matIconRegistry.setDefaultFontSetClass("material-symbols-rounded");
+    // The server and the first client render both show the embed dialog, so
+    // hydration matches; a stored choice then swaps in the content.
+    afterNextRender(() => this._embedHydrated.set(true));
 
     this._destroyRef.onDestroy(() => {
       this._desktopNavigationLayoutObserver?.disconnect();
@@ -328,6 +337,35 @@ export class AppComponent implements OnInit, AfterViewInit {
         window.cancelAnimationFrame(this._desktopNavigationMeasurementFrame);
       }
     });
+  }
+
+  private readonly _embedHydrated = signal(false);
+  /** Whether an embedded page may render its content (embed-consent.ts). */
+  readonly embedContentReady = computed(
+    () => this._embedHydrated() && this._consentService.hasConsent(),
+  );
+
+  /**
+   * Another website framed a regular page, such as /map. The server cannot
+   * know about the frame, so the page renders and hydrates first; services
+   * still wait for consent, and the dialog then covers the page.
+   */
+  /** A regular page in a frame; its footer then links to the Privacy dialog. */
+  readonly framedPage = computed(
+    () => this._embedHydrated() && this._consentService.isEmbedded,
+  );
+  readonly framedPageGate = computed(
+    () =>
+      this._embedHydrated() &&
+      this._consentService.isEmbedded &&
+      !this._consentService.hasConsent(),
+  );
+
+  async openEmbedPrivacy(): Promise<void> {
+    const { openEmbedPrivacyDialog } = await import(
+      "./components/embedding/embed-privacy-dialog/embed-privacy-dialog.component"
+    );
+    openEmbedPrivacyDialog(this.dialog);
   }
 
   userId: string = "";
@@ -845,7 +883,7 @@ export class AppComponent implements OnInit, AfterViewInit {
   }
 
   private setEmbeddedStateFromUrl(url: string) {
-    this.isEmbedded.set(url.split("/")[1] === "embedded");
+    this.isEmbedded.set(isEmbeddedPath(url));
   }
 
   private maybeOpenInitialWelcomeDialog(): void {
@@ -909,7 +947,8 @@ export class AppComponent implements OnInit, AfterViewInit {
         seenRelease,
       );
 
-      if (this.policyAccepted) {
+      // Embedded pages keep their own per-site choice (embed-consent.ts).
+      if (this.policyAccepted && !this._consentService.isEmbedded) {
         this._consentService.grantConsent();
       }
       if (!screen) return;
@@ -1680,7 +1719,8 @@ html.pkspot-roboto-loaded body {
     // and the desktop rail keep About.
     if (signedIn && isCompact) {
       const unread = this._notificationCenter.unreadCount();
-      const name = $localize`:@@navigation.notifications:Notifications`;
+      // A short label: "Notifications" is cut off in the five-slot phone bar.
+      const name = $localize`:Notifications navbar button label|A very short label that fits the phone navigation bar@@navigation.notifications:Inbox`;
       buttons.push({
         id: "notifications",
         name,

@@ -62,6 +62,7 @@ import {
   ProfileReportDialogResult,
 } from "../profile-report-dialog/profile-report-dialog.component";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import { NotificationOptInService } from "../../services/notification-opt-in.service";
 import { ContributionStatusNoteComponent } from "../contribution-status-note/contribution-status-note.component";
 import {
@@ -116,6 +117,8 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
   readonly trainingFeatureEnabled = trainingFeatureEnabled;
   readonly notificationCenter = inject(NotificationCenterService);
   private _structuredDataService = inject(StructuredDataService);
+  /** Follows are for 16 and over; under 16 the follow parts are hidden. */
+  readonly ageEligibility = inject(AgeEligibilityService);
   private _metaTagService = inject(MetaTagService);
   private _regionDisplayNames: Intl.DisplayNames | null = null;
 

@@ -24,6 +24,7 @@ import type {UserDataExportStateSchema} from "../../src/db/schemas/UserDataExpor
  * - `users/{uid}/notifications`, `notification_registrations`,
  *   `report_outcomes`, `age_assurance_records`.
  * - `user_age/{uid}`: declared age range and 18+ eligibility.
+ * - `age_store_links` (uid): hashed store identifiers for accounts under 18.
  * Collection groups (every subcollection with that name):
  * - `rsvps`, `registrations`, `live_update_subscribers` (user_id): event
  *   RSVPs, registrations and live update subscriptions.
@@ -394,6 +395,16 @@ export const USER_DATA_EXPORT_SOURCES: readonly UserDataExportSource[] = [
     kind: "collection",
     path: (uid) => `users/${uid}/age_assurance_records`,
     description: "Records of age checks for your account.",
+  },
+  {
+    // Written for accounts a store reports as under 18 (see
+    // ageConsentRevocation.ts). The store's own identifier is never kept,
+    // only a one-way code of it.
+    area: "age_store_links",
+    kind: "query",
+    collection: "age_store_links",
+    field: "uid",
+    description: "For accounts an app store reports as under 18: which store, and a one-way code of its identifier, kept so that a parent's withdrawn approval reaches the right account.",
   },
   {
     area: "support_orders",

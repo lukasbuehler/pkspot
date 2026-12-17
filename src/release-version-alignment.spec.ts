@@ -17,6 +17,9 @@ const compareVersions = (a: string, b: string): number => {
   return 0;
 };
 
+/** The build number the next native release ships with. */
+const expectedBuild = 22;
+
 describe("release version alignment", () => {
   // Every production release bumps package.json, including web-only ones, so
   // the web version can be ahead of the apps. The native projects and Fastlane
@@ -25,7 +28,6 @@ describe("release version alignment", () => {
     const packageVersion = JSON.parse(readSource("package.json")).version as string;
     const fastlane = readSource("fastlane/Fastfile");
     const nativeVersion = fastlane.match(/PKSPOT_VERSION_NAME = "([\d.]+)"/)?.[1];
-    const expectedBuild = 21;
     const android = readSource("android/app/build.gradle");
 
     expect(nativeVersion).toBeDefined();
@@ -41,13 +43,18 @@ describe("release version alignment", () => {
     }
   });
 
+  // Google Play allows at most 500 characters of release notes per language.
   it("has localized Android changelogs for the current build", () => {
     for (const locale of ["de-DE", "en-US", "es-ES", "fr-FR", "it-IT", "nl-NL"]) {
       expect(
         existsSync(
-          resolve(`fastlane/metadata/android/${locale}/changelogs/20.txt`),
+          resolve(`fastlane/metadata/android/${locale}/changelogs/${expectedBuild}.txt`),
         ),
       ).toBe(true);
+      const notes = readSource(
+        `fastlane/metadata/android/${locale}/changelogs/${expectedBuild}.txt`,
+      ).trim();
+      expect(notes.length).toBeLessThanOrEqual(500);
     }
   });
 });

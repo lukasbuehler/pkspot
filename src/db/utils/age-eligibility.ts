@@ -50,6 +50,7 @@ import type {
   AgeRegionStatus,
 } from "../schemas/AgeRegionSchema";
 import type {
+  AgeHoldReason,
   AgeLocationSignalState,
   DeclaredAgeBand,
   PkSpotAgeBand,
@@ -77,6 +78,26 @@ export function isDeclaredAgeBand(value: unknown): value is DeclaredAgeBand {
   return DECLARED_AGE_BANDS.includes(value as DeclaredAgeBand);
 }
 
+const BAND_RANK: Readonly<Record<DeclaredAgeBand, number>> = {
+  under_13: -1,
+  "13_to_15": 0,
+  "16_to_17": 1,
+  "18_plus": 2,
+};
+
+/** The youngest age in each band. */
+const BAND_LOWER_AGE: Readonly<Record<DeclaredAgeBand, number>> = {
+  under_13: 0,
+  "13_to_15": 13,
+  "16_to_17": 16,
+  "18_plus": 18,
+};
+
+/** The youngest age a band holds, for notices ("aged 16 and over"). */
+export function bandLowerAge(band: DeclaredAgeBand): number {
+  return BAND_LOWER_AGE[band];
+}
+
 /**
  * The age-related fields the rules read: `age_policy` and `adult_features`
  * from `users/{uid}`, the rest from `user_age/{uid}`.
@@ -97,6 +118,29 @@ export function consentAgeConfirmed(
   band: DeclaredAgeBand | undefined,
 ): boolean {
   return band === "16_to_17" || band === "18_plus";
+}
+
+/**
+ * Consent-based features (persistent analytics, Local Legend): a declared
+ * 16 or older, and no Apple or Google range that says or may mean younger.
+ * The lower age always wins, so choosing 18+ cannot override a store range
+ * of 13 to 15. A store range of "under 18" may mean 13 to 15, so it also
+ * blocks; a store answer without a range ("unknown") changes nothing.
+ */
+export function consentAgeAllowed(
+  declared: DeclaredAgeBand | undefined,
+  policy: UserAgePolicySchema | undefined,
+): boolean {
+  if (!consentAgeConfirmed(declared)) return false;
+  if (
+    policy?.source !== "android_play_age_signals" &&
+    policy?.source !== "ios_declared_age_range"
+  ) {
+    return true;
+  }
+  if (policy.age_band === "under_18") return false;
+  const store = storeAgeBand(policy);
+  return store === undefined || consentAgeConfirmed(store);
 }
 
 /** The band an Apple or Google age signal reported, if any. */
@@ -241,6 +285,125 @@ export function upcomingVerificationRequirement(
 }
 
 // ---------------------------------------------------------------------------
+// Minimum account age
+// ---------------------------------------------------------------------------
+
+/**
+ * The minimum account age a region's entry sets for an account created at
+ * `createdAtMs`: the lowest band allowed to hold an account, and the entry
+ * that set it. Undefined where only the general 13+ rule applies, also
+ * before the rule's dates. Bands are checked whole, so a minimum of 15
+ * also excludes 15-year-olds, who share the 13–15 band.
+ */
+export function minimumAccountAgeRule(
+  entries: readonly AgeRegionSchema[],
+  region: IsoRegion,
+  nowMs: number,
+  createdAtMs: number,
+): { band: DeclaredAgeBand; region: string } | undefined {
+  const entry = activeAgeRegionEntry(entries, region, nowMs);
+  const rule = entry?.minimum_account_age;
+  if (!entry || !rule) return undefined;
+  const newFrom = rule.new_accounts_from_raw_ms;
+  const existingFrom = rule.existing_accounts_from_raw_ms ?? newFrom;
+  const applies =
+    nowMs >= existingFrom || (nowMs >= newFrom && createdAtMs >= newFrom);
+  if (!applies) return undefined;
+  const band =
+    DECLARED_AGE_BANDS.find((candidate) => BAND_LOWER_AGE[candidate] >= rule.age) ??
+    "18_plus";
+  return BAND_RANK[band] <= BAND_RANK["13_to_15"]
+    ? undefined
+    : { band, region: entry.code };
+}
+
+/**
+ * The band the minimum account age is checked against: the lower of the
+ * declared band and an Apple or Google band. The lower age always wins.
+ */
+export function accountAgeBand(
+  declared: DeclaredAgeBand | undefined,
+  policy: UserAgePolicySchema | undefined,
+): DeclaredAgeBand | undefined {
+  const store = storeAgeBand(policy);
+  if (!declared || !store) return declared ?? store;
+  return BAND_RANK[store] < BAND_RANK[declared] ? store : declared;
+}
+
+/**
+ * Following people and being followed are for people aged 16 and over,
+ * everywhere: an account whose known age is under 16 has no follows, no
+ * followers and no follow requests, in either direction. The known age is
+ * the lower of the declared band and an Apple or Google band (see
+ * {@link accountAgeBand}). An account without a known band keeps follows:
+ * apps before 1.3 cannot ask for one, and 1.3 asks at the next open. The
+ * Firestore rules apply the same test (`knownUnder16`).
+ */
+export function followsAllowed(
+  declared: DeclaredAgeBand | undefined,
+  policy: UserAgePolicySchema | undefined,
+): boolean {
+  const band = accountAgeBand(declared, policy);
+  return band !== "under_13" && band !== "13_to_15";
+}
+
+export type MinimumAgeCheck = NonNullable<UserAgeSchema["minimum_age_check"]>;
+
+/**
+ * The minimum-account-age check for fresh location evidence, or undefined
+ * when it changes nothing (no usable evidence, or the same result). The
+ * store country stands for where the person lives and decides, also
+ * against the IP country, so a traveller is not suspended. The IP country
+ * decides only for accounts the app never checked (web-only accounts).
+ * @param previous The stored check.
+ * @param location Server-verified regions; `store` only from a native app.
+ * @param entries The `age_regions` list.
+ * @param nowMs Current time.
+ * @param createdAtMs When the account was created.
+ */
+export function minimumAgeCheck(
+  previous: MinimumAgeCheck | undefined,
+  location: { ip?: IsoRegion; store?: IsoRegion },
+  entries: readonly AgeRegionSchema[],
+  nowMs: number,
+  createdAtMs: number,
+): MinimumAgeCheck | undefined {
+  const region =
+    location.store ??
+    (previous?.source !== "app_store" ? location.ip : undefined);
+  if (!region) return undefined;
+  const source = location.store ? "app_store" : "ip";
+  const rule = minimumAccountAgeRule(entries, region, nowMs, createdAtMs);
+  if (
+    previous?.source === source &&
+    previous.minimum_band === rule?.band &&
+    previous.region === rule?.region
+  ) {
+    return undefined;
+  }
+  return {
+    source,
+    ...(rule ? { minimum_band: rule.band, region: rule.region } : {}),
+    checked_at_raw_ms: nowMs,
+  };
+}
+
+/** The account is below the minimum account age its last check found. */
+export function belowMinimumAccountAge(
+  age: Pick<UserAgeSchema, "age_declaration" | "minimum_age_check">,
+  policy: UserAgePolicySchema | undefined,
+): boolean {
+  const minimum = age.minimum_age_check?.minimum_band;
+  const band = accountAgeBand(age.age_declaration?.band, policy);
+  return (
+    minimum !== undefined &&
+    band !== undefined &&
+    band !== "under_13" &&
+    BAND_RANK[band] < BAND_RANK[minimum]
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Platform and provider evidence
 // ---------------------------------------------------------------------------
 
@@ -312,6 +475,223 @@ export function platformAgeRequirementApplies(
     (policy.required_regulatory_features?.length ?? 0) > 0 ||
     REQUIREMENT_PARTICIPATION_STATES.has(policy.participation_state ?? "")
   );
+}
+
+/** Apple or Google report under 13 for this account. OneID never does. */
+export function platformSaysUnder13(
+  policy: UserAgePolicySchema | undefined,
+): boolean {
+  return policy?.age_band === "under_13" && policy.source !== "oneid_age_check";
+}
+
+/**
+ * How recent the Apple, Google or OneID reading must be to undo a hold: read
+ * on this device for this request, never an older copy.
+ */
+export const HOLD_CORRECTION_FRESH_MS = 15 * 60 * 1000;
+
+/** Platform evidence a parent set or that was checked; never self-declared. */
+const CORRECTION_EVIDENCE = new Set([
+  "guardian_managed",
+  "independently_checked",
+  "verified_identity",
+]);
+
+export type HoldCorrectionReason =
+  | "not_held"
+  | "expired"
+  | "no_evidence"
+  | "stale"
+  | "not_confirmed";
+
+export type HoldCorrection =
+  | { ok: true; band: Exclude<DeclaredAgeBand, "under_13"> }
+  | { ok: false; reason: HoldCorrectionReason };
+
+function timeMs(value: unknown): number | undefined {
+  if (value instanceof Date) return value.getTime();
+  if (
+    value &&
+    typeof value === "object" &&
+    typeof (value as { toMillis?: unknown }).toMillis === "function"
+  ) {
+    return (value as { toMillis(): number }).toMillis();
+  }
+  return undefined;
+}
+
+export type CheckedAgeEvidence =
+  | { ok: true; band: Exclude<DeclaredAgeBand, "under_13"> }
+  | { ok: false; reason: "no_evidence" | "stale" | "not_confirmed" };
+
+/**
+ * The age range that checked evidence shows for this account: a store
+ * reading bound to its request (Play Integrity or App Attest), or an
+ * approved OneID check. The reading must be taken at or after `sinceMs`
+ * and, when `freshMs` is given, no longer ago than that. Only a range a
+ * parent set or that was checked counts; 18+ needs checked 18+ evidence. A
+ * range the person declared in the store counts for nothing: on a parent's
+ * phone it would let a child through.
+ * @param policy The account's latest platform or OneID reading.
+ * @param sinceMs The earliest time the reading may be from.
+ * @param nowMs Current time.
+ * @param freshMs How old the reading may be, if limited.
+ */
+export function checkedAgeEvidence(
+  policy: UserAgePolicySchema | undefined,
+  sinceMs: number,
+  nowMs: number,
+  freshMs?: number,
+): CheckedAgeEvidence {
+  if (!policy) return { ok: false, reason: "no_evidence" };
+  const oneId = hasApprovedOneIdAdultPolicy(policy);
+  const assurance = policy.assurance;
+  const storeBound =
+    (policy.source === "ios_declared_age_range" ||
+      policy.source === "android_play_age_signals") &&
+    assurance?.status === "active" &&
+    REQUEST_BOUND_INTEGRITY.has(assurance.client_integrity ?? "");
+  if (!oneId && !storeBound) return { ok: false, reason: "no_evidence" };
+
+  const readAtMs =
+    timeMs(assurance?.verified_at) ??
+    timeMs(assurance?.evaluated_at) ??
+    timeMs(policy.signal_updated_at);
+  if (
+    readAtMs === undefined ||
+    readAtMs < sinceMs ||
+    (freshMs !== undefined && nowMs - readAtMs > freshMs)
+  ) {
+    return { ok: false, reason: "stale" };
+  }
+
+  if (oneId || policy.age_band === "18_plus") {
+    return hasVerifiedAdultAgePolicy(policy)
+      ? { ok: true, band: "18_plus" }
+      : { ok: false, reason: "not_confirmed" };
+  }
+  const band = policy.age_band;
+  if (
+    (band === "13_to_15" || band === "16_to_17") &&
+    CORRECTION_EVIDENCE.has(assurance?.evidence_strength ?? "")
+  ) {
+    return { ok: true, band };
+  }
+  return { ok: false, reason: "not_confirmed" };
+}
+
+/** Why a held account is held; older holds without a reason are declared. */
+export function ageHoldReason(
+  age: Pick<UserAgeSchema, "deletion_due_raw_ms" | "deletion_reason">,
+): AgeHoldReason | undefined {
+  if (age.deletion_due_raw_ms === undefined) return undefined;
+  return age.deletion_reason ?? "declared_under_13";
+}
+
+/**
+ * Whether fresh evidence undoes a hold during its 30 days: a declared under
+ * 13, or an account below the minimum account age where the person lives.
+ * Choosing a new range is never enough and nobody reviews ages by hand. It
+ * takes a reading from this device, bound to this request (Play Integrity
+ * or App Attest) or a OneID check, taken after the hold started and within
+ * {@link HOLD_CORRECTION_FRESH_MS}. A parent-set or checked range restores
+ * that range when it is old enough (13–15 or older after an under-13 hold;
+ * the minimum band after a minimum-age hold); 18+ needs checked 18+
+ * evidence. A self-declared store range counts for nothing: on a parent's
+ * phone it would let a child through. Apple or Google under-13 holds are
+ * not undone here; they end when the store reports a different age.
+ * @param age The hold.
+ * @param policy The account's latest platform or OneID reading.
+ * @param nowMs Current time.
+ * @param holdStartMs When the hold started.
+ */
+export function holdCorrectionEvidence(
+  age: Pick<
+    UserAgeSchema,
+    | "deletion_due_raw_ms"
+    | "deletion_reason"
+    | "deletion_started_raw_ms"
+    | "minimum_age_check"
+  >,
+  policy: UserAgePolicySchema | undefined,
+  nowMs: number,
+  holdStartMs: number,
+): HoldCorrection {
+  const reason = ageHoldReason(age);
+  if (reason === undefined || reason === "platform_under_13") {
+    return { ok: false, reason: "not_held" };
+  }
+  if (
+    nowMs >= (age.deletion_due_raw_ms ?? 0) ||
+    age.deletion_started_raw_ms !== undefined
+  ) {
+    return { ok: false, reason: "expired" };
+  }
+  // The youngest band the evidence must show.
+  const minimum: DeclaredAgeBand =
+    reason === "regional_minimum_age"
+      ? age.minimum_age_check?.minimum_band ?? "16_to_17"
+      : "13_to_15";
+  const evidence = checkedAgeEvidence(
+    policy,
+    holdStartMs,
+    nowMs,
+    HOLD_CORRECTION_FRESH_MS,
+  );
+  if (!evidence.ok) return evidence;
+  return BAND_RANK[evidence.band] >= BAND_RANK[minimum]
+    ? evidence
+    : { ok: false, reason: "not_confirmed" };
+}
+
+export type AgeHoldChange =
+  | { action: "none" | "lift" }
+  | {
+      /** `hold` starts one; `switch` keeps the dates and changes the reason. */
+      action: "hold" | "switch";
+      reason: Exclude<AgeHoldReason, "declared_under_13">;
+    };
+
+/**
+ * What the current signals do to an account's hold, other than a declared
+ * under 13.
+ *
+ * Apple or Google reporting under 13 holds the account like a declared
+ * under 13 (suspended, deleted after 30 days), because the signal counts as
+ * knowing the person's age. So does being below the minimum account age
+ * where the person lives (see {@link minimumAgeCheck}). Both are lifted when
+ * their cause goes away (the store reports a different age, or the person
+ * no longer lives in such a region), since a store signal belongs to the
+ * store account on the device, which may not be the person's own. When one
+ * cause replaces the other, the hold keeps its dates and switches reason.
+ * A declared under 13 (or an older hold without a reason) is never lifted
+ * here; see {@link holdCorrectionEvidence}. Nothing changes once the daily
+ * job has started deleting the account (`deletion_started_raw_ms`).
+ */
+export function ageHoldChange(
+  age: Pick<
+    UserAgeSchema,
+    | "deletion_due_raw_ms"
+    | "deletion_reason"
+    | "deletion_started_raw_ms"
+    | "age_declaration"
+    | "minimum_age_check"
+  >,
+  policy: UserAgePolicySchema | undefined,
+): AgeHoldChange {
+  const held = ageHoldReason(age);
+  if (held === "declared_under_13") return { action: "none" };
+  if (held && age.deletion_started_raw_ms !== undefined) {
+    return { action: "none" };
+  }
+  const cause = platformSaysUnder13(policy)
+    ? "platform_under_13"
+    : belowMinimumAccountAge(age, policy)
+      ? "regional_minimum_age"
+      : undefined;
+  if (!held) return cause ? { action: "hold", reason: cause } : { action: "none" };
+  if (!cause) return { action: "lift" };
+  return cause === held ? { action: "none" } : { action: "switch", reason: cause };
 }
 
 /** Any signal places the person under 18. The lower age always wins. */
@@ -674,30 +1054,38 @@ export function restrictionLiftedDecision(
 // Declaration changes
 // ---------------------------------------------------------------------------
 
-const BAND_RANK: Readonly<Record<DeclaredAgeBand, number>> = {
-  under_13: -1,
-  "13_to_15": 0,
-  "16_to_17": 1,
-  "18_plus": 2,
-};
-
 export type AgeDeclarationChange =
-  | { allowed: true; direction: "initial" | "up" | "down" | "same" }
+  | {
+      allowed: true;
+      direction: "initial" | "up" | "down" | "same";
+      /** Moved up before the wait ended, on checked evidence. */
+      basis?: "checked_evidence";
+    }
   | { allowed: false; reason: "cooldown"; retryAtMs: number }
   | { allowed: false; reason: "locked" };
 
 /**
  * Moving down is always allowed and takes effect at once. Moving up is
  * allowed one cooldown after the previous declaration, so a misclick or a
- * quick retry cannot unlock 18+ features. Under 13 cannot be changed by the
- * person; a mistake is corrected through support.
+ * quick retry cannot unlock 18+ features. The wait does not apply up to
+ * `checkedBand`: the range that checked evidence, taken after the previous
+ * declaration, shows ({@link checkedAgeEvidence}). A wrong choice can then
+ * be corrected at once, and the lower of the chosen and the store range
+ * still applies at every moment, because the person changes their own
+ * choice. Under 13, and any range while the account is held (suspended and
+ * due for deletion), cannot be changed by the person: only fresh, checked
+ * evidence undoes a hold ({@link holdCorrectionEvidence}), and nobody
+ * reviews ages by hand.
  */
 export function ageDeclarationChange(
   previous: Pick<UserAgeDeclarationSchema, "band" | "declared_at_raw_ms"> |
     undefined,
   next: DeclaredAgeBand,
   nowMs: number,
+  held = false,
+  checkedBand?: DeclaredAgeBand,
 ): AgeDeclarationChange {
+  if (held) return { allowed: false, reason: "locked" };
   if (!previous) return { allowed: true, direction: "initial" };
   if (previous.band === "under_13") return { allowed: false, reason: "locked" };
   const delta = BAND_RANK[next] - BAND_RANK[previous.band];
@@ -705,7 +1093,9 @@ export function ageDeclarationChange(
   if (delta < 0) return { allowed: true, direction: "down" };
   const retryAtMs =
     previous.declared_at_raw_ms + AGE_DECLARATION_UPGRADE_COOLDOWN_MS;
-  return nowMs >= retryAtMs
-    ? { allowed: true, direction: "up" }
-    : { allowed: false, reason: "cooldown", retryAtMs };
+  if (nowMs >= retryAtMs) return { allowed: true, direction: "up" };
+  if (checkedBand && BAND_RANK[next] <= BAND_RANK[checkedBand]) {
+    return { allowed: true, direction: "up", basis: "checked_evidence" };
+  }
+  return { allowed: false, reason: "cooldown", retryAtMs };
 }

@@ -30,7 +30,10 @@ hold the details; read the ones your task touches before you start.
   anything that waits for a PR or review, or anything that must ship
   separately. Name branches by purpose: `feat/<topic>`, `bugfix/<topic>`,
   `perf/<topic>`, `docs/<topic>`. Remove the worktree once its branch is
-  merged.
+  merged. Before removing one, check it for uncommitted changes and for files
+  in ignored folders such as `output/` that exist nowhere else, for example
+  rendered store assets. Save work in progress as a branch and copy such
+  files to the main checkout first.
 - Leave uncommitted changes in other worktrees, including the main checkout,
   alone.
 - Branch from `origin/development`, the default branch, and open PRs against
@@ -63,6 +66,10 @@ hold the details; read the ones your task touches before you start.
   `npm run test:all` runs everything locally when you need it.
 - Do not report work as done while a test you ran or the build fails. Fix it or
   name the blocker.
+- Match review depth to what can go wrong. Changes to privacy, age checks,
+  legal texts, payments or native platform APIs get an independent review of
+  the code against the plan and the platform docs, at least as thorough as
+  the review a UI change gets.
 
 ## Code rules
 

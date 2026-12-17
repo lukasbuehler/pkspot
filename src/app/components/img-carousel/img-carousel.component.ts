@@ -41,6 +41,7 @@ import { MediaReportDialogComponent } from "../../media-report-dialog/media-repo
 import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
 import { MapsApiService } from "../../services/maps-api.service";
 import { isFirstPartyStorageUrl } from "../../utils/first-party-media-url";
+import { hostedMediaCredit } from "./media-credit";
 import { ExternalMediaPreferencesService } from "../../services/external-media-preferences.service";
 import { YoutubePlayerComponent } from "../youtube-player/youtube-player.component";
 import type { PendingMediaPreview } from "../../services/firebase/firestore/media-upload-status.service";
@@ -143,6 +144,15 @@ export class ImgCarouselComponent implements AfterViewInit, OnDestroy {
   readonly externalMediaPreference = this.mediaPreferences.external;
   readonly viewerOpen = signal(false);
   readonly youtubeIds = computed(() => (this.media() ?? []).map((item) => item instanceof ExternalVideo ? item.youtubeId : null));
+  /** Per item: the "External media" link, else the credit of a hosted photo. */
+  readonly mediaSourceLinks = computed(() =>
+    (this.media() ?? []).map((item) => {
+      const externalUrl = this.getExternalSourceUrl(item);
+      if (externalUrl) return { external: true, url: externalUrl, label: null };
+      const credit = hostedMediaCredit(item);
+      return credit ? { external: false, ...credit } : null;
+    }),
+  );
 
   hasBlockedExternalMedia = computed(() =>
     (this.media() ?? []).some(
@@ -550,23 +560,24 @@ export class ImgCarouselComponent implements AfterViewInit, OnDestroy {
     return this.getUrlDomain(mediaObj.src);
   }
 
+  /**
+   * Source link for media loaded from another site. Photos PK Spot hosts,
+   * including imported ones, are not external; they show their credit
+   * through hostedMediaCredit instead.
+   */
   getExternalSourceUrl(mediaObj: AnyMedia): string | null {
-    if (mediaObj.sourcePageUrl) {
-      return mediaObj.sourcePageUrl;
-    }
     if (
-      mediaObj instanceof ExternalImage ||
-      mediaObj instanceof ExternalVideo
+      !(mediaObj instanceof ExternalImage || mediaObj instanceof ExternalVideo) ||
+      mediaObj.userId === "streetview" ||
+      isFirstPartyStorageUrl(mediaObj.src)
     ) {
-      if (mediaObj.userId === "streetview") {
-        return null;
-      }
-      if (isFirstPartyStorageUrl(mediaObj.src)) {
-        return mediaObj.attribution?.source_url ?? null;
-      }
-      return mediaObj.attribution?.source_url ?? this.getRemoteUrl(mediaObj.src);
+      return null;
     }
-    return null;
+    return (
+      mediaObj.sourcePageUrl ||
+      mediaObj.attribution?.source_url ||
+      this.getRemoteUrl(mediaObj.src)
+    );
   }
 
   getReferrerPolicyForMedia(mediaObj: AnyMedia): "no-referrer" | null {
@@ -1120,6 +1131,17 @@ interface SwiperDialogResult {
             <mat-icon>open_in_new</mat-icon>
             <span i18n="@@img_carousel.external_source">External source</span>
           </a>
+        } @else if (getActiveCreditSourceUrl(); as creditUrl) {
+          <a
+            mat-stroked-button
+            class="swiper-external-source"
+            [href]="creditUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <mat-icon>open_in_new</mat-icon>
+            <span i18n="@@img_carousel.photo_source">Photo source</span>
+          </a>
         }
         @if (canReportCurrentMedia()) {
           <button
@@ -1366,11 +1388,18 @@ export class SwiperDialogComponent implements AfterViewInit, OnDestroy {
     );
   }
 
+  /** Source page of an imported photo that PK Spot hosts. */
+  getActiveCreditSourceUrl(): string | null {
+    const active = this.getActiveMedia();
+    return active ? (hostedMediaCredit(active)?.url ?? null) : null;
+  }
+
   getActiveAttributionText(): string | null {
     const active = this.getActiveMedia();
     if (
       !active ||
-      !(active instanceof ExternalImage || active instanceof ExternalVideo)
+      (!(active instanceof ExternalImage || active instanceof ExternalVideo) &&
+        !hostedMediaCredit(active))
     ) {
       return null;
     }

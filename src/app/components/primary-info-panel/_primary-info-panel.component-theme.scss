@@ -3,14 +3,16 @@
 @mixin color($theme) {
   div.info-panel {
     background: var(--map-glass-surface);
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
   }
 
   html.map-glass-blur-enabled div.info-panel {
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
+    // Only the blur needs the GPU layer (it stops WebKit flicker). Without
+    // blur, it cost an offscreen GPU pass on every frame of a map pan.
+    transform: translateZ(0);
+    -webkit-transform: translateZ(0);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
   }
 }

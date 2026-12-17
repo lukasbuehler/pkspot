@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -19,7 +20,13 @@ OUTLINE_OUTPUT_FONT = os.path.join(
 )
 ICONS_LIST = os.path.join(FONTS_DIR, "icons_list.txt")
 OUTLINE_ICONS_LIST = os.path.join(FONTS_DIR, "icons_outline_list.txt")
+BUILT_ICONS = os.path.join(BASE_DIR, "scripts", "icons", "built-icons.json")
 INDEX_HTML = os.path.join(BASE_DIR, "src", "index.html")
+
+
+def _sha256(path: str) -> str:
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
 
 
 def _stamp_index_html_cache_buster(
@@ -34,8 +41,7 @@ def _stamp_index_html_cache_buster(
         print(f"Warning: index.html not found at {index_path}; skipping cache-buster")
         return
 
-    with open(font_path, "rb") as fh:
-        font_hash = hashlib.sha256(fh.read()).hexdigest()[:10]
+    font_hash = _sha256(font_path)[:10]
 
     with open(index_path, "r", encoding="utf-8") as fh:
         html = fh.read()
@@ -75,16 +81,46 @@ def _read_icons(path: str, default_icons: set[str]) -> set[str]:
     return requested_icons
 
 
+def _filled_glyphs(font: TTFont) -> dict[str, str]:
+    """Map glyphs to the separate shapes the font swaps in near FILL 1."""
+    filled: dict[str, str] = {}
+    gsub = font["GSUB"].table
+    for record in gsub.FeatureVariations.FeatureVariationRecord:
+        if not all(
+            font["fvar"].axes[condition.AxisIndex].axisTag == "FILL"
+            and condition.FilterRangeMaxValue == 1
+            for condition in record.ConditionSet.ConditionTable
+        ):
+            continue
+        for substitution in record.FeatureTableSubstitution.SubstitutionRecord:
+            for index in substitution.Feature.LookupListIndex:
+                for subtable in gsub.LookupList.Lookup[index].SubTable:
+                    filled.update(getattr(subtable, "ExtSubTable", subtable).mapping)
+    return filled
+
+
 def _make_static_instance(source_path: str, fill: int) -> str:
-    font = TTFont(source_path)
+    # Keeping the timestamp makes the same lists build the same bytes.
+    font = TTFont(source_path, recalcTimestamp=False)
     if "fvar" not in font:
         return source_path
+
+    filled_glyphs = _filled_glyphs(font) if fill == 1 else {}
+    if fill == 1 and not filled_glyphs:
+        print("Error: the source font has no filled shapes. Did its format change?")
+        sys.exit(1)
 
     instance = instantiateVariableFont(
         font,
         {"FILL": fill, "GRAD": 0, "opsz": 24, "wght": 400},
         inplace=False,
     )
+    # The subset drops the rule that swaps these shapes in. Without them, the fill
+    # and the border are two shapes with a thin light line between them.
+    for glyph, filled_glyph in filled_glyphs.items():
+        instance["glyf"][glyph] = instance["glyf"][filled_glyph]
+        instance["hmtx"][glyph] = instance["hmtx"][filled_glyph]
+
     tmp = tempfile.NamedTemporaryFile(suffix=".ttf", delete=False)
     tmp.close()
     instance.save(tmp.name)
@@ -99,7 +135,8 @@ def _build_subset(
     aliases: dict[str, str],
     fill: int,
     label: str,
-) -> None:
+) -> list[str]:
+    """Build one subset font and return the icon names it can draw."""
     static_source = _make_static_instance(source_path, fill)
 
     print(f"Inspecting {label} font to validate {len(requested_icons)} icons...")
@@ -116,7 +153,6 @@ def _build_subset(
             glyph_names_to_keep.add(aliases[icon])
 
     valid_icons = []
-    missing_icons = []
     icon_unicodes = []
     name_to_unicode = {}
 
@@ -132,18 +168,18 @@ def _build_subset(
                 name_to_unicode[icon] = code
             else:
                 print(f"Info: Icon '{icon}' has no direct unicode mapping.")
-        else:
-            missing_icons.append(icon)
 
-    missing_requested_icons = sorted(icon for icon in requested_icons if icon not in all_glyphs)
-    if missing_requested_icons:
+    unknown_icons = sorted(
+        icon
+        for icon in requested_icons
+        if icon not in glyph_to_unicode and aliases.get(icon) not in glyph_to_unicode
+    )
+    if unknown_icons:
         print(
-            f"Warning: The following {len(missing_requested_icons)} {label} icons were not found in the font file and will be skipped or aliased:"
+            f"Error: the source font has no {label} icon named {', '.join(unknown_icons)}. "
+            "Fix the name in the code and the list, or add an alias in scripts/optimize_icons.py."
         )
-        print(
-            ", ".join(missing_requested_icons[:10])
-            + ("..." if len(missing_requested_icons) > 10 else "")
-        )
+        sys.exit(1)
 
     if not valid_icons:
         print(f"Error: No valid {label} icons found to subset.")
@@ -166,9 +202,6 @@ def _build_subset(
         f"--text={icon_text}",
         f"--unicodes={unicode_list}",
         "--layout-features=",
-        # Material Symbols' rendered outlines depend on their original glyph IDs.
-        # Renumbered subsets can show detached fill and border shapes in Chromium.
-        "--retain-gids",
         "--no-hinting",
     ]
 
@@ -184,7 +217,7 @@ def _build_subset(
         from fontTools.feaLib.builder import addOpenTypeFeatures
         from io import StringIO
 
-        font = TTFont(output_path)
+        font = TTFont(output_path, recalcTimestamp=False)
         subset_cmap = font.getBestCmap()
         char_map = {chr(k): v for k, v in subset_cmap.items()}
 
@@ -194,7 +227,7 @@ def _build_subset(
             "feature liga {",
         ]
 
-        success_count = 0
+        built_icons = []
         for icon in sorted(requested_icons):
             target_icon = icon if icon in name_to_unicode else aliases.get(icon)
             if not target_icon or target_icon not in name_to_unicode:
@@ -214,18 +247,19 @@ def _build_subset(
                 feature_lines.append(
                     f"    sub {' '.join(char_glyphs)} by {target_glyph_name};"
                 )
-                success_count += 1
+                built_icons.append(icon)
 
         feature_lines.append("} liga;")
         feature_text = "\n".join(feature_lines)
 
-        print(f"Rebuilding {label} 'liga' feature with {success_count} rules...")
+        print(f"Rebuilding {label} 'liga' feature with {len(built_icons)} rules...")
         addOpenTypeFeatures(font, StringIO(feature_text))
 
         font.save(output_path)
 
         size = os.path.getsize(output_path)
         print(f"Final {label} optimized font size: {size / 1024:.2f} KB")
+        return built_icons
 
     except Exception as e:
         print(f"Error post-processing {label} ligatures: {e}")
@@ -255,10 +289,10 @@ def main():
         "create": "edit",
         "mobile_border": "mobile",
         "phone_iphone": "mobile",
-        "block_border": "block"
+        "block_border": "block",
     }
 
-    _build_subset(
+    filled = _build_subset(
         source_path=INPUT_FONT,
         output_path=OUTPUT_FONT,
         requested_icons=_read_icons(ICONS_LIST, {"home"}),
@@ -266,7 +300,7 @@ def main():
         fill=1,
         label="filled",
     )
-    _build_subset(
+    outlined = _build_subset(
         source_path=INPUT_FONT,
         output_path=OUTLINE_OUTPUT_FONT,
         requested_icons=_read_icons(OUTLINE_ICONS_LIST, {"star", "star_border"}),
@@ -274,6 +308,18 @@ def main():
         fill=0,
         label="outlined",
     )
+
+    # src/icon-subset.spec.ts compares this with the lists and the font files.
+    with open(BUILT_ICONS, "w", encoding="utf-8") as fh:
+        json.dump(
+            {
+                "filled": {"sha256": _sha256(OUTPUT_FONT), "icons": filled},
+                "outlined": {"sha256": _sha256(OUTLINE_OUTPUT_FONT), "icons": outlined},
+            },
+            fh,
+            indent=2,
+        )
+        fh.write("\n")
 
     _stamp_index_html_cache_buster(
         OUTPUT_FONT, INDEX_HTML, "material-symbols-optimized.woff2"

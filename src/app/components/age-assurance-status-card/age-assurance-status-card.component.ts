@@ -13,6 +13,7 @@ import { MatIcon } from "@angular/material/icon";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { firstValueFrom } from "rxjs";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import { PlatformService } from "../../services/platform.service";
 import { nativeAgeCheckMessage } from "../../shared/native-age-check-message";
 import { AgeAssuranceInfoDialogComponent } from "../age-assurance-info-dialog/age-assurance-info-dialog.component";
@@ -28,6 +29,7 @@ import { AgeUpcomingNoticeComponent } from "../age-upcoming-notice/age-upcoming-
 })
 export class AgeAssuranceStatusCardComponent {
   readonly ageAssurance = inject(AgeAssuranceService);
+  private readonly _ageEligibility = inject(AgeEligibilityService);
   private readonly _platform = inject(PlatformService);
   private readonly _dialog = inject(MatDialog);
   private readonly _storeOpenFailed = signal(false);
@@ -54,7 +56,14 @@ export class AgeAssuranceStatusCardComponent {
     );
   });
   readonly statusText = computed(() => {
-    const message = nativeAgeCheckMessage(this.ageAssurance.checkState(), this.isAndroidApp);
+    const state = this.ageAssurance.checkState();
+    // Apple or Google report a range under 18: the range line below says
+    // so, and there is no 18+ result to describe. A running or failed
+    // check is still reported.
+    if (this.storeReportsMinor() && state.status !== "checking" && state.status !== "error") {
+      return "";
+    }
+    const message = nativeAgeCheckMessage(state, this.isAndroidApp);
     if (message !== null) return message;
     if (this.ageAssurance.hasVerifiedAdultEligibility()) {
       return $localize`Independently checked 18+ eligibility is available.`;
@@ -70,6 +79,24 @@ export class AgeAssuranceStatusCardComponent {
       case "unknown":
         return $localize`No independently checked 18+ result is stored.`;
     }
+  });
+  /** Apple or Google report that a parent has not approved this update. */
+  readonly waitsForParent = computed(() => this._ageEligibility.waitsForParent());
+  /**
+   * A parent withdrew the approval in the store. Asking again is not
+   * offered then: the request sheet is for an update that waits for its
+   * first answer.
+   */
+  readonly parentWithdrew = computed(() => this._ageEligibility.parentWithdrew());
+  private readonly _askingParent = signal(false);
+  readonly askingParent = this._askingParent.asReadonly();
+  private readonly _parentAsked = signal(false);
+  readonly parentAsked = this._parentAsked.asReadonly();
+
+  /** Apple or Google report an age range under 18 for this account. */
+  readonly storeReportsMinor = computed(() => {
+    const band = this._ageEligibility.storeBand();
+    return band !== undefined && band !== "18_plus";
   });
   readonly playStoreInstructions = computed(() => {
     if (this.ageAssurance.checkState().status === "verification_required") {
@@ -100,6 +127,22 @@ export class AgeAssuranceStatusCardComponent {
     }
 
     await this.ageAssurance.recheckNativeAgePolicyForCurrentUser();
+  }
+
+  /**
+   * iPhone: asks Apple to send the update approval to a parent again, after
+   * a declined or unanswered request. The answer arrives later; Check again
+   * sends it to PK Spot.
+   */
+  async askParent(): Promise<void> {
+    if (!this.isIosApp || this._askingParent()) return;
+    this._askingParent.set(true);
+    try {
+      const status = await this.ageAssurance.requestSignificantChangeApproval({ askAgain: true });
+      this._parentAsked.set(status === "pending");
+    } finally {
+      this._askingParent.set(false);
+    }
   }
 
   async openPlayStore(): Promise<void> {

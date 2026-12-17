@@ -3,6 +3,7 @@ import { normalizeUiLocale } from "../config/ui-locales";
 import { hasApprovedOneIdAdultPolicy } from "../../db/utils/external-age-policy";
 import { FeatureTelemetryService } from "./feature-telemetry.service";
 import { AgeEligibilityService } from "./age-eligibility.service";
+import { AgeRegionSignalsService } from "./age-region-signals.service";
 import { Injectable, Injector, inject, signal, LOCALE_ID } from "@angular/core";
 import { isPlatformBrowser } from "@angular/common";
 import { App } from "@capacitor/app";
@@ -42,6 +43,8 @@ interface AgeAssurancePlugin {
   getAppleAttestKey(input: { uid: string }): Promise<{ keyId: string }>;
   getBoundAppleAgeSignal(input: { uid: string; challengeId: string; challengeNonce: string; keyRegistered: boolean }): Promise<{
     signal: PlatformAgeSignal; keyId: string; payload: string; proof: string;
+    /** StoreKit's signed app transaction, only for an Apple range under 18. */
+    appTransaction?: string;
   }>;
   getBoundAgeSignal(input: {
     uid: string;
@@ -55,6 +58,7 @@ interface AgeAssurancePlugin {
   requestSignificantChangeApproval(input: {
     updateId: string;
     description: string;
+    askAgain?: boolean;
   }): Promise<{ status: string }>;
   openPlayStoreListing(): Promise<void>;
 }
@@ -74,6 +78,7 @@ interface UpdateAgePolicyV3Request {
   challenge_nonce: string;
   integrity_token: string;
   signal: Record<string, unknown>;
+  install_id?: string;
 }
 
 interface UpdateAgePolicyResponse {
@@ -176,13 +181,32 @@ export class AgeAssuranceService {
 
   async syncNativeAgePolicyForCurrentUser(): Promise<AgeAssuranceCheckState> {
     this._startAndroidResumeRecheck();
+    if (!(await this._androidSilentCheckAllowed())) return this._checkState();
     return this._syncNativeAgePolicyForCurrentUser(false);
   }
 
   /**
+   * Google shows its "share your age range?" sheet whenever the app asks and
+   * the person has not shared yet. The app therefore asks on its own only
+   * when the sheet cannot appear or the law requires the answer: the
+   * account already shared a Play age range, or Play says sharing is
+   * mandatory for this user. Everyone else is asked only when they tap a
+   * button (the age question, Check again, the 18+ confirmation).
+   */
+  private async _androidSilentCheckAllowed(): Promise<boolean> {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") return true;
+    if (this._authService.user.data?.data?.age_policy?.source === "android_play_age_signals") return true;
+    try {
+      return await this._injector.get(AgeRegionSignalsService).googleAgeSharingRequired();
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * A parent can withdraw approval at any time, so on Android the Play age
-   * signal is read again when the app resumes, at most hourly. It needs no
-   * system prompt.
+   * signal is read again when the app resumes, at most hourly, under the
+   * same rule as the check at sign-in (see `_androidSilentCheckAllowed`).
    */
   private _startAndroidResumeRecheck(): void {
     if (
@@ -197,7 +221,9 @@ export class AgeAssuranceService {
       const now = Date.now();
       if (!isActive || now - this._lastResumeRecheckMs < 60 * 60 * 1000) return;
       this._lastResumeRecheckMs = now;
-      void this.recheckNativeAgePolicyForCurrentUser();
+      void this._androidSilentCheckAllowed().then((allowed) => {
+        if (allowed) void this.recheckNativeAgePolicyForCurrentUser();
+      });
     }).catch(() => (this._resumeRecheck = false));
   }
 
@@ -239,14 +265,25 @@ export class AgeAssuranceService {
    * asks once per update and does nothing where Apple requires neither.
    * Android needs no code: the change is declared in Play Console.
    */
-  async requestSignificantChangeApproval(): Promise<string | undefined> {
+  /**
+   * `askAgain`: the person tapped "Ask a parent again". The iPhone keeps a
+   * parent's answer per update and asks only once, so a declined or
+   * unanswered request is dropped and Apple asks the parent again.
+   */
+  async requestSignificantChangeApproval(
+    options: { askAgain?: boolean } = {},
+  ): Promise<string | undefined> {
     if (!isPlatformBrowser(this._platformId) || Capacitor.getPlatform() !== "ios") {
       return undefined;
     }
     try {
       const { status } = await NativeAgeAssurance.requestSignificantChangeApproval({
         updateId: SIGNIFICANT_CHANGE_UPDATE_ID,
-        description: $localize`:@@age.significant_change.description:PK Spot now asks for an age range, checks the region before opening features for people aged 18 or older, and has new Terms of Service.`,
+        ...(options.askAgain ? { askAgain: true } : {}),
+        // The one text a parent reads before approving or declining, and the
+        // text a person sees who acknowledges the update themselves. It names
+        // what changed and which data is new, and it must match what ships.
+        description: $localize`:@@age.significant_change.description:PK Spot now uses age ranges. It asks each account for an age range (no birth date) and also uses the age range that Apple shares. The lower one applies. Following other members is for ages 16 and up. Public profiles and named leaderboard entries are for ages 18 and up. New data: for accounts under 18, PK Spot keeps a one-way code for this copy of the app, so it can restrict the account if a parent withdraws approval. For ages 18 and up, it checks the approximate region before it opens those features. PK Spot is run by Lukas Bühler and is planned to move to his own company on 1 January 2027 at the earliest. The Terms of Service and Privacy Policy were updated.`,
       });
       // iPhone does not re-send its age signal on its own. A parent's answer
       // the server has not seen yet is sent now, so an approval unblocks.
@@ -417,8 +454,10 @@ export class AgeAssuranceService {
       challengeId: challenge.challenge_id, challengeNonce: challenge.challenge_nonce,
       keyRegistered: challenge.key_registered });
     const response = await this._functionsAdapter.callAuthenticatedAppChecked<
-      { key_id: string; payload: string; proof: string }, UpdateAgePolicyResponse
-    >("finishAppleAgeAssurance", { key_id: bound.keyId, payload: bound.payload, proof: bound.proof });
+      { key_id: string; payload: string; proof: string; app_transaction?: string }, UpdateAgePolicyResponse
+    >("finishAppleAgeAssurance", { key_id: bound.keyId, payload: bound.payload, proof: bound.proof,
+      // Lets the server match a parent's withdrawn approval to this account.
+      ...(bound.appTransaction ? { app_transaction: bound.appTransaction } : {}) });
     return { signal: bound.signal, response };
   }
 
@@ -445,6 +484,9 @@ export class AgeAssuranceService {
         challenge_nonce: challenge.challenge_nonce,
         integrity_token: bound.integrityToken,
         signal: this._sanitizeSignalForFunction(bound.signal),
+        // Play's install ID, present for supervised accounts: lets the server
+        // match a parent's withdrawn approval to this account.
+        ...(bound.signal.installId ? { install_id: bound.signal.installId } : {}),
       });
     return { signal: bound.signal, response };
   }

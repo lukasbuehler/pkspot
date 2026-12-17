@@ -1,3 +1,4 @@
+import { serverOpenProgress } from "../../bottom-sheet/server-open-progress";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -41,7 +42,7 @@ import { PlatformService } from "../../../services/platform.service";
     MatDividerModule,
   ],
   host: {
-    "[style.--open-progress]": "openProgress()",
+    "[style.--open-progress]": "openProgressHostStyle()",
   },
   templateUrl: "./map-object-panel.component.html",
   styleUrl: "./map-object-panel.component.scss",
@@ -69,6 +70,8 @@ export class MapObjectPanelComponent {
   spotListReady = input(true);
   enableSpotListAnimation = input(true);
   openProgress = input(1);
+  /** See serverOpenProgress. */
+  readonly openProgressHostStyle = serverOpenProgress(() => this.openProgress());
   weather = input<WeatherResponse | null>(null);
 
   modeChange = output<MapObjectMode>();

@@ -1,5 +1,6 @@
 import {HttpsError} from "firebase-functions/v2/https";
 import {GoogleAuth} from "google-auth-library";
+import * as logger from "firebase-functions/logger";
 
 const PLAY_INTEGRITY_SCOPE =
   "https://www.googleapis.com/auth/playintegrity";
@@ -173,6 +174,40 @@ const googleAuth = new GoogleAuth({
   scopes: [PLAY_INTEGRITY_SCOPE],
 });
 
+/**
+ * The verdict fields that decide acceptance, for the rejection log. Holds no
+ * user data: no account, no device ID, only Google's labels, whether the
+ * request hash matched and how old the verdict was.
+ */
+export const playIntegrityVerdictSummary = (
+  value: unknown,
+  expectedRequestHash: string,
+  nowMs = Date.now()
+): Record<string, unknown> => {
+  if (!isRecord(value)) return {payload: "missing"};
+  const request = isRecord(value["requestDetails"]) ?
+    value["requestDetails"] : {};
+  const app = isRecord(value["appIntegrity"]) ? value["appIntegrity"] : {};
+  const device = isRecord(value["deviceIntegrity"]) ?
+    value["deviceIntegrity"] : {};
+  const account = isRecord(value["accountDetails"]) ?
+    value["accountDetails"] : {};
+  const label = (item: unknown): string | undefined =>
+    typeof item === "string" ? item.slice(0, 60) : undefined;
+  const timestamp = Number(request["timestampMillis"]);
+  return {
+    request_package: label(request["requestPackageName"]),
+    request_hash_matches: request["requestHash"] === expectedRequestHash,
+    verdict_age_ms: Number.isFinite(timestamp) ? nowMs - timestamp : undefined,
+    app_recognition: label(app["appRecognitionVerdict"]),
+    app_package: label(app["packageName"]),
+    version_code: label(app["versionCode"]),
+    app_licensing: label(account["appLicensingVerdict"]),
+    device_recognition: stringArray(device["deviceRecognitionVerdict"])
+      .slice(0, 5),
+  };
+};
+
 export const decodeAndVerifyPlayIntegrityToken = async (
   token: string,
   expectedRequestHash: string
@@ -184,6 +219,7 @@ export const decodeAndVerifyPlayIntegrityToken = async (
     );
   }
 
+  let payload: unknown;
   try {
     const client = await googleAuth.getClient();
     const response = await client.request<DecodeIntegrityTokenResponse>({
@@ -193,12 +229,18 @@ export const decodeAndVerifyPlayIntegrityToken = async (
       method: "POST",
       data: {integrity_token: token},
     });
-    return verifyPlayIntegrityPayload(
-      response.data.tokenPayloadExternal,
-      expectedRequestHash
-    );
+    payload = response.data.tokenPayloadExternal;
+    return verifyPlayIntegrityPayload(payload, expectedRequestHash);
   } catch (error) {
-    if (error instanceof HttpsError) throw error;
+    if (error instanceof HttpsError) {
+      // Without this, a rejected Android check only shows the user a generic
+      // error and leaves no trace of which Play verdict failed.
+      logger.warn("Play Integrity verdict rejected", {
+        reason: error.message.slice(0, 300),
+        ...playIntegrityVerdictSummary(payload, expectedRequestHash),
+      });
+      throw error;
+    }
     console.error("Play Integrity token verification failed", {
       error:
         error instanceof Error ?

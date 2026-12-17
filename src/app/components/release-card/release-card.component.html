@@ -1,30 +1,48 @@
 @let item = view();
-<mat-card appearance="outlined" class="release-card" [class.is-major]="item.tier === 'major'">
-  <a class="release-card__banner" [routerLink]="['/releases', item.release.version]" tabindex="-1" aria-hidden="true">
-    <app-release-hero [hero]="item.hero" [tier]="item.tier" [playWhenVisible]="true" />
-  </a>
-  <mat-card-content class="release-card__body">
-    @if (latest()) {
-      <p class="release-card__eyebrow mat-label-large" i18n="@@releases.latest">Latest release</p>
-    }
-    <h2 [class]="item.tier === 'major' ? 'mat-headline-medium' : 'mat-headline-small'">
-      <a [routerLink]="['/releases', item.release.version]">PK Spot {{ item.label }}</a>
-    </h2>
-    <p class="release-card__meta mat-body-medium">
-      @if (item.release.name) {
-        <span lang="en">{{ item.release.name }}</span> ·
-      }
-      <time [attr.datetime]="item.release.date">{{ item.release.date | date: "longDate" }}</time>
-      @if (item.platformsText) {
-        · {{ item.platformsText }}
-      }
-    </p>
-    <app-release-highlights [highlights]="item.highlights" />
-  </mat-card-content>
-  <mat-card-actions>
-    <a [matButton]="latest() ? 'filled' : 'outlined'" [routerLink]="['/releases', item.release.version]">
-      <span i18n="@@releases.readMore">Read the release notes</span>
-      <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+@if (item.tier === "web") {
+  <!-- Web-only patches are small steps between app releases: one line, no banner. -->
+  <mat-card appearance="outlined" class="release-card is-web">
+    <a class="release-card__row" [routerLink]="['/releases', item.release.version]">
+      <span class="release-card__row-text">
+        @if (latest()) {
+          <span class="release-card__eyebrow mat-label-large" i18n="@@releases.latest">Latest release</span>
+        }
+        <h2 class="mat-title-medium">{{ item.name }}</h2>
+        <span class="release-card__meta mat-body-medium">
+          {{ item.versionText }} · <time [attr.datetime]="item.release.date">{{ item.release.date | date: "longDate" }}</time>
+          @if (item.platformsText) {
+            · {{ item.platformsText }}
+          }
+        </span>
+      </span>
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
     </a>
-  </mat-card-actions>
-</mat-card>
+  </mat-card>
+} @else {
+  <mat-card appearance="outlined" class="release-card" [class.is-major]="item.tier === 'major'">
+    <a class="release-card__banner" [routerLink]="['/releases', item.release.version]" tabindex="-1" aria-hidden="true">
+      <app-release-hero [hero]="item.hero" [tier]="item.tier" [playWhenVisible]="true" />
+    </a>
+    <mat-card-content class="release-card__body">
+      @if (latest()) {
+        <p class="release-card__eyebrow mat-label-large" i18n="@@releases.latest">Latest release</p>
+      }
+      <h2 [class]="item.tier === 'major' ? 'mat-headline-medium' : 'mat-headline-small'">
+        <a [routerLink]="['/releases', item.release.version]">{{ item.name }}</a>
+      </h2>
+      <p class="release-card__meta mat-body-medium">
+        {{ item.versionText }} · <time [attr.datetime]="item.release.date">{{ item.release.date | date: "longDate" }}</time>
+        @if (item.platformsText) {
+          · {{ item.platformsText }}
+        }
+      </p>
+      <app-release-highlights [highlights]="item.highlights" />
+    </mat-card-content>
+    <mat-card-actions>
+      <a [matButton]="latest() ? 'filled' : 'outlined'" [routerLink]="['/releases', item.release.version]">
+        <span i18n="@@releases.readMore">Read the release notes</span>
+        <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+      </a>
+    </mat-card-actions>
+  </mat-card>
+}

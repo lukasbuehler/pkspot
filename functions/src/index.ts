@@ -276,7 +276,9 @@ export {
   invalidateAgeAssuranceApprovals,
   updateAgePolicyV3,
 } from "./ageAssuranceFunctions";
+export {onUserAgeNotice} from "./ageAccountEmailFunctions";
 export {
+  confirmAgeAfterHold,
   onAgeRegionWritten,
   onAgeSelfDeclarationSwitchWritten,
   dailyAgeMaintenance,
@@ -355,6 +357,7 @@ export {
 } from "./communityNotificationFunctions";
 
 export {beginAppleAgeAssurance, finishAppleAgeAssurance} from "./appleAgeAssuranceFunctions";
+export {appStoreServerNotifications} from "./appStoreNotificationFunctions";
 
 export {
   enqueueCommunityPlaceLocalization,

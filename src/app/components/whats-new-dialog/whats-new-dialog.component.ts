@@ -1,11 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  inject,
+  signal,
+  viewChild,
+} from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from "@angular/material/dialog";
 import { MatIconModule } from "@angular/material/icon";
 import { RouterLink } from "@angular/router";
 import { APP_LINKS } from "../../shared/app-links";
+import { watchSeenInView } from "../../shared/seen-in-view";
 import { AnalyticsService } from "../../services/analytics.service";
 import { ConsentService } from "../../services/consent.service";
+import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { PlatformService } from "../../services/platform.service";
 import { WHATS_NEW_RELEASE, WHATS_NEW_STORAGE_KEY } from "../../services/whats-new";
 import { findRelease } from "../../releases/release-notes";
@@ -46,6 +57,8 @@ export class WhatsNewDialogComponent {
   readonly releaseVersion = WHATS_NEW_RELEASE;
   private readonly whatsNewRelease = findRelease(WHATS_NEW_RELEASE);
   readonly release = this.whatsNewRelease ? releaseView(this.whatsNewRelease) : null;
+  /** People care about the update's name more than its number. */
+  readonly releaseName = this.release?.name ?? `PK Spot ${WHATS_NEW_RELEASE}`;
   readonly highlights = releaseHighlights(WHATS_NEW_RELEASE);
   /** False when only the terms changed since the person saw this release. */
   readonly showHighlights = this.data.highlights !== false;
@@ -57,6 +70,45 @@ export class WhatsNewDialogComponent {
       : this.platform === "android"
         ? { url: APP_LINKS.googlePlayStoreUrl, store: "google" as const }
         : null;
+
+  private readonly legal = viewChild<ElementRef<HTMLElement>>("legal");
+  /**
+   * Whether the terms note under the highlights has been fully on screen.
+   * Until then the main button scrolls to it instead of agreeing, so nobody
+   * agrees to a note that is still cut off below the fold.
+   */
+  readonly legalSeen = signal(!this.needsConsent);
+  private readonly auth = inject(AuthenticationService);
+  /**
+   * "I don't agree": what is possible without agreeing (reading the terms,
+   * data export, deletion, signing out). Nothing is recorded.
+   */
+  readonly disagreeing = signal(false);
+  /** Data export, deletion and sign-out only apply to an account. */
+  readonly signedIn = signal(!!this.auth.user?.uid);
+
+  /**
+   * Signing out does not agree either: the terms also cover browsing, so the
+   * dialog stays and only reading the terms remains.
+   */
+  async signOut(): Promise<void> {
+    await this.auth.logUserOut();
+    this.signedIn.set(false);
+  }
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const legal = this.legal()?.nativeElement;
+      if (!legal || this.legalSeen()) return;
+      destroyRef.onDestroy(watchSeenInView(legal, () => this.legalSeen.set(true)));
+    });
+  }
+
+  /** Scrolls the terms note into view; agreeing becomes possible once it shows. */
+  showLegal(): void {
+    this.legal()?.nativeElement.scrollIntoView({ behavior: "smooth", block: "end" });
+  }
 
   continue(): void {
     try {

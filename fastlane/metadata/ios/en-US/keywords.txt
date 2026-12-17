@@ -1,1 +1,1 @@
-map,training,traceur,freerun,outdoor,indoor,gym,locations,events,session,log,practice
+spotmap,map,freerunning,freerun,traceur,training,calendar,meetup,gym,indoor,outdoor,session,log,crew

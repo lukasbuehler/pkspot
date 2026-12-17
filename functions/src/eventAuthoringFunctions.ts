@@ -3,6 +3,7 @@ import { unlistPublicCommunityEvents } from "./communityEventUnlisting";
 import * as admin from "firebase-admin";
 import { Timestamp } from "firebase-admin/firestore";
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
+import { defineBoolean } from "firebase-functions/params";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import {
   eventRegionsForCountry,
@@ -149,6 +150,22 @@ const requireUser = async (uid: string): Promise<UserSchema> => {
   return snapshot.data() as UserSchema;
 };
 
+const isAdmin = (user: UserSchema): boolean => user.is_admin === true;
+
+/**
+ * Release gate for event publishing by members (everyone who is not an
+ * admin): creating and editing community events, and creating formal events
+ * as an organization leader. Off for 1.3.0; it comes with a later release.
+ * Cancelling stays open, and admins are never affected. The app hides the
+ * entry points with `features.memberEventPublishing`.
+ */
+const memberEventPublishing = defineBoolean("MEMBER_EVENT_PUBLISHING_ENABLED", { default: false });
+
+const requireEventPublishingOpen = (user: UserSchema): void => {
+  if (isAdmin(user) || memberEventPublishing.value()) return;
+  throw new HttpsError("permission-denied", "Publishing events is not available yet.", { reason: "member_publishing_off" });
+};
+
 /**
  * Publishing needs the shared 18+ rule. A self-declared adult also sends a
  * fresh signed IP region (`ipToken`), checked against the restrict list.
@@ -158,11 +175,10 @@ const requireAdultPublisher = async (
   ipToken: unknown,
 ): Promise<UserSchema> => {
   const user = await requireUser(uid);
+  requireEventPublishingOpen(user);
   await requireAdultFeatureAction(uid, user, ipToken);
   return user;
 };
-
-const isAdmin = (user: UserSchema): boolean => user.is_admin === true;
 
 const requireOrganizationManager = async (
   uid: string,
@@ -557,7 +573,10 @@ export const createFormalEvent = onCall(
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in to create an event.");
     const user = await requireUser(uid);
-    if (!isAdmin(user)) await requireAdultFeatureAction(uid, user, record(request.data)["ipToken"]);
+    if (!isAdmin(user)) {
+      requireEventPublishingOpen(user);
+      await requireAdultFeatureAction(uid, user, record(request.data)["ipToken"]);
+    }
     const input = record(request.data) as unknown as FormalEventInput;
     const organizationId = cleanText(input.organizationId, "Organization", 128, false);
     const organizer = organizationId

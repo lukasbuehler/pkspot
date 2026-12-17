@@ -44,6 +44,13 @@ mat-toolbar {
   }
 }
 
+// The bar is 94% opaque, so its blur barely shows, but it re-blurred the map
+// under it on every frame of a pan. It follows the glass blur setting.
+// `:host-context`: a plain `html.…` selector gets the scope attribute.
+:host-context(html.map-glass-blur-enabled) .floating-bottom-navigation {
+  backdrop-filter: blur(16px);
+}
+
 .server-floating-navigation {
   @media (min-width: 640px) and (min-height: 560px),
     (max-height: 499.98px),
@@ -78,7 +85,6 @@ mat-toolbar {
   );
   box-shadow: 0px 50px 40px 40px
     color-mix(in srgb, var(--mat-sys-shadow) 88%, transparent);
-  backdrop-filter: blur(16px);
 
   &.native-platform {
     // Fit the icon and label plus 4px above/below, without flex overflow.

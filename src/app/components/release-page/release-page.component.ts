@@ -55,9 +55,8 @@ export class ReleasePageComponent {
     effect(() => {
       const view = this.view();
       if (!view) return;
-      const name = view.release.name ? ` – ${view.release.name}` : "";
       this.metaTags.setStaticPageMetaTags(
-        $localize`:@@release.meta.title:Version ${view.label}:version:` + name,
+        `${view.name} – ${view.versionText}`,
         view.highlights.length
           ? view.highlights.map((highlight) => highlight.title).join(" · ")
           : view.notes.slice(0, 3).map((note) => note.text).join(" · "),

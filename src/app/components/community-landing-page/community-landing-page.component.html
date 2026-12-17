@@ -173,7 +173,7 @@
             </button>
           </div>
 
-          <div class="collapsible">
+          <div class="collapsible" data-sheet-progress>
             <div class="community-panel-body px-3 pb-3">
               @if (data.hasCustomImage && data.imageUrl) {
                 <div class="community-panel-media">
@@ -362,7 +362,7 @@
 
       @if (visibleEvents().length > 0) {
         <section class="content-section events-section">
-          <div class="collapsible">
+          <div class="collapsible" data-sheet-progress>
             <div
               class="section-heading d-flex align-items-baseline justify-content-between gap-3"
               [attr.data-collapsed]="openProgress() < 0.1 ? 'true' : null"
@@ -395,7 +395,7 @@
       @if (communityPickSections().length > 0) {
         @for (section of communityPickSections(); track section.category) {
           <section class="content-section">
-            <div class="collapsible">
+            <div class="collapsible" data-sheet-progress>
               <div class="section-heading">
                 <h2 class="mat-title-large m-0">{{ section.title }}</h2>
               </div>
@@ -458,6 +458,7 @@
           <section class="content-section">
             <div
               class="section-heading collapsible"
+              data-sheet-progress
               [attr.data-collapsed]="openProgress() < 0.1 ? 'true' : null"
             >
               <h2 class="mat-title-large m-0">Dry Spots</h2>

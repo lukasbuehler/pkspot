@@ -157,6 +157,9 @@ const normalizeAppleDeclaration = (value: unknown): string | undefined => {
   }
   const normalized = value.replace(/[^a-z]/giu, "").toLowerCase();
   const known = new Set([
+    // iOS 26.5+: "set using a scrutinized method, like a credit card or
+    // government ID". It replaces the separate checked values below.
+    "confirmed",
     "selfdeclared",
     "guardiandeclared",
     "checkedbyothermethod",
@@ -301,6 +304,7 @@ export const evidenceStrengthForSignal = (
   case "guardiangovernmentidchecked":
   case "guardianpaymentchecked":
     return "guardian_managed";
+  case "confirmed":
   case "checkedbyothermethod":
   case "paymentchecked":
     return "independently_checked";
@@ -473,17 +477,32 @@ export const buildServerAgePolicy = (
 /**
  * The `users/{uid}.age_policy` write for a store signal. Writes merge, so
  * the raw store fields older versions kept are deleted on every write.
+ *
+ * A parent's withdrawn approval (`consent_revocation`, written by
+ * `applyStoreConsentRevocation`) ends with this write: the store blocks the
+ * app while the approval is withdrawn, so a new signal means a parent
+ * approved again. `keepConsentRevocation` is for a signal that carries no
+ * answer (declined or unavailable): then the restriction stays.
  * @param {ServerAgePolicy} policy Policy from `buildServerAgePolicy`.
  * @param {object} assurance Assurance fields to store on the user.
  * @param {unknown} evaluatedAt Evaluation timestamp.
+ * @param {object} options Whether a recorded revocation stays in force.
  * @return {object} The `age_policy` value for a merge write.
  */
 export const storeAgePolicyWrite = (
   policy: ServerAgePolicy,
   assurance: Record<string, unknown>,
-  evaluatedAt: unknown
+  evaluatedAt: unknown,
+  options: {keepConsentRevocation?: boolean} = {}
 ): Record<string, unknown> => ({
   ...policy,
+  ...(options.keepConsentRevocation ?
+    {
+      participation_state: "needs_parental_consent",
+      reason: "A parent or guardian withdrew approval in the store",
+      adult_eligibility: "not_verified",
+    } :
+    {consent_revocation: FieldValue.delete()}),
   age_range: FieldValue.delete(),
   assurance: {
     ...assurance,

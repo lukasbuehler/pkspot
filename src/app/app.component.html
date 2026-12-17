@@ -4,7 +4,7 @@
 <!-- is not embedded  -->
 <!-- First tab stop: skip the navigation and go straight to the page. -->
 <a class="skip-link" href="#main-content" (click)="skipToMainContent($event)" i18n="@@a11y.skip_to_content">Skip to content</a>
-<app-nav-rail-container [attr.inert]="appUpdate.required() ? '' : null">
+<app-nav-rail-container [attr.inert]="framedPageGate() || appUpdate.required() ? '' : null">
   <!-- The server renders both navigations; CSS shows the one fitting the viewport. -->
   @if(usesNavigationRail() || isServer) {
   <app-nav-rail
@@ -147,7 +147,12 @@
     <!-- Wraps instead of overflowing when translated labels are longer. -->
     <span class="rail-legal">
       <a routerLink="/terms-of-service" i18n="@@terms.short">Terms</a>
+      @if (framedPage()) {
+      <!-- In a frame, Policy opens the Privacy dialog; it links the full policy. -->
+      <a href="#" role="button" (click)="$event.preventDefault(); openEmbedPrivacy()" i18n="@@policy.short">Policy</a>
+      } @else {
       <a routerLink="/privacy-policy" i18n="@@policy.short">Policy</a>
+      }
       <a routerLink="/impressum">Impressum</a>
       <span>©2026 PK Spot</span>
     </span>
@@ -360,7 +365,12 @@
     && navigationLayout() === 'bottom' && !isNativePlatform) {
     <div class="terms-footer" [class.server-floating-navigation]="isServer">
       <a routerLink="/terms-of-service" i18n="@@terms.short">Terms</a>
+      @if (framedPage()) {
+      <!-- In a frame, Policy opens the Privacy dialog; it links the full policy. -->
+      <a href="#" role="button" (click)="$event.preventDefault(); openEmbedPrivacy()" i18n="@@policy.short">Policy</a>
+      } @else {
       <a routerLink="/privacy-policy" i18n="@@policy.short">Policy</a>
+      }
       <a routerLink="/support" i18n>Support</a>
       <a routerLink="/impressum">Impressum</a>
       <span>©2026 PK Spot</span>
@@ -368,6 +378,15 @@
     }
   </app-nav-rail-content>
 </app-nav-rail-container>
+@if (framedPageGate()) {
+<!-- Another site framed this page: the dialog covers it until the visitor loads it. -->
+<app-embed-consent-gate
+  class="framed-page-gate"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="embed-consent-title"
+/>
+}
 @if (appUpdate.required()) {
 <!-- Below the minimum supported build: nothing works until the update. -->
 <app-app-update-required />
@@ -377,7 +396,11 @@
 <!-- is embedded -->
 <div class="embedded-shell">
   <div class="embedded-content">
+    @if (embedContentReady()) {
     <router-outlet></router-outlet>
+    } @else {
+    <app-embed-consent-gate />
+    }
   </div>
   <div class="embedded-promo">
     <a
@@ -397,6 +420,15 @@
         priority
       />
     </a>
+    <button
+      mat-button
+      type="button"
+      class="embedded-promo__privacy"
+      (click)="openEmbedPrivacy()"
+      i18n="@@embedded-promo-privacy"
+    >
+      Privacy
+    </button>
     @if(responsive.isNotMobile()) {
     <a
       mat-flat-button

@@ -56,3 +56,9 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.whats-new__disagree-options {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}

@@ -1,10 +1,43 @@
-@if (showHighlights) {
-  <h2 mat-dialog-title i18n="@@whatsNew.releaseTitle">Welcome back! PK Spot {{ releaseVersion }} is here</h2>
+@if (disagreeing()) {
+  <h2 mat-dialog-title i18n="@@whatsNew.disagree.title">If you don't agree</h2>
+} @else if (showHighlights) {
+  <h2 mat-dialog-title i18n="The name is a month update, such as December Update@@whatsNew.releaseNameTitle">Welcome back! The {{ releaseName }} is here</h2>
 } @else {
   <h2 mat-dialog-title i18n="@@whatsNew.termsTitle">Welcome back! We updated our terms</h2>
 }
 
 <mat-dialog-content class="whats-new__content">
+  @if (disagreeing()) {
+    <p class="mat-body-medium m-0" i18n="@@whatsNew.disagree.body">
+      To keep using PK Spot, you need to agree to the updated Terms of
+      Service. Nothing changes about your account or your data until you
+      decide. You can still:
+    </p>
+    <div class="whats-new__disagree-options">
+      <a matButton="outlined" routerLink="/terms-of-service">
+        <mat-icon>gavel</mat-icon>
+        <span i18n="@@whatsNew.disagree.read">Read the Terms of Service</span>
+      </a>
+      <a matButton="outlined" routerLink="/contact">
+        <mat-icon>mail</mat-icon>
+        <span i18n="@@whatsNew.disagree.contact">Ask us a question</span>
+      </a>
+      @if (signedIn()) {
+        <a matButton="outlined" routerLink="/settings/account">
+          <mat-icon>download</mat-icon>
+          <span i18n="@@whatsNew.disagree.export">Download my data</span>
+        </a>
+        <a matButton="outlined" routerLink="/settings/account" [queryParams]="{ delete: 1 }">
+          <mat-icon>delete</mat-icon>
+          <span i18n="@@whatsNew.disagree.delete">Delete my account</span>
+        </a>
+        <button matButton="outlined" type="button" (click)="signOut()">
+          <mat-icon>logout</mat-icon>
+          <span i18n="@@whatsNew.disagree.signOut">Sign out</span>
+        </button>
+      }
+    </div>
+  } @else {
   @if (showHighlights) {
     @if (release; as release) {
       <app-release-hero class="whats-new__hero" [hero]="release.hero" [tier]="release.tier" />
@@ -18,21 +51,7 @@
     </a>
   }
 
-  @if (needsConsent) {
-    <section class="whats-new__privacy">
-      <p class="mat-body-medium" i18n="@@whatsNew.privacy.ageRange">
-        We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent.
-      </p>
-      <p class="mat-body-small whats-new__legal" i18n="@@welcomeDialogButtonInfo">
-        By choosing "Agree and Continue", you accept our
-        <a routerLink="/terms-of-service">Terms of Service</a> and acknowledge our
-        <a routerLink="/privacy-policy">Privacy Policy</a>. You confirm you are at
-        least 13 and old enough to consent under your local law, or that a parent or
-        guardian agrees for you.
-      </p>
-    </section>
-  }
-
+  <!-- The terms note comes last, so its acceptance sentence sits right above the button. -->
   @if (review; as review) {
     <section class="whats-new__review">
       <p class="mat-body-medium" i18n="@@whatsNew.review">Enjoying PK Spot? A review helps a lot, and feedback is always welcome.</p>
@@ -52,10 +71,39 @@
       </div>
     </section>
   }
+  @if (needsConsent) {
+    <section class="whats-new__privacy">
+      <p class="mat-body-medium" i18n="@@whatsNew.privacy.ageRange">
+        We updated our Terms of Service and Privacy Policy. PK Spot now asks every account for an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Following other members is for people aged 16 or older. Local Legend and letting analytics remember your device are also for people aged 16 or older, and we now say clearly that both are based on your consent.
+      </p>
+      <p class="mat-body-medium" i18n="The company name stays as it is in every language@@whatsNew.privacy.operator">
+        PK Spot is run by Lukas Bühler and is planned to move to his company, LMB Technologies GmbH, on 1 January 2027. The Terms of Service and the Privacy Policy explain the change.
+      </p>
+      <p #legal class="mat-body-small whats-new__legal" i18n="@@welcomeDialogButtonInfo">
+        By choosing "Agree and Continue", you accept our
+        <a routerLink="/terms-of-service">Terms of Service</a> and acknowledge our
+        <a routerLink="/privacy-policy">Privacy Policy</a>. You confirm you are at
+        least 13 and old enough to consent under your local law, or that a parent or
+        guardian agrees for you.
+      </p>
+    </section>
+  }
+
+  }
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  @if (needsConsent) {
+  @if (disagreeing()) {
+    <button matButton type="button" (click)="disagreeing.set(false)" i18n="@@age_band.back">Back</button>
+  } @else if (needsConsent && !legalSeen()) {
+    <button matButton type="button" (click)="disagreeing.set(true)" i18n="@@whatsNew.disagree.open">I don't agree</button>
+    <!-- Agreeing needs the terms note on screen first; this scrolls to it. -->
+    <button matButton="filled" type="button" (click)="showLegal()">
+      <mat-icon>arrow_downward</mat-icon>
+      <span i18n="@@whatsNew.readOn">Read on</span>
+    </button>
+  } @else if (needsConsent) {
+    <button matButton type="button" (click)="disagreeing.set(true)" i18n="@@whatsNew.disagree.open">I don't agree</button>
     <button matButton="filled" type="button" (click)="continue()" i18n="@@agreeAndContinueLabel">Agree and Continue</button>
   } @else {
     <button matButton="filled" type="button" (click)="continue()" i18n="@@whatsNew.continue">Let's go</button>

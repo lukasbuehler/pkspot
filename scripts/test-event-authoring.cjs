@@ -4,6 +4,9 @@ const { createRequire } = require('node:module');
 const load = createRequire(require('node:path').resolve('functions/package.json'));
 const admin = load('firebase-admin');
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Firestore emulator required');
+// Member publishing is off in production for 1.3.0; these tests cover it on,
+// and the test below switches it off.
+process.env.MEMBER_EVENT_PUBLISHING_ENABLED = 'true';
 admin.initializeApp({ projectId: 'demo-pkspot' });
 const api = require('../functions/lib/functions/src/eventAuthoringFunctions.js');
 const db = admin.firestore();
@@ -30,6 +33,34 @@ test('editing a community event preserves RSVP aggregates and legacy missing tot
   assert.equal((await ref.get()).data().rsvp_counts, undefined);
 });
 after(async () => { await admin.app().delete(); });
+test('with member publishing off, only admins publish events and owners can still cancel', async () => {
+  const uid = 'member-organizer-off';
+  await db.doc(`users/${uid}`).set({
+    public_profile_enabled: true,
+    adult_features: true,
+    age_policy: { adult_eligibility: 'verified', age_band: '18_plus',
+      assurance: { status: 'active', approval_basis: 'tested', client_integrity: 'apple_app_attest_request_bound' } },
+  });
+  await db.doc('users/admin-off').set({is_admin: true});
+  const details = {...input, locality: 'Zurich', countryCode: 'CH', visibility: 'public'};
+  const {eventId} = await call('createCommunityEvent', uid, details);
+  process.env.MEMBER_EVENT_PUBLISHING_ENABLED = 'false';
+  try {
+    const off = (error) => {
+      assert.equal(error.code, 'permission-denied');
+      assert.equal(error.details?.reason, 'member_publishing_off');
+      return true;
+    };
+    await assert.rejects(call('createCommunityEvent', uid, details), off);
+    await assert.rejects(call('updateCommunityEvent', uid, {eventId, event: {...details, name: 'Renamed'}}), off);
+    await assert.rejects(call('createFormalEvent', uid, input), off);
+    await call('cancelCommunityEvent', uid, {eventId});
+    const result = await call('createFormalEvent', 'admin-off', input);
+    assert.equal((await db.doc(`events/${result.eventId}`).get()).data().listing_tier, 'formal');
+  } finally {
+    process.env.MEMBER_EVENT_PUBLISHING_ENABLED = 'true';
+  }
+});
 test('with self-declaration switched off, a self-declared organizer cannot publish', async () => {
   // A flag without verified evidence: an age declared while the switch was on.
   const uid = 'self-declared-organizer';

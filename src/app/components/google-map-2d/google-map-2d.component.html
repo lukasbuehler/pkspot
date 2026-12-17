@@ -56,35 +56,15 @@
       </div>
     }
 
-    <!-- Spot presence: one dot for every loaded Spot whose pill lost the
-         collision. Below every other marker; community dots draw above. -->
-    @for (dot of getSpotPresenceDots(); track dot.id) {
-      <app-map-presence-dot-marker
-        variant="spot"
-        [position]="dot.location"
-        [label]="dot.label"
-        [size]="7"
-        [zIndex]="-30"
-        (markerClick)="spotClick.emit(dot.spot)"
-      />
-    }
+    <!-- Spot presence dots (pills that lost the collision) and collapsed
+         community dots are drawn into one canvas by the presence dot layer;
+         see presence-dot-layer.ts and syncPresenceDotLayer(). -->
 
     @for (community of communityDotMarkers(); track community.communityKey) {
       <app-community-dot-marker
         [community]="community"
         [zIndex]="2"
         (markerClick)="communityMarkerClick.emit($event)"
-      />
-    }
-
-    <!-- Preserve community density without creating a marker component for every collided spot. -->
-    @for (marker of getCollapsedCommunityMarkers(); track marker.id) {
-      <app-map-presence-dot-marker
-        [position]="marker.location"
-        [label]="marker.name ?? marker.id"
-        [size]="6"
-        [zIndex]="-20"
-        (markerClick)="pointMarkerClick.emit(marker)"
       />
     }
 
@@ -110,7 +90,7 @@
           <map-polygon
             [options]="spotPolygonOptions"
             [paths]="area.path"
-            (polygonClick)="spotClick.emit(area.spot)"
+            (polygonClick)="onPresenceDotTap($event) || spotClick.emit(area.spot)"
           >
           </map-polygon>
         } @else if (area.center && area.radiusM) {
@@ -118,7 +98,7 @@
             [center]="area.center"
             [radius]="area.radiusM"
             [options]="spotCircleOptions"
-            (circleClick)="spotClick.emit(area.spot)"
+            (circleClick)="onPresenceDotTap($event) || spotClick.emit(area.spot)"
           >
           </map-circle>
         }
@@ -135,7 +115,7 @@
               [options]="spotCircleOptions"
               (circleMouseover)="showCirclePreview(spot)"
               (circleMouseout)="hideCirclePreview(spot)"
-              (circleClick)="spotClick.emit(spot)"
+              (circleClick)="onPresenceDotTap($event) || spotClick.emit(spot)"
             >
             </map-circle>
           } @else {
@@ -145,7 +125,7 @@
               <map-polygon
                 [options]="spotPolygonOptions"
                 [paths]="paths[0]"
-                (polygonClick)="spotClick.emit(spot)"
+                (polygonClick)="onPresenceDotTap($event) || spotClick.emit(spot)"
               ></map-polygon>
             }
           }
@@ -452,9 +432,10 @@
         [radius]="circle.radiusM"
         [options]="circleOverlayOptions(circle)"
         (circleClick)="
-          isCircleOverlayClickable(circle)
-            ? circleOverlayClick.emit(circle)
-            : null
+          onPresenceDotTap($event) ||
+            (isCircleOverlayClickable(circle)
+              ? circleOverlayClick.emit(circle)
+              : null)
         "
       ></map-circle>
     }
@@ -463,7 +444,7 @@
       <map-polygon
         [paths]="polygonOverlay.paths"
         [options]="polygonOverlay.options ?? {}"
-        (polygonClick)="polygonOverlayClick.emit(polygonOverlay)"
+        (polygonClick)="onPresenceDotTap($event) || polygonOverlayClick.emit(polygonOverlay)"
       ></map-polygon>
     }
 

@@ -3,7 +3,10 @@ import * as admin from "firebase-admin";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
 import {defineSecret} from "firebase-functions/params";
 import {HttpsError} from "firebase-functions/v2/https";
-import type {AgeRegionSchema} from "../../src/db/schemas/AgeRegionSchema";
+import type {
+  AgeRegionMinimumAccountAge,
+  AgeRegionSchema,
+} from "../../src/db/schemas/AgeRegionSchema";
 import type {
   UserAgeEligibilitySchema,
   UserAgeSchema,
@@ -105,6 +108,7 @@ export function ageRegionFromDocument(
   }
   const from = optionalNumber(data["effective_from_raw_ms"]);
   const until = optionalNumber(data["effective_until_raw_ms"]);
+  const minimum = minimumAccountAgeFromDocument(data["minimum_account_age"]);
   return {
     code: region.subdivision ?? region.country,
     status: data["status"] as AgeRegionSchema["status"],
@@ -118,6 +122,32 @@ export function ageRegionFromDocument(
       typeof data["reviewed_by"] === "string" ? data["reviewed_by"] : "",
     reviewed_at_raw_ms: optionalNumber(data["reviewed_at_raw_ms"]) ?? 0,
     policy_version: optionalNumber(data["policy_version"]) ?? 1,
+    ...(minimum ? {minimum_account_age: minimum} : {}),
+  };
+}
+
+/**
+ * Validates an entry's minimum account age. A malformed one is ignored, like
+ * a malformed entry: it must name an age above 13 and the date it starts.
+ * @param {unknown} value `minimum_account_age` from the document.
+ * @return {AgeRegionMinimumAccountAge|undefined} The rule, or undefined.
+ */
+function minimumAccountAgeFromDocument(
+  value: unknown,
+): AgeRegionMinimumAccountAge | undefined {
+  if (!isRecord(value)) return undefined;
+  const age = optionalNumber(value["age"]);
+  const newFrom = optionalNumber(value["new_accounts_from_raw_ms"]);
+  const existingFrom = optionalNumber(value["existing_accounts_from_raw_ms"]);
+  if (age === undefined || age <= 13 || age > 18 || newFrom === undefined) {
+    return undefined;
+  }
+  return {
+    age,
+    new_accounts_from_raw_ms: newFrom,
+    ...(existingFrom !== undefined ?
+      {existing_accounts_from_raw_ms: existingFrom} :
+      {}),
   };
 }
 

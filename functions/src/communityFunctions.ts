@@ -95,9 +95,10 @@ const COMMUNITY_MERGE_CALLABLE_OPTIONS = {
   invoker: "public" as const,
   timeoutSeconds: 540,
 };
-// Saving an override merges every qualifying locality and then rebuilds all
-// community pages, which loads the full Spot inventory like the manual rebuild.
-const COMMUNITY_REGION_OVERRIDE_CALLABLE_OPTIONS = {
+// Merging, unmerging and saving an override all end by rebuilding every
+// community page, which loads the full Spot inventory like the manual rebuild.
+// 256 MiB ran out of memory there after the merge was already saved.
+const COMMUNITY_REBUILDING_CALLABLE_OPTIONS = {
   ...COMMUNITY_MERGE_CALLABLE_OPTIONS,
   memory: "1GiB" as const,
 };
@@ -3654,21 +3655,21 @@ export const getCommunityMergeAdminState = onCall(
 );
 
 export const mergeUnpublishedLocality = onCall(
-  COMMUNITY_MERGE_CALLABLE_OPTIONS,
+  COMMUNITY_REBUILDING_CALLABLE_OPTIONS,
   mergeUnpublishedLocalityImpl
 );
 
 export const setCommunityRegionOverride = onCall(
-  COMMUNITY_REGION_OVERRIDE_CALLABLE_OPTIONS,
+  COMMUNITY_REBUILDING_CALLABLE_OPTIONS,
   setCommunityRegionOverrideImpl
 );
 
 export const removeCommunityRegionOverride = onCall(
-  COMMUNITY_REGION_OVERRIDE_CALLABLE_OPTIONS,
+  COMMUNITY_REBUILDING_CALLABLE_OPTIONS,
   removeCommunityRegionOverrideImpl
 );
 
 export const unmergeUnpublishedLocality = onCall(
-  COMMUNITY_MERGE_CALLABLE_OPTIONS,
+  COMMUNITY_REBUILDING_CALLABLE_OPTIONS,
   unmergeUnpublishedLocalityImpl
 );

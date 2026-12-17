@@ -13,6 +13,7 @@ const reasonLabels: Record<string, string> = {
   "torn down": $localize`Torn down`,
   "does not exist": $localize`Does not exist`,
   private: $localize`Private Spot`,
+  "bad edit": $localize`:A Spot edit that is wrong or harmful@@spot_report.reason.bad_edit:Bad edit`,
   other: $localize`Other`,
   "illegal or unsafe content": $localize`Illegal or unsafe content`,
   "copyright infringement": $localize`Copyright infringement`,

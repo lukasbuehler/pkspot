@@ -1,0 +1,263 @@
+{
+  "output": {
+    "width": 886,
+    "height": 1920,
+    "fps": 30
+  },
+  "device": "iphone65",
+  "statusBar": "overlay",
+  "world": {
+    "spot": {
+      "id": "nt2vltSvcGbuTHx7svgG",
+      "name": "Parkour Park Brunnenhof",
+      "lat": 47.40063069366615,
+      "lng": 8.53600252050561
+    },
+    "discoverView": {
+      "lat": 47.3952,
+      "lng": 8.5405,
+      "zoom": 14.4
+    },
+    "checkInView": {
+      "lat": 47.4001,
+      "lng": 8.5363,
+      "zoom": 17.2
+    },
+    "flight": {
+      "from": {
+        "lat": 48.6,
+        "lng": 8.9,
+        "zoom": 4.6
+      },
+      "seconds": 2.8,
+      "hold": 2.6
+    },
+    "home": [
+      47.39835,
+      8.53905
+    ],
+    "approachFrom": [
+      47.387,
+      8.552
+    ],
+    "historySpots": [
+      {
+        "id": "nt2vltSvcGbuTHx7svgG",
+        "name": "Parkour Park Brunnenhof"
+      },
+      {
+        "id": "8CHFHRFUCozO9yeLEq6N",
+        "name": "Lindenhof"
+      },
+      {
+        "id": "yhRsQmaXABRQVrbtgQ7D",
+        "name": "Irchel"
+      }
+    ],
+    "historyWeeks": 20,
+    "overviewSeconds": 1.3,
+    "approachSeconds": 1.3,
+    "event": {
+      "slug": "swissjam26",
+      "name": "Swiss Championships 2026"
+    },
+    "outroSeconds": 1.3
+  },
+  "takes": {
+    "discover": {
+      "label": "Europe hold → fall to Zürich (recorded backwards) → overview → fly to the Spot → Spot page"
+    },
+    "events": {
+      "label": "Event calendar → the storyboard event's day"
+    },
+    "train": {
+      "label": "Train page"
+    },
+    "checkin": {
+      "label": "GPS fix at the Spot → check-in → training log with the activity graph → back to the map"
+    }
+  },
+  "shots": [
+    {
+      "id": "hook",
+      "take": "discover",
+      "in": "europe",
+      "out": "zoom",
+      "theme": "discover",
+      "countUp": {
+        "label": "preview.spotsWorldwide",
+        "stat": "spots",
+        "roundTo": 1000
+      },
+      "camera": [
+        {
+          "at": 0,
+          "view": "full"
+        }
+      ]
+    },
+    {
+      "id": "flight",
+      "take": "discover",
+      "in": "continue",
+      "out": "city",
+      "theme": "discover",
+      "camera": [
+        {
+          "at": 0,
+          "view": "full"
+        }
+      ]
+    },
+    {
+      "id": "map",
+      "take": "discover",
+      "in": "continue",
+      "out": "tapSpot",
+      "theme": "discover",
+      "caption": "preview.map",
+      "captionDelay": 0.1,
+      "camera": [
+        {
+          "at": 0,
+          "view": "full"
+        },
+        {
+          "at": 0.8,
+          "view": "framed"
+        }
+      ]
+    },
+    {
+      "id": "spot",
+      "take": "discover",
+      "in": "continue",
+      "out": "nextPhoto+0.3",
+      "theme": "discover",
+      "caption": "preview.spot",
+      "popouts": [
+        {
+          "rect": "photoCard",
+          "from": "photoCard+0.1",
+          "to": "nextPhoto-0.15",
+          "scale": 1.3
+        }
+      ]
+    },
+    {
+      "id": "events",
+      "take": "events",
+      "in": "tapDay-0.5",
+      "out": "scroll+1.6",
+      "theme": "event",
+      "caption": "preview.events",
+      "statusBackground": "#0e0e11"
+    },
+    {
+      "id": "train",
+      "take": "train",
+      "in": "scroll-0.3",
+      "out": "scroll+1.6",
+      "theme": "discover",
+      "caption": "preview.train",
+      "statusBackground": "#0e0e11"
+    },
+    {
+      "id": "checkin",
+      "take": "checkin",
+      "in": "arrive-0.4",
+      "out": "log+0.35",
+      "theme": "discover",
+      "caption": "preview.checkIn",
+      "captionChanges": [
+        {
+          "at": "reward-0.1",
+          "caption": "preview.everySession"
+        }
+      ],
+      "popouts": [
+        {
+          "rect": "bannerCard",
+          "from": "bannerCard+0.05",
+          "to": "tapCheckIn-0.1",
+          "scale": 1.28,
+          "highlight": "checkInButton"
+        }
+      ]
+    },
+    {
+      "id": "log",
+      "take": "checkin",
+      "in": "continue",
+      "out": "tapMap+0.05",
+      "theme": "discover",
+      "caption": "preview.log",
+      "statusBackground": "#0e0e11",
+      "camera": [
+        {
+          "at": "graph-0.4",
+          "view": "framed"
+        },
+        {
+          "at": "graph+0.4",
+          "view": {
+            "zoom": 1.3,
+            "focus": "graph",
+            "canvasY": 0.6
+          }
+        },
+        {
+          "at": "graph+1.2",
+          "view": {
+            "zoom": 1.3,
+            "focus": "graph",
+            "canvasY": 0.6
+          }
+        },
+        {
+          "at": "graph+1.7",
+          "view": "framed"
+        }
+      ]
+    },
+    {
+      "id": "home",
+      "take": "checkin",
+      "in": "mapReady",
+      "out": "europe",
+      "theme": "discover",
+      "endCard": true,
+      "endCardDelay": 1.0,
+      "camera": [
+        {
+          "at": 0,
+          "view": "framed"
+        },
+        {
+          "at": "zoomOut",
+          "view": "framed"
+        },
+        {
+          "at": "europe",
+          "view": "full"
+        }
+      ]
+    },
+    {
+      "id": "outro",
+      "take": "discover",
+      "in": "europe",
+      "duration": 1.1,
+      "theme": "discover",
+      "camera": [
+        {
+          "at": 0,
+          "view": "full"
+        }
+      ]
+    }
+  ],
+  "crossfade": 0.3,
+  "notes": "Times are seconds. 'in'/'out' name a take marker plus an offset ('tapSpot-3.2'); 'continue' carries on where the previous shot of the same take stopped, with no cut. A shot needs 'out' or 'duration'. Camera 'at' is seconds from the shot's start or a take marker. Views: full (screen fills the canvas), framed (phone below the caption), aside (small phone), or {zoom, focusY | focus, canvasY}: a punch-in, zoom relative to full screen, on a screen point (focusY 0 = top, 1 = bottom, or focus = a marker with a rect) placed at canvasY of the canvas height. popouts lift a marker's rect out of the phone between 'from' and 'to'; 'highlight' names a rect inside it to ring. countUp counts a capture stat up (rounded down to roundTo) with a label. statusBackground backs the overlaid status bar on pages that scroll under it. Captions are keys into scripts/store-screenshots/locales/<locale>.json; **word** is highlighted. loop: the last frame matches the first (the opening Europe view), the end card also opens the preview and fades out, and the drift ends where it starts.",
+  "loop": true
+}

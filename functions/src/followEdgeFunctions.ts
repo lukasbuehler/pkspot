@@ -66,6 +66,44 @@ export function followEdgeSyncPlan(
   return { blocked, newName };
 }
 
+/**
+ * Removes every follow relationship and follow request of one account, in
+ * both directions. Used when the account's known age is under 16: following
+ * and being followed are for people aged 16 and over, and the Firestore
+ * rules stop new ones. Follower counts update through their own triggers.
+ *
+ * Follow requests the account sent sit under the accounts it asked and
+ * carry no field naming the sender, so they are found by document id among
+ * all pending requests. Those are few, and this runs only when an account
+ * becomes under 16.
+ * @param {string} userId Account.
+ * @return {Promise<number>} Documents deleted.
+ */
+export async function removeAllFollowsOf(userId: string): Promise<number> {
+  const db = admin.firestore();
+  const [following, followers, received, pending] = await Promise.all([
+    db.collection(`users/${userId}/following`).select().get(),
+    db.collection(`users/${userId}/followers`).select().get(),
+    db.collection(`users/${userId}/follow_requests`).select().get(),
+    db.collectionGroup("follow_requests").select().get(),
+  ]);
+  const refs = [
+    ...following.docs.flatMap((edge) =>
+      [edge.ref, db.doc(`users/${edge.id}/followers/${userId}`)]),
+    ...followers.docs.flatMap((edge) =>
+      [edge.ref, db.doc(`users/${edge.id}/following/${userId}`)]),
+    ...received.docs.map((request) => request.ref),
+    ...pending.docs
+      .filter((request) => request.id === userId)
+      .map((request) => request.ref),
+  ];
+  if (refs.length === 0) return 0;
+  const writer = db.bulkWriter();
+  for (const ref of refs) void writer.delete(ref);
+  await writer.close();
+  return refs.length;
+}
+
 /** Firestore's NOT_FOUND, from an update of a document that is gone. */
 export function isMissingDocumentError(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === 5;

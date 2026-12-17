@@ -32,6 +32,26 @@ export interface AgeRegionSchema {
   reviewed_at_raw_ms: number;
   /** Incremented whenever the entry changes, so decisions can be re-checked. */
   policy_version: number;
+  /**
+   * A law that sets a minimum age for holding an account at all, such as
+   * Australia's under-16 social media minimum age. Separate from `status`,
+   * which only concerns 18+ features. Accounts below it are suspended and
+   * deleted after 30 days, like an under-13 account. A subdivision entry
+   * overrides its country entry here too, so repeat the minimum there.
+   */
+  minimum_account_age?: AgeRegionMinimumAccountAge;
+}
+
+export interface AgeRegionMinimumAccountAge {
+  /** In years. Age bands are checked whole: a band must be entirely old enough. */
+  age: number;
+  /** Applies to accounts created from this instant. */
+  new_accounts_from_raw_ms: number;
+  /**
+   * Applies to every account from this instant. Defaults to
+   * `new_accounts_from_raw_ms` (a law with one date).
+   */
+  existing_accounts_from_raw_ms?: number;
 }
 
 export type AgeRegionStatus =

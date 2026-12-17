@@ -534,6 +534,7 @@
             [halfStop]="!spotStepper()"
             [initialStop]="sheetSpotKey() ? 'half' : 'closed'"
             [liftHost]="sheetLiftHost"
+            [liftTargets]="sheetLiftTargets"
             (isAtTopChange)="bottomSheetOpen.set($event)"
             (openProgressChange)="onBottomSheetProgress($event)"
             (coverProgressChange)="bottomSheetCoverProgress.set($event)"

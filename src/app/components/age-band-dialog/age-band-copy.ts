@@ -30,11 +30,11 @@ export function ageBandLabel(band: AgeBandChoice | undefined): string {
 export function adultFeatureGateText(gate: AdultFeatureGate): string {
   switch (gate) {
     case "available":
-      return $localize`:@@age_gate.available:18+ features such as a public profile and community events are available.`;
+      return $localize`:@@age_gate.available:18+ features such as a public profile and the leaderboard are available.`;
     case "no_declaration":
-      return $localize`:@@age_gate.no_declaration:Add your age range to use 18+ features such as a public profile and community events.`;
+      return $localize`:@@age_gate.no_declaration:Add your age range to use 18+ features such as a public profile and the leaderboard.`;
     case "minor":
-      return $localize`:@@age_gate.minor:18+ features such as a public profile and community events are not available for your age range.`;
+      return $localize`:@@age_gate.minor:18+ features such as a public profile and the leaderboard are not available for your age range.`;
     case "app_required":
       return $localize`:@@age_gate.app_required:Open the PK Spot app once to confirm your region, or verify your age with Apple or Google.`;
     case "paused":
@@ -63,7 +63,7 @@ export function adultActionsPausedTitle(): string {
  * support.
  */
 export function adultActionsPausedText(): string {
-  return $localize`:@@age_pause.text:You are in a region that requires a verified age for new 18+ actions, such as making your profile public, publishing community events or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.`;
+  return $localize`:@@age_pause.text:You are in a region that requires a verified age for new 18+ actions, such as making your profile public or joining the leaderboard. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.`;
 }
 
 /**
@@ -72,4 +72,18 @@ export function adultActionsPausedText(): string {
  */
 export function upcomingVerificationText(date: string): string {
   return $localize`:@@age_upcoming.text:From ${date}:date:, 18+ features where you live need a verified age. Verify now to keep your public profile and events.`;
+}
+
+/**
+ * A country's name in the app language, such as "Australia" for `AU`, or
+ * the code when the browser cannot name it.
+ */
+export function regionName(code: string, locale: string): string {
+  const country = code.split("-")[0];
+  if (!country) return "";
+  try {
+    return new Intl.DisplayNames([locale], { type: "region" }).of(country) ?? country;
+  } catch {
+    return country;
+  }
 }

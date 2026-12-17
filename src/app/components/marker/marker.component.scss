@@ -19,11 +19,13 @@
   justify-content: center;
   align-items: center;
   background: transparent;
-  filter: drop-shadow(
-    0 2px 3px color-mix(in srgb, var(--mat-sys-shadow) 22%, transparent)
-  );
 
   > div {
+    // A box-shadow, not `filter: drop-shadow()` on the marker: Google gives
+    // every advanced marker its own compositor layer, and a filter there made
+    // the GPU blur each pill again on every frame. With 30+ pills that was
+    // the largest cost of map pans and sheet drags on Android.
+    box-shadow: 0 2px 3px color-mix(in srgb, var(--mat-sys-shadow) 22%, transparent);
     padding: 5px 10px;
     display: flex;
     flex-direction: row;

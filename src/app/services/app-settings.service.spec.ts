@@ -1,6 +1,13 @@
 import { PLATFORM_ID } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const native = vi.hoisted(() => ({ platform: vi.fn(() => "web") }));
+vi.mock("@capacitor/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@capacitor/core")>();
+  return { ...actual, Capacitor: { ...actual.Capacitor, getPlatform: native.platform } };
+});
+
 import { AppSettingsService } from "./app-settings.service";
 
 const SETTINGS_KEY = "pkspot_app_settings";
@@ -27,6 +34,7 @@ describe("AppSettingsService", () => {
   afterEach(() => {
     TestBed.resetTestingModule();
     localStorage.clear();
+    native.platform.mockReturnValue("web");
   });
 
   it("adds new Spots with the stepper unless the classic editor is chosen", () => {
@@ -105,6 +113,20 @@ describe("AppSettingsService", () => {
     const service = createSettingsService({ enableVectorMaps: false });
 
     expect(service.enableVectorMaps()).toBe(true);
+  });
+
+  it("draws tiles by default in the Android app, vector maps by choice", () => {
+    native.platform.mockReturnValue("android");
+    const service = createSettingsService();
+    expect(service.enableVectorMaps()).toBe(false);
+    flushSignalEffects();
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}")).not.toHaveProperty("vectorMaps");
+    TestBed.resetTestingModule();
+
+    expect(createSettingsService({ vectorMaps: true }).enableVectorMaps()).toBe(true);
+    TestBed.resetTestingModule();
+    native.platform.mockReturnValue("ios");
+    expect(createSettingsService().enableVectorMaps()).toBe(true);
   });
 
   it("saves the vector maps setting only as a choice against the default", () => {

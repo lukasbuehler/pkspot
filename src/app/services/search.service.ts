@@ -2645,14 +2645,24 @@ export class SearchService {
     return Number.isFinite(n) ? Math.trunc(n) : undefined;
   }
 
+  // Building an Intl.DateTimeFormat per hit cost tens of ms per map pan on
+  // Android; the answer per zone never changes.
+  private static readonly _timeZoneValidity = new Map<string, boolean>();
+
   private static _readTimeZone(value: unknown): string | undefined {
     if (typeof value !== "string" || value.length === 0) return undefined;
-    try {
-      new Intl.DateTimeFormat("en", { timeZone: value }).format(0);
-      return value;
-    } catch {
-      return undefined;
+    let valid = SearchService._timeZoneValidity.get(value);
+    if (valid === undefined) {
+      try {
+        // The constructor throws a RangeError for an unknown zone.
+        new Intl.DateTimeFormat("en", { timeZone: value });
+        valid = true;
+      } catch {
+        valid = false;
+      }
+      SearchService._timeZoneValidity.set(value, valid);
     }
+    return valid ? value : undefined;
   }
 
   private static _readEventTiming(value: unknown): EventTimingSchema | undefined {

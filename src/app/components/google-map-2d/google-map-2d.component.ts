@@ -1,9 +1,11 @@
+import { isMarkerHitTargetEvent } from "../../directives/native-marker-click.directive";
 import { NativeMarkerClickDirective } from "../../directives/native-marker-click.directive";
 import { MatButtonModule } from "@angular/material/button";
 import { observeMapLongPress } from "./map-long-press";
 import { inject as injectFeatureTelemetry } from "@angular/core";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import {
+  AfterViewChecked,
   OnInit,
   afterNextRender,
   Injector,
@@ -76,7 +78,11 @@ import {
   CommunityDotMarkerComponent,
   CommunityMapMarker,
 } from "../map/community-dot-marker/community-dot-marker.component";
-import { MapPresenceDotMarkerComponent } from "../map/map-presence-dot-marker/map-presence-dot-marker.component";
+import {
+  createPresenceDotLayer,
+  type PresenceDot,
+  type PresenceDotLayer,
+} from "./presence-dot-layer";
 import { GeolocationService } from "../../services/geolocation.service";
 import { LocationAccessService } from "../../services/location-access.service";
 import { SpotPreviewMarkerComponent } from "../spot-preview-marker/spot-preview-marker.component";
@@ -115,6 +121,11 @@ interface SpotPreviewAreaOverlay {
 }
 
 const SPOT_AREA_MIN_ZOOM = 14;
+// Shared empty results. The marker caches compare arrays by identity, and a
+// fresh `[]` on every call rebuilt the whole collision layout (and with it
+// every presence dot) on each change-detection pass of a pan.
+const NO_REGULAR_SPOTS: (LocalSpot | Spot)[] = [];
+const NO_PRESENCE_DOTS: SpotPresenceDot[] = [];
 const DEFAULT_SPOT_AREA_RADIUS_M = 10;
 const EVENT_MARKER_COLLISION_SIZE_PX = 48;
 /** Above the highest Spot marker priority (999), see `getSpotPriority`. */
@@ -122,6 +133,11 @@ const COMMUNITY_FULL_MARKER_COLLISION_SIZE_PX = 44;
 const COMMUNITY_DOT_COLLISION_SIZE_PX = 24;
 const POINT_MARKER_DOT_COLLISION_SIZE_PX = 28;
 const POINT_MARKER_FULL_COLLISION_SIZE_PX = 48;
+// The selected, picked and check-in pins (`.pin-marker`, icon only) sit above
+// every pill. They claim their room in the collision layout and always win,
+// so pills under them collapse into presence dots instead of hiding behind.
+const FOCUS_PIN_COLLISION_WIDTH_PX = 48;
+const FOCUS_PIN_COLLISION_HEIGHT_PX = 56;
 const MAP_PROFILE_FULL_SNAPSHOT_INTERVAL_MS = 1_000;
 
 interface MarkerCollisionLayoutCache {
@@ -129,6 +145,7 @@ interface MarkerCollisionLayoutCache {
   pointMarkers: MapPointMarker[];
   regularSpots: (LocalSpot | Spot)[];
   zoom: number;
+  focusPinsKey: string;
   layout: MapMarkerCollisionLayout;
 }
 
@@ -162,6 +179,11 @@ interface FilteredRegularSpotMarkersCache {
   layout: MapMarkerCollisionLayout;
   visibleSpots: (LocalSpot | Spot)[];
 }
+
+/** What a tap on a presence dot selects. */
+type PresenceDotTarget =
+  | { kind: "spot"; spot: SpotPreviewData | LocalSpot | Spot }
+  | { kind: "point"; marker: MapPointMarker };
 
 /** A Spot whose pill lost the collision, shown as a small presence dot. */
 export interface SpotPresenceDot {
@@ -262,7 +284,6 @@ export interface PickedSpotMarker {
     AdvancedMapMarkerComponent,
     EventDotMarkerComponent,
     CommunityDotMarkerComponent,
-    MapPresenceDotMarkerComponent,
     SpotPreviewMarkerComponent,
     MatSnackBarModule,
     MatButtonModule,
@@ -283,7 +304,7 @@ export interface PickedSpotMarker {
 })
 export class GoogleMap2dComponent
   extends MapBase
-  implements OnChanges, AfterViewInit, OnDestroy
+  implements OnChanges, AfterViewInit, AfterViewChecked, OnDestroy
 {
   private readonly featureTelemetry = injectFeatureTelemetry(FeatureTelemetryService);
 
@@ -746,6 +767,88 @@ export class GoogleMap2dComponent
     if (location) this.mapsApiService.openDirectionsInMaps(location);
   }
 
+  // ─── Presence dots ─────────────────────────────────────────────────
+
+  private _presenceDotLayer: PresenceDotLayer<PresenceDotTarget> | null = null;
+  private _presenceDotLayerMap: google.maps.Map | null = null;
+  private _presenceDotSource: {
+    spotDots: SpotPresenceDot[];
+    communityDots: MapPointMarker[];
+    darkMode: boolean;
+  } | null = null;
+
+  private _attachPresenceDotLayer(): void {
+    const map = this.googleMap?.googleMap;
+    if (!map || this._presenceDotLayerMap === map) return;
+    this._presenceDotLayer?.setMap(null);
+    this._presenceDotLayerMap = map;
+    this._presenceDotSource = null;
+    this._presenceDotLayer = createPresenceDotLayer<PresenceDotTarget>(map);
+    this._syncPresenceDotLayer();
+  }
+
+  ngAfterViewChecked(): void {
+    // The dot lists are cached by their inputs, so this is cheap when
+    // nothing changed; it runs whenever the markers in the template would.
+    this._syncPresenceDotLayer();
+  }
+
+  private _syncPresenceDotLayer(): void {
+    const layer = this._presenceDotLayer;
+    if (!layer) return;
+    const spotDots = this.getSpotPresenceDots();
+    const communityDots = this.getCollapsedCommunityMarkers();
+    const darkMode = this.resolvedDarkMode();
+    const source = this._presenceDotSource;
+    if (
+      source?.spotDots === spotDots &&
+      source.communityDots === communityDots &&
+      source.darkMode === darkMode
+    ) {
+      return;
+    }
+    this._presenceDotSource = { spotDots, communityDots, darkMode };
+    const light = this._getCssColorAsHex("--mat-sys-primary-fixed", "#dbe1ff");
+    const dark = this._getCssColorAsHex("--mat-sys-on-primary-fixed-variant", "#001a67");
+    // Spots invert the community colours: dark fill, light border. Community
+    // dots are drawn last, above the Spot dots, as their markers were.
+    const spotStyle = { fill: dark, border: light, size: 7 };
+    const communityStyle = { fill: light, border: dark, size: 6 };
+    const dots: PresenceDot<PresenceDotTarget>[] = [
+      ...spotDots.map((dot) => ({
+        id: dot.id,
+        location: dot.location,
+        style: spotStyle,
+        target: { kind: "spot" as const, spot: dot.spot },
+      })),
+      ...communityDots.map((marker) => ({
+        id: marker.id,
+        location: marker.location,
+        style: communityStyle,
+        target: { kind: "point" as const, marker },
+      })),
+    ];
+    layer.setDots(dots);
+  }
+
+  /**
+   * Selects the presence dot under a tap. Map, circle and polygon clicks ask
+   * first, because the dots are drawn into a canvas that takes no taps.
+   * Returns true when a dot took the tap.
+   */
+  onPresenceDotTap(event: google.maps.MapMouseEvent | null | undefined): boolean {
+    // A marker above an area or dot took the tap itself (touch devices).
+    if (isMarkerHitTargetEvent(event)) return true;
+    const latLng = event?.latLng;
+    if (!latLng) return false;
+    const dot = this._presenceDotLayer?.dotAt(latLng);
+    if (!dot) return false;
+    const target = dot.target;
+    if (target.kind === "spot") this.spotClick.emit(target.spot);
+    else this.pointMarkerClick.emit(target.marker);
+    return true;
+  }
+
   private attachLongPress() {
     const map = this.googleMap?.googleMap;
     if (!map || this.longPressMap === map) return;
@@ -786,8 +889,12 @@ export class GoogleMap2dComponent
   }
 
   onMapClick(event: google.maps.MapMouseEvent | google.maps.IconMouseEvent) {
+    // On touch devices markers handle their own taps (see
+    // googleHandlesMarkerClicks), and the tap still reaches the map.
+    if (isMarkerHitTargetEvent(event)) return;
     this.droppedLocation.set(null);
     if (!event.latLng) return;
+    if (this.onPresenceDotTap(event)) return;
 
     // Check if it's a POI click (IconMouseEvent has placeId)
     const placeId = (event as google.maps.IconMouseEvent).placeId;
@@ -871,7 +978,7 @@ export class GoogleMap2dComponent
    * whose pill lost the collision and the lightweight presence points.
    */
   getSpotPresenceDots(): SpotPresenceDot[] {
-    if (this.showAllHighlightedSpotPins()) return [];
+    if (this.showAllHighlightedSpotPins()) return NO_PRESENCE_DOTS;
     const presence = this.spotPresence();
     const previews = this._getVisibleHighlightedSpotPreviews();
     const regularSpots = this._getVisibleRegularSpotMarkers();
@@ -1080,7 +1187,7 @@ export class GoogleMap2dComponent
     const checkInSpotId = this.shouldShowCheckInMarker() ? this.checkInSpot()?.id ?? null : null;
 
     if (!shouldRenderRegularSpotMarkers) {
-      return [];
+      return NO_REGULAR_SPOTS;
     }
 
     const spots = this.spots();
@@ -1136,12 +1243,17 @@ export class GoogleMap2dComponent
     const zoom = this._getMarkerCollisionZoom();
 
     const pointMarkers = this.pointMarkers();
+    const focusPins = this._getFocusPinLocations();
+    const focusPinsKey = focusPins
+      .map((location) => `${location.lat},${location.lng}`)
+      .join("|");
     if (
       this._markerCollisionLayoutCache &&
       this._markerCollisionLayoutCache.highlightedSpots === highlightedSpots &&
       this._markerCollisionLayoutCache.regularSpots === regularSpots &&
       this._markerCollisionLayoutCache.pointMarkers === pointMarkers &&
-      this._markerCollisionLayoutCache.zoom === zoom
+      this._markerCollisionLayoutCache.zoom === zoom &&
+      this._markerCollisionLayoutCache.focusPinsKey === focusPinsKey
     ) {
       return this._markerCollisionLayoutCache.layout;
     }
@@ -1153,7 +1265,19 @@ export class GoogleMap2dComponent
       this._getSpotPreviewCollisionCandidates(highlightedSpots, zoom);
     const regularSpotCandidates =
       this._getSpotModelCollisionCandidates(regularSpots, zoom);
+    const focusPinCandidates = focusPins.map(
+      (location, index): MapMarkerCollisionCandidate => ({
+        id: `focus-pin:${index}`,
+        kind: "spot",
+        location,
+        priority: Number.MAX_SAFE_INTEGER,
+        widthPx: FOCUS_PIN_COLLISION_WIDTH_PX,
+        heightPx: FOCUS_PIN_COLLISION_HEIGHT_PX,
+        anchor: "bottom-center",
+      }),
+    );
     const candidates = [
+      ...focusPinCandidates,
       ...eventCandidates,
       ...communityCandidates,
       ...pointCandidates,
@@ -1170,6 +1294,7 @@ export class GoogleMap2dComponent
       pointMarkers: pointMarkers,
       regularSpots,
       zoom,
+      focusPinsKey,
       layout,
     };
     this._recordCollisionProfile({
@@ -1381,6 +1506,20 @@ export class GoogleMap2dComponent
         anchor: "bottom-center",
       }),
     );
+  }
+
+  /** Where the selected, picked and check-in pins stand, if shown. */
+  private _getFocusPinLocations(): google.maps.LatLngLiteral[] {
+    const locations: google.maps.LatLngLiteral[] = [];
+    const selectedLocation = this.selectedSpot()?.location();
+    if (selectedLocation) locations.push(selectedLocation);
+    const picked = this.pickedSpot();
+    if (picked?.location) locations.push(picked.location);
+    if (this.shouldShowCheckInMarker()) {
+      const checkInLocation = this.getCheckInSpotLocation();
+      if (checkInLocation) locations.push(checkInLocation);
+    }
+    return locations;
   }
 
   private _getMarkerCollisionZoom(): number {
@@ -2099,6 +2238,7 @@ export class GoogleMap2dComponent
     }
 
     this.attachLongPress();
+    this._attachPresenceDotLayer();
     this._ensurePassiveGeolocationWatch();
 
     const boundRestriction = this.boundRestriction();
@@ -2347,6 +2487,8 @@ export class GoogleMap2dComponent
   private _removeMapDiagnostics?: () => void;
 
   ngOnDestroy() {
+    this._presenceDotLayer?.setMap(null);
+    this._presenceDotLayer = null;
     this._removeMapDiagnostics?.();
     this.removeLongPress?.();
     if (this.isApiLoadedSubscription)
@@ -2522,11 +2664,24 @@ export class GoogleMap2dComponent
     };
   }
 
+  // Theme colours change only with the colour scheme. Reading them is a
+  // getComputedStyle call, which forces a style update in the middle of a
+  // frame; circle options are rebuilt on every frame of a zoom animation.
+  private readonly _cssColorCache = new Map<string, string>();
+
   private _getCssColorAsHex(cssVarName: string, fallback: string): string {
     if (typeof window === "undefined") {
       return fallback;
     }
+    const key = `${this.resolvedDarkMode()}|${cssVarName}|${fallback}`;
+    const cached = this._cssColorCache.get(key);
+    if (cached !== undefined) return cached;
+    const color = this._readCssColorAsHex(cssVarName, fallback);
+    this._cssColorCache.set(key, color);
+    return color;
+  }
 
+  private _readCssColorAsHex(cssVarName: string, fallback: string): string {
     const value = getComputedStyle(document.documentElement)
       .getPropertyValue(cssVarName)
       .trim();
@@ -2614,8 +2769,17 @@ export class GoogleMap2dComponent
     }
 
     this._registerMapCanvasContextListeners(mapDiv);
-    this._mapCanvasObserver = new MutationObserver(() => {
-      this._registerMapCanvasContextListeners(mapDiv);
+    // Google adds and removes marker and tile nodes all through a pan; only
+    // an added canvas needs listeners.
+    this._mapCanvasObserver = new MutationObserver((records) => {
+      const addsCanvas = records.some((record) =>
+        Array.from(record.addedNodes).some(
+          (node) =>
+            node instanceof HTMLCanvasElement ||
+            (node instanceof Element && node.querySelector("canvas") !== null),
+        ),
+      );
+      if (addsCanvas) this._registerMapCanvasContextListeners(mapDiv);
     });
     this._mapCanvasObserver.observe(mapDiv, {
       childList: true,

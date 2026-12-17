@@ -1,3 +1,4 @@
+import { serverOpenProgress } from "../bottom-sheet/server-open-progress";
 import { SpotEditLeaveService } from "../../guards/spot-edit-leave.guard";
 import { CommunityLinksComponent } from "../community-links/community-links.component";
 import { getSpotCommunityCandidates } from "../../../scripts/CommunityHelpers";
@@ -10,6 +11,7 @@ import {
   Component,
   OnInit,
   OnChanges,
+  SimpleChanges,
   ElementRef,
   viewChild,
   LOCALE_ID,
@@ -299,7 +301,7 @@ export class AsRatingKeyPipe implements PipeTransform {
     SpotEditorComponent,
   ],
   host: {
-    "[style.--open-progress]": "openProgressStyle",
+    "[style.--open-progress]": "openProgressHostStyle()",
     "[@grow]": "grow",
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -329,14 +331,6 @@ export class SpotDetailsComponent
   private readonly _platformId = inject(PLATFORM_ID);
   private readonly _consentService = inject(ConsentService);
   private readonly _weatherService = inject(WeatherService);
-
-  /**
-   * Sets the --open-progress CSS custom property on the host element.
-   * This controls the visibility of collapsible header info sections.
-   */
-  get openProgressStyle(): number {
-    return this.openProgress();
-  }
 
   spot = model<Spot | LocalSpot | null>(null);
   readonly spotWeatherContext = computed(() =>
@@ -595,6 +589,8 @@ export class SpotDetailsComponent
    * On desktop sidebar this should always be 1.
    */
   openProgress = input<number>(1);
+  /** See serverOpenProgress. */
+  readonly openProgressHostStyle = serverOpenProgress(() => this.openProgress());
   pendingVoteCount = input<number>(0);
   mapQueryParams = input<Record<string, string> | null>(null);
 
@@ -901,8 +897,12 @@ export class SpotDetailsComponent
     this._subscribeToPrivateData();
   }
 
-  ngOnChanges() {
-    //console.log(this._element.nativeElement.clientHeight);
+  ngOnChanges(changes: SimpleChanges) {
+    // Other inputs, `openProgress` above all, change on every frame of a
+    // sheet drag. Reading the height there forced a layout per frame, and
+    // the report was fetched again each time.
+    const firstChange = Object.values(changes).some((change) => change.firstChange);
+    if (!changes["spot"] && !firstChange) return;
 
     this.startHeight = this._element.nativeElement.clientHeight;
 
@@ -1836,9 +1836,16 @@ export class SpotDetailsComponent
 
   private _subscribeToPrivateData() {
     this._unsubscribeFromPrivateData();
+    let lastUid: string | null | undefined;
     this._authStateSub = this.authenticationService.authState$.subscribe(
       (authState) => {
         const uid = authState?.uid;
+        // Signing in or out changes whose report this Spot shows. ngOnChanges
+        // only reloads it when the Spot changes, not on sheet drags.
+        if (lastUid !== undefined && (uid ?? null) !== lastUid) {
+          void this.loadReportForSpot();
+        }
+        lastUid = uid ?? null;
         this._privateDataSub?.unsubscribe();
         this._privateDataSub = null;
         this._bookmarkedSpotIds.clear();

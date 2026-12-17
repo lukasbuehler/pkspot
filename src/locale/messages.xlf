@@ -3702,6 +3702,16 @@
         <source>@yourhandle, channel/id, or full profile URL</source>
       </segment>
     </unit>
+    <unit id="embed.consent.note">
+      <segment>
+        <source> PK Spot asks your visitors before it loads maps or any third-party service, so you don&apos;t need extra consent for what happens inside the frame. Loading the frame still sends your visitors&apos; IP address to PK Spot. Mention the embedded PK Spot content in your privacy policy and link to the PK Spot Privacy Policy. </source>
+      </segment>
+    </unit>
+    <unit id="embed.consent.policyLink">
+      <segment>
+        <source>PK Spot Privacy Policy</source>
+      </segment>
+    </unit>
     <unit id="embed.event_community_label">
       <segment>
         <source>Community</source>
@@ -3742,9 +3752,179 @@
         <source>Top</source>
       </segment>
     </unit>
+    <unit id="embedConsent.eyebrow.default">
+      <segment>
+        <source>Embedded from PK Spot</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.eyebrow.event">
+      <segment>
+        <source>PK Spot event</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.eyebrow.events">
+      <segment>
+        <source>PK Spot event calendar</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.eyebrow.map">
+      <segment>
+        <source>PK Spot map</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.hosting">
+      <segment>
+        <source> This box itself comes from PK Spot through Cloudflare, which received your IP address to show it. More in the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;privacyPolicyUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; &gt;" dispEnd="&lt;/a &gt;">Privacy Policy</pc>. </source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.lead">
+      <segment>
+        <source> Loading this content connects your browser to: </source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.content">
+      <segment>
+        <source>Load content</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.event">
+      <segment>
+        <source>Load event</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.events">
+      <segment>
+        <source>Load events</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.map">
+      <segment>
+        <source>Load map</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.spots">
+      <segment>
+        <source>Load Spots</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.open">
+      <segment>
+        <source>Open on PK Spot</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.saved.generic">
+      <segment>
+        <source>If you load it, this choice is saved in this browser for this website only. You can change it any time under Privacy below.</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.saved.none">
+      <segment>
+        <source>This choice applies to this visit only.</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.saved.site">
+      <segment>
+        <source>If you load it, this choice is saved in this browser for <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/> only. You can change it any time under Privacy below.</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.service.google">
+      <segment>
+        <source>Maps, Firebase and reCAPTCHA, for the map, Spot data, images and protection against bots</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.service.typesense">
+      <segment>
+        <source>for search, on servers in Zurich</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.storage">
+      <segment>
+        <source> Data may be processed in the USA. PK Spot and Google save technical data on your device, such as this choice, map settings and a token against bots. </source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.community">
+      <segment>
+        <source>Parkour in <ph id="0" equiv="name" disp="name"/></source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.communityFallback">
+      <segment>
+        <source>Parkour community</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.event">
+      <segment>
+        <source>Parkour event</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.events">
+      <segment>
+        <source>Parkour events</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.map">
+      <segment>
+        <source>Parkour Spot map</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.selection">
+      <segment>
+        <source>Spots and events</source>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.spots">
+      <segment>
+        <source><ph id="0" equiv="count" disp="this.content.count"/> Spots</source>
+      </segment>
+    </unit>
     <unit id="embedded-promo-powered-by">
       <segment>
         <source>Powered by</source>
+      </segment>
+    </unit>
+    <unit id="embedded-promo-privacy">
+      <segment>
+        <source> Privacy </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.close">
+      <segment>
+        <source> Close </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.loaded">
+      <segment>
+        <source> This content loads Google (Maps, Firebase and reCAPTCHA) and Typesense. PK Spot runs no usage statistics here. </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.notLoaded">
+      <segment>
+        <source> Nothing from Google or Typesense has loaded. PK Spot runs no usage statistics here. </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.policy">
+      <segment>
+        <source>Read the PK Spot Privacy Policy</source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.savedSite">
+      <segment>
+        <source> Your choice is saved in this browser for <ph id="0" equiv="INTERPOLATION" disp="{{ siteName }}"/> only. </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.siteConsent">
+      <segment>
+        <source> On PK Spot itself, this follows the terms you accepted on PK Spot. </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.stop">
+      <segment>
+        <source> Stop loading external content </source>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.title">
+      <segment>
+        <source>Privacy</source>
       </segment>
     </unit>
     <unit id="8142225273689086841">
@@ -3900,11 +4080,6 @@
     <unit id="516176798986294299">
       <segment>
         <source>Country</source>
-      </segment>
-    </unit>
-    <unit id="5176605689144016167">
-      <segment>
-        <source><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">⚠️ Important:</pc> When embedding this content on your website, you are responsible for obtaining user consent for third-party services (Google Maps, analytics, etc.). Ensure your site has a clear consent banner or terms that users agree to before viewing embedded content. </source>
       </segment>
     </unit>
     <unit id="5177696977191788472">
@@ -7917,6 +8092,11 @@
         <source>Photo</source>
       </segment>
     </unit>
+    <unit id="img_carousel.photo_source">
+      <segment>
+        <source>Photo source</source>
+      </segment>
+    </unit>
     <unit id="img_carousel.report_photo">
       <segment>
         <source>Report photo</source>
@@ -7947,9 +8127,24 @@
         <source>Count</source>
       </segment>
     </unit>
-    <unit id="leaderboard.empty">
+    <unit id="leaderboard.empty_opt_in">
       <segment>
-        <source>No contributors yet. Be the first!</source>
+        <source>Nobody is shown here yet. Switch on &quot;Show me on the leaderboard&quot; to be the first.</source>
+      </segment>
+    </unit>
+    <unit id="leaderboard.optIn.failed">
+      <segment>
+        <source>Could not save. Please try again.</source>
+      </segment>
+    </unit>
+    <unit id="leaderboard.optIn.joined">
+      <segment>
+        <source>You&apos;re on the leaderboard. It can take a moment to show.</source>
+      </segment>
+    </unit>
+    <unit id="leaderboard.optIn.left">
+      <segment>
+        <source>You&apos;re no longer shown on the leaderboard.</source>
       </segment>
     </unit>
     <unit id="leaderboard.own.counts">
@@ -7957,9 +8152,24 @@
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ own.edits }}"/> edits · <ph id="1" equiv="INTERPOLATION_1" disp="{{ own.spots }}"/> Spots · <ph id="2" equiv="INTERPOLATION_2" disp="{{ own.media }}"/> media</source>
       </segment>
     </unit>
+    <unit id="leaderboard.own.hidden">
+      <segment>
+        <source>Only you see your counts</source>
+      </segment>
+    </unit>
     <unit id="leaderboard.own.how">
       <segment>
         <source>Add a Spot, edit one or add a photo to join.</source>
+      </segment>
+    </unit>
+    <unit id="leaderboard.own.listed">
+      <segment>
+        <source>You&apos;re on the leaderboard</source>
+      </segment>
+    </unit>
+    <unit id="leaderboard.own.needsAdult">
+      <segment>
+        <source>The leaderboard shows your name and picture publicly, so it needs the same 18+ check as a public profile.</source>
       </segment>
     </unit>
     <unit id="leaderboard.own.none">
@@ -7967,9 +8177,9 @@
         <source>You&apos;re not on the leaderboard yet</source>
       </segment>
     </unit>
-    <unit id="leaderboard.own.not_listed">
+    <unit id="leaderboard.own.not_top">
       <segment>
-        <source>You&apos;re not in the top 100 yet</source>
+        <source>You&apos;re not in the top 50 yet</source>
       </segment>
     </unit>
     <unit id="leaderboard.sort_by">
@@ -9265,6 +9475,11 @@
         <source>Remove this contact message from the active inbox after recording provenance.</source>
       </segment>
     </unit>
+    <unit id="moderation.report.editBy">
+      <segment>
+        <source>Edit <ph id="0" equiv="INTERPOLATION" disp="{{ report.editId }}"/> by</source>
+      </segment>
+    </unit>
     <unit id="moderation.reports.close_tooltip">
       <segment>
         <source>Close this report as no further investigation. The report is recorded in provenance and removed from the queue.</source>
@@ -9969,6 +10184,16 @@
       </notes>
       <segment>
         <source> Public profile </source>
+      </segment>
+    </unit>
+    <unit id="settings.leaderboard.description">
+      <segment>
+        <source> List your name, picture and contribution counts on the public leaderboard. Off by default. This needs the same 18+ check as a public profile. </source>
+      </segment>
+    </unit>
+    <unit id="settings.leaderboard.title">
+      <segment>
+        <source>Show me on the leaderboard</source>
       </segment>
     </unit>
     <unit id="settings.map_glass_blur.description">
@@ -11736,12 +11961,22 @@
     </unit>
     <unit id="signup.age_block.body">
       <segment>
-        <source> You can still look at Spots on the map without an account. No account was created and nothing about you was saved. </source>
+        <source> You can still look at Spots on the map without an account. No account was created and nothing about you was sent to PK Spot. This device remembers your answer for 24 hours. </source>
       </segment>
     </unit>
     <unit id="signup.age_block.map">
       <segment>
         <source>Go to the map</source>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.regional_body">
+      <segment>
+        <source> The law where you are (<ph id="0" equiv="INTERPOLATION" disp="{{ region.label }}"/>) sets this minimum age. You can still look at Spots on the map without an account. No account was created and nothing about you was sent to PK Spot. This device remembers your answer for 24 hours. </source>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.regional_title">
+      <segment>
+        <source> PK Spot accounts here are for people aged <ph id="0" equiv="INTERPOLATION" disp="{{ region.age }}"/> and over </source>
       </segment>
     </unit>
     <unit id="signup.age_block.title">
@@ -11907,11 +12142,6 @@
     <unit id="7734361235492917247">
       <segment>
         <source> Google Play first asks whether it may share an age range with PK Spot. A birthday entered on a Google Account is self-declared and does not become independently checked just because it is shared. Google controls when identity, card, selfie or other age-verification choices are offered. </source>
-      </segment>
-    </unit>
-    <unit id="773524594392048440">
-      <segment>
-        <source> Ask us to review this restriction </source>
       </segment>
     </unit>
     <unit id="730589419287534524">
@@ -13595,6 +13825,11 @@
         <source>Saved and visited lists</source>
       </segment>
     </unit>
+    <unit id="release.1_0_11.name">
+      <segment>
+        <source>Saved &amp; Visited Spots</source>
+      </segment>
+    </unit>
     <unit id="release.1_0_11.verification.body">
       <segment>
         <source>Clearer sources and verification for Spots.</source>
@@ -13625,6 +13860,11 @@
         <source>Better location</source>
       </segment>
     </unit>
+    <unit id="release.1_0_8.name">
+      <segment>
+        <source>Smoother Map</source>
+      </segment>
+    </unit>
     <unit id="release.1_0_8.previews.body">
       <segment>
         <source>Improved previews, highlights and clusters.</source>
@@ -13643,6 +13883,11 @@
     <unit id="release.1_0_9.images.title">
       <segment>
         <source>Faster images</source>
+      </segment>
+    </unit>
+    <unit id="release.1_0_9.name">
+      <segment>
+        <source>Satellite Map</source>
       </segment>
     </unit>
     <unit id="release.1_0_9.previews.body">
@@ -13673,6 +13918,11 @@
     <unit id="release.1_1_1.communities.title">
       <segment>
         <source>Communities and Events</source>
+      </segment>
+    </unit>
+    <unit id="release.1_1_1.name">
+      <segment>
+        <source>Communities &amp; More</source>
       </segment>
     </unit>
     <unit id="release.1_1_1.saved.body">
@@ -13725,6 +13975,11 @@
         <source>A faster map</source>
       </segment>
     </unit>
+    <unit id="release.1_1_2.name">
+      <segment>
+        <source>Events &amp; Communities</source>
+      </segment>
+    </unit>
     <unit id="release.1_1_2.verified.body">
       <segment>
         <source>Organizations can verify Spots.</source>
@@ -13743,6 +13998,11 @@
     <unit id="release.1_1_3.moderation.title">
       <segment>
         <source>Moderation queue</source>
+      </segment>
+    </unit>
+    <unit id="release.1_1_3.name">
+      <segment>
+        <source>Profiles &amp; Community Submissions</source>
       </segment>
     </unit>
     <unit id="release.1_1_3.profiles.body">
@@ -13773,6 +14033,11 @@
     <unit id="release.1_1_4.myEvents.title">
       <segment>
         <source>Add to My Events</source>
+      </segment>
+    </unit>
+    <unit id="release.1_1_4.name">
+      <segment>
+        <source>Notifications &amp; Weather</source>
       </segment>
     </unit>
     <unit id="release.1_1_4.notifications.body">
@@ -13815,6 +14080,11 @@
         <source>Paste map links</source>
       </segment>
     </unit>
+    <unit id="release.1_1_5.name">
+      <segment>
+        <source>Reliability &amp; Bug Fixes</source>
+      </segment>
+    </unit>
     <unit id="release.1_1_5.notifications.body">
       <segment>
         <source>Links and actions open the right page.</source>
@@ -13835,6 +14105,11 @@
         <source>Better uploads</source>
       </segment>
     </unit>
+    <unit id="release.1_2.name">
+      <segment>
+        <source>Training Update</source>
+      </segment>
+    </unit>
     <unit id="release.1_2_1.map.body">
       <segment>
         <source>The map stays in place when the layout changes.</source>
@@ -13843,6 +14118,11 @@
     <unit id="release.1_2_1.map.title">
       <segment>
         <source>A steadier map</source>
+      </segment>
+    </unit>
+    <unit id="release.1_2_1.name">
+      <segment>
+        <source>Training Polish &amp; Bug Fixes</source>
       </segment>
     </unit>
     <unit id="release.1_2_1.search.body">
@@ -13905,6 +14185,11 @@
         <source>Community links</source>
       </segment>
     </unit>
+    <unit id="release.1_2_2.name">
+      <segment>
+        <source>Faster &amp; More Private</source>
+      </segment>
+    </unit>
     <unit id="release.1_2_2.privacy.body">
       <segment>
         <source>Analytics only store anything on your device if you opt in, and photo locations are removed before upload.</source>
@@ -13935,6 +14220,11 @@
         <source>Bigger communities</source>
       </segment>
     </unit>
+    <unit id="release.1_2_3.name">
+      <segment>
+        <source>Event Hosts &amp; Communities</source>
+      </segment>
+    </unit>
     <unit id="release.1_2_3.organizers.body">
       <segment>
         <source>Event pages show the organizer, with a verified mark for approved organizations.</source>
@@ -13955,6 +14245,16 @@
         <source>Previews on WhatsApp</source>
       </segment>
     </unit>
+    <unit id="release.1_3.age.body">
+      <segment>
+        <source>You pick an age range; we never ask for your birthday. Following is for ages 16 and over, public profiles for 18 and over.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3.age.title">
+      <segment>
+        <source>Age verification</source>
+      </segment>
+    </unit>
     <unit id="release.1_3.calendar.body">
       <segment>
         <source>Subscribe to the events in your country in your calendar app.</source>
@@ -13972,7 +14272,12 @@
     </unit>
     <unit id="release.1_3.map.title">
       <segment>
-        <source>A faster map</source>
+        <source>A faster and richer map</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3.name">
+      <segment>
+        <source>December Update</source>
       </segment>
     </unit>
     <unit id="release.1_3.stepper.body">
@@ -13998,11 +14303,6 @@
     <unit id="release.highlights">
       <segment>
         <source>Highlights</source>
-      </segment>
-    </unit>
-    <unit id="release.meta.title">
-      <segment>
-        <source>Version <ph id="0" equiv="version" disp="view.label"/></source>
       </segment>
     </unit>
     <unit id="release.pager">
@@ -14043,6 +14343,16 @@
     <unit id="releases.title">
       <segment>
         <source>What&apos;s new in PK Spot</source>
+      </segment>
+    </unit>
+    <unit id="releases.versionPair">
+      <segment>
+        <source>PK Spot <ph id="0" equiv="first" disp="release.versions[0]"/> and <ph id="1" equiv="second" disp="release.versions[1]"/></source>
+      </segment>
+    </unit>
+    <unit id="releases.webUpdates">
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {1 web update} other {<ph id="0" equiv="INTERPOLATION"/> web updates}}</source>
       </segment>
     </unit>
     <unit id="report.choose_reason_hint">
@@ -14168,11 +14478,6 @@
       </notes>
       <segment>
         <source>Edit History</source>
-      </segment>
-    </unit>
-    <unit id="5353526426392827566">
-      <segment>
-        <source> Report an incorrect age-assurance decision </source>
       </segment>
     </unit>
     <unit id="5354481455147566182">
@@ -14449,6 +14754,56 @@
         <source>Remove spot</source>
       </segment>
     </unit>
+    <unit id="spot_provenance.instagram_post_numbered">
+      <notes>
+        <note category="description">Numbered link to one of several Instagram posts by the Spot&apos;s import source</note>
+      </notes>
+      <segment>
+        <source>Instagram post <ph id="0" equiv="number" disp="index + 1"/></source>
+      </segment>
+    </unit>
+    <unit id="spot_provenance.related_post_numbered">
+      <notes>
+        <note category="description">Numbered link to an Instagram post about the Spot</note>
+      </notes>
+      <segment>
+        <source>Post <ph id="0" equiv="number" disp="index + 1"/></source>
+      </segment>
+    </unit>
+    <unit id="spot_provenance.related_posts_title">
+      <notes>
+        <note category="description">Heading above links to Instagram posts about the Spot</note>
+      </notes>
+      <segment>
+        <source> On Instagram </source>
+      </segment>
+    </unit>
+    <unit id="spot_provenance.view_instagram_post">
+      <notes>
+        <note category="description">Link to the Instagram post by the Spot&apos;s import source</note>
+      </notes>
+      <segment>
+        <source>View post on Instagram</source>
+      </segment>
+    </unit>
+    <unit id="spot_provenance.view_instagram_reel">
+      <notes>
+        <note category="description">Link to the Instagram reel by the Spot&apos;s import source</note>
+      </notes>
+      <segment>
+        <source>View reel on Instagram</source>
+      </segment>
+    </unit>
+    <unit id="spot_report.edit_note">
+      <segment>
+        <source>You are reporting the edit from <ph id="0" equiv="INTERPOLATION" disp="{{ data.edit.when }}"/> on &apos;<ph id="1" equiv="INTERPOLATION_1" disp="{{ data.spotName }}"/>&apos;. Moderators see what changed and who made the change.</source>
+      </segment>
+    </unit>
+    <unit id="spot_report.edit_title">
+      <segment>
+        <source>Report edit</source>
+      </segment>
+    </unit>
     <unit id="spot_report.photo_action">
       <segment>
         <source>Choose photo to report</source>
@@ -14457,6 +14812,14 @@
     <unit id="spot_report.photo_note">
       <segment>
         <source>Is a photo the problem? Report that photo on its own, so only it is reviewed.</source>
+      </segment>
+    </unit>
+    <unit id="spot_report.reason.bad_edit">
+      <notes>
+        <note category="description">A Spot edit that is wrong or harmful</note>
+      </notes>
+      <segment>
+        <source>Bad edit</source>
       </segment>
     </unit>
     <unit id="spot_review.star_many">
@@ -14472,6 +14835,24 @@
     <unit id="spot_type_label">
       <segment>
         <source>Spot Type</source>
+      </segment>
+    </unit>
+    <unit id="spotEdit.privateAuthor">
+      <notes>
+        <note category="description">An editor whose profile is not public</note>
+      </notes>
+      <segment>
+        <source>PK Spot member</source>
+      </segment>
+    </unit>
+    <unit id="spotEdit.report">
+      <segment>
+        <source>Report edit</source>
+      </segment>
+    </unit>
+    <unit id="spotEdit.reportSent">
+      <segment>
+        <source>Thanks. A moderator will look at this edit.</source>
       </segment>
     </unit>
     <unit id="spotEditor.typeToSearch.placeholder">
@@ -14954,6 +15335,11 @@
         <source>visits</source>
       </segment>
     </unit>
+    <unit id="spotProvenance.otherSourceLicense">
+      <segment>
+        <source> This Spot comes from another map, whose owner keeps the rights to its data. PK Spot&apos;s open data license does not cover it. </source>
+      </segment>
+    </unit>
     <unit id="support.contribute.link">
       <segment>
         <source>How to help</source>
@@ -15363,8 +15749,12 @@
       </segment>
     </unit>
     <unit id="navigation.notifications">
+      <notes>
+        <note category="description">A very short label that fits the phone navigation bar</note>
+        <note category="meaning">Notifications navbar button label</note>
+      </notes>
       <segment>
-        <source>Notifications</source>
+        <source>Inbox</source>
       </segment>
     </unit>
     <unit id="navigation.unread_count">
@@ -16649,6 +17039,46 @@
         <source>Let&apos;s go</source>
       </segment>
     </unit>
+    <unit id="whatsNew.disagree.body">
+      <segment>
+        <source> To keep using PK Spot, you need to agree to the updated Terms of Service. Nothing changes about your account or your data until you decide. You can still: </source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.contact">
+      <segment>
+        <source>Ask us a question</source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.delete">
+      <segment>
+        <source>Delete my account</source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.export">
+      <segment>
+        <source>Download my data</source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.open">
+      <segment>
+        <source>I don&apos;t agree</source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.read">
+      <segment>
+        <source>Read the Terms of Service</source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.signOut">
+      <segment>
+        <source>Sign out</source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.title">
+      <segment>
+        <source>If you don&apos;t agree</source>
+      </segment>
+    </unit>
     <unit id="whatsNew.feedback">
       <segment>
         <source>Send feedback</source>
@@ -16666,12 +17096,28 @@
     </unit>
     <unit id="whatsNew.privacy.ageRange">
       <segment>
-        <source> We updated our Terms of Service and Privacy Policy. Every account now has an age range; we never ask for your birthday. Public profiles and community events are for people aged 18 or older. Local Legend and letting analytics remember your device are for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
+        <source> We updated our Terms of Service and Privacy Policy. PK Spot now asks every account for an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Following other members is for people aged 16 or older. Local Legend and letting analytics remember your device are also for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
       </segment>
     </unit>
-    <unit id="whatsNew.releaseTitle">
+    <unit id="whatsNew.privacy.operator">
+      <notes>
+        <note category="description">The company name stays as it is in every language</note>
+      </notes>
       <segment>
-        <source>Welcome back! PK Spot <ph id="0" equiv="INTERPOLATION" disp="{{ releaseVersion }}"/> is here</source>
+        <source> PK Spot is run by Lukas Bühler and is planned to move to his company, LMB Technologies GmbH, on 1 January 2027. The Terms of Service and the Privacy Policy explain the change. </source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.readOn">
+      <segment>
+        <source>Read on</source>
+      </segment>
+    </unit>
+    <unit id="whatsNew.releaseNameTitle">
+      <notes>
+        <note category="description">The name is a month update, such as December Update</note>
+      </notes>
+      <segment>
+        <source>Welcome back! The <ph id="0" equiv="INTERPOLATION" disp="{{ releaseName }}"/> is here</source>
       </segment>
     </unit>
     <unit id="whatsNew.review">
@@ -17161,7 +17607,7 @@
     </unit>
     <unit id="age.significant_change.description">
       <segment>
-        <source>PK Spot now asks for an age range, checks the region before opening features for people aged 18 or older, and has new Terms of Service.</source>
+        <source>PK Spot now uses age ranges. It asks each account for an age range (no birth date) and also uses the age range that Apple shares. The lower one applies. Following other members is for ages 16 and up. Public profiles and named leaderboard entries are for ages 18 and up. New data: for accounts under 18, PK Spot keeps a one-way code for this copy of the app, so it can restrict the account if a parent withdraws approval. For ages 18 and up, it checks the approximate region before it opens those features. PK Spot is run by Lukas Bühler and is planned to move to his own company on 1 January 2027 at the earliest. The Terms of Service and Privacy Policy were updated.</source>
       </segment>
     </unit>
     <unit id="age_band.13_to_15">
@@ -17209,6 +17655,11 @@
         <source>Back</source>
       </segment>
     </unit>
+    <unit id="age_band.choose.store_limit">
+      <segment>
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ reportingStore }}"/> reports <ph id="1" equiv="INTERPOLATION_1" disp="{{ storeLabel }}"/> for your account. You can choose this range or a lower one. </source>
+      </segment>
+    </unit>
     <unit id="age_band.confirm.change">
       <segment>
         <source>Change from <ph id="0" equiv="INTERPOLATION" disp="{{ currentLabel }}"/> to <ph id="1" equiv="INTERPOLATION_1" disp="{{ choiceLabel() }}"/>?</source>
@@ -17234,9 +17685,19 @@
         <source> Your age range could not be saved. Check your connection and try again. </source>
       </segment>
     </unit>
+    <unit id="age_band.confirm.follows">
+      <segment>
+        <source> Following is for people aged 16 and over. You will stop following everyone, and your followers and follow requests are removed. </source>
+      </segment>
+    </unit>
     <unit id="age_band.confirm.raise">
       <segment>
         <source> Choose a higher range only if it is correct. Giving a false age breaks the Terms of Service. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.regional">
+      <segment>
+        <source> Where you live (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), PK Spot accounts are for people aged <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> and over. Your account will be suspended now and deleted after 30 days. </source>
       </segment>
     </unit>
     <unit id="age_band.confirm.save">
@@ -17264,14 +17725,24 @@
         <source>Continue</source>
       </segment>
     </unit>
-    <unit id="age_band.cooldown.body">
+    <unit id="age_band.cooldown.wait_body">
       <segment>
-        <source> A higher age range can be chosen from <ph id="0" equiv="INTERPOLATION" disp="{{ retryAt() }}"/>. </source>
+        <source> Sorry, your age range was changed recently. To protect younger people, a higher age range can only be chosen 7 days after a change. You can choose it from <ph id="0" equiv="INTERPOLATION" disp="{{ retryDate() }}"/> at <ph id="1" equiv="INTERPOLATION_1" disp="{{ retryTime() }}"/>. </source>
       </segment>
     </unit>
-    <unit id="age_band.cooldown.title">
+    <unit id="age_band.cooldown.wait_title">
       <segment>
-        <source>Not yet</source>
+        <source>Please wait a few days</source>
+      </segment>
+    </unit>
+    <unit id="age_band.corrected.body">
+      <segment>
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> confirmed your age range: <ph id="1" equiv="INTERPOLATION_1" disp="{{ correctedLabel() }}"/>. Your profile stays private until you change it. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.corrected.title">
+      <segment>
+        <source>Your account is active again</source>
       </segment>
     </unit>
     <unit id="age_band.dialog.intro">
@@ -17286,12 +17757,12 @@
     </unit>
     <unit id="age_band.locked.body">
       <segment>
-        <source> This account said it belongs to someone under 13. If that was a mistake, a parent or guardian can contact us. </source>
+        <source> This account said it belongs to someone under 13, so its age range can&apos;t be changed. </source>
       </segment>
     </unit>
     <unit id="age_band.locked.title">
       <segment>
-        <source>Contact us to change this</source>
+        <source>This age range can&apos;t be changed</source>
       </segment>
     </unit>
     <unit id="age_band.not_set">
@@ -17299,9 +17770,49 @@
         <source>Not set</source>
       </segment>
     </unit>
+    <unit id="age_band.platform_under_13.held">
+      <segment>
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> reports that this account belongs to someone under 13. PK Spot is for people aged 13 and over, so the account is suspended and will be deleted on <ph id="1" equiv="INTERPOLATION_1" disp="{{ deletionDate() }}"/>. You can delete it now, or download your data in Account settings first. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.platform_under_13.title">
+      <segment>
+        <source>Your app store says you are under 13</source>
+      </segment>
+    </unit>
+    <unit id="age_band.platform_under_13.wrong">
+      <segment>
+        <source> If this is wrong, correct the age of the <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> account on this device, or use PK Spot on your own device. The suspension ends as soon as <ph id="1" equiv="INTERPOLATION" disp="{{ storeName }}"/> reports a different age. </source>
+      </segment>
+    </unit>
     <unit id="age_band.question">
       <segment>
         <source>How old are you?</source>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.confirm_in_app">
+      <segment>
+        <source> If you are <ph id="0" equiv="INTERPOLATION" disp="{{ minimum()?.age }}"/> or older, you can confirm your age with Apple or Google Play in the PK Spot app. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.confirm_text">
+      <segment>
+        <source> If you are <ph id="0" equiv="INTERPOLATION" disp="{{ minimum()?.age }}"/> or older, you can confirm your age with <ph id="1" equiv="INTERPOLATION_1" disp="{{ deviceStore }}"/>. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.held">
+      <segment>
+        <source> Where you live (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), PK Spot accounts are for people aged <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> and over, so this account is suspended and will be deleted on <ph id="2" equiv="INTERPOLATION_2" disp="{{ deletionDate() }}"/>. You can delete it now, or download your data in Account settings first. You&apos;re welcome back once you are <ph id="3" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/>. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.not_confirmed">
+      <segment>
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> did not confirm an age of <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> or older, so the account stays suspended. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.title">
+      <segment>
+        <source>Your account is suspended</source>
       </segment>
     </unit>
     <unit id="age_band.settings.add">
@@ -17319,9 +17830,64 @@
         <source>Age range:</source>
       </segment>
     </unit>
+    <unit id="age_band.settings.follows_off">
+      <segment>
+        <source> Following is for people aged 16 and over, so this account cannot follow anyone or be followed. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.follows_off_store">
+      <segment>
+        <source> Your app store reports an age range under 16. Following is for people aged 16 and over, so your follows, followers and follow requests were removed. </source>
+      </segment>
+    </unit>
     <unit id="age_band.settings.held">
       <segment>
-        <source> This account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. A parent or guardian can contact us if this was a mistake. </source>
+        <source> This account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.held_platform">
+      <segment>
+        <source> Your app store reports that this account belongs to someone under 13. It is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>, unless the app store reports a different age before then. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.held_regional">
+      <segment>
+        <source> Where you live (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), PK Spot accounts are for people aged <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimumAge() }}"/> and over. This account is suspended and will be deleted on <ph id="2" equiv="INTERPOLATION_2" disp="{{ date }}"/>. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.hold_details">
+      <segment>
+        <source>Details</source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.parent_apple">
+      <segment>
+        <source> Apple reports that a parent has not approved this PK Spot update yet. Until they do, you cannot add or edit Spots, write reviews, send follow requests or reply to events. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.parent_google">
+      <segment>
+        <source> Google Play reports that a parent has not approved this PK Spot update yet. Until they do, you cannot add or edit Spots, write reviews, send follow requests or reply to events. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.parent_withdrew_apple">
+      <segment>
+        <source> Public features are paused for this account. Apple told us that a parent or guardian withdrew their approval for PK Spot. They return when Apple confirms your age range again in the app. You can download or delete your data in Settings. A parent or guardian can write to <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;mailto:support@pkspot.app&quot;&gt;" dispEnd="&lt;/a&gt;">support@pkspot.app</pc>. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.parent_withdrew_google">
+      <segment>
+        <source> Public features are paused for this account. Google Play told us that a parent or guardian withdrew their approval for PK Spot. They return when Google Play confirms your age range again in the app. You can download or delete your data in Settings. A parent or guardian can write to <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;mailto:support@pkspot.app&quot;&gt;" dispEnd="&lt;/a&gt;">support@pkspot.app</pc>. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.store_lower_apple">
+      <segment>
+        <source> Apple reports this age range for your account. It is lower than the one you chose (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), so PK Spot uses it. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.store_lower_google">
+      <segment>
+        <source> Google Play reports this age range for your account. It is lower than the one you chose (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), so PK Spot uses it. </source>
       </segment>
     </unit>
     <unit id="age_band.suggest.body">
@@ -17349,6 +17915,26 @@
         <source>Under 13</source>
       </segment>
     </unit>
+    <unit id="age_band.under_13.confirm_button">
+      <segment>
+        <source>Confirm with <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/></source>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.confirm_failed">
+      <segment>
+        <source> Your age could not be checked. Check your connection and try again. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.confirm_in_app">
+      <segment>
+        <source> If this was wrong, you can confirm your age with Apple or Google Play in the PK Spot app. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.confirm_text">
+      <segment>
+        <source> If this was wrong, you can confirm your age with <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/>. </source>
+      </segment>
+    </unit>
     <unit id="age_band.under_13.contact">
       <segment>
         <source>Contact us</source>
@@ -17361,12 +17947,47 @@
     </unit>
     <unit id="age_band.under_13.held">
       <segment>
-        <source> Your account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ deletionDate() }}"/>. You can delete it now in Account settings. To get a copy of your data, or if this was a mistake, a parent or guardian can contact us. </source>
+        <source> Your account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ deletionDate() }}"/>. You can delete it now, or download your data in Account settings first. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.not_confirmed">
+      <segment>
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> did not confirm an age of 13 or older, so the account stays suspended. </source>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.parent">
+      <segment>
+        <source> A parent or guardian can contact us at <ph id="0" equiv="INTERPOLATION" disp="{{ supportEmail }}"/> to see this account&apos;s data or have it deleted sooner. </source>
       </segment>
     </unit>
     <unit id="age_band.under_13.title">
       <segment>
         <source>PK Spot is for people aged 13 and over</source>
+      </segment>
+    </unit>
+    <unit id="age_card.ask_parent">
+      <segment>
+        <source>Ask a parent again</source>
+      </segment>
+    </unit>
+    <unit id="age_card.confirm.body">
+      <segment>
+        <source> Apple asks whether it may share your age range with PK Spot. PK Spot gets only the range, never your birthday. </source>
+      </segment>
+    </unit>
+    <unit id="age_card.confirm.title">
+      <segment>
+        <source>Check your age range</source>
+      </segment>
+    </unit>
+    <unit id="age_card.parent_asked">
+      <segment>
+        <source> Apple sent the request to your parent. When they have answered, tap Check again. </source>
+      </segment>
+    </unit>
+    <unit id="age_card.report">
+      <segment>
+        <source>Report a wrong result</source>
       </segment>
     </unit>
     <unit id="age_check.play_unrecognized">
@@ -17381,17 +18002,17 @@
     </unit>
     <unit id="age_gate.available">
       <segment>
-        <source>18+ features such as a public profile and community events are available.</source>
+        <source>18+ features such as a public profile and the leaderboard are available.</source>
       </segment>
     </unit>
     <unit id="age_gate.minor">
       <segment>
-        <source>18+ features such as a public profile and community events are not available for your age range.</source>
+        <source>18+ features such as a public profile and the leaderboard are not available for your age range.</source>
       </segment>
     </unit>
     <unit id="age_gate.no_declaration">
       <segment>
-        <source>Add your age range to use 18+ features such as a public profile and community events.</source>
+        <source>Add your age range to use 18+ features such as a public profile and the leaderboard.</source>
       </segment>
     </unit>
     <unit id="age_gate.platform">
@@ -17421,7 +18042,7 @@
     </unit>
     <unit id="age_pause.text">
       <segment>
-        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public, publishing community events or showing your attendance. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
+        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public or joining the leaderboard. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
       </segment>
     </unit>
     <unit id="age_pause.title">
@@ -17710,11 +18331,6 @@
     <unit id="3942730300546294278">
       <segment>
         <source> People subscribed to this event will receive a live notification. </source>
-      </segment>
-    </unit>
-    <unit id="6110205464196820998">
-      <segment>
-        <source>Continue to age range request</source>
       </segment>
     </unit>
     <unit id="6111352634912339440">

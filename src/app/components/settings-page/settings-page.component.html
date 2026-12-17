@@ -355,6 +355,27 @@
                   i18n-aria-label
                 ></mat-slide-toggle>
               </div>
+
+              <div class="profile-access-option">
+                <div>
+                  <h4 class="mat-title-medium m-0" i18n="@@settings.leaderboard.title">
+                    Show me on the leaderboard
+                  </h4>
+                  <p class="mat-body-small m-0 text-muted" i18n="@@settings.leaderboard.description">
+                    List your name, picture and contribution counts on the
+                    public leaderboard. Off by default. This needs the same
+                    18+ check as a public profile.
+                  </p>
+                </div>
+                <mat-slide-toggle
+                  color="primary"
+                  [checked]="leaderboardOptIn"
+                  [disabled]="!canJoinLeaderboard"
+                  (change)="setLeaderboardOptIn($event.checked)"
+                  aria-label="Show me on the leaderboard"
+                  i18n-aria-label="@@settings.leaderboard.title"
+                ></mat-slide-toggle>
+              </div>
             </div>
 
             <button
@@ -409,7 +430,7 @@
           <app-data-export-card class="my-4" />
 
           <!-- Delete Account Section -->
-          <div class="my-4 p-3 settings-box border border-danger">
+          <div #deleteAccountSection class="my-4 p-3 settings-box border border-danger">
             <h3 class="mat-title-medium text-danger" i18n>Delete Account</h3>
             <p class="mat-body" i18n>
               Permanently delete your account and all associated data. This
