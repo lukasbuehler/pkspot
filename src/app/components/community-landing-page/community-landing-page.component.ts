@@ -1,3 +1,4 @@
+import { serverOpenProgress } from "../bottom-sheet/server-open-progress";
 import { inject as injectFeatureTelemetry } from "@angular/core";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import { NgOptimizedImage, NgTemplateOutlet } from "@angular/common";
@@ -174,7 +175,7 @@ const REBUILD_NOTE =
   styleUrl: "./community-landing-page.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    "[style.--open-progress]": "openProgress()",
+    "[style.--open-progress]": "openProgressHostStyle()",
   },
 })
 export class CommunityLandingPageComponent {
@@ -218,6 +219,8 @@ export class CommunityLandingPageComponent {
   communityDataInput = input<CommunityPanelData | null | undefined>(undefined);
   panelMode = input(false);
   openProgress = input<number>(1);
+  /** See serverOpenProgress. */
+  readonly openProgressHostStyle = serverOpenProgress(() => this.openProgress());
   readonly knowledgeRevealProgress = computed(() =>
     this.panelMode() ? Math.min(1, Math.max(0, this.openProgress())) : 1,
   );

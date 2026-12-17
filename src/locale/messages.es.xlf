@@ -738,6 +738,18 @@
         <target> Perfil público </target>
       </segment>
     </unit>
+    <unit id="settings.leaderboard.description">
+      <segment state="translated">
+        <source> List your name, picture and contribution counts on the public leaderboard. Off by default. This needs the same 18+ check as a public profile. </source>
+        <target>Muestra tu nombre, tu foto y tus contribuciones en la clasificación pública. Desactivado por defecto. Necesita la misma verificación de 18+ que un perfil público.</target>
+      </segment>
+    </unit>
+    <unit id="settings.leaderboard.title">
+      <segment state="translated">
+        <source>Show me on the leaderboard</source>
+        <target>Mostrarme en la clasificación</target>
+      </segment>
+    </unit>
     <unit id="settings.map_glass_blur.description">
       <segment state="initial">
         <source> Apply a translucent blur to map controls. This can use more battery and may be less stable on some mobile devices. </source>
@@ -1086,12 +1098,6 @@
       <segment state="final">
         <source>Map Spots</source>
         <target>Spots del mapa</target>
-      </segment>
-    </unit>
-    <unit id="2580257792587718487">
-      <segment state="initial">
-        <source>Verified 18+ status required</source>
-        <target>Se requiere un estado 18+ verificado</target>
       </segment>
     </unit>
     <unit id="2592135485980390676">
@@ -1520,6 +1526,12 @@
         <target>Leer toda la página Acerca de</target>
       </segment>
     </unit>
+    <unit id="settings.about.update_available">
+      <segment state="translated">
+        <source> A new version of PK Spot is available. </source>
+        <target>Hay una nueva versión de PK Spot disponible.</target>
+      </segment>
+    </unit>
     <unit id="settings.about.version_label">
       <segment state="initial">
         <source>Version</source>
@@ -1628,6 +1640,12 @@
         <target>No has bloqueado a nadie.</target>
       </segment>
     </unit>
+    <unit id="settings.blocked_users.open">
+      <segment state="translated">
+        <source>Show blocked users (<ph id="0" equiv="INTERPOLATION" disp="{{ blockedCount() }}"/>)</source>
+        <target>Ver usuarios bloqueados (<ph id="0" equiv="INTERPOLATION" disp="{{ blockedCount() }}"/>)</target>
+      </segment>
+    </unit>
     <unit id="settings.blocked_users.title">
       <segment state="translated">
         <source>Blocked users</source>
@@ -1638,6 +1656,78 @@
       <segment state="translated">
         <source>Unknown user</source>
         <target>Usuario desconocido</target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.checkAgain">
+      <segment state="translated">
+        <source> Check again </source>
+        <target> Comprobar de nuevo </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.description">
+      <segment state="translated">
+        <source> Download a copy of your PK Spot data as a ZIP file: your profile, check-ins, training log, contributions, reports and your approved photos. The data is in JSON, a format other apps can read. With a very large number of photos, some may not fit; the export lists what it left out. </source>
+        <target> Descarga una copia de tus datos de PK Spot como archivo ZIP: tu perfil, check-ins, registro de entrenamiento, contribuciones, reportes y tus fotos aprobadas. Los datos están en formato JSON, que otras apps pueden leer. Si tienes muchísimas fotos, puede que no quepan todas; la exportación indica lo que quedó fuera. </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.download">
+      <segment state="translated">
+        <source>Download ZIP</source>
+        <target>Descargar ZIP</target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.failed">
+      <segment state="translated">
+        <source> We couldn&apos;t prepare your export. Please try again later. </source>
+        <target> No pudimos preparar tu exportación. Inténtalo de nuevo más tarde. </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.inProgress">
+      <segment state="translated">
+        <source> Your export is still being prepared. Please check again in a minute. </source>
+        <target> Tu exportación todavía se está preparando. Vuelve a comprobarlo en un minuto. </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.linkExpired">
+      <segment state="translated">
+        <source> The download link has expired. Get a new link to download the same export. </source>
+        <target> El enlace de descarga ha caducado. Obtén un enlace nuevo para descargar la misma exportación. </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.newLink">
+      <segment state="translated">
+        <source>Get a new link</source>
+        <target>Obtener un enlace nuevo</target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.prepare">
+      <segment state="translated">
+        <source>Prepare export</source>
+        <target>Preparar exportación</target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.preparingHelp">
+      <segment state="translated">
+        <source> This can take a few minutes. </source>
+        <target> Esto puede tardar unos minutos. </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.ready">
+      <segment state="translated">
+        <source> Your export from <ph id="0" equiv="INTERPOLATION" disp="{{ result.created_at | date: &quot;medium&quot; }}"/> is ready (<ph id="1" equiv="INTERPOLATION_1" disp="{{ sizeLabel() }}"/>). </source>
+        <target> Tu exportación del <ph id="0" equiv="INTERPOLATION" disp="{{ result.created_at | date: &quot;medium&quot; }}"/> está lista (<ph id="1" equiv="INTERPOLATION_1" disp="{{ sizeLabel() }}"/>). </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.readyHelp">
+      <segment state="translated">
+        <source> The download link works for 1 hour. You can create a new export with up-to-date data from <ph id="0" equiv="INTERPOLATION" disp="{{ result.next_export_available_at | date: &quot;medium&quot; }}"/>. </source>
+        <target> El enlace de descarga funciona durante 1 hora. Podrás crear una nueva exportación con datos actualizados a partir del <ph id="0" equiv="INTERPOLATION" disp="{{ result.next_export_available_at | date: &quot;medium&quot; }}"/>. </target>
+      </segment>
+    </unit>
+    <unit id="settings.dataExport.title">
+      <segment state="translated">
+        <source> Export your data </source>
+        <target> Exportar tus datos </target>
       </segment>
     </unit>
     <unit id="settings.developer.capture.clear">
@@ -2511,6 +2601,12 @@
         <target>Eliminar este mensaje de contacto de la bandeja activa después de registrar la procedencia.</target>
       </segment>
     </unit>
+    <unit id="moderation.report.editBy">
+      <segment state="translated">
+        <source>Edit <ph id="0" equiv="INTERPOLATION" disp="{{ report.editId }}"/> by</source>
+        <target>Edición <ph id="0" equiv="INTERPOLATION" disp="{{ report.editId }}"/> de</target>
+      </segment>
+    </unit>
     <unit id="moderation.reports.close_tooltip">
       <segment state="initial">
         <source>Close this report as no further investigation. The report is recorded in provenance and removed from the queue.</source>
@@ -2863,6 +2959,78 @@
         <target>Regístrate aquí</target>
       </segment>
     </unit>
+    <unit id="signup.age_band.description">
+      <segment state="translated">
+        <source> We ask for an age range, never your birthday. Some features are only for people aged 18 or older. You can change this later in Settings. </source>
+        <target>Te pedimos una franja de edad, nunca tu fecha de nacimiento. Algunas funciones son solo para personas de 18 años o más. Puedes cambiarlo más tarde en Ajustes.</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_band.required">
+      <segment state="translated">
+        <source> Choose your age range. </source>
+        <target>Elige tu franja de edad.</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_band.title">
+      <segment state="translated">
+        <source>How old are you?</source>
+        <target>¿Cuántos años tienes?</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.body">
+      <segment state="translated">
+        <source> You can still look at Spots on the map without an account. No account was created and nothing about you was sent to PK Spot. This device remembers your answer for 24 hours. </source>
+        <target>Puedes seguir viendo los Spots en el mapa sin una cuenta. No se ha creado ninguna cuenta ni se ha enviado nada sobre ti a PK Spot. Este dispositivo recuerda tu respuesta durante 24 horas.</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.map">
+      <segment state="translated">
+        <source>Go to the map</source>
+        <target>Ir al mapa</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.regional_body">
+      <segment state="translated">
+        <source> The law where you are (<ph id="0" equiv="INTERPOLATION" disp="{{ region.label }}"/>) sets this minimum age. You can still look at Spots on the map without an account. No account was created and nothing about you was sent to PK Spot. This device remembers your answer for 24 hours. </source>
+        <target>La ley del lugar donde estás (<ph id="0" equiv="INTERPOLATION" disp="{{ region.label }}"/>) fija esta edad mínima. Puedes seguir viendo los Spots en el mapa sin una cuenta. No se ha creado ninguna cuenta ni se ha enviado nada sobre ti a PK Spot. Este dispositivo recuerda tu respuesta durante 24 horas.</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.regional_title">
+      <segment state="translated">
+        <source> PK Spot accounts here are for people aged <ph id="0" equiv="INTERPOLATION" disp="{{ region.age }}"/> and over </source>
+        <target>Aquí, las cuentas de PK Spot son para personas a partir de <ph id="0" equiv="INTERPOLATION" disp="{{ region.age }}"/> años</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_block.title">
+      <segment state="translated">
+        <source> PK Spot is for people aged 13 and over </source>
+        <target>PK Spot es para personas de 13 años o más</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.body">
+      <segment state="translated">
+        <source> Your account was created. Check your connection and try again. If you skip this, PK Spot asks again later. </source>
+        <target> Tu cuenta se ha creado. Comprueba tu conexión e inténtalo de nuevo. Si lo omites, PK Spot te lo volverá a preguntar más tarde. </target>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.retry">
+      <segment state="translated">
+        <source>Try again</source>
+        <target>Intentar de nuevo</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.skip">
+      <segment state="translated">
+        <source>Skip for now</source>
+        <target>Omitir por ahora</target>
+      </segment>
+    </unit>
+    <unit id="signup.age_save.title">
+      <segment state="translated">
+        <source> Your age range was not saved </source>
+        <target> No se ha guardado tu franja de edad </target>
+      </segment>
+    </unit>
     <unit id="signup.analytics_optional">
       <segment state="translated">
         <source>Optional: let analytics remember this device and link it to my account, to help improve PK Spot. You can change this in Settings at any time.</source>
@@ -3194,12 +3362,6 @@
       <segment state="initial">
         <source> Google Play first asks whether it may share an age range with PK Spot. A birthday entered on a Google Account is self-declared and does not become independently checked just because it is shared. Google controls when identity, card, selfie or other age-verification choices are offered. </source>
         <target> Google Play primero pregunta si puede compartir un intervalo de edad con PK Spot. Una fecha de nacimiento introducida en una cuenta de Google es una declaración propia y no pasa a estar verificada de forma independiente solo por compartirla. Google decide cuándo ofrece opciones de verificación de edad mediante identidad, tarjeta, selfie u otros métodos. </target>
-      </segment>
-    </unit>
-    <unit id="773524594392048440">
-      <segment state="initial">
-        <source> Ask us to review this restriction </source>
-        <target> Pídenos que revisemos esta restricción </target>
       </segment>
     </unit>
     <unit id="7740572490638436380">
@@ -5335,6 +5497,12 @@
         <target>PK Spot cuenta las visitas de forma anónima y para ello no guarda nada en tu dispositivo, así que una visita no se puede relacionar con las anteriores. Si quieres, puedes permitir que las estadísticas recuerden este dispositivo y lo vinculen a tu cuenta. Esto nos ayuda a entender cómo vuelve la gente a PK Spot. Está desactivado hasta que lo actives y puedes desactivarlo en cualquier momento.</target>
       </segment>
     </unit>
+    <unit id="analytics.settings.needs_age">
+      <segment state="translated">
+        <source>Add your age range under Account to turn this on.</source>
+        <target>Indica tu franja de edad en Cuenta para activarlo.</target>
+      </segment>
+    </unit>
     <unit id="analytics.settings.persistent">
       <segment state="translated">
         <source>Remember this device for analytics</source>
@@ -5345,6 +5513,12 @@
       <segment state="translated">
         <source>Analytics</source>
         <target>Estadísticas de uso</target>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.young_teen">
+      <segment state="translated">
+        <source>Remembering this device is not offered for your age range.</source>
+        <target>Recordar este dispositivo no está disponible para tu franja de edad.</target>
       </segment>
     </unit>
     <unit id="app.offline.named_page_unavailable">
@@ -5423,6 +5597,48 @@
       <segment state="translated">
         <source>Get PK Spot</source>
         <target>Descargar PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="app_update.available_notice">
+      <segment state="translated">
+        <source>A new version of PK Spot is available.</source>
+        <target>Hay una nueva versión de PK Spot disponible.</target>
+      </segment>
+    </unit>
+    <unit id="app_update.later">
+      <segment state="translated">
+        <source>Later</source>
+        <target>Más tarde</target>
+      </segment>
+    </unit>
+    <unit id="app_update.recommended_body">
+      <segment state="translated">
+        <source> A new version of PK Spot fixes important problems. Update when you can to keep everything working. </source>
+        <target>Una nueva versión de PK Spot corrige problemas importantes. Actualiza cuando puedas para que todo siga funcionando.</target>
+      </segment>
+    </unit>
+    <unit id="app_update.recommended_title">
+      <segment state="translated">
+        <source>Update PK Spot</source>
+        <target>Actualiza PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="app_update.required_body">
+      <segment state="translated">
+        <source> This version of PK Spot is no longer supported. Update to the latest version to keep using the app. </source>
+        <target>Esta versión de PK Spot ya no es compatible. Actualiza a la última versión para seguir usando la app.</target>
+      </segment>
+    </unit>
+    <unit id="app_update.required_title">
+      <segment state="translated">
+        <source> Update PK Spot to continue </source>
+        <target>Actualiza PK Spot para continuar</target>
+      </segment>
+    </unit>
+    <unit id="app_update.update_action">
+      <segment state="translated">
+        <source>Update</source>
+        <target>Actualizar</target>
       </segment>
     </unit>
     <unit id="auth.email.label">
@@ -6207,8 +6423,12 @@
       </segment>
     </unit>
     <unit id="navigation.notifications">
+      <notes>
+        <note category="description">A very short label that fits the phone navigation bar</note>
+        <note category="meaning">Notifications navbar button label</note>
+      </notes>
       <segment state="translated">
-        <source>Notifications</source>
+        <source>Inbox</source>
         <target>Avisos</target>
       </segment>
     </unit>
@@ -7061,6 +7281,654 @@
         <target>Evaluar este spot</target>
       </segment>
     </unit>
+    <unit id="release.1_0_11.lists.body">
+      <segment state="translated">
+        <source>Keep track of the Spots you want to visit and the ones you have.</source>
+        <target>Lleva la cuenta de los Spots que quieres visitar y de los que ya visitaste.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_11.lists.title">
+      <segment state="translated">
+        <source>Saved and visited lists</source>
+        <target>Listas de guardados y visitados</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_11.name">
+      <segment state="translated">
+        <source>Saved &amp; Visited Spots</source>
+        <target>Spots guardados y visitados</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_11.verification.body">
+      <segment state="translated">
+        <source>Clearer sources and verification for Spots.</source>
+        <target>Fuentes y verificación más claras para los Spots.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_11.verification.title">
+      <segment state="translated">
+        <source>Verification</source>
+        <target>Verificación</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_8.fixes.body">
+      <segment state="translated">
+        <source>Google sign-in, profile pictures and language fixes.</source>
+        <target>Correcciones en el inicio de sesión con Google, las fotos de perfil y el idioma.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_8.fixes.title">
+      <segment state="translated">
+        <source>Sign-in fixes</source>
+        <target>Correcciones de inicio de sesión</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_8.location.body">
+      <segment state="translated">
+        <source>A faster map and clearer location handling.</source>
+        <target>Un mapa más rápido y un uso más claro de tu ubicación.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_8.location.title">
+      <segment state="translated">
+        <source>Better location</source>
+        <target>Mejor ubicación</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_8.name">
+      <segment state="translated">
+        <source>Smoother Map</source>
+        <target>Un mapa más fluido</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_8.previews.body">
+      <segment state="translated">
+        <source>Improved previews, highlights and clusters.</source>
+        <target>Vistas previas, destacados y grupos mejorados.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_8.previews.title">
+      <segment state="translated">
+        <source>Spot previews</source>
+        <target>Vistas previas de Spots</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_9.images.body">
+      <segment state="translated">
+        <source>Performance and image-loading improvements.</source>
+        <target>Mejor rendimiento y carga de imágenes.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_9.images.title">
+      <segment state="translated">
+        <source>Faster images</source>
+        <target>Imágenes más rápidas</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_9.name">
+      <segment state="translated">
+        <source>Satellite Map</source>
+        <target>Mapa satélite</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_9.previews.body">
+      <segment state="translated">
+        <source>Splash screens and animated Spot previews.</source>
+        <target>Pantallas de inicio y vistas previas animadas de Spots.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_9.previews.title">
+      <segment state="translated">
+        <source>Animated previews</source>
+        <target>Vistas previas animadas</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_9.satellite.body">
+      <segment state="translated">
+        <source>A hybrid satellite map with location labels.</source>
+        <target>Un mapa satelital híbrido con nombres de lugares.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_0_9.satellite.title">
+      <segment state="translated">
+        <source>Satellite map</source>
+        <target>Mapa satelital</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_1.communities.body">
+      <segment state="translated">
+        <source>Find your local community and what is happening.</source>
+        <target>Encuentra tu comunidad local y lo que está pasando.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_1.communities.title">
+      <segment state="translated">
+        <source>Communities and Events</source>
+        <target>Comunidades y Events</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_1.name">
+      <segment state="translated">
+        <source>Communities &amp; More</source>
+        <target>Comunidades y más</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_1.saved.body">
+      <segment state="translated">
+        <source>Save Spots and mark the ones you have visited.</source>
+        <target>Guarda Spots y marca los que has visitado.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_1.saved.title">
+      <segment state="translated">
+        <source>Save Spots</source>
+        <target>Guardar Spots</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_1.search.body">
+      <segment state="translated">
+        <source>Search the map and browse community pages.</source>
+        <target>Busca en el mapa y explora las páginas de comunidades.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_1.search.title">
+      <segment state="translated">
+        <source>Map search</source>
+        <target>Búsqueda en el mapa</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_2.communities.body">
+      <segment state="translated">
+        <source>Info cards for local communities.</source>
+        <target>Tarjetas de información para comunidades locales.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_2.communities.title">
+      <segment state="translated">
+        <source>Community cards</source>
+        <target>Tarjetas de comunidades</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_2.events.body">
+      <segment state="translated">
+        <source>Every Event gets its own info page, with RSVPs.</source>
+        <target>Cada Event tiene su propia página de información, con confirmaciones de asistencia.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_2.events.title">
+      <segment state="translated">
+        <source>Event pages</source>
+        <target>Páginas de Events</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_2.map.body">
+      <segment state="translated">
+        <source>Map performance and design improvements.</source>
+        <target>Mejoras de rendimiento y diseño del mapa.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_2.map.title">
+      <segment state="translated">
+        <source>A faster map</source>
+        <target>Un mapa más rápido</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_2.name">
+      <segment state="translated">
+        <source>Events &amp; Communities</source>
+        <target>Eventos y comunidades</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_2.verified.body">
+      <segment state="translated">
+        <source>Organizations can verify Spots.</source>
+        <target>Las organizaciones pueden verificar Spots.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_2.verified.title">
+      <segment state="translated">
+        <source>Verified Spots</source>
+        <target>Spots verificados</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_3.moderation.body">
+      <segment state="translated">
+        <source>Admins review community and Spot votes in one place.</source>
+        <target>Los administradores revisan juntas las votaciones de comunidades y Spots.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_3.moderation.title">
+      <segment state="translated">
+        <source>Moderation queue</source>
+        <target>Cola de moderación</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_3.name">
+      <segment state="translated">
+        <source>Profiles &amp; Community Submissions</source>
+        <target>Perfiles y aportaciones de la comunidad</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_3.profiles.body">
+      <segment state="translated">
+        <source>Updated profile pages and following.</source>
+        <target>Páginas de perfil y seguimiento renovados.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_3.profiles.title">
+      <segment state="translated">
+        <source>New profiles</source>
+        <target>Nuevos perfiles</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_3.suggestions.body">
+      <segment state="translated">
+        <source>Suggest changes to community cards.</source>
+        <target>Sugiere cambios en las tarjetas de comunidades.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_3.suggestions.title">
+      <segment state="translated">
+        <source>Community suggestions</source>
+        <target>Sugerencias para comunidades</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_4.myEvents.body">
+      <segment state="translated">
+        <source>Save an Event and get its reminders.</source>
+        <target>Guarda un Event y recibe sus recordatorios.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_4.myEvents.title">
+      <segment state="translated">
+        <source>Add to My Events</source>
+        <target>Añadir a Mis Events</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_4.name">
+      <segment state="translated">
+        <source>Notifications &amp; Weather</source>
+        <target>Notificaciones y tiempo</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_4.notifications.body">
+      <segment state="translated">
+        <source>Community digests, Event reminders and Spot edit updates on iOS, Android and the web.</source>
+        <target>Resúmenes de comunidades, recordatorios de Events y novedades de ediciones de Spots en iOS, Android y la web.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_4.notifications.title">
+      <segment state="translated">
+        <source>Notifications</source>
+        <target>Notificaciones</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_4.weather.body">
+      <segment state="translated">
+        <source>Google Weather for Spots, the map area you are viewing and Events.</source>
+        <target>Google Weather para Spots, la zona del mapa que estás viendo y Events.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_4.weather.title">
+      <segment state="translated">
+        <source>Weather</source>
+        <target>Tiempo</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_5.events.body">
+      <segment state="translated">
+        <source>Changing your response works, and finished Events move to Past.</source>
+        <target>Cambiar tu respuesta funciona, y los Events terminados pasan a Pasados.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_5.events.title">
+      <segment state="translated">
+        <source>Event fixes</source>
+        <target>Correcciones de Events</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_5.links.body">
+      <segment state="translated">
+        <source>Paste a Google Maps or Apple Maps link into the map search.</source>
+        <target>Pega un enlace de Google Maps o Apple Maps en la búsqueda del mapa.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_5.links.title">
+      <segment state="translated">
+        <source>Paste map links</source>
+        <target>Pegar enlaces de mapas</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_5.name">
+      <segment state="translated">
+        <source>Reliability &amp; Bug Fixes</source>
+        <target>Fiabilidad y correcciones</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_5.notifications.body">
+      <segment state="translated">
+        <source>Links and actions open the right page.</source>
+        <target>Los enlaces y las acciones abren la página correcta.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_5.notifications.title">
+      <segment state="translated">
+        <source>Notifications that land right</source>
+        <target>Notificaciones que llevan al sitio correcto</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_5.uploads.body">
+      <segment state="translated">
+        <source>Clearer crop controls with larger handles on mobile.</source>
+        <target>Controles de recorte más claros con tiradores más grandes en el móvil.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_1_5.uploads.title">
+      <segment state="translated">
+        <source>Better uploads</source>
+        <target>Mejores subidas</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2.name">
+      <segment state="translated">
+        <source>Training Update</source>
+        <target>Actualización de entrenamiento</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_1.map.body">
+      <segment state="translated">
+        <source>The map stays in place when the layout changes.</source>
+        <target>El mapa se queda en su sitio cuando cambia el diseño.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_1.map.title">
+      <segment state="translated">
+        <source>A steadier map</source>
+        <target>Un mapa más estable</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_1.name">
+      <segment state="translated">
+        <source>Training Polish &amp; Bug Fixes</source>
+        <target>Pulido del entrenamiento y correcciones</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_1.search.body">
+      <segment state="translated">
+        <source>The closest name matches come first.</source>
+        <target>Los nombres más parecidos aparecen primero.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_1.search.title">
+      <segment state="translated">
+        <source>Better search</source>
+        <target>Mejor búsqueda</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_1.share.body">
+      <segment state="translated">
+        <source>Clearer share cards, and sharing and following communities.</source>
+        <target>Tarjetas para compartir más claras, y compartir y seguir comunidades.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_1.share.title">
+      <segment state="translated">
+        <source>Clearer sharing</source>
+        <target>Compartir más claro</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_1.tabBar.body">
+      <segment state="translated">
+        <source>Navigation that feels at home on iOS.</source>
+        <target>Una navegación que se siente como en casa en iOS.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_1.tabBar.title">
+      <segment state="translated">
+        <source>Native tab bar on iPhone</source>
+        <target>Barra de pestañas nativa en iPhone</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_2.activity.body">
+      <segment state="translated">
+        <source>Spots show their recent activity on the map again.</source>
+        <target>Los Spots vuelven a mostrar su actividad reciente en el mapa.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_2.activity.title">
+      <segment state="translated">
+        <source>Activity on the map</source>
+        <target>Actividad en el mapa</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_2.cache.body">
+      <segment state="translated">
+        <source>Pages load from a cache close to you.</source>
+        <target>Las páginas se cargan desde una caché cerca de ti.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_2.cache.title">
+      <segment state="translated">
+        <source>Faster pages</source>
+        <target>Páginas más rápidas</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_2.communities.body">
+      <segment state="translated">
+        <source>Spot and Event pages link to their communities.</source>
+        <target>Las páginas de Spots y Events enlazan a sus comunidades.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_2.communities.title">
+      <segment state="translated">
+        <source>Community links</source>
+        <target>Enlaces a comunidades</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_2.name">
+      <segment state="translated">
+        <source>Faster &amp; More Private</source>
+        <target>Más rápido y más privado</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_2.privacy.body">
+      <segment state="translated">
+        <source>Analytics only store anything on your device if you opt in, and photo locations are removed before upload.</source>
+        <target>La analítica solo guarda algo en tu dispositivo si lo aceptas, y la ubicación de las fotos se elimina antes de subirlas.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_2.privacy.title">
+      <segment state="translated">
+        <source>Private by default</source>
+        <target>Privado por defecto</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_3.badges.body">
+      <segment state="translated">
+        <source>Tap a badge to see its levels and your progress.</source>
+        <target>Toca una insignia para ver sus niveles y tu progreso.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_3.badges.title">
+      <segment state="translated">
+        <source>Sticker badges</source>
+        <target>Insignias adhesivas</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_3.communities.body">
+      <segment state="translated">
+        <source>Community pages include nearby suburbs, and town circles fit their Spots.</source>
+        <target>Las páginas de comunidad incluyen los barrios cercanos, y los círculos de cada localidad se ajustan a sus Spots.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_3.communities.title">
+      <segment state="translated">
+        <source>Bigger communities</source>
+        <target>Comunidades más grandes</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_3.name">
+      <segment state="translated">
+        <source>Event Hosts &amp; Communities</source>
+        <target>Organizadores y comunidades</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_3.organizers.body">
+      <segment state="translated">
+        <source>Event pages show the organizer, with a verified mark for approved organizations.</source>
+        <target>Las páginas de eventos muestran al organizador, con una marca de verificación para las organizaciones aprobadas.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_3.organizers.title">
+      <segment state="translated">
+        <source>Who hosts the event</source>
+        <target>Quién organiza el evento</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_3.share.body">
+      <segment state="translated">
+        <source>Shared links show a preview image.</source>
+        <target>Los enlaces compartidos muestran una imagen de vista previa.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_2_3.share.title">
+      <segment state="translated">
+        <source>Previews on WhatsApp</source>
+        <target>Vistas previas en WhatsApp</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.age.body">
+      <segment state="translated">
+        <source>You pick an age range; we never ask for your birthday. Following is for ages 16 and over, public profiles for 18 and over.</source>
+        <target>Eliges una franja de edad; nunca te pedimos tu fecha de nacimiento. Seguir a otros miembros es a partir de 16 años y los perfiles públicos, a partir de 18.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.age.title">
+      <segment state="translated">
+        <source>Age verification</source>
+        <target>Verificación de edad</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.calendar.body">
+      <segment state="translated">
+        <source>Subscribe to the events in your country in your calendar app.</source>
+        <target>Suscríbete a los eventos de tu país en tu app de calendario.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.calendar.title">
+      <segment state="translated">
+        <source>Event calendars</source>
+        <target>Calendarios de eventos</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.map.body">
+      <segment state="translated">
+        <source>Tap a Spot and it opens halfway, with its pin in view.</source>
+        <target>Toca un Spot y se abre a media altura, con su marcador a la vista.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.map.title">
+      <segment state="translated">
+        <source>A faster and richer map</source>
+        <target>Un mapa más rápido y más completo</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.name">
+      <segment state="translated">
+        <source>December Update</source>
+        <target>Actualización de diciembre</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.stepper.body">
+      <segment state="translated">
+        <source>A guide walks you through a new Spot, with optional photos and a rating.</source>
+        <target>Una guía te acompaña al crear un Spot nuevo, con fotos y valoración opcionales.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3.stepper.title">
+      <segment state="translated">
+        <source>Add Spots step by step</source>
+        <target>Añade Spots paso a paso</target>
+      </segment>
+    </unit>
+    <unit id="release.allChanges">
+      <segment state="translated">
+        <source>All changes</source>
+        <target>Todos los cambios</target>
+      </segment>
+    </unit>
+    <unit id="release.allReleases">
+      <segment state="translated">
+        <source>All releases</source>
+        <target>Todas las versiones</target>
+      </segment>
+    </unit>
+    <unit id="release.highlights">
+      <segment state="translated">
+        <source>Highlights</source>
+        <target>Novedades destacadas</target>
+      </segment>
+    </unit>
+    <unit id="release.pager">
+      <segment state="translated">
+        <source>Releases</source>
+        <target>Versiones</target>
+      </segment>
+    </unit>
+    <unit id="releases.latest">
+      <segment state="translated">
+        <source>Latest release</source>
+        <target>Última versión</target>
+      </segment>
+    </unit>
+    <unit id="releases.meta.description">
+      <segment state="translated">
+        <source>Release notes for every PK Spot update: new features, improvements and bug fixes on the web, iOS and Android.</source>
+        <target>Notas de versión de cada actualización de PK Spot: nuevas funciones, mejoras y correcciones en la web, iOS y Android.</target>
+      </segment>
+    </unit>
+    <unit id="releases.meta.title">
+      <segment state="translated">
+        <source>What&apos;s new</source>
+        <target>Novedades</target>
+      </segment>
+    </unit>
+    <unit id="releases.platformsOnly">
+      <segment state="translated">
+        <source>Only on <ph id="0" equiv="platforms" disp="platforms"/></source>
+        <target>Solo en <ph id="0" equiv="platforms" disp="platforms"/></target>
+      </segment>
+    </unit>
+    <unit id="releases.readMore">
+      <segment state="translated">
+        <source>Read the release notes</source>
+        <target>Leer las notas de versión</target>
+      </segment>
+    </unit>
+    <unit id="releases.subtitle">
+      <segment state="translated">
+        <source>Every update, newest first. Full release notes are in English.</source>
+        <target>Cada actualización, la más reciente primero. Las notas completas están en inglés.</target>
+      </segment>
+    </unit>
+    <unit id="releases.title">
+      <segment state="translated">
+        <source>What&apos;s new in PK Spot</source>
+        <target>Novedades de PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="releases.versionPair">
+      <segment state="translated">
+        <source>PK Spot <ph id="0" equiv="first" disp="release.versions[0]"/> and <ph id="1" equiv="second" disp="release.versions[1]"/></source>
+        <target>PK Spot <ph id="0" equiv="first" disp="release.versions[0]"/> y <ph id="1" equiv="second" disp="release.versions[1]"/></target>
+      </segment>
+    </unit>
+    <unit id="releases.webUpdates">
+      <segment state="translated">
+        <source>{VAR_PLURAL, plural, =1 {1 web update} other {<ph id="0" equiv="INTERPOLATION"/> web updates}}</source>
+        <target>{VAR_PLURAL, plural, =1 {1 actualización web} other {<ph id="0" equiv="INTERPOLATION"/> actualizaciones web}}</target>
+      </segment>
+    </unit>
     <unit id="report.choose_reason_hint">
       <segment state="translated">
         <source>Choose at least one reason to send the report.</source>
@@ -7742,6 +8610,12 @@
         <target> Dirección </target>
       </segment>
     </unit>
+    <unit id="adult_verification.app_only">
+      <segment state="translated">
+        <source>Age verification is available in the PK Spot app for Android and iPhone.</source>
+        <target>La verificación de edad está disponible en la app de PK Spot para Android y iPhone.</target>
+      </segment>
+    </unit>
     <unit id="8142225273689086841">
       <segment state="initial">
         <source>Check age range</source>
@@ -8222,6 +9096,12 @@
         <target>¡Bienvenido a PK Spot! 👋</target>
       </segment>
     </unit>
+    <unit id="whatsNew.allChanges">
+      <segment state="translated">
+        <source>See everything that&apos;s new</source>
+        <target>Ver todas las novedades</target>
+      </segment>
+    </unit>
     <unit id="whatsNew.checkIn.body">
       <segment state="translated">
         <source>Your training time is logged automatically.</source>
@@ -8238,6 +9118,54 @@
       <segment state="translated">
         <source>Let&apos;s go</source>
         <target>Vamos</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.body">
+      <segment state="translated">
+        <source> To keep using PK Spot, you need to agree to the updated Terms of Service. Nothing changes about your account or your data until you decide. You can still: </source>
+        <target> Para seguir usando PK Spot, tienes que aceptar los Términos del servicio actualizados. Hasta que decidas, no cambia nada en tu cuenta ni en tus datos. Aun así, puedes: </target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.contact">
+      <segment state="translated">
+        <source>Ask us a question</source>
+        <target>Hacernos una pregunta</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.delete">
+      <segment state="translated">
+        <source>Delete my account</source>
+        <target>Eliminar mi cuenta</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.export">
+      <segment state="translated">
+        <source>Download my data</source>
+        <target>Descargar mis datos</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.open">
+      <segment state="translated">
+        <source>I don&apos;t agree</source>
+        <target>No estoy de acuerdo</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.read">
+      <segment state="translated">
+        <source>Read the Terms of Service</source>
+        <target>Leer los Términos del servicio</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.signOut">
+      <segment state="translated">
+        <source>Sign out</source>
+        <target>Cerrar sesión</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.disagree.title">
+      <segment state="translated">
+        <source>If you don&apos;t agree</source>
+        <target>Si no estás de acuerdo</target>
       </segment>
     </unit>
     <unit id="whatsNew.feedback">
@@ -8258,10 +9186,34 @@
         <target>Conviértete en la leyenda local</target>
       </segment>
     </unit>
-    <unit id="whatsNew.privacy">
+    <unit id="whatsNew.privacy.ageRange">
       <segment state="translated">
-        <source> We updated our Privacy Policy for check-ins and training statistics. Your location stays off until you turn it on, and your history and ranks are visible only to you. </source>
-        <target>Hemos actualizado nuestra política de privacidad para los check-ins y las estadísticas de entrenamiento. Tu ubicación permanece desactivada hasta que la actives, y tu historial y tus posiciones solo los ves tú.</target>
+        <source> We updated our Terms of Service and Privacy Policy. PK Spot now asks every account for an age range; we never ask for your birthday. Public profiles and named leaderboard entries are for people aged 18 or older. Following other members is for people aged 16 or older. Local Legend and letting analytics remember your device are also for people aged 16 or older, and we now say clearly that both are based on your consent. </source>
+        <target> Hemos actualizado nuestros Términos del servicio y nuestra Política de privacidad. PK Spot ahora pide una franja de edad a cada cuenta; nunca te pedimos tu fecha de nacimiento. Los perfiles públicos y las entradas con nombre en la clasificación son para personas a partir de 18 años. Seguir a otros miembros es para personas a partir de 16 años. Local Legend y que la analítica recuerde tu dispositivo también son para personas a partir de 16 años, y ahora indicamos claramente que ambos se basan en tu consentimiento. </target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.privacy.operator">
+      <notes>
+        <note category="description">The company name stays as it is in every language</note>
+      </notes>
+      <segment state="translated">
+        <source> PK Spot is run by Lukas Bühler and is planned to move to his company, LMB Technologies GmbH, on 1 January 2027. The Terms of Service and the Privacy Policy explain the change. </source>
+        <target> PK Spot lo gestiona Lukas Bühler y está previsto que pase a su empresa, LMB Technologies GmbH, el 1 de enero de 2027. Los Términos del servicio y la Política de privacidad explican el cambio. </target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.readOn">
+      <segment state="translated">
+        <source>Read on</source>
+        <target>Seguir leyendo</target>
+      </segment>
+    </unit>
+    <unit id="whatsNew.releaseNameTitle">
+      <notes>
+        <note category="description">The name is a month update, such as December Update</note>
+      </notes>
+      <segment state="translated">
+        <source>Welcome back! The <ph id="0" equiv="INTERPOLATION" disp="{{ releaseName }}"/> is here</source>
+        <target>¡Bienvenido de nuevo! Ya está aquí la <ph id="0" equiv="INTERPOLATION" disp="{{ releaseName }}"/></target>
       </segment>
     </unit>
     <unit id="whatsNew.review">
@@ -8282,10 +9234,10 @@
         <target>Tus estadísticas de entrenamiento</target>
       </segment>
     </unit>
-    <unit id="whatsNew.title">
+    <unit id="whatsNew.termsTitle">
       <segment state="translated">
-        <source>Welcome back! PK Spot 1.2 is here</source>
-        <target>¡Bienvenido de nuevo! Ya está aquí PK Spot 1.2</target>
+        <source>Welcome back! We updated our terms</source>
+        <target>¡Bienvenido de nuevo! Hemos actualizado nuestras condiciones</target>
       </segment>
     </unit>
     <unit id="whatsNew.train.body">
@@ -8346,6 +9298,552 @@
       <segment state="initial">
         <source>Watch on YouTube</source>
         <target>Ver en YouTube</target>
+      </segment>
+    </unit>
+    <unit id="age.significant_change.description">
+      <segment state="translated">
+        <source>PK Spot now uses age ranges. It asks each account for an age range (no birth date) and also uses the age range that Apple shares. The lower one applies. Following other members is for ages 16 and up. Public profiles and named leaderboard entries are for ages 18 and up. New data: for accounts under 18, PK Spot keeps a one-way code for this copy of the app, so it can restrict the account if a parent withdraws approval. For ages 18 and up, it checks the approximate region before it opens those features. PK Spot is run by Lukas Bühler and is planned to move to his own company on 1 January 2027 at the earliest. The Terms of Service and Privacy Policy were updated.</source>
+        <target>PK Spot ahora usa franjas de edad. Pide a cada cuenta una franja de edad (no la fecha de nacimiento) y también usa la franja de edad que comparte Apple. Se aplica la más baja. Seguir a otros miembros es para mayores de 16 años. Los perfiles públicos y las entradas con nombre en la clasificación son para mayores de 18 años. Datos nuevos: para las cuentas de menores de 18 años, PK Spot guarda un código unidireccional de esta copia de la app, para poder restringir la cuenta si la madre, el padre o el tutor retira su aprobación. Para mayores de 18 años, comprueba la región aproximada antes de activar esas funciones. PK Spot está gestionado por Lukas Bühler y está previsto que pase a su propia empresa el 1 de enero de 2027 como muy pronto. Se han actualizado los Términos del servicio y la Política de privacidad.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.13_to_15">
+      <segment state="translated">
+        <source>13 to 15</source>
+        <target>De 13 a 15</target>
+      </segment>
+    </unit>
+    <unit id="age_band.16_to_17">
+      <segment state="translated">
+        <source>16 or 17</source>
+        <target>16 o 17</target>
+      </segment>
+    </unit>
+    <unit id="age_band.18_plus">
+      <segment state="translated">
+        <source>18 or older</source>
+        <target>18 o más</target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.body">
+      <segment state="translated">
+        <source> Where you are, the law asks apps to check your age range with your app store. Apple will ask if you want to share it with PK Spot. We only receive a range, never your birthday. </source>
+        <target> Donde estás, la ley exige que las apps comprueben tu franja de edad a través de tu tienda de apps. Apple te preguntará si quieres compartirla con PK Spot. Solo recibimos una franja, nunca tu fecha de nacimiento. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.body_signed_out">
+      <segment state="translated">
+        <source> Where you are, the law asks apps to check your age range with your app store. Apple will ask if you want to share it with PK Spot. Only a range is shared, never your birthday, and it stays on this device until you create an account. </source>
+        <target> Donde estás, la ley exige que las apps comprueben tu franja de edad a través de tu tienda de apps. Apple te preguntará si quieres compartirla con PK Spot. Solo se comparte una franja, nunca tu fecha de nacimiento, y se queda en este dispositivo hasta que crees una cuenta. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.later">
+      <segment state="translated">
+        <source>Not now</source>
+        <target>Ahora no</target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.skip">
+      <segment state="translated">
+        <source>Choose myself</source>
+        <target>Elegir yo</target>
+      </segment>
+    </unit>
+    <unit id="age_band.apple.title">
+      <segment state="translated">
+        <source>Confirm your age range</source>
+        <target>Confirma tu franja de edad</target>
+      </segment>
+    </unit>
+    <unit id="age_band.back">
+      <segment state="translated">
+        <source>Back</source>
+        <target>Atrás</target>
+      </segment>
+    </unit>
+    <unit id="age_band.choose.store_limit">
+      <segment state="translated">
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ reportingStore }}"/> reports <ph id="1" equiv="INTERPOLATION_1" disp="{{ storeLabel }}"/> for your account. You can choose this range or a lower one. </source>
+        <target> <ph id="0" equiv="INTERPOLATION" disp="{{ reportingStore }}"/> indica la franja de edad <ph id="1" equiv="INTERPOLATION_1" disp="{{ storeLabel }}"/> para tu cuenta. Puedes elegir esta franja o una menor. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.change">
+      <segment state="translated">
+        <source>Change from <ph id="0" equiv="INTERPOLATION" disp="{{ currentLabel }}"/> to <ph id="1" equiv="INTERPOLATION_1" disp="{{ choiceLabel() }}"/>?</source>
+        <target>¿Cambiar de <ph id="0" equiv="INTERPOLATION" disp="{{ currentLabel }}"/> a <ph id="1" equiv="INTERPOLATION_1" disp="{{ choiceLabel() }}"/>?</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.closes">
+      <segment state="translated">
+        <source> Your public profile and other 18+ features turn off right away. </source>
+        <target>Tu perfil público y otras funciones para mayores de 18 se desactivan de inmediato.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.community_events">
+      <segment state="translated">
+        <source> Your community events will be hidden from lists, search and the map. People with a link can still open them, and you can still cancel them. </source>
+        <target> Tus eventos comunitarios dejarán de aparecer en las listas, la búsqueda y el mapa. Quien tenga un enlace podrá seguir abriéndolos, y tú podrás seguir cancelándolos. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.cooldown">
+      <segment state="translated">
+        <source> You can lower your age range at any time. A higher range can be chosen 7 days after this change. </source>
+        <target>Puedes bajar tu franja de edad en cualquier momento. Podrás elegir una franja más alta 7 días después de este cambio.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.failed">
+      <segment state="translated">
+        <source> Your age range could not be saved. Check your connection and try again. </source>
+        <target>No se ha podido guardar tu franja de edad. Comprueba tu conexión e inténtalo de nuevo.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.follows">
+      <segment state="translated">
+        <source> Following is for people aged 16 and over. You will stop following everyone, and your followers and follow requests are removed. </source>
+        <target> Seguir a otras personas es para personas a partir de 16 años. Dejarás de seguir a todo el mundo, y tus seguidores y solicitudes de seguimiento se eliminarán. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.raise">
+      <segment state="translated">
+        <source> Choose a higher range only if it is correct. Giving a false age breaks the Terms of Service. </source>
+        <target>Elige una franja más alta solo si es correcta. Dar una edad falsa incumple los Términos del servicio.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.regional">
+      <segment state="translated">
+        <source> Where you live (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), PK Spot accounts are for people aged <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> and over. Your account will be suspended now and deleted after 30 days. </source>
+        <target>Donde vives (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), las cuentas de PK Spot son para personas a partir de <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> años. Tu cuenta se suspenderá ahora y se eliminará después de 30 días.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.save">
+      <segment state="translated">
+        <source>Confirm</source>
+        <target>Confirmar</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.set">
+      <segment state="translated">
+        <source>Set your age range to <ph id="0" equiv="INTERPOLATION" disp="{{ choiceLabel() }}"/>?</source>
+        <target>¿Establecer tu franja de edad en <ph id="0" equiv="INTERPOLATION" disp="{{ choiceLabel() }}"/>?</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.title">
+      <segment state="translated">
+        <source>Confirm your age range</source>
+        <target>Confirma tu franja de edad</target>
+      </segment>
+    </unit>
+    <unit id="age_band.confirm.under_13">
+      <segment state="translated">
+        <source> PK Spot is for people aged 13 and over. Your account will be suspended now and deleted after 30 days. </source>
+        <target> PK Spot es para personas a partir de 13 años. Tu cuenta se suspenderá ahora y se eliminará después de 30 días. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.continue">
+      <segment state="translated">
+        <source>Continue</source>
+        <target>Continuar</target>
+      </segment>
+    </unit>
+    <unit id="age_band.cooldown.wait_body">
+      <segment state="translated">
+        <source> Sorry, your age range was changed recently. To protect younger people, a higher age range can only be chosen 7 days after a change. You can choose it from <ph id="0" equiv="INTERPOLATION" disp="{{ retryDate() }}"/> at <ph id="1" equiv="INTERPOLATION_1" disp="{{ retryTime() }}"/>. </source>
+        <target> Lo sentimos, tu franja de edad se cambió hace poco. Para proteger a las personas más jóvenes, una franja de edad más alta solo se puede elegir 7 días después de un cambio. Podrás elegirla a partir del <ph id="0" equiv="INTERPOLATION" disp="{{ retryDate() }}"/> a las <ph id="1" equiv="INTERPOLATION_1" disp="{{ retryTime() }}"/>. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.cooldown.wait_title">
+      <segment state="translated">
+        <source>Please wait a few days</source>
+        <target>Espera unos días más</target>
+      </segment>
+    </unit>
+    <unit id="age_band.corrected.body">
+      <segment state="translated">
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> confirmed your age range: <ph id="1" equiv="INTERPOLATION_1" disp="{{ correctedLabel() }}"/>. Your profile stays private until you change it. </source>
+        <target> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> confirmó tu franja de edad: <ph id="1" equiv="INTERPOLATION_1" disp="{{ correctedLabel() }}"/>. Tu perfil sigue siendo privado hasta que lo cambies. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.corrected.title">
+      <segment state="translated">
+        <source>Your account is active again</source>
+        <target>Tu cuenta vuelve a estar activa</target>
+      </segment>
+    </unit>
+    <unit id="age_band.dialog.intro">
+      <segment state="translated">
+        <source> PK Spot asks for an age range, never your birthday. Some features are only for people aged 18 or older. </source>
+        <target>PK Spot pide una franja de edad, nunca tu fecha de nacimiento. Algunas funciones son solo para personas de 18 años o más.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.dialog.title">
+      <segment state="translated">
+        <source>Your age range</source>
+        <target>Tu franja de edad</target>
+      </segment>
+    </unit>
+    <unit id="age_band.locked.body">
+      <segment state="translated">
+        <source> This account said it belongs to someone under 13, so its age range can&apos;t be changed. </source>
+        <target> Esta cuenta indicó que pertenece a una persona menor de 13 años, así que su franja de edad no se puede cambiar. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.locked.title">
+      <segment state="translated">
+        <source>This age range can&apos;t be changed</source>
+        <target>Esta franja de edad no se puede cambiar</target>
+      </segment>
+    </unit>
+    <unit id="age_band.not_set">
+      <segment state="translated">
+        <source>Not set</source>
+        <target>Sin indicar</target>
+      </segment>
+    </unit>
+    <unit id="age_band.platform_under_13.held">
+      <segment state="translated">
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> reports that this account belongs to someone under 13. PK Spot is for people aged 13 and over, so the account is suspended and will be deleted on <ph id="1" equiv="INTERPOLATION_1" disp="{{ deletionDate() }}"/>. You can delete it now, or download your data in Account settings first. </source>
+        <target> <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> indica que esta cuenta pertenece a una persona menor de 13 años. PK Spot es para personas de 13 años o más, así que la cuenta está suspendida y se eliminará el <ph id="1" equiv="INTERPOLATION_1" disp="{{ deletionDate() }}"/>. Puedes eliminarla ahora o, antes, descargar tus datos en los ajustes de la cuenta. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.platform_under_13.title">
+      <segment state="translated">
+        <source>Your app store says you are under 13</source>
+        <target>Tu tienda de aplicaciones indica que tienes menos de 13 años</target>
+      </segment>
+    </unit>
+    <unit id="age_band.platform_under_13.wrong">
+      <segment state="translated">
+        <source> If this is wrong, correct the age of the <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> account on this device, or use PK Spot on your own device. The suspension ends as soon as <ph id="1" equiv="INTERPOLATION" disp="{{ storeName }}"/> reports a different age. </source>
+        <target> Si no es correcto, corrige la edad de la cuenta de <ph id="0" equiv="INTERPOLATION" disp="{{ storeName }}"/> en este dispositivo o usa PK Spot en tu propio dispositivo. La suspensión termina en cuanto <ph id="1" equiv="INTERPOLATION" disp="{{ storeName }}"/> indique otra edad. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.question">
+      <segment state="translated">
+        <source>How old are you?</source>
+        <target>¿Cuántos años tienes?</target>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.confirm_in_app">
+      <segment state="translated">
+        <source> If you are <ph id="0" equiv="INTERPOLATION" disp="{{ minimum()?.age }}"/> or older, you can confirm your age with Apple or Google Play in the PK Spot app. </source>
+        <target>Si tienes <ph id="0" equiv="INTERPOLATION" disp="{{ minimum()?.age }}"/> años o más, puedes confirmar tu edad con Apple o Google Play en la app de PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.confirm_text">
+      <segment state="translated">
+        <source> If you are <ph id="0" equiv="INTERPOLATION" disp="{{ minimum()?.age }}"/> or older, you can confirm your age with <ph id="1" equiv="INTERPOLATION_1" disp="{{ deviceStore }}"/>. </source>
+        <target>Si tienes <ph id="0" equiv="INTERPOLATION" disp="{{ minimum()?.age }}"/> años o más, puedes confirmar tu edad con <ph id="1" equiv="INTERPOLATION_1" disp="{{ deviceStore }}"/>.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.held">
+      <segment state="translated">
+        <source> Where you live (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), PK Spot accounts are for people aged <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> and over, so this account is suspended and will be deleted on <ph id="2" equiv="INTERPOLATION_2" disp="{{ deletionDate() }}"/>. You can delete it now, or download your data in Account settings first. You&apos;re welcome back once you are <ph id="3" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/>. </source>
+        <target>Donde vives (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), las cuentas de PK Spot son para personas a partir de <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> años, así que esta cuenta está suspendida y se eliminará el <ph id="2" equiv="INTERPOLATION_2" disp="{{ deletionDate() }}"/>. Puedes eliminarla ahora o, antes, descargar tus datos en los ajustes de la cuenta. Podrás volver cuando tengas <ph id="3" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> años.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.not_confirmed">
+      <segment state="translated">
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> did not confirm an age of <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> or older, so the account stays suspended. </source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> no confirmó una edad de <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimum()?.age }}"/> años o más, así que la cuenta sigue suspendida.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.regional.title">
+      <segment state="translated">
+        <source>Your account is suspended</source>
+        <target>Tu cuenta está suspendida</target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.add">
+      <segment state="translated">
+        <source>Add age range</source>
+        <target>Añadir franja de edad</target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.change">
+      <segment state="translated">
+        <source>Change age range</source>
+        <target>Cambiar franja de edad</target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.current">
+      <segment state="translated">
+        <source>Age range:</source>
+        <target>Franja de edad:</target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.follows_off">
+      <segment state="translated">
+        <source> Following is for people aged 16 and over, so this account cannot follow anyone or be followed. </source>
+        <target> Seguir a otras personas es para personas a partir de 16 años, así que esta cuenta no puede seguir a nadie ni tener seguidores. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.follows_off_store">
+      <segment state="translated">
+        <source> Your app store reports an age range under 16. Following is for people aged 16 and over, so your follows, followers and follow requests were removed. </source>
+        <target> Tu tienda de aplicaciones indica una franja de edad menor de 16 años. Seguir a otras personas es para personas a partir de 16 años, así que se han eliminado las cuentas que seguías, tus seguidores y tus solicitudes de seguimiento. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.held">
+      <segment state="translated">
+        <source> This account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. </source>
+        <target> Esta cuenta está suspendida y se eliminará el <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.held_platform">
+      <segment state="translated">
+        <source> Your app store reports that this account belongs to someone under 13. It is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>, unless the app store reports a different age before then. </source>
+        <target> Tu tienda de aplicaciones indica que esta cuenta pertenece a una persona menor de 13 años. Está suspendida y se eliminará el <ph id="0" equiv="INTERPOLATION" disp="{{ date }}"/>, a menos que la tienda indique otra edad antes. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.held_regional">
+      <segment state="translated">
+        <source> Where you live (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), PK Spot accounts are for people aged <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimumAge() }}"/> and over. This account is suspended and will be deleted on <ph id="2" equiv="INTERPOLATION_2" disp="{{ date }}"/>. </source>
+        <target>Donde vives (<ph id="0" equiv="INTERPOLATION" disp="{{ regionLabel() }}"/>), las cuentas de PK Spot son para personas a partir de <ph id="1" equiv="INTERPOLATION_1" disp="{{ minimumAge() }}"/> años. Esta cuenta está suspendida y se eliminará el <ph id="2" equiv="INTERPOLATION_2" disp="{{ date }}"/>.</target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.hold_details">
+      <segment state="translated">
+        <source>Details</source>
+        <target>Detalles</target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.parent_apple">
+      <segment state="translated">
+        <source> Apple reports that a parent has not approved this PK Spot update yet. Until they do, you cannot add or edit Spots, write reviews, send follow requests or reply to events. </source>
+        <target> Apple indica que tu madre, padre o tutor aún no ha aprobado esta actualización de PK Spot. Hasta entonces no puedes añadir ni editar Spots, escribir reseñas, enviar solicitudes de seguimiento ni responder a eventos. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.parent_google">
+      <segment state="translated">
+        <source> Google Play reports that a parent has not approved this PK Spot update yet. Until they do, you cannot add or edit Spots, write reviews, send follow requests or reply to events. </source>
+        <target> Google Play indica que tu madre, padre o tutor aún no ha aprobado esta actualización de PK Spot. Hasta entonces no puedes añadir ni editar Spots, escribir reseñas, enviar solicitudes de seguimiento ni responder a eventos. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.parent_withdrew_apple">
+      <segment state="translated">
+        <source> Public features are paused for this account. Apple told us that a parent or guardian withdrew their approval for PK Spot. They return when Apple confirms your age range again in the app. You can download or delete your data in Settings. A parent or guardian can write to <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;mailto:support@pkspot.app&quot;&gt;" dispEnd="&lt;/a&gt;">support@pkspot.app</pc>. </source>
+        <target> Las funciones públicas están en pausa para esta cuenta. Apple nos ha comunicado que tu madre, padre o tutor ha retirado su aprobación para PK Spot. Volverán cuando Apple confirme de nuevo tu franja de edad en la app. Puedes descargar o eliminar tus datos en Ajustes. Tu madre, padre o tutor puede escribir a <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;mailto:support@pkspot.app&quot;&gt;" dispEnd="&lt;/a&gt;">support@pkspot.app</pc>. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.parent_withdrew_google">
+      <segment state="translated">
+        <source> Public features are paused for this account. Google Play told us that a parent or guardian withdrew their approval for PK Spot. They return when Google Play confirms your age range again in the app. You can download or delete your data in Settings. A parent or guardian can write to <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;mailto:support@pkspot.app&quot;&gt;" dispEnd="&lt;/a&gt;">support@pkspot.app</pc>. </source>
+        <target> Las funciones públicas están en pausa para esta cuenta. Google Play nos ha comunicado que tu madre, padre o tutor ha retirado su aprobación para PK Spot. Volverán cuando Google Play confirme de nuevo tu franja de edad en la app. Puedes descargar o eliminar tus datos en Ajustes. Tu madre, padre o tutor puede escribir a <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;mailto:support@pkspot.app&quot;&gt;" dispEnd="&lt;/a&gt;">support@pkspot.app</pc>. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.store_lower_apple">
+      <segment state="translated">
+        <source> Apple reports this age range for your account. It is lower than the one you chose (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), so PK Spot uses it. </source>
+        <target> Apple indica esta franja de edad para tu cuenta. Es menor que la que elegiste (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), así que PK Spot usa esta. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.settings.store_lower_google">
+      <segment state="translated">
+        <source> Google Play reports this age range for your account. It is lower than the one you chose (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), so PK Spot uses it. </source>
+        <target> Google Play indica esta franja de edad para tu cuenta. Es menor que la que elegiste (<ph id="0" equiv="INTERPOLATION" disp="{{ declaredLabel }}"/>), así que PK Spot usa esta. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.body">
+      <segment state="translated">
+        <source> Your app store says your age range is <ph id="0" equiv="INTERPOLATION" disp="{{ suggestedLabel() }}"/>. Is this correct? </source>
+        <target> Según tu tienda de apps, tu franja de edad es <ph id="0" equiv="INTERPOLATION" disp="{{ suggestedLabel() }}"/>. ¿Es correcto? </target>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.no">
+      <segment state="translated">
+        <source>No, choose another</source>
+        <target>No, elegir otra</target>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.title">
+      <segment state="translated">
+        <source>Is this your age range?</source>
+        <target>¿Es esta tu franja de edad?</target>
+      </segment>
+    </unit>
+    <unit id="age_band.suggest.yes">
+      <segment state="translated">
+        <source>Yes, that&apos;s correct</source>
+        <target>Sí, es correcto</target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13">
+      <segment state="translated">
+        <source>Under 13</source>
+        <target>Menos de 13</target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.confirm_button">
+      <segment state="translated">
+        <source>Confirm with <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/></source>
+        <target>Confirmar con <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/></target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.confirm_failed">
+      <segment state="translated">
+        <source> Your age could not be checked. Check your connection and try again. </source>
+        <target> No se pudo comprobar tu edad. Revisa tu conexión e inténtalo de nuevo. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.confirm_in_app">
+      <segment state="translated">
+        <source> If this was wrong, you can confirm your age with Apple or Google Play in the PK Spot app. </source>
+        <target> Si ha sido un error, puedes confirmar tu edad con Apple o Google Play en la app de PK Spot. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.confirm_text">
+      <segment state="translated">
+        <source> If this was wrong, you can confirm your age with <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/>. </source>
+        <target> Si ha sido un error, puedes confirmar tu edad con <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/>. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.contact">
+      <segment state="translated">
+        <source>Contact us</source>
+        <target>Contactar</target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.delete">
+      <segment state="translated">
+        <source>Delete my account</source>
+        <target>Eliminar mi cuenta</target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.held">
+      <segment state="translated">
+        <source> Your account is suspended and will be deleted on <ph id="0" equiv="INTERPOLATION" disp="{{ deletionDate() }}"/>. You can delete it now, or download your data in Account settings first. </source>
+        <target> Tu cuenta está suspendida y se eliminará el <ph id="0" equiv="INTERPOLATION" disp="{{ deletionDate() }}"/>. Puedes eliminarla ahora o, antes, descargar tus datos en los ajustes de la cuenta. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.not_confirmed">
+      <segment state="translated">
+        <source> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> did not confirm an age of 13 or older, so the account stays suspended. </source>
+        <target> <ph id="0" equiv="INTERPOLATION" disp="{{ deviceStore }}"/> no confirmó una edad de 13 años o más, así que la cuenta sigue suspendida. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.parent">
+      <segment state="translated">
+        <source> A parent or guardian can contact us at <ph id="0" equiv="INTERPOLATION" disp="{{ supportEmail }}"/> to see this account&apos;s data or have it deleted sooner. </source>
+        <target> Una madre, un padre o un tutor puede escribirnos a <ph id="0" equiv="INTERPOLATION" disp="{{ supportEmail }}"/> para ver los datos de esta cuenta o hacer que se elimine antes. </target>
+      </segment>
+    </unit>
+    <unit id="age_band.under_13.title">
+      <segment state="translated">
+        <source>PK Spot is for people aged 13 and over</source>
+        <target>PK Spot es para personas de 13 años o más</target>
+      </segment>
+    </unit>
+    <unit id="age_card.ask_parent">
+      <segment state="translated">
+        <source>Ask a parent again</source>
+        <target>Preguntar de nuevo a tu madre o padre</target>
+      </segment>
+    </unit>
+    <unit id="age_card.confirm.body">
+      <segment state="translated">
+        <source> Apple asks whether it may share your age range with PK Spot. PK Spot gets only the range, never your birthday. </source>
+        <target> Apple pregunta si puede compartir tu franja de edad con PK Spot. PK Spot solo recibe la franja, nunca tu fecha de nacimiento. </target>
+      </segment>
+    </unit>
+    <unit id="age_card.confirm.title">
+      <segment state="translated">
+        <source>Check your age range</source>
+        <target>Comprobar tu franja de edad</target>
+      </segment>
+    </unit>
+    <unit id="age_card.parent_asked">
+      <segment state="translated">
+        <source> Apple sent the request to your parent. When they have answered, tap Check again. </source>
+        <target> Apple ha enviado la solicitud a tu madre, padre o tutor. Cuando haya respondido, toca Comprobar de nuevo. </target>
+      </segment>
+    </unit>
+    <unit id="age_card.report">
+      <segment state="translated">
+        <source>Report a wrong result</source>
+        <target>Informar de un resultado erróneo</target>
+      </segment>
+    </unit>
+    <unit id="age_check.play_unrecognized">
+      <segment state="translated">
+        <source>Google Play does not recognise this copy of PK Spot, so it cannot check your age here. Age checks work only in PK Spot installed from Google Play.</source>
+        <target>Google Play no reconoce esta copia de PK Spot, así que no puede comprobar tu edad aquí. La comprobación de edad solo funciona en PK Spot instalado desde Google Play.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.app_required">
+      <segment state="translated">
+        <source>Open the PK Spot app once to confirm your region, or verify your age with Apple or Google.</source>
+        <target>Abre la app de PK Spot una vez para confirmar tu región, o verifica tu edad con Apple o Google.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.available">
+      <segment state="translated">
+        <source>18+ features such as a public profile and the leaderboard are available.</source>
+        <target>Las funciones para mayores de 18, como el perfil público y la clasificación, están disponibles.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.minor">
+      <segment state="translated">
+        <source>18+ features such as a public profile and the leaderboard are not available for your age range.</source>
+        <target>Las funciones para mayores de 18, como el perfil público y la clasificación, no están disponibles para tu franja de edad.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.no_declaration">
+      <segment state="translated">
+        <source>Add your age range to use 18+ features such as a public profile and the leaderboard.</source>
+        <target>Añade tu franja de edad para usar funciones para mayores de 18, como el perfil público y la clasificación.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.platform">
+      <segment state="translated">
+        <source>Your app store reports an age law that applies to you. Share your age with Apple or Google to use 18+ features.</source>
+        <target>Tu tienda de apps indica que te aplica una ley de edad. Comparte tu edad con Apple o Google para usar las funciones para mayores de 18.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.region">
+      <segment state="translated">
+        <source>18+ features are not available in your current region without age verification.</source>
+        <target>Las funciones para mayores de 18 no están disponibles en tu región actual sin verificar la edad.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.residence">
+      <segment state="translated">
+        <source>Where you live, 18+ features need a verified age, so a self-declared age is not enough. Your app store country, or an age-law notice from your app store, tells us this. A public profile is made private, and public community events are no longer listed; you can still cancel them. Verify your age with Apple or Google to use 18+ features again.</source>
+        <target>Donde vives, las funciones para mayores de 18 necesitan una edad verificada, así que no basta con declarar tu edad. Nos lo indica el país de tu tienda de apps o un aviso de tu tienda de apps sobre una ley de edad. Un perfil público pasa a ser privado y los eventos públicos de la comunidad dejan de aparecer en las listas; aún puedes cancelarlos. Verifica tu edad con Apple o Google para volver a usar las funciones para mayores de 18.</target>
+      </segment>
+    </unit>
+    <unit id="age_gate.unavailable">
+      <segment state="translated">
+        <source>18+ features need an age verified by Apple or Google.</source>
+        <target>Las funciones para mayores de 18 necesitan una edad verificada por Apple o Google.</target>
+      </segment>
+    </unit>
+    <unit id="age_pause.support">
+      <segment state="translated">
+        <source>Contact support</source>
+        <target>Contactar con soporte</target>
+      </segment>
+    </unit>
+    <unit id="age_pause.text">
+      <segment state="translated">
+        <source>You are in a region that requires a verified age for new 18+ actions, such as making your profile public or joining the leaderboard. What you already shared stays as it is, and you can still make it private or cancel it. Verify your age with Apple or Google, or try again from a region that allows a self-declared age. If this looks wrong, contact support.</source>
+        <target>Estás en una región que exige una edad verificada para nuevas acciones para mayores de 18, como hacer público tu perfil o aparecer en la clasificación. Lo que ya compartiste se queda como está, y todavía puedes hacerlo privado o cancelarlo. Verifica tu edad con Apple o Google, o vuelve a intentarlo desde una región que acepte una edad declarada por ti. Si crees que es un error, contacta con soporte.</target>
+      </segment>
+    </unit>
+    <unit id="age_pause.title">
+      <segment state="translated">
+        <source>New 18+ actions are paused</source>
+        <target>Las nuevas acciones para mayores de 18 están en pausa</target>
+      </segment>
+    </unit>
+    <unit id="age_pause.verify">
+      <segment state="translated">
+        <source>Verify your age</source>
+        <target>Verificar tu edad</target>
+      </segment>
+    </unit>
+    <unit id="age_upcoming.text">
+      <segment state="translated">
+        <source>From <ph id="0" equiv="date" disp="date"/>, 18+ features where you live need a verified age. Verify now to keep your public profile and events.</source>
+        <target>A partir del <ph id="0" equiv="date" disp="date"/>, las funciones para mayores de 18 necesitarán una edad verificada donde vives. Verifícala ahora para mantener tu perfil público y tus eventos.</target>
       </segment>
     </unit>
     <unit id="agreeAndContinueLabel">
@@ -9045,6 +10543,18 @@
         <target>@tuusuario, canal/ID o URL completa del perfil</target>
       </segment>
     </unit>
+    <unit id="embed.consent.note">
+      <segment state="translated">
+        <source> PK Spot asks your visitors before it loads maps or any third-party service, so you don&apos;t need extra consent for what happens inside the frame. Loading the frame still sends your visitors&apos; IP address to PK Spot. Mention the embedded PK Spot content in your privacy policy and link to the PK Spot Privacy Policy. </source>
+        <target>PK Spot pregunta a tus visitantes antes de cargar mapas o cualquier servicio de terceros, así que no necesitas un consentimiento adicional para lo que ocurre dentro del marco. Al cargar el marco, PK Spot sigue recibiendo la dirección IP de tus visitantes. Menciona el contenido incrustado de PK Spot en tu política de privacidad y enlaza la Política de privacidad de PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="embed.consent.policyLink">
+      <segment state="translated">
+        <source>PK Spot Privacy Policy</source>
+        <target>Política de privacidad de PK Spot</target>
+      </segment>
+    </unit>
     <unit id="embed.event_community_label">
       <segment state="translated">
         <source>Community</source>
@@ -9057,10 +10567,250 @@
         <target>Puedes elegir hasta <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> países.</target>
       </segment>
     </unit>
+    <unit id="embed.safe_area.bottom">
+      <segment state="translated">
+        <source>Bottom</source>
+        <target>Abajo</target>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.hint">
+      <segment state="translated">
+        <source> Only for a page that shows the embed inside a drawn phone: the space in pixels that its notch and home indicator cover. </source>
+        <target>Solo para páginas que muestran el contenido incrustado dentro de un teléfono dibujado: el espacio en píxeles que cubren su muesca y su indicador de inicio.</target>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.left">
+      <segment state="translated">
+        <source>Left</source>
+        <target>Izquierda</target>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.right">
+      <segment state="translated">
+        <source>Right</source>
+        <target>Derecha</target>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.title">
+      <segment state="translated">
+        <source>Device safe area</source>
+        <target>Área segura del dispositivo</target>
+      </segment>
+    </unit>
+    <unit id="embed.safe_area.top">
+      <segment state="translated">
+        <source>Top</source>
+        <target>Arriba</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.eyebrow.default">
+      <segment state="translated">
+        <source>Embedded from PK Spot</source>
+        <target>Incrustado desde PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.eyebrow.event">
+      <segment state="translated">
+        <source>PK Spot event</source>
+        <target>Evento de PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.eyebrow.events">
+      <segment state="translated">
+        <source>PK Spot event calendar</source>
+        <target>Calendario de eventos de PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.eyebrow.map">
+      <segment state="translated">
+        <source>PK Spot map</source>
+        <target>Mapa de PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.hosting">
+      <segment state="translated">
+        <source> This box itself comes from PK Spot through Cloudflare, which received your IP address to show it. More in the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;privacyPolicyUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; &gt;" dispEnd="&lt;/a &gt;">Privacy Policy</pc>. </source>
+        <target>Este recuadro llega de PK Spot a través de Cloudflare, que ha recibido tu dirección IP para mostrarlo. Más información en la <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;privacyPolicyUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; &gt;" dispEnd="&lt;/a &gt;">Política de privacidad</pc>.</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.lead">
+      <segment state="translated">
+        <source> Loading this content connects your browser to: </source>
+        <target>Al cargar este contenido, tu navegador se conecta a:</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.content">
+      <segment state="translated">
+        <source>Load content</source>
+        <target>Cargar contenido</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.event">
+      <segment state="translated">
+        <source>Load event</source>
+        <target>Cargar evento</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.events">
+      <segment state="translated">
+        <source>Load events</source>
+        <target>Cargar eventos</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.map">
+      <segment state="translated">
+        <source>Load map</source>
+        <target>Cargar mapa</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.load.spots">
+      <segment state="translated">
+        <source>Load Spots</source>
+        <target>Cargar Spots</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.open">
+      <segment state="translated">
+        <source>Open on PK Spot</source>
+        <target>Abrir en PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.saved.generic">
+      <segment state="translated">
+        <source>If you load it, this choice is saved in this browser for this website only. You can change it any time under Privacy below.</source>
+        <target>Si lo cargas, esta elección se guarda en este navegador solo para este sitio web. Puedes cambiarla cuando quieras abajo, en Privacidad.</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.saved.none">
+      <segment state="translated">
+        <source>This choice applies to this visit only.</source>
+        <target>Esta elección solo vale para esta visita.</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.saved.site">
+      <segment state="translated">
+        <source>If you load it, this choice is saved in this browser for <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/> only. You can change it any time under Privacy below.</source>
+        <target>Si lo cargas, esta elección se guarda en este navegador solo para <ph id="0" equiv="INTERPOLATION" disp="{{ site }}"/>. Puedes cambiarla cuando quieras abajo, en Privacidad.</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.service.google">
+      <segment state="translated">
+        <source>Maps, Firebase and reCAPTCHA, for the map, Spot data, images and protection against bots</source>
+        <target>Maps, Firebase y reCAPTCHA, para el mapa, los datos de los Spots, las imágenes y la protección contra bots</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.service.typesense">
+      <segment state="translated">
+        <source>for search, on servers in Zurich</source>
+        <target>para la búsqueda, en servidores en Zúrich</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.storage">
+      <segment state="translated">
+        <source> Data may be processed in the USA. PK Spot and Google save technical data on your device, such as this choice, map settings and a token against bots. </source>
+        <target>Los datos pueden tratarse en EE. UU. PK Spot y Google guardan datos técnicos en tu dispositivo, como esta elección, los ajustes del mapa y un token contra bots.</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.community">
+      <segment state="translated">
+        <source>Parkour in <ph id="0" equiv="name" disp="name"/></source>
+        <target>Parkour en <ph id="0" equiv="name" disp="name"/></target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.communityFallback">
+      <segment state="translated">
+        <source>Parkour community</source>
+        <target>Comunidad de parkour</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.event">
+      <segment state="translated">
+        <source>Parkour event</source>
+        <target>Evento de parkour</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.events">
+      <segment state="translated">
+        <source>Parkour events</source>
+        <target>Eventos de parkour</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.map">
+      <segment state="translated">
+        <source>Parkour Spot map</source>
+        <target>Mapa de Spots de parkour</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.selection">
+      <segment state="translated">
+        <source>Spots and events</source>
+        <target>Spots y eventos</target>
+      </segment>
+    </unit>
+    <unit id="embedConsent.title.spots">
+      <segment state="translated">
+        <source><ph id="0" equiv="count" disp="this.content.count"/> Spots</source>
+        <target><ph id="0" equiv="count" disp="this.content.count"/> Spots</target>
+      </segment>
+    </unit>
     <unit id="embedded-promo-powered-by">
       <segment state="initial">
         <source>Powered by</source>
         <target>Con tecnología de</target>
+      </segment>
+    </unit>
+    <unit id="embedded-promo-privacy">
+      <segment state="translated">
+        <source> Privacy </source>
+        <target>Privacidad</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.close">
+      <segment state="translated">
+        <source> Close </source>
+        <target>Cerrar</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.loaded">
+      <segment state="translated">
+        <source> This content loads Google (Maps, Firebase and reCAPTCHA) and Typesense. PK Spot runs no usage statistics here. </source>
+        <target>Este contenido carga Google (Maps, Firebase y reCAPTCHA) y Typesense. PK Spot no recoge estadísticas de uso aquí.</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.notLoaded">
+      <segment state="translated">
+        <source> Nothing from Google or Typesense has loaded. PK Spot runs no usage statistics here. </source>
+        <target>No se ha cargado nada de Google ni de Typesense. PK Spot no recoge estadísticas de uso aquí.</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.policy">
+      <segment state="translated">
+        <source>Read the PK Spot Privacy Policy</source>
+        <target>Leer la Política de privacidad de PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.savedSite">
+      <segment state="translated">
+        <source> Your choice is saved in this browser for <ph id="0" equiv="INTERPOLATION" disp="{{ siteName }}"/> only. </source>
+        <target>Tu elección se guarda en este navegador solo para <ph id="0" equiv="INTERPOLATION" disp="{{ siteName }}"/>.</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.siteConsent">
+      <segment state="translated">
+        <source> On PK Spot itself, this follows the terms you accepted on PK Spot. </source>
+        <target>En el propio PK Spot, esto sigue los términos que aceptaste en PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.stop">
+      <segment state="translated">
+        <source> Stop loading external content </source>
+        <target>Dejar de cargar contenido externo</target>
+      </segment>
+    </unit>
+    <unit id="embedPrivacy.title">
+      <segment state="translated">
+        <source>Privacy</source>
+        <target>Privacidad</target>
       </segment>
     </unit>
     <unit id="event.attendance.invitation_required">
@@ -12400,6 +14150,12 @@
         <target>Foto</target>
       </segment>
     </unit>
+    <unit id="img_carousel.photo_source">
+      <segment state="translated">
+        <source>Photo source</source>
+        <target>Fuente de la foto</target>
+      </segment>
+    </unit>
     <unit id="img_carousel.report_photo">
       <segment state="translated">
         <source>Report photo</source>
@@ -12976,10 +14732,28 @@
         <target>Cantidad</target>
       </segment>
     </unit>
-    <unit id="leaderboard.empty">
+    <unit id="leaderboard.empty_opt_in">
       <segment state="translated">
-        <source>No contributors yet. Be the first!</source>
-        <target>Aún no hay colaboradores. ¡Sé el primero!</target>
+        <source>Nobody is shown here yet. Switch on &quot;Show me on the leaderboard&quot; to be the first.</source>
+        <target>Todavía no se muestra a nadie. Activa «Mostrarme en la clasificación» para ser la primera persona.</target>
+      </segment>
+    </unit>
+    <unit id="leaderboard.optIn.failed">
+      <segment state="translated">
+        <source>Could not save. Please try again.</source>
+        <target>No se pudo guardar. Inténtalo de nuevo.</target>
+      </segment>
+    </unit>
+    <unit id="leaderboard.optIn.joined">
+      <segment state="translated">
+        <source>You&apos;re on the leaderboard. It can take a moment to show.</source>
+        <target>Estás en la clasificación. Puede tardar un momento en aparecer.</target>
+      </segment>
+    </unit>
+    <unit id="leaderboard.optIn.left">
+      <segment state="translated">
+        <source>You&apos;re no longer shown on the leaderboard.</source>
+        <target>Ya no se te muestra en la clasificación.</target>
       </segment>
     </unit>
     <unit id="leaderboard.own.counts">
@@ -12988,10 +14762,28 @@
         <target><ph id="0" equiv="INTERPOLATION" disp="{{ own.edits }}"/> ediciones · <ph id="1" equiv="INTERPOLATION_1" disp="{{ own.spots }}"/> Spots · <ph id="2" equiv="INTERPOLATION_2" disp="{{ own.media }}"/> medios</target>
       </segment>
     </unit>
+    <unit id="leaderboard.own.hidden">
+      <segment state="translated">
+        <source>Only you see your counts</source>
+        <target>Solo tú ves tus números</target>
+      </segment>
+    </unit>
     <unit id="leaderboard.own.how">
       <segment state="translated">
         <source>Add a Spot, edit one or add a photo to join.</source>
         <target>Añade un Spot, edita uno o sube una foto para entrar.</target>
+      </segment>
+    </unit>
+    <unit id="leaderboard.own.listed">
+      <segment state="translated">
+        <source>You&apos;re on the leaderboard</source>
+        <target>Estás en la clasificación</target>
+      </segment>
+    </unit>
+    <unit id="leaderboard.own.needsAdult">
+      <segment state="translated">
+        <source>The leaderboard shows your name and picture publicly, so it needs the same 18+ check as a public profile.</source>
+        <target>La clasificación muestra tu nombre y tu foto públicamente, así que necesita la misma verificación de 18+ que un perfil público.</target>
       </segment>
     </unit>
     <unit id="leaderboard.own.none">
@@ -13000,10 +14792,10 @@
         <target>Aún no estás en la clasificación</target>
       </segment>
     </unit>
-    <unit id="leaderboard.own.not_listed">
+    <unit id="leaderboard.own.not_top">
       <segment state="translated">
-        <source>You&apos;re not in the top 100 yet</source>
-        <target>Aún no estás en el top 100</target>
+        <source>You&apos;re not in the top 50 yet</source>
+        <target>Todavía no estás en el top 50</target>
       </segment>
     </unit>
     <unit id="leaderboard.sort_by">
@@ -13718,6 +15510,276 @@
       <segment state="translated">
         <source>Original language: <ph id="0" equiv="LANGUAGE" disp="language"/></source>
         <target>Idioma original: <ph id="0" equiv="LANGUAGE" disp="language"/></target>
+      </segment>
+    </unit>
+    <unit id="contribute.bugs.action">
+      <segment state="translated">
+        <source>Open an issue</source>
+        <target>Abrir un issue</target>
+      </segment>
+    </unit>
+    <unit id="contribute.bugs.body">
+      <segment state="translated">
+        <source>Tell us what happened and on which device. A screenshot helps a lot.</source>
+        <target>Cuéntanos qué pasó y en qué dispositivo. Una captura de pantalla ayuda mucho.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.bugs.title">
+      <segment state="translated">
+        <source>Report a bug</source>
+        <target>Informa de un error</target>
+      </segment>
+    </unit>
+    <unit id="contribute.build.intro">
+      <segment state="translated">
+        <source>PK Spot is open source. Everything is on GitHub.</source>
+        <target>PK Spot es de código abierto. Todo está en GitHub.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.build.title">
+      <segment state="translated">
+        <source>Languages and code</source>
+        <target>Idiomas y código</target>
+      </segment>
+    </unit>
+    <unit id="contribute.code.action">
+      <segment state="translated">
+        <source>See open issues</source>
+        <target>Ver issues abiertos</target>
+      </segment>
+    </unit>
+    <unit id="contribute.code.body">
+      <segment state="translated">
+        <source>Built with Angular and Firebase. Pick an open issue or fix something that bugs you.</source>
+        <target>Hecho con Angular y Firebase. Elige un issue abierto o arregla lo que te moleste.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.code.title">
+      <segment state="translated">
+        <source>Write code</source>
+        <target>Escribe código</target>
+      </segment>
+    </unit>
+    <unit id="contribute.crew.body">
+      <segment state="translated">
+        <source>Test new versions, review Spots, design, write or help your local community.</source>
+        <target>Prueba nuevas versiones, revisa Spots, diseña, escribe o ayuda a tu comunidad local.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.crew.title">
+      <segment state="translated">
+        <source>Join the crew</source>
+        <target>Únete a la crew</target>
+      </segment>
+    </unit>
+    <unit id="contribute.events.action">
+      <segment state="translated">
+        <source>Suggest an Event</source>
+        <target>Sugerir un Event</target>
+      </segment>
+    </unit>
+    <unit id="contribute.events.body">
+      <segment state="translated">
+        <source>Tell us about jams, workshops and competitions near you.</source>
+        <target>Cuéntanos sobre jams, talleres y competiciones cerca de ti.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.events.title">
+      <segment state="translated">
+        <source>Suggest Events</source>
+        <target>Sugiere Events</target>
+      </segment>
+    </unit>
+    <unit id="contribute.feedback.intro">
+      <segment state="translated">
+        <source>Most features started as a message from someone who trains.</source>
+        <target>La mayoría de las funciones empezaron como un mensaje de alguien que entrena.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.feedback.title">
+      <segment state="translated">
+        <source>Ideas and bugs</source>
+        <target>Ideas y errores</target>
+      </segment>
+    </unit>
+    <unit id="contribute.ideas.action">
+      <segment state="translated">
+        <source>Join Discord</source>
+        <target>Unirse a Discord</target>
+      </segment>
+    </unit>
+    <unit id="contribute.ideas.body">
+      <segment state="translated">
+        <source>Missing something? Talk to us and the community on Discord.</source>
+        <target>¿Te falta algo? Habla con nosotros y la comunidad en Discord.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.ideas.title">
+      <segment state="translated">
+        <source>Share an idea</source>
+        <target>Comparte una idea</target>
+      </segment>
+    </unit>
+    <unit id="contribute.import.action">
+      <segment state="translated">
+        <source>Send a Spot map</source>
+        <target>Enviar un mapa de Spots</target>
+      </segment>
+    </unit>
+    <unit id="contribute.import.body">
+      <segment state="translated">
+        <source>Does your community keep a list or map of Spots? Send it to us and we help bring it into PK Spot.</source>
+        <target>¿Tu comunidad tiene una lista o un mapa de Spots? Envíanoslo y te ayudamos a llevarlo a PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.import.title">
+      <segment state="translated">
+        <source>Share your Spot map</source>
+        <target>Comparte tu mapa de Spots</target>
+      </segment>
+    </unit>
+    <unit id="contribute.map.intro">
+      <segment state="translated">
+        <source>No setup needed. All you need is an account.</source>
+        <target>Sin configuración. Solo necesitas una cuenta.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.map.title">
+      <segment state="translated">
+        <source>On the map</source>
+        <target>En el mapa</target>
+      </segment>
+    </unit>
+    <unit id="contribute.meta.description">
+      <segment state="translated">
+        <source>Help build PK Spot: add Spots, suggest Events, report bugs, translate or write code. PK Spot is free, open source and built by the Parkour community.</source>
+        <target>Ayuda a construir PK Spot: añade Spots, sugiere Events, informa de errores, traduce o escribe código. PK Spot es gratis, de código abierto y lo construye la comunidad de Parkour.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.meta.title">
+      <segment state="translated">
+        <source>How to help</source>
+        <target>Cómo ayudar</target>
+      </segment>
+    </unit>
+    <unit id="contribute.partner.action">
+      <segment state="translated">
+        <source>Get in touch</source>
+        <target>Contactar</target>
+      </segment>
+    </unit>
+    <unit id="contribute.partner.body">
+      <segment state="translated">
+        <source>Associations, gyms and brands help keep PK Spot free.</source>
+        <target>Asociaciones, gimnasios y marcas ayudan a que PK Spot siga siendo gratis.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.partner.title">
+      <segment state="translated">
+        <source>Partner with us</source>
+        <target>Colabora con nosotros</target>
+      </segment>
+    </unit>
+    <unit id="contribute.spots.action">
+      <segment state="translated">
+        <source>Open the map</source>
+        <target>Abrir el mapa</target>
+      </segment>
+    </unit>
+    <unit id="contribute.spots.body">
+      <segment state="translated">
+        <source>Know a Spot that is missing? Add it. Good photos, a short description and the right Spot type help others decide where to train.</source>
+        <target>¿Conoces un Spot que falta? Añádelo. Buenas fotos, una descripción corta y el tipo de Spot correcto ayudan a otros a decidir dónde entrenar.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.spots.title">
+      <segment state="translated">
+        <source>Add and improve Spots</source>
+        <target>Añade y mejora Spots</target>
+      </segment>
+    </unit>
+    <unit id="contribute.subtitle">
+      <segment state="translated">
+        <source> PK Spot is free, open source and made by the Parkour community. Every Spot, idea and fix makes it better for everyone. </source>
+        <target> PK Spot es gratis, de código abierto y lo hace la comunidad de Parkour. Cada Spot, idea y arreglo lo mejora para todos. </target>
+      </segment>
+    </unit>
+    <unit id="contribute.team.intro">
+      <segment state="translated">
+        <source>PK Spot is built by volunteers from the Parkour community.</source>
+        <target>PK Spot lo construyen voluntarios de la comunidad de Parkour.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.team.title">
+      <segment state="translated">
+        <source>Join the team</source>
+        <target>Únete al equipo</target>
+      </segment>
+    </unit>
+    <unit id="contribute.thanks.body">
+      <segment state="translated">
+        <source> To everyone who adds Spots, sends feedback, tests new versions, translates and writes code: PK Spot exists because of you. </source>
+        <target> A todos los que añaden Spots, envían comentarios, prueban nuevas versiones, traducen y escriben código: PK Spot existe gracias a vosotros. </target>
+      </segment>
+    </unit>
+    <unit id="contribute.thanks.contributors">
+      <segment state="translated">
+        <source>Code contributors</source>
+        <target>Contribuidores de código</target>
+      </segment>
+    </unit>
+    <unit id="contribute.thanks.crew">
+      <segment state="translated">
+        <source>Meet the crew</source>
+        <target>Conoce a la crew</target>
+      </segment>
+    </unit>
+    <unit id="contribute.crew.listIntro">
+      <segment state="translated">
+        <source>The volunteers who build, test and map PK Spot.</source>
+        <target>Los voluntarios que construyen, prueban y mapean PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.crew.listTitle">
+      <segment state="translated">
+        <source>The crew</source>
+        <target>La crew</target>
+      </segment>
+    </unit>
+    <unit id="contribute.thanks.releases">
+      <segment state="translated">
+        <source>See what&apos;s new</source>
+        <target>Ver las novedades</target>
+      </segment>
+    </unit>
+    <unit id="contribute.thanks.title">
+      <segment state="translated">
+        <source>Thank you</source>
+        <target>Gracias</target>
+      </segment>
+    </unit>
+    <unit id="contribute.title">
+      <segment state="translated">
+        <source>Help build PK Spot</source>
+        <target>Ayuda a construir PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="contribute.translate.action">
+      <segment state="translated">
+        <source>Translation guide</source>
+        <target>Guía de traducción</target>
+      </segment>
+    </unit>
+    <unit id="contribute.translate.body">
+      <segment state="translated">
+        <source>Fix a translation in your language, or help us add a new one.</source>
+        <target>Corrige una traducción en tu idioma o ayúdanos a añadir uno nuevo.</target>
+      </segment>
+    </unit>
+    <unit id="contribute.translate.title">
+      <segment state="translated">
+        <source>Translate PK Spot</source>
+        <target>Traduce PK Spot</target>
       </segment>
     </unit>
     <unit id="crop.cancel">
@@ -15256,9 +17318,9 @@
         <target>Google Play no está compartiendo un intervalo de edad con PK Spot. Activa «Compartir intervalo de edad» para PK Spot en Google Play y vuelve a comprobarlo.</target>
       </segment>
     </unit>
-    <unit id="3139566041727246424">
+    <unit id="2437622226162488939">
       <segment state="initial">
-        <source> Use smoother zoom and map effects. Leave this off if the map becomes unstable. </source>
+        <source> Use smoother zoom and map effects. Turn this off if the map becomes unstable. </source>
         <target>Usa un zoom más fluido y efectos de mapa. Desactívalo si el mapa se vuelve inestable.</target>
       </segment>
     </unit>
@@ -15330,6 +17392,12 @@
       <segment state="initial">
         <source> Spot Type </source>
         <target> Tipo de Spot </target>
+      </segment>
+    </unit>
+    <unit id="spot.details.street_view_load">
+      <segment state="initial">
+        <source>Street View</source>
+        <target>Street View</target>
       </segment>
     </unit>
     <unit id="spot.details.type_access_disclaimer">
@@ -15516,12 +17584,6 @@
         <target>Contraseña actual</target>
       </segment>
     </unit>
-    <unit id="5353526426392827566">
-      <segment state="initial">
-        <source> Report an incorrect age-assurance decision </source>
-        <target>Informar de una decisión incorrecta de verificación de edad</target>
-      </segment>
-    </unit>
     <unit id="5354481455147566182">
       <notes>
         <note category="description">Label of the button to report the spot</note>
@@ -15660,6 +17722,18 @@
       <segment state="initial">
         <source>Select preffered spot URL</source>
         <target>Seleccionar URL del Spot preferida</target>
+      </segment>
+    </unit>
+    <unit id="spot.editor.close">
+      <segment state="translated">
+        <source> Close editor </source>
+        <target>Cerrar editor</target>
+      </segment>
+    </unit>
+    <unit id="spot.editor.load_failed">
+      <segment state="translated">
+        <source>The editor could not load. Check your connection and try again.</source>
+        <target>No se pudo cargar el editor. Comprueba tu conexión e inténtalo de nuevo.</target>
       </segment>
     </unit>
     <unit id="spot.edit.url.add_custom">
@@ -15918,12 +17992,6 @@
       <segment state="initial">
         <source> People subscribed to this event will receive a live notification. </source>
         <target> Las personas suscritas a este evento recibirán una notificación en directo. </target>
-      </segment>
-    </unit>
-    <unit id="6110205464196820998">
-      <segment state="initial">
-        <source>Continue to age range request</source>
-        <target>Continuar a la solicitud del rango de edad</target>
       </segment>
     </unit>
     <unit id="6111352634912339440">
@@ -16212,12 +18280,6 @@
       <segment state="initial">
         <source>Country</source>
         <target>País</target>
-      </segment>
-    </unit>
-    <unit id="5176605689144016167">
-      <segment state="initial">
-        <source><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">⚠️ Important:</pc> When embedding this content on your website, you are responsible for obtaining user consent for third-party services (Google Maps, analytics, etc.). Ensure your site has a clear consent banner or terms that users agree to before viewing embedded content. </source>
-        <target><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">⚠️ Importante:</pc> Al incrustar este contenido en tu sitio web, eres responsable de obtener el consentimiento del usuario para servicios de terceros (Google Maps, análisis, etc.). Asegúrate de que tu sitio tenga un banner de consentimiento claro o términos que los usuarios acepten antes de ver contenido incrustado. </target>
       </segment>
     </unit>
     <unit id="5177696977191788472">
@@ -16865,6 +18927,63 @@
         <target>Quitar Spot</target>
       </segment>
     </unit>
+    <unit id="spot_provenance.instagram_post_numbered">
+      <notes>
+        <note category="description">Numbered link to one of several Instagram posts by the Spot&apos;s import source</note>
+      </notes>
+      <segment state="translated">
+        <source>Instagram post <ph id="0" equiv="number" disp="index + 1"/></source>
+        <target>Publicación de Instagram <ph id="0" equiv="number" disp="index + 1"/></target>
+      </segment>
+    </unit>
+    <unit id="spot_provenance.related_post_numbered">
+      <notes>
+        <note category="description">Numbered link to an Instagram post about the Spot</note>
+      </notes>
+      <segment state="translated">
+        <source>Post <ph id="0" equiv="number" disp="index + 1"/></source>
+        <target>Publicación <ph id="0" equiv="number" disp="index + 1"/></target>
+      </segment>
+    </unit>
+    <unit id="spot_provenance.related_posts_title">
+      <notes>
+        <note category="description">Heading above links to Instagram posts about the Spot</note>
+      </notes>
+      <segment state="translated">
+        <source> On Instagram </source>
+        <target> En Instagram </target>
+      </segment>
+    </unit>
+    <unit id="spot_provenance.view_instagram_post">
+      <notes>
+        <note category="description">Link to the Instagram post by the Spot&apos;s import source</note>
+      </notes>
+      <segment state="translated">
+        <source>View post on Instagram</source>
+        <target>Ver publicación en Instagram</target>
+      </segment>
+    </unit>
+    <unit id="spot_provenance.view_instagram_reel">
+      <notes>
+        <note category="description">Link to the Instagram reel by the Spot&apos;s import source</note>
+      </notes>
+      <segment state="translated">
+        <source>View reel on Instagram</source>
+        <target>Ver reel en Instagram</target>
+      </segment>
+    </unit>
+    <unit id="spot_report.edit_note">
+      <segment state="translated">
+        <source>You are reporting the edit from <ph id="0" equiv="INTERPOLATION" disp="{{ data.edit.when }}"/> on &apos;<ph id="1" equiv="INTERPOLATION_1" disp="{{ data.spotName }}"/>&apos;. Moderators see what changed and who made the change.</source>
+        <target>Estás reportando la edición del <ph id="0" equiv="INTERPOLATION" disp="{{ data.edit.when }}"/> en &apos;<ph id="1" equiv="INTERPOLATION_1" disp="{{ data.spotName }}"/>&apos;. Los moderadores ven qué cambió y quién hizo el cambio.</target>
+      </segment>
+    </unit>
+    <unit id="spot_report.edit_title">
+      <segment state="translated">
+        <source>Report edit</source>
+        <target>Reportar edición</target>
+      </segment>
+    </unit>
     <unit id="spot_report.photo_action">
       <segment state="translated">
         <source>Choose photo to report</source>
@@ -16875,6 +18994,15 @@
       <segment state="translated">
         <source>Is a photo the problem? Report that photo on its own, so only it is reviewed.</source>
         <target>¿El problema es una foto? Denuncia esa foto por separado para que solo se revise ella.</target>
+      </segment>
+    </unit>
+    <unit id="spot_report.reason.bad_edit">
+      <notes>
+        <note category="description">A Spot edit that is wrong or harmful</note>
+      </notes>
+      <segment state="translated">
+        <source>Bad edit</source>
+        <target>Edición incorrecta</target>
       </segment>
     </unit>
     <unit id="spot_review.star_many">
@@ -16893,6 +19021,27 @@
       <segment state="initial">
         <source>Spot Type</source>
         <target>Tipo de Spot</target>
+      </segment>
+    </unit>
+    <unit id="spotEdit.privateAuthor">
+      <notes>
+        <note category="description">An editor whose profile is not public</note>
+      </notes>
+      <segment state="translated">
+        <source>PK Spot member</source>
+        <target>Miembro de PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="spotEdit.report">
+      <segment state="translated">
+        <source>Report edit</source>
+        <target>Reportar edición</target>
+      </segment>
+    </unit>
+    <unit id="spotEdit.reportSent">
+      <segment state="translated">
+        <source>Thanks. A moderator will look at this edit.</source>
+        <target>Gracias. Un moderador revisará esta edición.</target>
       </segment>
     </unit>
     <unit id="spotEditor.typeToSearch.placeholder">
@@ -17471,6 +19620,18 @@
         <target>visitas</target>
       </segment>
     </unit>
+    <unit id="spotProvenance.otherSourceLicense">
+      <segment state="translated">
+        <source> This Spot comes from another map, whose owner keeps the rights to its data. PK Spot&apos;s open data license does not cover it. </source>
+        <target> Este spot viene de otro mapa, cuyo propietario conserva los derechos sobre sus datos. La licencia de datos abiertos de PK Spot no lo cubre. </target>
+      </segment>
+    </unit>
+    <unit id="support.contribute.link">
+      <segment state="translated">
+        <source>How to help</source>
+        <target>Cómo ayudar</target>
+      </segment>
+    </unit>
     <unit id="support.heading">
       <segment state="initial">
         <source>Support &amp; Resources</source>
@@ -17487,6 +19648,12 @@
       <segment state="initial">
         <source>Support</source>
         <target>Soporte</target>
+      </segment>
+    </unit>
+    <unit id="support.releaseNotes.link">
+      <segment state="translated">
+        <source>What&apos;s new</source>
+        <target>Novedades</target>
       </segment>
     </unit>
     <unit id="support.status.link">
@@ -20065,6 +22232,108 @@
         <target>Obtener app</target>
       </segment>
     </unit>
+    <unit id="githubIssues.comment">
+      <segment state="translated">
+        <source>1 comment</source>
+        <target>1 comentario</target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.comments">
+      <segment state="translated">
+        <source><ph id="0" equiv="count" disp="issue.comments"/> comments</source>
+        <target><ph id="0" equiv="count" disp="issue.comments"/> comentarios</target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.empty">
+      <segment state="translated">
+        <source> No open issues right now. Found something? Tell us. </source>
+        <target> No hay issues abiertos ahora. ¿Encontraste algo? Cuéntanos. </target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.error">
+      <segment state="translated">
+        <source> The issues could not be loaded right now. You can still see them on GitHub. </source>
+        <target> No se pudieron cargar los issues ahora. Puedes verlos en GitHub. </target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.filter.all">
+      <segment state="translated">
+        <source>All</source>
+        <target>Todos</target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.filter.bugs">
+      <segment state="translated">
+        <source>Bugs</source>
+        <target>Errores</target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.filter.features">
+      <segment state="translated">
+        <source>Feature requests</source>
+        <target>Peticiones de funciones</target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.filter.goodFirst">
+      <segment state="translated">
+        <source>Good first issues</source>
+        <target>Buenos para empezar</target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.filter.label">
+      <segment state="translated">
+        <source>Filter issues</source>
+        <target>Filtrar issues</target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.goodFirst">
+      <segment state="translated">
+        <source>Good first issue</source>
+        <target>Bueno para empezar</target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.intro">
+      <segment state="translated">
+        <source> What people reported and asked for. Add your thoughts in a comment, or pick one up. </source>
+        <target> Lo que la gente ha informado y pedido. Deja un comentario o encárgate de uno. </target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.kind.bug">
+      <segment state="translated">
+        <source>Bug</source>
+        <target>Error</target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.kind.feature">
+      <segment state="translated">
+        <source>Feature request</source>
+        <target>Petición de función</target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.loading">
+      <segment state="translated">
+        <source>Loading issues</source>
+        <target>Cargando issues</target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.seeAll">
+      <segment state="translated">
+        <source>See all on GitHub</source>
+        <target>Ver todo en GitHub</target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.seeMore">
+      <segment state="translated">
+        <source>See <ph id="0" equiv="INTERPOLATION" disp="{{ hiddenCount() }}"/> more on GitHub</source>
+        <target>Ver <ph id="0" equiv="INTERPOLATION" disp="{{ hiddenCount() }}"/> más en GitHub</target>
+      </segment>
+    </unit>
+    <unit id="githubIssues.title">
+      <segment state="translated">
+        <source>Open on GitHub</source>
+        <target>Abierto en GitHub</target>
+      </segment>
+    </unit>
     <unit id="search_field_clear_context">
       <segment state="initial">
         <source>Clear search filters</source>
@@ -22525,6 +24794,12 @@
         <target>Editar evento comunitario</target>
       </segment>
     </unit>
+    <unit id="community_event.open_age_settings">
+      <segment state="translated">
+        <source>Open age settings</source>
+        <target>Abrir ajustes de edad</target>
+      </segment>
+    </unit>
     <unit id="community_event.plan_heading">
       <segment state="initial">
         <source>Plan a community event</source>
@@ -22573,10 +24848,22 @@
         <target>Tu evento comunitario se ha cancelado.</target>
       </segment>
     </unit>
+    <unit id="community_event.adult_required">
+      <segment state="translated">
+        <source>18+ features required</source>
+        <target>Se requieren funciones para mayores de 18</target>
+      </segment>
+    </unit>
     <unit id="community_event.cancel_failed">
       <segment state="initial">
         <source>Couldn&apos;t cancel this community event. Please try again.</source>
         <target>No se pudo cancelar este evento comunitario. Inténtalo de nuevo.</target>
+      </segment>
+    </unit>
+    <unit id="community_event.cancel_still_possible">
+      <segment state="translated">
+        <source>You can still cancel this community event.</source>
+        <target>Todavía puedes cancelar este evento comunitario.</target>
       </segment>
     </unit>
     <unit id="events.listing_tier_event">
@@ -22595,12 +24882,6 @@
       <segment state="initial">
         <source>Community events are created by verified adult community members.</source>
         <target>Los eventos comunitarios los crean miembros adultos verificados de la comunidad.</target>
-      </segment>
-    </unit>
-    <unit id="1739404177510113816">
-      <segment state="initial">
-        <source>Your currently active server-confirmed adult assurance is required before publishing a community event.</source>
-        <target>Se requiere tu comprobación activa de mayoría de edad confirmada por el servidor para publicar un evento comunitario.</target>
       </segment>
     </unit>
     <unit id="5462767174124636395">

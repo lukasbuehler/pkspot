@@ -62,6 +62,7 @@ import {
   ProfileReportDialogResult,
 } from "../profile-report-dialog/profile-report-dialog.component";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import { NotificationOptInService } from "../../services/notification-opt-in.service";
 import { ContributionStatusNoteComponent } from "../contribution-status-note/contribution-status-note.component";
 import {
@@ -116,6 +117,8 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
   readonly trainingFeatureEnabled = trainingFeatureEnabled;
   readonly notificationCenter = inject(NotificationCenterService);
   private _structuredDataService = inject(StructuredDataService);
+  /** Follows are for 16 and over; under 16 the follow parts are hidden. */
+  readonly ageEligibility = inject(AgeEligibilityService);
   private _metaTagService = inject(MetaTagService);
   private _regionDisplayNames: Intl.DisplayNames | null = null;
 
@@ -283,9 +286,11 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
     this._subscriptions.add(authSub);
 
     this._subscriptions.add(
+      // Emits the current params right away, so this also does the first load.
+      // /profile has no userID: it only redirects to /u/{uid} below and must
+      // not load the profile first, or the page would render twice.
       this._route.paramMap.subscribe((params) => {
-        const userIdFromRoute = params.get("userID");
-        const newUserId = userIdFromRoute ?? this._authService?.user?.uid ?? "";
+        const newUserId = params.get("userID") ?? "";
         if (newUserId && newUserId !== this.userId) {
           this.userId = newUserId;
           this.init();
@@ -293,16 +298,15 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
       })
     );
 
-    // Initial load - only proceed if we have a userID from the route
-    const userIdFromRoute = this._route.snapshot.paramMap.get("userID");
-    if (userIdFromRoute) {
-      this.userId = userIdFromRoute;
-      this.init();
-    } else if (this._authService?.user?.uid) {
-      // Auth is already ready (e.g., navigating within app) - redirect to shareable URL
-      this._router.navigate(["/u", this._authService.user.uid], {
-        replaceUrl: true,
-      });
+    if (!this._route.snapshot.paramMap.get("userID")) {
+      // Show the spinner until the redirect, not an empty profile.
+      this.isLoading = true;
+      if (this._authService?.user?.uid) {
+        // Auth is already ready (e.g., navigating within app) - redirect to shareable URL
+        this._router.navigate(["/u", this._authService.user.uid], {
+          replaceUrl: true,
+        });
+      }
     }
     // If neither, we wait for authState$ to provide the user
   }

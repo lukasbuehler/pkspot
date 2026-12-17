@@ -38,12 +38,13 @@ import { countries } from "../../../scripts/Countries";
 import { localizedCountryName } from "../../../scripts/CommunityPlaceNames";
 import { Timestamp } from "firebase/firestore";
 // Not MatDatepickerModule: it provides its own English MatDatepickerIntl,
-// which would hide the translated one from app.config.
+// which would hide the translated one in this component's providers.
 import {
   MatDatepicker,
   MatDatepickerInput,
   MatDatepickerToggle,
 } from "@angular/material/datepicker";
+import { provideLocalizedDatepickerIntl } from "../../localization/material-datepicker-intl";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { getProfilePictureUrl } from "../../../scripts/ProfilePictureHelper";
 import { ExternalImage } from "../../../db/models/Media";
@@ -70,6 +71,7 @@ import { AutoScrollOnFocusDirective } from "../../directives/auto-scroll-on-focu
   templateUrl: "./edit-profile.component.html",
   styleUrls: ["./edit-profile.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideLocalizedDatepickerIntl()],
   imports: [
     MatIcon,
     MatInput,

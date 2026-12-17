@@ -38,16 +38,20 @@
       }
       @for (item of items; track item.editId || (item.spotId + '_' +
       item.formattedTimestamp.getTime() + '_' + item.edit.type + '_' +
-      item.edit.user.uid)) {
+      item.edit.user?.uid)) {
         <mat-card class="feed-item">
           <mat-card-header class="d-flex flex-column gap-1 pb-3">
             <div
               class="user-action mat-body-large d-flex align-items-center pb-1 gap-1"
             >
-              <app-profile-button
-                [user]="item.edit.user"
-                class="me-2"
-              ></app-profile-button>
+              @if (item.edit.user?.uid) {
+                <app-profile-button
+                  [user]="item.edit.user"
+                  class="me-2"
+                ></app-profile-button>
+              } @else {
+                <span class="me-2" i18n="An editor whose profile is not public@@spotEdit.privateAuthor">PK Spot member</span>
+              }
               <span>{{ getActionText(item.edit) }}</span
               >@if (item.spot?.localityString()) {
                 <span> in {{ item.spot!.localityString() }}</span>

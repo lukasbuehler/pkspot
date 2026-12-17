@@ -1,0 +1,27 @@
+<h2 mat-dialog-title i18n="@@settings.blocked_users.title">Blocked users</h2>
+
+<mat-dialog-content>
+  <p class="mat-body-medium mt-0" i18n="@@settings.blocked_users.description">Unblock someone to see their profile, posts and contributions again.</p>
+  @if (entries().length === 0) {
+    <p class="mat-body-small blocked-users__empty m-0" i18n="@@settings.blocked_users.empty">You have not blocked anyone.</p>
+  } @else {
+    <ul class="blocked-users__list">
+      @for (entry of entries(); track entry.id) {
+        <li class="blocked-users__item">
+          <a class="mat-body-large" [routerLink]="['/u', entry.id]" mat-dialog-close>{{ entry.name ?? loadingLabel }}</a>
+          <button
+            matButton="outlined"
+            type="button"
+            [disabled]="unblocking() !== null"
+            (click)="unblock(entry.id)"
+            i18n="@@profile.actions.unblock"
+          >Unblock</button>
+        </li>
+      }
+    </ul>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button matButton type="button" mat-dialog-close i18n="@@common.close">Close</button>
+</mat-dialog-actions>

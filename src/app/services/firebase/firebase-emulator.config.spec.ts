@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   FIREBASE_EMULATOR_STORAGE_KEY,
+  emulatorAppCheckToken,
   getFirebaseConfig,
   getFirebaseEmulatorSettings,
 } from "./firebase-emulator.config";
@@ -73,5 +74,33 @@ describe("firebase emulator config", () => {
     localStorage.setItem(FIREBASE_EMULATOR_STORAGE_KEY, "0");
 
     expect(getFirebaseEmulatorSettings()).toBeNull();
+  });
+
+  it("uses the emulators by default in the emulators configuration, unless switched off", () => {
+    const flagged = environment as { firebaseEmulators?: boolean };
+    flagged.firebaseEmulators = true;
+    try {
+      expect(getFirebaseEmulatorSettings()?.firebaseConfig.projectId).toBe(
+        "demo-pkspot",
+      );
+      localStorage.setItem(FIREBASE_EMULATOR_STORAGE_KEY, "0");
+      expect(getFirebaseEmulatorSettings()).toBeNull();
+    } finally {
+      delete flagged.firebaseEmulators;
+    }
+  });
+
+  it("builds an unsigned App Check token the Functions emulator decodes", () => {
+    const token = emulatorAppCheckToken("demo-pkspot", 1_700_000_000_000);
+    // The emulator's pattern: header.payload. with an empty signature.
+    expect(token).toMatch(/^[A-Za-z0-9\-_=]+?\.[A-Za-z0-9\-_=]+?\.([A-Za-z0-9\-_=]+)?$/u);
+    const payload = JSON.parse(
+      atob(token.split(".")[1].replace(/-/gu, "+").replace(/_/gu, "/")),
+    );
+    expect(payload).toEqual({
+      sub: "demo-pkspot",
+      iat: 1_700_000_000,
+      exp: 1_700_003_600,
+    });
   });
 });

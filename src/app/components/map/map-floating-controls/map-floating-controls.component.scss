@@ -2,7 +2,10 @@
   display: contents;
   // Leave space for both attribution rows above the physical safe edge.
   --map-control-bottom: calc(
-    max(var(--map-bottom-obstruction, 0px), var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))) + 40px
+    max(
+      calc(var(--map-sheet-rest-obstruction, 0px) + var(--sheet-lift, 0px)),
+      var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+    ) + 40px
   );
 }
 
@@ -32,4 +35,21 @@
 .map-location-control--disabled {
   color: var(--mat-sys-on-surface-variant);
   background: var(--mat-sys-surface-container-high);
+}
+
+// The create button comes and goes with what is selected on the map. It
+// fades like the other map overlays instead of vanishing at once.
+.create-fab-menu--enter {
+  animation: create-fab-menu-fade 120ms ease-out;
+}
+
+.create-fab-menu--leave {
+  animation: create-fab-menu-fade 90ms ease-in reverse forwards;
+  pointer-events: none;
+}
+
+@keyframes create-fab-menu-fade {
+  from {
+    opacity: 0;
+  }
 }

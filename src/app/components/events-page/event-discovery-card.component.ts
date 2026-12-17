@@ -48,6 +48,11 @@ export class EventDiscoveryCardComponent {
   readonly event = input.required<EventSearchPreview>();
   readonly seriesById = input<Record<string, SeriesDocument>>({});
   readonly compact = input(false);
+  /**
+   * Set for the card whose banner is likely the largest thing on the page.
+   * That banner loads at once, with high priority, instead of lazily.
+   */
+  readonly priority = input(false);
   /** `_blank` opens PK Spot in a new tab, as embeds on partner sites need. */
   readonly linkTarget = input<"_blank" | null>(null);
 

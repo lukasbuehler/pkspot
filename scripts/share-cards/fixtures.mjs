@@ -11,6 +11,7 @@ export const fixtures = [
   { id: 'event-photo', kind: 'event', label: 'Event', title: 'Swiss Jam 2026', subtitle: '26–28 June 2026 · Switzerland', detail: 'Three days. One community.', photos: ['src/assets/events/swissjam/swissjam26_banner.jpg'] },
   { id: 'event-empty', kind: 'event', label: 'Event', title: 'Farang × TRAZER\nParkour 360 Jam', subtitle: '22 September 2026 · TRAZER Parkour 360', detail: 'Discover the event on PK Spot', photos: [] },
   { id: 'community-grid', kind: 'community', label: 'Community', title: 'Sydney', subtitle: '167 Spots', detail: 'Find your community on PK Spot', photos: Array.from({ length: 16 }, (_, index) => [photo, second, third][index % 3]) },
+  { id: 'event-long-venue', kind: 'event', label: 'Event', title: 'xJam Winter 27', locationLabel: 'Jönköping', subtitle: 'Jan 4 – 6, 2027 · xFlow, Herkulesvägen 56, 553 02 Jönköping', detail: 'Discover the event on PK Spot', photos: ['src/assets/events/swissjam/swissjam26_banner.jpg'] },
   { id: 'genesis-title', kind: 'event', title: 'FIMBULWINTERJAM GENESIS', locationLabel: 'Järfälla', subtitle: '11 December 2026', photos: [photo] },
   { id: 'community', kind: 'community', label: 'Community', title: 'Prague', locationLabel: 'Czechia', subtitle: 'Find Spots. Meet your community.', detail: 'Explore Prague on PK Spot', photos: [photo, second, third] },
   { id: 'profile', kind: 'profile', label: 'Public profile', title: 'Alex Example', subtitle: 'Part of the parkour community', detail: 'Connect on PK Spot', photos: [] },

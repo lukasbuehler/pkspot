@@ -16,6 +16,21 @@ Typesense schemas, or anything a client writes.
   lifecycle triggers that have no gen 2 version; keep them isolated and covered
   by the functions generation policy test.
 
+### Deploying many Functions
+
+Each gen 2 Function is its own Cloud Run service, and a deploy starts a
+container per Function for its health check. Idle containers hold CPU for
+about 15 minutes, so a deploy of all Functions can exceed the regional Cloud
+Run CPU quota ("Quota exceeded for total allowable CPU per project per
+region"). A refused Function keeps its previous revision.
+
+- Deploy in chunks of about 30 with `--only functions:a,functions:b,...`.
+- After quota refusals, wait at least 15 minutes, then retry only the refused
+  Functions in groups of about 8, with a pause between groups.
+- Count refusals with `Failed to update function`. Some Function names
+  contain "Failed", so a plain search for it over-counts.
+- Finish with `npm run drift`.
+
 ## Data contracts
 
 Firestore, Typesense and callable payloads are versioned contracts: mobile apps

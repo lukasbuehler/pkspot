@@ -1,6 +1,6 @@
 import {createHash, generateKeyPairSync, sign} from "node:crypto";
 import {describe, expect, it} from "vitest";
-import {parseAppleAgePayload, verifyAppleAgeAssertion, verifyAppleAgeAttestation} from "../functions/src/appleAgeBinding";
+import {appleAssertionShape, parseAppleAgePayload, verifyAppleAgeAssertion, verifyAppleAgeAttestation} from "../functions/src/appleAgeBinding";
 import {buildServerAgePolicy} from "../functions/src/agePolicy";
 const signal = {platform: "ios", source: "ios_declared_age_range", available: true,
   response: "shared", ageLower: 18, ageRangeDeclaration: "governmentIDChecked"};
@@ -31,6 +31,30 @@ describe("Apple age payload binding", () => {
     expect(verifyAppleAgeAssertion(assertion, payload, publicKey, 0).signCount).toBe(1);
     expect(() => verifyAppleAgeAssertion(assertion, payload.replace('"ageLower":18', '"ageLower":21'), publicKey, 0)).toThrow();
     expect(() => verifyAppleAgeAssertion(assertion, payload, publicKey, 1)).toThrow();
+  });
+
+  it("accepts longer authenticator data, which the signature covers, and logs only the shape", () => {
+    const key = generateKeyPairSync("ec", {namedCurve: "prime256v1"});
+    const authenticatorData = Buffer.alloc(100);
+    createHash("sha256").update("WJ3MX3Y7U8.com.pkspot.app").digest().copy(authenticatorData);
+    authenticatorData.writeUInt32BE(1, 33);
+    const nonce = createHash("sha256").update(Buffer.concat([
+      authenticatorData, createHash("sha256").update(payload).digest(),
+    ])).digest();
+    const signature = sign("sha256", nonce, key.privateKey);
+    const encode = (data: Buffer) => Buffer.concat([Buffer.from([0xa2, 0x69]), Buffer.from("signature"),
+      Buffer.from([0x58, signature.length]), signature,
+      Buffer.from([0x71]), Buffer.from("authenticatorData"), Buffer.from([0x58, data.length]), data]);
+    const publicKey = key.publicKey.export({type: "spki", format: "pem"}).toString();
+    expect(verifyAppleAgeAssertion(encode(authenticatorData), payload, publicKey, 0).signCount).toBe(1);
+    // Changing any appended byte breaks the signature.
+    const tampered = Buffer.from(authenticatorData);
+    tampered[90] ^= 1;
+    expect(() => verifyAppleAgeAssertion(encode(tampered), payload, publicKey, 0)).toThrow("invalid signature");
+    // Too short: the error names lengths, never the bytes.
+    expect(() => verifyAppleAgeAssertion(encode(authenticatorData.subarray(0, 36)), payload, publicKey, 0))
+      .toThrow('Invalid Apple assertion envelope [{"signature":"bytes:');
+    expect(appleAssertionShape(encode(authenticatorData.subarray(0, 36)))).toContain('"authenticatorData":"bytes:36"');
   });
 
   it("rejects fake attestation and refuses unbound Apple approval", () => {

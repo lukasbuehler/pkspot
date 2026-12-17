@@ -60,6 +60,10 @@ type SpotPreviewCardData = SpotPreviewData & {
   templateUrl: "./spot-preview-card.component.html",
   styleUrls: ["./spot-preview-card.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Host and card classes replace `:has()` rules. Blink re-styles every
+  // element of every card when a node is inserted under a `:has()` subject,
+  // which cost several ms per frame while the map list scrolled.
+  host: { "[class.fill-height-host]": "compactMissingMedia()" },
   imports: [
     MatCardModule,
     MatRippleModule,

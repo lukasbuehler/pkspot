@@ -55,6 +55,11 @@ export function getFirebaseEmulatorSettings(): FirebaseEmulatorSettings | null {
   }
 
   const raw = readStorageValue();
+  // The `emulators` dev configuration (npm run age-lab) uses the emulators
+  // without the E2E storage key; "0" or "false" in the key still turns it off.
+  if (!raw && emulatorsByDefault()) {
+    return defaultSettings;
+  }
   if (!raw || raw === "0" || raw === "false") {
     return null;
   }
@@ -78,6 +83,32 @@ export function getFirebaseConfig(): FirebaseOptions {
   return (
     getFirebaseEmulatorSettings()?.firebaseConfig ??
     environment.keys.firebaseConfig
+  );
+}
+
+/**
+ * An unsigned App Check token for the Functions emulator, which decodes App
+ * Check tokens without verifying them. Callables with `enforceAppCheck` reject
+ * a request without one, even in the emulator. Production never accepts it,
+ * and `getFirebaseEmulatorSettings` is null in production builds.
+ */
+export function emulatorAppCheckToken(appId: string, nowMs = Date.now()): string {
+  const encode = (value: object) =>
+    btoa(JSON.stringify(value))
+      .replace(/\+/gu, "-")
+      .replace(/\//gu, "_")
+      .replace(/=+$/u, "");
+  const iat = Math.floor(nowMs / 1000);
+  return `${encode({ alg: "none", typ: "JWT" })}.${encode({
+    sub: appId,
+    iat,
+    exp: iat + 3600,
+  })}.`;
+}
+
+function emulatorsByDefault(): boolean {
+  return (
+    (environment as { firebaseEmulators?: boolean }).firebaseEmulators === true
   );
 }
 

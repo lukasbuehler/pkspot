@@ -59,12 +59,13 @@ import {
 } from "../../../db/schemas/SpotChallengeLabels";
 import { MatTooltipModule } from "@angular/material/tooltip";
 // Not MatDatepickerModule: it provides its own English MatDatepickerIntl,
-// which would hide the translated one from app.config.
+// which would hide the translated one in this component's providers.
 import {
   MatDatepicker,
   MatDatepickerInput,
   MatDatepickerToggle,
 } from "@angular/material/datepicker";
+import { provideLocalizedDatepickerIntl } from "../../localization/material-datepicker-intl";
 import { MatTimepickerModule } from "@angular/material/timepicker";
 import { FormsModule } from "@angular/forms";
 import { provideLocaleDateAdapter } from "../../shared/locale-date-adapter";
@@ -104,7 +105,7 @@ import { buildSpotChallengeCanonicalPath } from "../../../scripts/SpotRouteHelpe
     MatSelectModule,
   ],
   animations: [],
-  providers: [provideLocaleDateAdapter()],
+  providers: [provideLocaleDateAdapter(), provideLocalizedDatepickerIntl()],
   templateUrl: "./challenge-detail.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: "./challenge-detail.component.scss",

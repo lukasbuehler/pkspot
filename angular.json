@@ -171,6 +171,18 @@
               "localize": ["de"],
               "baseHref": "/de/"
             },
+            "emulators": {
+              "browser": "src/main.dev.ts",
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.default.ts",
+                  "with": "src/environments/environment.emulators.ts"
+                }
+              ],
+              "optimization": false,
+              "localize": ["de"],
+              "baseHref": "/de/"
+            },
             "ci": {
               "fileReplacements": [
                 {
@@ -540,6 +552,10 @@
           "configurations": {
             "dev": {
               "buildTarget": "pkspot:build:dev"
+            },
+            "emulators": {
+              "buildTarget": "pkspot:build:emulators",
+              "proxyConfig": "scripts/age-lab/proxy.conf.json"
             },
             "staging": {
               "buildTarget": "pkspot:build:staging"

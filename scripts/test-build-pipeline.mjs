@@ -1023,10 +1023,18 @@ async function main() {
       "embedded events SSR route"
     );
     assert.equal(embeddedEventsResponse.status, 200, "Embedded events page should render");
+    // Embedded pages render only the click-to-load dialog on the server, so
+    // nothing loads from other services before the visitor chooses to.
+    const embeddedEventsBody = await embeddedEventsResponse.text();
     assert.match(
-      await embeddedEventsResponse.text(),
+      embeddedEventsBody,
+      /<app-embed-consent-gate/,
+      "Embedded events SSR should render the click-to-load dialog"
+    );
+    assert.doesNotMatch(
+      embeddedEventsBody,
       /<app-embedded-events-page/,
-      "Embedded events SSR should render the embed component"
+      "Embedded events SSR must not render the content before the visitor loads it"
     );
 
     const messagingWorkerResponse = await fetchWithTimeout(

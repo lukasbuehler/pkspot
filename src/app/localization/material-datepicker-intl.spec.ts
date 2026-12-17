@@ -15,7 +15,7 @@ function sourceFiles(dir: string): string[] {
 describe("LocalizedDatepickerIntl", () => {
   // MatDatepickerModule re-provides an English MatDatepickerIntl to every
   // component that imports it, so its labels ("Open calendar") would ignore
-  // the translated provider from app.config.
+  // the translated provider.
   it("is not hidden by components importing MatDatepickerModule", () => {
     const offenders = sourceFiles(appRoot)
       .filter((path) =>
@@ -25,5 +25,25 @@ describe("LocalizedDatepickerIntl", () => {
       )
       .map((path) => relative(appRoot, path));
     expect(offenders).toEqual([]);
+  });
+
+  // The labels are provided per component, so the date picker does not load
+  // with the app. A component that uses one without the provider would show
+  // English screen-reader labels.
+  it("is provided by every component that uses a date picker", () => {
+    const missing = sourceFiles(appRoot)
+      .filter((path) => {
+        const source = readFileSync(path, "utf8").replace(/\/\/.*$/gm, "");
+        return /\bMatDatepicker\b/.test(source) &&
+          !/provideLocalizedDatepickerIntl\(\)/.test(source);
+      })
+      .map((path) => relative(appRoot, path));
+    expect(missing).toEqual([]);
+  });
+
+  it("stays out of the app's root providers", () => {
+    expect(readFileSync(join(appRoot, "app.config.ts"), "utf8")).not.toMatch(
+      /material\/datepicker|material-datepicker-intl/,
+    );
   });
 });

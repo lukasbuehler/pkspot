@@ -5,11 +5,6 @@
   .spot-search-field,
   .glass {
     background-color: mat.get-theme-color($theme, surface-container-high);
-    // WebKit GPU acceleration to prevent blur flickering during animations
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
   }
 
   html.map-glass-blur-enabled {
@@ -22,6 +17,13 @@
       );
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
+      // Only the blur needs the GPU layer (it stops WebKit flicker). Without
+      // blur, layers under rounded clips cost offscreen GPU passes on every
+      // frame of a map pan.
+      transform: translateZ(0);
+      -webkit-transform: translateZ(0);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
     }
   }
 

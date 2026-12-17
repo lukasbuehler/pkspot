@@ -695,6 +695,29 @@ runWithEmulator("CommunityEditsService emulator integration", () => {
     expect(targetPage.data()?.["counts"]?.totalSpots).toBe(8);
     expect(targetPage.data()?.["merged_community_keys"]).toEqual([nearKey]);
 
+    // Saving the same radius again rebuilds every page, but must not rewrite
+    // any: each page write starts four Functions.
+    const pageUpdateTimes = async () =>
+      (
+        await Promise.all(
+          [targetKey, nearKey].map((key) => adminDb().doc(`community_pages/${key}`).get()),
+        )
+      ).map((page) => page.updateTime?.toMillis());
+    let settled = await pageUpdateTimes();
+    for (let attempt = 0; attempt < 20; attempt++) {
+      // Triggers from the first save may still be writing.
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      const next = await pageUpdateTimes();
+      if (next.every((time, index) => time === settled[index])) break;
+      settled = next;
+    }
+    const savedAgain = await functionsAdapter.call<
+      { targetCommunityKey: string; radiusKm: number },
+      RebuildResponse
+    >("setCommunityRegionOverride", { targetCommunityKey: targetKey, radiusKm: 60 });
+    await waitForRebuild(savedAgain.rebuildSeq);
+    expect(await pageUpdateTimes()).toEqual(settled);
+
     // A spot in a suburb with no page yet joins Sydney on its first write.
     await adminDb()
       .doc(`spots/${spotId("Penrith", 0)}`)

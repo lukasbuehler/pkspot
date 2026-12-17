@@ -8,12 +8,14 @@ process.env.PLANNED_SESSIONS_ENABLED = 'true';
 admin.initializeApp({ projectId: 'demo-pkspot' });
 const { plannedSessions, plannedSessionReminderAllowed, refreshPlannedSessionPlans, schedulePlannedSessionReminder, deletePlannedSessionData } = require('../functions/lib/functions/src/plannedSessionFunctions.js');
 const db = admin.firestore();
+const { revokeSelfDeclaredAdultFeatures } = require('../functions/lib/functions/src/ageEligibilityFunctions.js');
+const setSwitch = enabled => db.doc('age_settings/self_declaration').set({ enabled });
 const call = (uid, data) => plannedSessions.run({ data, auth: uid ? { uid, token: {} } : undefined });
-const adult = { adult_eligibility: 'verified', age_range: { lower: 18 }, assurance: { status: 'active', approval_basis: 'tested', client_integrity: 'apple_app_attest_request_bound' } };
+const adult = { adult_eligibility: 'verified', age_band: '18_plus', assurance: { status: 'active', approval_basis: 'tested', client_integrity: 'apple_app_attest_request_bound' } };
 let id, communityId;
 const details = { title: 'Training', notes: '', spotId: 'session-test-spot', startsAt: Date.now() + 3600000, endsAt: Date.now() + 7200000, timeZone: 'Europe/Zurich', audience: 'private' };
 before(async () => {
-  for (const [uid, age_policy] of [['host', {}], ['friend', {}], ['stranger', {}], ['adult', adult]]) await db.doc(`users/${uid}`).set({ display_name: uid, age_policy });
+  for (const [uid, age_policy] of [['host', {}], ['friend', {}], ['stranger', {}], ['adult', adult]]) await db.doc(`users/${uid}`).set({ display_name: uid, age_policy, ...(uid === 'adult' ? { adult_features: true } : {}) });
   await db.doc('spots/session-test-spot').set({ name: 'Test Spot' });
   await db.doc('users/host/following/friend').set({});
   await db.doc('users/friend/following/host').set({});
@@ -104,6 +106,77 @@ test('cancelled sessions stop reminders and reject new plans', async () => {
 test('direct unauthenticated Firestore reads are denied even for community sessions', async () => {
   const response = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/projects/demo-pkspot/databases/(default)/documents/planned_sessions/${communityId}`);
   assert.equal(response.status, 403);
+});
+test('with self-declaration switched off, a self-declared host loses community sessions at once', async () => {
+  // A flag without verified evidence: an age declared while the switch was on.
+  // Switching off runs the revocation (onAgeSelfDeclarationSwitchWritten),
+  // which only Firestore emulation cannot trigger, so the test runs it.
+  await db.doc('users/declared').set({ display_name: 'declared', age_policy: {}, adult_features: true });
+  await db.doc('user_age/declared').set({
+    age_declaration: { band: '18_plus', source: 'pkspot_self_declaration', declared_at_raw_ms: 0, version: 1 },
+    age_eligibility: { adult_features: 'allowed', basis: 'self_declared', reason: 'self_declared_adult', self_declaration_established: true,
+      signals: { ip: 'clear', store: 'clear', platform_requirement: false }, policy_version: 1, evaluated_at_raw_ms: 0 },
+  });
+  const { signGeoRegionToken } = require('../functions/lib/src/db/utils/geo-region-token.js');
+  process.env.PKSPOT_GEO_TOKEN_SECRET = 'emulator-geo-token-secret-with-entropy';
+  await setSwitch(true);
+  let declaredId;
+  try {
+    const ipToken = await signGeoRegionToken({ country: 'CH' }, process.env.PKSPOT_GEO_TOKEN_SECRET, Date.now());
+    declaredId = (await call('declared', { action: 'create', session: { ...details, audience: 'community' }, ipToken })).id;
+    assert.deepEqual((await call('adult', { action: 'list', scope: 'community' })).map(view => view.session.id), [declaredId]);
+  } finally { await setSwitch(false); await revokeSelfDeclaredAdultFeatures(); }
+  assert.deepEqual(await call('adult', { action: 'list', scope: 'community' }), []);
+  assert.equal((await call(undefined, { action: 'get', id: declaredId })).session.ownerUid, '');
+  await assert.rejects(call('declared', { action: 'list', scope: 'community' }), { code: 'permission-denied' });
+  await assert.rejects(call('declared', { action: 'create', session: { ...details, audience: 'community' } }), { code: 'permission-denied' });
+  await deletePlannedSessionData('declared');
+});
+test('a paused traveller keeps visible attendance but cannot newly show it or publish', async () => {
+  // Paused: a restricted IP or GPS region while the store country is allowed.
+  // Existing attendance stays visible; new 18+ actions wait.
+  const { signGeoRegionToken } = require('../functions/lib/src/db/utils/geo-region-token.js');
+  process.env.PKSPOT_GEO_TOKEN_SECRET = 'emulator-geo-token-secret-with-entropy';
+  await setSwitch(true);
+  const tokenFor = country => signGeoRegionToken({ country }, process.env.PKSPOT_GEO_TOKEN_SECRET, Date.now());
+  const eligibility = adult_features => ({
+    adult_features, basis: 'self_declared', reason: adult_features === 'paused' ? 'region_requires_verification' : 'self_declared_adult',
+    self_declaration_established: true, signals: { ip: 'clear', store: 'clear', platform_requirement: false }, policy_version: 1, evaluated_at_raw_ms: Date.now(),
+  });
+  const pausedReason = { code: 'permission-denied', details: { reason: 'region_requires_verification' } };
+  try {
+    await db.doc('users/traveller').set({ display_name: 'traveller', age_policy: {}, adult_features: true });
+    await db.doc('user_age/traveller').set({
+      age_declaration: { band: '18_plus', source: 'pkspot_self_declaration', declared_at_raw_ms: 0, version: 1 },
+      age_eligibility: eligibility('allowed'),
+    });
+    const sessionId = (await call('adult', { action: 'create', session: { ...details, audience: 'community' } })).id;
+    const ownId = (await call('traveller', { action: 'create', session: { ...details, audience: 'community' }, ipToken: await tokenFor('CH') })).id;
+    await call('traveller', { action: 'save', id: sessionId, plan: { saved: true, reminder: false, attendance: 'visible' } });
+
+    await db.doc('user_age/traveller').update({ age_eligibility: eligibility('paused') });
+    // Already visible: it stays, and other plan changes keep working.
+    await call('traveller', { action: 'save', id: sessionId, plan: { saved: true, reminder: true, attendance: 'visible' } });
+    assert.equal((await call('traveller', { action: 'get', id: sessionId })).canAttendVisibly, true);
+    assert.deepEqual((await call('adult', { action: 'attendees', id: sessionId })).map(a => a.uid), ['traveller']);
+    // Hiding is always allowed; showing it again is a new 18+ action.
+    await call('traveller', { action: 'save', id: sessionId, plan: { saved: true, reminder: true, attendance: 'private' } });
+    assert.equal((await call('traveller', { action: 'get', id: sessionId })).canAttendVisibly, false);
+    await assert.rejects(call('traveller', { action: 'save', id: sessionId, plan: { saved: true, reminder: true, attendance: 'visible' } }), pausedReason);
+    // Editing their own community session publishes new content; cancelling reduces exposure.
+    await assert.rejects(call('traveller', { action: 'update', id: ownId, session: { ...details, audience: 'community', title: 'New' } }), pausedReason);
+    await call('traveller', { action: 'cancel', id: ownId });
+    // Publishing from the restricted region is refused.
+    await db.doc('age_regions/GB').set({ code: 'GB', status: 'verification_required', reason: 'test', sources: [], reviewed_by: 'test', reviewed_at_raw_ms: 0, policy_version: 1 });
+    await assert.rejects(call('traveller', { action: 'create', session: { ...details, audience: 'community' }, ipToken: await tokenFor('GB') }), pausedReason);
+    assert.equal((await db.doc('user_age/traveller').get()).data().age_eligibility.adult_features, 'paused');
+    assert.equal((await db.doc('users/traveller').get()).data().adult_features, true);
+    await call('adult', { action: 'cancel', id: sessionId });
+  } finally {
+    await setSwitch(false);
+    await db.doc('age_regions/GB').delete();
+    await deletePlannedSessionData('traveller');
+  }
 });
 test('authenticated clients cannot read or forge private plan documents', async () => {
   const { initializeApp, deleteApp } = require('firebase/app');

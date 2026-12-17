@@ -149,8 +149,7 @@ Typesense collections used by search and map discovery
 
 All v2 Functions inherit `region: europe-west1` and `maxInstances: 10` from
 [`functions/src/index.ts`](functions/src/index.ts), unless a Function declares
-different options. `cleanupOnUserDelete` is the remaining first-generation Auth
-trigger. Storage handlers declare the production bucket and their own memory,
+different options. Every Function is second generation. Storage handlers declare the production bucket and their own memory,
 CPU, timeout, and instance limits.
 
 ## 3. Source-of-truth and projection catalog
@@ -158,7 +157,7 @@ CPU, timeout, and instance limits.
 | Data | Source of truth | Derived / denormalized copies | Maintainer rule |
 | --- | --- | --- | --- |
 | Spot identity and map data | `spots/{spotId}` plus approved Spot edits | search helpers on the Spot, `community_pages` Spot previews, Typesense Spot document | Change canonical Spot data or its edit workflow; never edit a community preview as if it were canonical. |
-| Spot ratings | `spots/{spotId}/reviews/{reviewId}` | `spots.rating`, `num_reviews`, `rating_histogram`; community and Typesense previews | The aggregate is rebuilt from all review docs on every review write. |
+| Spot ratings | `spots/{spotId}/reviews/{reviewId}` | `spots.rating`, `num_reviews`, `rating_histogram`; community and Typesense previews | The aggregate is rebuilt from all review docs on every review write. A review names its author, so only the author and admins can read it; everyone else sees the aggregate. Edit votes are read the same way. |
 | Spot challenges | `spots/{spotId}/challenges/{challengeId}` | `spots.top_challenges` (max 3), `num_challenges` | Challenge documents are canonical; the Spot fields are a card preview. |
 | Event | `events/{eventId}` | normalized compatibility/helper fields, `event_discovery/{eventId}`, Spot and community event previews, Typesense Event document | Private/draft data must not be recovered from `event_discovery`; it is deliberately public-only and disposable. |
 | Event RSVP | `events/{eventId}/rsvps/{uid}` | `events.rsvp_counts` -> `event_discovery.rsvp_counts` -> `spots.upcoming_events[].rsvp_counts` | Counts are exact recomputed aggregates, not client-maintained increments. Community previews currently carry the field when the page is fully rebuilt, but RSVP-only changes do not trigger their incremental refresh. |
@@ -169,7 +168,7 @@ CPU, timeout, and instance limits.
 | Explicit check-in | server-owned `users/{uid}/session_records/{id}` occurrence plus `check_in_lookup` / per-Spot reference count | private `visited_spots`, daily `spot_activity_public/{spotId}` bucket | Raw device coordinates are transient callable input only. The public document has no user IDs, exact count, timestamp, or live state. Legacy check-ins retain a server marker so their visited state cannot be removed by a new-style deletion. |
 | Private training summaries | `users/{uid}/session_records/{id}` (check-in and manual sessions) | owner-read-only `users/{uid}/training_months/{YYYY-MM}` and `training_spots/{spotId}`; server-only `spot_legend_tallies/{month}_{spotId}_{uid}` for open months | `onSessionRecordWrittenUpdateTrainingSummary` recomputes the affected month in a transaction. Only proximity-verified check-ins (`verified` on the visit, or `check_in_lookup.accepted_for_aggregate` for older visits) produce verified days and tallies; manual sessions and self-reported durations never do. Tallies exist only for the current month and, for two grace days, the previous one. Removing your own visits withdraws a published rank immediately. |
 | Private Spot ranks (Local Legend, opt-in) | `spot_legend_tallies` for open months, only for participants | owner-read-only `users/{uid}/training_ranks/{YYYY-MM}` | Participation lives in owner-read-only `users/{uid}/training_settings/local_legend`, written only by `setLocalLegendParticipation`: joining copies the person's open-month tallies from their summaries, leaving deletes all their tallies (published ranks stay as hidden private history). Session triggers write tallies only for participants. `deleteMySpotRank` removes one finished month's rank from the owner's history. `publishSpotRanksNightly` (03:30 Europe/Zurich) ranks each Spot and writes only changed entries. A rank needs two verified days and at least three accounts with a verified day at the Spot that month; otherwise the entry says `too_few_people`. Ranks are Olympic-style with a tie count and never name or count other people. After the grace days the month is published as `final` and its tallies are deleted; the person's own document stays as rank history. |
-| Follow graph | `users/{uid}/following`, `followers`, and `follow_requests` | `users.follower_count`, `following_count`, notification intents | Both edge directions are intentionally stored; actions must keep them consistent. |
+| Follow graph | `users/{uid}/following`, `followers`, and `follow_requests` | `users.follower_count`, `following_count`, notification intents | Both edge directions are intentionally stored; actions must keep them consistent. Following is for a known age of 16 or older: the rules refuse an edge or request when either account's declared or store band is under 16, and `removeAllFollowsOf` deletes every edge and request of an account that becomes under 16. |
 | Organization relationships | Spot `stewardship` / `management`; Event `organizer` | embedded organization snapshot and `organizations/{id}/verified_spots` / `managed_spots` | Organization name/logo changes fan out to every linked Spot, index entry, and organized Event. Event writes also refresh a stale organizer snapshot from the organization. |
 | Import provenance | private `imports/{importId}` metadata | sanitized `spots.public_import_provenance` | The Spot projection is the public read path. The callable is a cached compatibility fallback. |
 | Media upload | quarantined `media_intake/...` object and metadata | review/status docs, approved Storage object, Spot edit or profile URL, resized derivatives | Intake is not public until scanning/approval and side effects complete. |
@@ -598,8 +597,10 @@ communities independently while the chunk is loading.
   and existing public projection (`2 R`) and writes/deletes at most one public
   profile. Only adult opted-in public fields are projected.
 - `getUserProfile`: always reads the target (`1 R`). Owner/public reads stop
-  there. Restricted signed-in viewers add the viewer read and, depending on
-  audience, follower and reciprocal-follow reads: maximum `4 R` total.
+  there. Every other read adds the target's `user_age` (`1 R`): an account
+  with a known age under 16 is not found by anyone but its owner and admins.
+  Restricted signed-in viewers add the viewer read and, depending on
+  audience, follower and reciprocal-follow reads: maximum `5 R` total.
 
 ### Counts and explicit check-ins
 
@@ -672,6 +673,70 @@ cannot grant access. `cleanupAgeAssuranceChallenges` deletes expired challenge
 documents; `invalidateAgeAssuranceApprovals` is an admin dry-run/apply maintenance
 path. Legacy `updateAgePolicy` and `updateAgePolicyV2` remain exported for
 released-client compatibility.
+
+A parent can withdraw the approval for the app in the store. To match that
+notice to an account, `finishAppleAgeAssurance` and `updateAgePolicyV3` keep a
+SHA-256 of the store's identifier (Apple app transaction ID, Play install ID)
+in the server-only `age_store_links`, only for accounts the store does not
+report as 18 or older. Apple's notice arrives at `appStoreServerNotifications`;
+Google's list is imported with `scripts/import_revoked_install_ids.cjs`. The
+restriction ends with the next bound store signal that carries an age range.
+The links are deleted with the account.
+
+Every account declares an age band (under 13, 13–15, 16–17, 18+), written
+only by `setAgeDeclaration` to the owner-only `user_age/{uid}.age_declaration`.
+The server combines the band, platform evidence and, for a declared 18+ band
+only, location evidence into the `user_age/{uid}.age_eligibility` decision,
+which also keeps the last IP region; the lower age always wins. Because
+`users/{uid}` can be read by others before the profile privacy cutover, it
+only carries the server-computed `adult_features` flag, which every 18+
+feature reads through one shared rule (`src/db/utils/age-eligibility.ts`).
+`setAgeDeclaration`, `refreshAgeEligibility`, protected actions, the
+restrict-list pass and `syncPublicUserProfileOnWrite` (when `age_policy`
+changes) keep the flag current. Location evidence is a Worker-signed IP
+region token, plus, for calls whose App Check app id is a native app, the
+store country, optional coarse GPS (reduced to a country or US state on the
+server and discarded) and platform age-law flags. The store country and
+coordinates are never stored; the store country is used only in the native
+evaluation that receives it. A restricted store country or a platform
+age-law flag is a residence signal and locks 18+ features (decision
+`suspended`: flag cleared, profile private, public community events
+unlisted); web and action checks keep the lock until a native refresh sees
+the store country clear or verified evidence arrives. A restricted IP or GPS
+region alone only pauses new 18+ actions (decision `paused`: the flag and
+existing public content stay). `age_regions/{code}` is a default-allow
+restrict list; `onAgeRegionWritten` and the daily `dailyAgeMaintenance` job
+pause stored self-declared decisions whose last IP region became restricted
+(also when an entry's start date passes) and lift IP pauses when an entry
+expires. A native refresh returns the start date of an entry for the store
+country within 90 days, without storing it. An account that declares under 13 is suspended through
+`moderation_state` and deleted by `dailyAgeMaintenance` after 30 days.
+An `age_regions` entry can also carry `minimum_account_age` (a minimum
+above 13 set by law where a person lives, for new accounts from one date and
+for existing accounts from an optional later one). For every band from 13 up,
+`refreshAgeEligibility` checks the residence (the store country, or the IP
+region for accounts the app never checked) and stores only the result in
+`user_age/{uid}.minimum_age_check`: the source, the lowest allowed band and,
+while a minimum applies, the entry code. An account whose declared or store
+band is below it gets the same 30-day suspension, with
+`deletion_reason: "regional_minimum_age"`; sign-up refuses such a band before
+creating an account. While no entry has a minimum, the app sends no region
+evidence for bands 13 to 17 (the evidence-free call reports
+`minimum_account_age_rules`), so nothing about where such an account is gets
+collected.
+Following is for people aged 16 and over, everywhere. A known age under 16
+(the declared band or an Apple or Google band, whichever is lower) means no
+follows, followers or follow requests in either direction: the Firestore
+rules refuse them, `setAgeDeclaration` and `syncPublicUserProfileOnWrite`
+remove the existing ones (`removeAllFollowsOf`), and `getUserProfile` does
+not return the profile to other people. Accounts without a known band keep
+their follows, because released apps cannot ask for one.
+Declaring under 16 withdraws Local Legend and deletes its data. The
+admin-only switch document `age_settings/self_declaration` (`enabled: true`;
+missing means off) keeps self-declared access off until release; while it is
+off no location evidence is evaluated. Functions and the Firestore rules read
+the same document, so switching off refuses new 18+ exposure at once, and
+`onAgeSelfDeclarationSwitchWritten` then clears self-declared flags.
 
 ## 9. Media Storage pipeline
 
@@ -1003,7 +1068,7 @@ Source modules: [`spotFunctions.ts`](functions/src/spotFunctions.ts),
 | `recordSpotCreateGuardBlock` | authenticated callable | Transaction reads/writes claim and writes one hourly metric. |
 | `getSpotCreationDiagnostics` | admin callable | Reads hourly metrics plus two bounded claim queries. |
 | `cleanupSpotCreateSubmissions` | daily schedule | Reads at most 400 expired claims and 100 metrics; deletes all results. |
-| `applySpotEditOnCreate` | create `spots/{spotId}/edits/{editId}` | Validates/applies eligible create/update edits, writes Spot/edit/user statistics/metrics as needed; source- and review-policy-dependent. |
+| `applySpotEditOnCreate` | create `spots/{spotId}/edits/{editId}` | Validates/applies eligible create/update edits, writes Spot/edit/user statistics/metrics as needed; source- and review-policy-dependent. Never lets an edit change `source_posts` (admin-written Instagram post links), and keeps the stored credit fields (`attribution`, `source_page_url`, `attribution_text`) of every media item an edit keeps. |
 | `reviewVerifiedSpotEdit` | organization/admin callable | Reads edit/Spot/reviewer relationship and writes decision plus applied Spot changes where approved. |
 | `setSpotOrganizationRelationship` | organization/admin callable | Transactionally updates Spot relationship and organization index documents. |
 | `evaluateSpotEditVotesOnVoteWrite` | write edit vote | Reads edit/votes/eligibility as needed; finalizes and may apply the Spot edit. |
@@ -1185,11 +1250,15 @@ Source modules: [`spotReportFunctions.ts`](functions/src/spotReportFunctions.ts)
 | Export | Trigger/interface | Primary interaction and cost shape |
 | --- | --- | --- |
 | `assignSignupNumberOnCreate` | create `users/{uid}` | `2 R + 2 W` transaction if unassigned. |
-| `syncPublicUserProfileOnWrite` | write `users/{uid}` | `2 R + 0..1 W/D` transaction. |
-| `getUserProfile` | public callable | `1..4 R` depending on viewer/audience. |
+| `syncPublicUserProfileOnWrite` | write `users/{uid}` | `2 R + 0..1 W/D` transaction. When a store band newly puts the account under 16, also removes its follows, followers and requests (`4 queries + 2 D` per edge). |
+| `getUserProfile` | public callable | `1..5 R` depending on viewer/audience; a target with a known age under 16 is `not-found` for everyone but its owner and admins. |
 | `backfillPublicUserProfiles` | admin callable | Reads all users and all existing projections; apply writes desired profiles, deletes stale, writes state. |
 | `activateUserProfilePrivacyCutover` | admin callable | Reads projection state and writes cutover state after exact confirmation. |
-| `cleanupOnUserDelete` | Auth user delete | Reads deleted user's `following` and `followers`; deletes every reciprocal edge, then deletes `users/{uid}`: `(F_following + F_followers) R + same number D + 1 user D`. It does not delete the deleted user's own remaining subcollections. The current batch implementation is only safe below 450 edges per direction and must be fixed before relying on larger-account cleanup. |
+| `deleteAccount` | authenticated callable, sign-in within 5 minutes | Deletes the caller's Auth user, then their data: data-export files under `user_data_exports/{uid}/` in Storage and the `user_data_exports/{uid}` state, planned sessions, training data, external age limit, reciprocal follow edges (`(F_following + F_followers) R + same number D`, in batches of 450), App Attest keys and challenge, and `users/{uid}` last. A failed cleanup is left to the sweep. |
+| `cleanupOnUserDocumentDelete` | `users/{uid}` deleted | Looks the uid up in Auth (`0` R/W when it still exists) and otherwise runs the same cleanup as `deleteAccount`. Covers older apps and the callable fallback, which delete the Auth user and then `users/{uid}` on the client, so the daily sweep can no longer find them. |
+| `cleanupDeletedAccounts` | daily schedule | Pages through `users` document IDs (`N` R), looks them up in Auth in batches of 100, and runs the same cleanup for at most 100 users without an Auth record per run. Covers console and Admin SDK deletions, client deletions that stopped before removing `users/{uid}`, and interrupted cleanups. |
+| `exportMyUserData` | App Check authenticated callable | Self-service GDPR/FADP export for the caller only, also when suspended. Refuses deleted accounts. A transaction on `user_data_exports/{uid}` claims a 15-minute build lease (rate limit: one new export per 24 h; a repeat gets a new link to the same file; if that file is missing, a second transaction rebuilds it early, but only while the state still points to the missing file). The finished build publishes in a third transaction, only while the state still names it; otherwise it deletes its archive. Follow notifications are exported without the other person, and a reporter's cases keep their own text but not the reported account's ID or path; media held by a moderation decision is skipped, and a build that contains media held after it started is discarded and built once more. A build reads every source in `USER_DATA_EXPORT_SOURCES` (`userDataExport.ts`, up to 10,000 documents per area, including collection-group queries on `user_id` and `user.uid`), streams approved media from Storage into a ZIP at `user_data_exports/{uid}/{exportId}.zip`, and returns a 1-hour V4 signed URL. A lifecycle rule deletes exports after 7 days. Account deletion (`deleteAccount` and its fallbacks) first marks the state `deleting`, then removes the files and the state, before the rest of the account cleanup. |
+| `finishUserDataExportDeletions` | daily schedule | Reads up to 500 `user_data_exports` states with status `deleting`; for each older than 24 h, deletes the account's export files and the state again. |
 | `onCheckInCreate` | create legacy user check-in | Private-data `arrayUnion` plus a permanent server-only legacy-Spot marker. |
 | `syncVisitedSpotsCountOnPrivateDataWrite` | write private data | One public user counter write. |
 | `updateAgePolicy` | legacy authenticated callable | Reads/writes legacy age policy for old clients. |
@@ -1203,6 +1272,13 @@ Source modules: [`spotReportFunctions.ts`](functions/src/spotReportFunctions.ts)
 | `cleanupExternalAgeVerificationAttempts` | daily schedule | Deletes bounded expired external attempts, including temporary nonce and PKCE verifier material. |
 | `invalidateAgeAssuranceApprovals` | admin callable | Dry-run/apply scan of affected users; conditional policy writes. |
 | `cleanupAgeAssuranceChallenges` | daily schedule | Reads bounded expired challenges and deletes them. |
+| `setAgeDeclaration` | App Check authenticated callable | Transaction: reads `users/{uid}`, `user_age/{uid}` and the restrict list (cached); writes `user_age/{uid}` and, when the flag changes, for a minor band or when a stored minimum-age check puts the new band below the minimum (suspension), `users/{uid}` (`2 R + 1–2 W`). A suspended account cannot change its band. A first or lower band that leaves the account under 16 also removes its follows, followers and requests (`4 queries + 2 D` per edge). |
+| `refreshAgeEligibility` | App Check authenticated callable | Without evidence it only returns the switch and whether any entry has a minimum account age (restrict list, cached); the client sends evidence for bands 13 to 17 only while one exists (or the account is held under one) and for 18+ only while switched on. Verifies the IP token, reads the restrict list (cached), both user documents (`2 R`) and, only while an entry's minimum applies to new accounts but not yet to existing ones, the Auth creation time. Checks the minimum account age for every band from 13 up and starts, switches or lifts a minimum-age suspension; for 18+ while switched on it also evaluates location evidence. Writes only when the decision, platform flag, minimum-age check or hold changed (`0–2 W`). |
+| `onAgeRegionWritten` | write `age_regions/{code}` | For an effective `verification_required` entry, pages through matching self-declared `user_age` records (`N R`) and suspends them, skipping any changed since the read (`≤ 2N W`). |
+| `onAgeSelfDeclarationSwitchWritten` | write `age_settings/self_declaration` | Only when the switch goes from on to off: pages through `users` with `adult_features` (`N R`, plus `1 R` for the switch per page), and for each without verified evidence clears the flag, makes the profile private and unlists its public community events (`1 W` plus one per event). Retries until no changed account is skipped. |
+| `confirmAgeAfterHold` | App Check authenticated callable | Undoes a declared under 13 or a minimum-age suspension during its 30 days with fresh, request-bound evidence (a parent-set or checked Apple or Google range of 13+, or of the regional minimum, or OneID), never a chosen range. Transaction: reads `users/{uid}`, `user_age/{uid}` and the restrict list (cached); writes `user_age/{uid}` (new declaration, correction note, hold cleared) and `users/{uid}` (moderation restored) (`2 R + 2 W`). |
+| `dailyAgeMaintenance` | daily schedule | Deletes accounts whose 30-day age suspension (under 13 or below a regional minimum) ended (`user_age` query; each account is claimed in a transaction that sets `deletion_started_raw_ms`, after which the suspension can no longer be lifted or undone, and one recovered since the query is skipped; then Auth deletion and the usual cleanup) and emails each verified address once after deletion; sends the one reminder in the 7 days before deletion (`user_age` range query; marks `deletion_reminder_sent_raw_ms` only once the provider accepted it or there is no verified address, so a failed attempt is tried again the next day); holds accounts whose stored store signal says under 13; repeats the self-declared revocation while the switch is off, then the restrict-list pass for every effective entry, catching entries whose start date has passed. |
+| `onUserAgeNotice` | write `user_age/{uid}` | Emails the verified login address when an under-13 or minimum-age suspension starts or ends, or a residence lock turns 18+ features off. Reads the Auth record, `users/{uid}` and `users/{uid}/private_data/main` (`ui_locale`, `time_zone`) (`2 R`); sends plain text through Resend with an idempotency key; stores nothing. |
 | `fixSpotLocations` | create legacy fix doc | Full Spot repair migration for coordinate shape; writes affected Spots. |
 | `fixLocaleMaps` | create legacy fix doc | Full Spot locale-map migration; writes affected Spots. |
 | `backfillSignupNumbers` | create legacy fix doc | Reads users/counter and assigns missing sequence numbers. |
@@ -1210,7 +1286,7 @@ Source modules: [`spotReportFunctions.ts`](functions/src/spotReportFunctions.ts)
 
 Source modules: [`userSignupFunctions.ts`](functions/src/userSignupFunctions.ts),
 [`userProfileFunctions.ts`](functions/src/userProfileFunctions.ts),
-[`authFunctions.ts`](functions/src/authFunctions.ts),
+[`accountDeletionFunctions.ts`](functions/src/accountDeletionFunctions.ts),
 [`userFunctions.ts`](functions/src/userFunctions.ts),
 [`ageAssuranceFunctions.ts`](functions/src/ageAssuranceFunctions.ts), and
 [`fixFunctions.ts`](functions/src/fixFunctions.ts).
@@ -1322,6 +1398,7 @@ variables, retry/idempotency behavior, compatibility impact, and repair trail.
 | `onRootReportStaffEmailCreate`, `onLegacyMediaReportStaffEmailCreate`, `onSpotReportStaffEmailWrite`, `onUserReportStaffEmailCreate` | report creation triggers | Send one support email per new canonical report (media, scanner, Spot, profile) through Resend, alongside Discord; restricted scanner matches carry no media link. Delivery state lives in `report_email_delivery`. |
 | `beginAppleAgeAssurance` | authenticated iOS App Check callable | Creates a short-lived age challenge and checks registered App Attest key state. Disabled pending device validation. |
 | `finishAppleAgeAssurance` | authenticated iOS App Check callable | Verifies the bound App Attest response, consumes the challenge, and stores only key/counter and derived policy/evidence. Disabled pending device validation. |
+| `appStoreServerNotifications` | public HTTPS endpoint for App Store Server Notifications V2 | Verifies Apple's signature on the notification and on the app transaction inside it. On `RESCIND_CONSENT` (a parent withdrew approval) it finds the accounts linked in `age_store_links` by the hashed app transaction ID, sets `needs_parental_consent` and a private profile, and writes one count-only line to `age_consent_revocation_events`. Every other type is acknowledged and ignored. |
 
 ### Planned sessions
 

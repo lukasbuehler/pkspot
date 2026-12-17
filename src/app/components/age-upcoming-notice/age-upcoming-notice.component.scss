@@ -1,0 +1,33 @@
+:host {
+  display: block;
+}
+
+// Tonal information card (see .agents/ui.md): tertiary is free for
+// structure and keeps blue for actions and green for live state.
+.age-upcoming-notice {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--mat-sys-tertiary);
+  border-radius: 18px;
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.age-upcoming-notice > mat-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--mat-sys-surface-container-lowest);
+  color: var(--mat-sys-tertiary);
+}
+
+.age-upcoming-notice__content {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+}

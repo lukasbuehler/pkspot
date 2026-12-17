@@ -3,10 +3,6 @@
 @mixin color($theme) {
   app-bottom-sheet > div.sheet {
     background: mat.get-theme-color($theme, surface-container-low);
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
   }
 
   html.map-glass-blur-enabled app-bottom-sheet > div.sheet {
@@ -17,6 +13,9 @@
     );
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
+    // Only the blur needs this (it stops WebKit flicker).
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
   }
 }
 

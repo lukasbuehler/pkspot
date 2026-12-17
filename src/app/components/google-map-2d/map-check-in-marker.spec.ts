@@ -16,6 +16,7 @@ describe('check-in marker replacement', () => {
     const component = Object.assign(Object.create(GoogleMap2dComponent.prototype), {
       highlightedSpots: () => spots,
       selectedSpot: () => null,
+      pickedSpot: () => null,
       shouldShowCheckInMarker: show,
       checkInSpot: current,
     }) as MarkerFilter;
@@ -48,12 +49,32 @@ describe('check-in marker replacement', () => {
     const component = Object.assign(Object.create(GoogleMap2dComponent.prototype), {
       _zoom: () => 18, showSpotPreview: () => true, showVisibleSpotPins: () => true,
       hideRegularSpotPins: () => false, selectedSpot: () => null, isEditing: () => false,
+      pickedSpot: () => null,
       highlightedSpots: () => [], spots: () => spots,
       shouldShowCheckInMarker: show, checkInSpot: () => ({id: 'nearby'}),
       isSelectedSpotBeingEdited: () => false, isSameAsSelectedSpot: () => false,
     }) as MarkerFilter;
     expect(component._getVisibleRegularSpotMarkers()).toEqual([{id: 'other'}]);
     show.set(false);
+    expect(component._getVisibleRegularSpotMarkers()).toEqual(spots);
+  });
+
+  it('replaces the pill or pin of a Spot picked on the map while it loads', () => {
+    const spots = [{id: 'picked'}, {id: 'other'}];
+    const picked = signal<{id: string} | null>({id: 'picked'});
+    const component = Object.assign(Object.create(GoogleMap2dComponent.prototype), {
+      _zoom: () => 18, showSpotPreview: () => true, showVisibleSpotPins: () => true,
+      hideRegularSpotPins: () => false, selectedSpot: () => null, isEditing: () => false,
+      pickedSpot: picked,
+      highlightedSpots: () => spots, spots: () => spots,
+      shouldShowCheckInMarker: () => false, checkInSpot: () => null,
+      isSelectedSpotBeingEdited: () => false, isSameAsSelectedSpot: () => false,
+      _hasHighlightedPreviewMarker: () => false,
+    }) as MarkerFilter;
+    expect(component._getVisibleHighlightedSpotPreviews()).toEqual([{id: 'other'}]);
+    expect(component._getVisibleRegularSpotMarkers()).toEqual([{id: 'other'}]);
+    picked.set(null);
+    expect(component._getVisibleHighlightedSpotPreviews()).toEqual(spots);
     expect(component._getVisibleRegularSpotMarkers()).toEqual(spots);
   });
 });

@@ -15,6 +15,9 @@ permissions:
 
 env:
   NODE_VERSION: "22"
+  # Cloud Functions deploy on the Node 24 runtime (functions/package.json
+  # engines); the emulator job runs Functions on the same major.
+  FUNCTIONS_NODE_VERSION: "24"
   PKSPOT_LINT_CHUNK_SIZE: "40"
   PKSPOT_LINT_MAX_OLD_SPACE_MB: "4096"
   PKSPOT_VITEST_MAX_WORKERS: "2"
@@ -49,6 +52,12 @@ jobs:
 
       - name: Run unit tests
         run: npm run test:unit
+
+      - name: Check architecture diagrams are current
+        run: npm run architecture:check
+
+      - name: Test the drift and smoke check helpers
+        run: npm run test:live-checks
 
       - name: Upload test results
         if: always()
@@ -166,7 +175,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.FUNCTIONS_NODE_VERSION }}
           cache: "npm"
 
       - name: Setup Java

@@ -24,7 +24,7 @@ describe("SpotEditDetailsComponent", () => {
     getReviewerOrganizations: ReturnType<typeof vi.fn>;
   };
   let usersService: {
-    getUserRefernceById: ReturnType<typeof vi.fn>;
+    getPublicUserProfileByIdOnce: ReturnType<typeof vi.fn>;
   };
   let snackBar: { open: ReturnType<typeof vi.fn> };
   let auth: {
@@ -44,7 +44,7 @@ describe("SpotEditDetailsComponent", () => {
       getReviewerOrganizations: vi.fn().mockResolvedValue([]),
     };
     usersService = {
-      getUserRefernceById: vi.fn().mockResolvedValue(null),
+      getPublicUserProfileByIdOnce: vi.fn().mockResolvedValue(null),
     };
     snackBar = { open: vi.fn() };
     auth = {
@@ -155,10 +155,47 @@ describe("SpotEditDetailsComponent", () => {
     );
   });
 
-  it("hydrates email-like submitter names from the current profile", async () => {
-    usersService.getUserRefernceById.mockResolvedValueOnce({
-      uid: "submitter-user",
-      display_name: "Submitter Name",
+  it("names an editor without a public profile only as a PK Spot member", async () => {
+    const fixture = createFixture();
+    fixture.componentRef.setInput("spotId", "spot-1");
+    fixture.componentRef.setInput("spotEdit", makeCommunityVoteEdit());
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(usersService.getPublicUserProfileByIdOnce).toHaveBeenCalledWith(
+      "submitter-user"
+    );
+    expect(element.textContent).toContain("PK Spot member");
+    expect(element.textContent).not.toContain("Submitter");
+    expect(element.querySelector('a[href*="submitter-user"]')).toBeNull();
+  });
+
+  it("still shows an edit whose author was removed server-side", async () => {
+    const { user: _user, ...withoutAuthor } = makeCommunityVoteEdit();
+    for (const spotEdit of [withoutAuthor, { ...withoutAuthor, user: { uid: "" } }]) {
+      const fixture = createFixture();
+      fixture.componentRef.setInput("spotId", "spot-1");
+      fixture.componentRef.setInput("spotEdit", spotEdit);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.textContent).toContain("PK Spot member");
+      expect(element.textContent).toContain("What changed");
+      expect(element.querySelector('a[href^="/u/"]')).toBeNull();
+    }
+    expect(usersService.getPublicUserProfileByIdOnce).not.toHaveBeenCalled();
+  });
+
+  it("links an editor whose profile is public", async () => {
+    usersService.getPublicUserProfileByIdOnce.mockResolvedValueOnce({
+      displayName: "Public Name",
+      profilePicture: undefined,
     });
     const fixture = createFixture();
     fixture.componentRef.setInput("spotId", "spot-1");
@@ -168,20 +205,53 @@ describe("SpotEditDetailsComponent", () => {
     );
 
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).not.toContain(
-      "person@example.test"
-    );
-
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(usersService.getUserRefernceById).toHaveBeenCalledWith(
-      "submitter-user"
-    );
-    expect(fixture.nativeElement.textContent).toContain("Submitter Name");
-    expect(fixture.nativeElement.textContent).not.toContain(
-      "person@example.test"
-    );
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain("Public Name");
+    expect(element.textContent).not.toContain("person@example.test");
+    expect(element.textContent).not.toContain("PK Spot member");
+    expect(element.querySelector('a[href*="submitter-user"]')).not.toBeNull();
+  });
+
+  it("names the signed-in user on their own edits", async () => {
+    auth.authState$.next({
+      uid: "submitter-user",
+      data: { uid: "submitter-user", displayName: "Me Myself" },
+    } as never);
+    const fixture = createFixture();
+    fixture.componentRef.setInput("spotId", "spot-1");
+    fixture.componentRef.setInput("spotEdit", makeCommunityVoteEdit());
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain("Me Myself");
+    expect(fixture.nativeElement.textContent).not.toContain("PK Spot member");
+  });
+
+  it("lets signed-in people report someone else's edit, not their own", async () => {
+    const other = createFixture();
+    other.componentRef.setInput("spotId", "spot-1");
+    other.componentRef.setInput("spotEdit", makeCommunityVoteEdit());
+    other.detectChanges();
+    await other.whenStable();
+    other.detectChanges();
+    expect(getButtonText(other)).toContain("Report edit");
+
+    auth.authState$.next({
+      uid: "submitter-user",
+      data: { uid: "submitter-user", displayName: "Me Myself" },
+    } as never);
+    const own = createFixture();
+    own.componentRef.setInput("spotId", "spot-1");
+    own.componentRef.setInput("spotEdit", makeCommunityVoteEdit());
+    own.detectChanges();
+    await own.whenStable();
+    own.detectChanges();
+    expect(getButtonText(own)).not.toContain("Report edit");
   });
 
   it("confirms a community vote immediately while the aggregate refreshes", async () => {

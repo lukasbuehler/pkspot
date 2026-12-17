@@ -12,16 +12,22 @@ import { CURRENT_TERMS_VERSION } from "./consent-version";
 describe("getEarlyMapStartScript", () => {
   afterEach(() => {
     document.getElementById("pkspot-early-maps-api")?.remove();
+    tileConnection()?.remove();
     localStorage.removeItem("acceptedVersion");
     delete (window as Window & { mapsCallback?: () => void }).mapsCallback;
   });
 
   const run = () => new Function(getEarlyMapStartScript())();
+  const tileConnection = () =>
+    document.head.querySelector<HTMLLinkElement>(
+      'link[rel="preconnect"][href="https://mapsresources-pa.googleapis.com"]',
+    );
 
   it("contacts Google only after consent to the current terms", () => {
     localStorage.setItem("acceptedVersion", "outdated");
     run();
     expect(document.getElementById("pkspot-early-maps-api")).toBeNull();
+    expect(tileConnection()).toBeNull();
   });
 
   it("starts the Maps download for a visitor who has consented", () => {
@@ -32,6 +38,12 @@ describe("getEarlyMapStartScript", () => {
     ) as HTMLScriptElement;
     expect(new URL(script.src).searchParams.get("libraries")).toBe("marker");
     expect(getEarlyMapStartScript()).not.toContain("recaptcha");
+  });
+
+  it("opens the tile connection early for a visitor who has consented", () => {
+    localStorage.setItem("acceptedVersion", CURRENT_TERMS_VERSION);
+    run();
+    expect(tileConnection()).not.toBeNull();
   });
 });
 

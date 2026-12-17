@@ -25,7 +25,8 @@ export class ProfileButtonComponent {
 
   displayUser = computed(() => {
     const u = this.user();
-    if (!u) return null;
+    // A reference without a uid has no profile to link to.
+    if (!u?.uid) return null;
 
     const blockedUsers =
       this._authService.user?.data?.data?.blocked_users || [];

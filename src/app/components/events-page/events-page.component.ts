@@ -83,6 +83,7 @@ import {
 import { EventNowNextCardComponent } from "../event-now-next-card/event-now-next-card.component";
 import { MyEventContextService } from "../../services/my-event-context.service";
 import { environment } from "../../../environments/environment.default";
+import { memberEventPublishing } from "../../shared/member-event-publishing";
 import {
   ContinuousEventCalendarComponent,
   type ContinuousEventCalendarLoader,
@@ -101,7 +102,10 @@ import {
   mergeEventCountryFacets,
   parseEventCountryCodes,
 } from "../../shared/event-calendar-filters";
-import { eventCalendarSubscribeLinks } from "../../shared/event-calendar-subscribe";
+import {
+  eventCalendarFeedBaseUrl,
+  eventCalendarSubscribeLinks,
+} from "../../shared/event-calendar-subscribe";
 import { eventCalendarFeedName } from "../../shared/event-calendar-feed-name";
 import {
   deriveEventCountryCode,
@@ -212,13 +216,15 @@ export class EventsPageComponent {
   readonly isAdmin = computed(() => this._auth.isAdmin());
   readonly isSignedIn = computed(() => !!this._authState()?.uid);
   readonly canAuthorCommunity = computed(
-    () => this.isSignedIn() && this._ageAssurance.hasVerifiedAdultEligibility(),
+    () => this.isSignedIn() && this._ageAssurance.hasAdultFeatureEligibility(),
   );
   readonly managedFormalOrganizationCount = signal(0);
   readonly canAuthorFormal = computed(
     () =>
       this.isSignedIn() && (this.isAdmin() ||
-      (this.canAuthorCommunity() && this.managedFormalOrganizationCount() > 0)),
+      (memberEventPublishing() &&
+        this.canAuthorCommunity() &&
+        this.managedFormalOrganizationCount() > 0)),
   );
   readonly nonLiveGoingEvents = computed(() =>
     this.myEventContext
@@ -246,11 +252,15 @@ export class EventsPageComponent {
     // still protected by the server-side authoring checks.
     if (!this.isSignedIn()) return [];
     const actions: EventFabMenuAction[] = [
-      {
-        id: "session",
-        icon: "groups",
-        label: $localize`:@@planned.plan:Plan a session`,
-      },
+      ...(environment.features.plannedSessions
+        ? [
+            {
+              id: "session" as const,
+              icon: "groups",
+              label: $localize`:@@planned.plan:Plan a session`,
+            },
+          ]
+        : []),
       {
         id: "suggest",
         icon: "rate_review",
@@ -902,7 +912,7 @@ export class EventsPageComponent {
     >(EventCalendarSubscribeDialogComponent, {
       data: {
         links: eventCalendarSubscribeLinks(
-          environment.baseUrl || "https://pkspot.app",
+          eventCalendarFeedBaseUrl(environment.baseUrl || "https://pkspot.app"),
           filters,
           eventCalendarFeedName(filters, language, communityNames),
           language,

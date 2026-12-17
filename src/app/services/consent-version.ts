@@ -1,1 +1,1 @@
-export const CURRENT_TERMS_VERSION = "7";
+export const CURRENT_TERMS_VERSION = "8";

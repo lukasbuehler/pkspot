@@ -17,6 +17,20 @@ export interface PendingSpotPanel {
   rating?: number;
 }
 
+/**
+ * Whether a loaded Spot is the one its loading panel announced. A Spot opened
+ * by its slug is only known by that slug until it has loaded, so the ids
+ * differ although the selection is the same.
+ */
+export function isAnnouncedSpot(
+  announced: PendingSpotPanel | null,
+  spot: { id: string; slug: string | null },
+): boolean {
+  if (!announced) return false;
+  if (announced.id === spot.id) return true;
+  return spot.slug !== null && (announced.slug ?? announced.id) === spot.slug;
+}
+
 export interface PendingEventPanel {
   idOrSlug: string;
 }

@@ -23,5 +23,21 @@
     "Practiqué saltos de precisión y encontré una nueva línea por los muros.",
     "Una sesión al atardecer junto al río.",
     "De vuelta a lo básico. Cada vez con más confianza."
-  ]
+  ],
+  "slogan": {
+    "lines": [
+      "Encuentra los Spots.",
+      "Conoce a la comunidad."
+    ]
+  },
+  "preview": {
+    "spotsWorldwide": "Spots en todo el mundo",
+    "map": "Spots y jams **cerca de ti**",
+    "spot": "Infórmate **antes de ir**",
+    "events": "Encuentra tu próximo **jam**",
+    "train": "Planea tu **sesión**",
+    "checkIn": "Haz check‑in en el **Spot**",
+    "everySession": "Cada sesión **cuenta**",
+    "log": "Tu historia de **entrenamiento**"
+  }
 }

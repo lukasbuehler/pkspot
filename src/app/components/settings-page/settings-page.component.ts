@@ -1,4 +1,6 @@
 import { ExternalMediaPreferencesService } from "../../services/external-media-preferences.service";
+import { AgeEligibilityService } from "../../services/age-eligibility.service";
+import { adultActionsPausedText } from "../age-band-dialog/age-band-copy";
 import {
   confirmDiscardChanges,
   type HasUnsavedChanges,
@@ -14,8 +16,12 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   DestroyRef,
+  ElementRef,
+  Injector,
   PLATFORM_ID,
+  afterNextRender,
   effect,
+  inject,
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
@@ -52,6 +58,7 @@ import { UiLanguageService } from "../../services/ui-language.service";
 import { AgeAssuranceService } from "../../services/age-assurance.service";
 import { ContributionStatusNoteComponent } from "../contribution-status-note/contribution-status-note.component";
 import { version } from "../../../../package.json";
+import { AppUpdateService } from "../../services/app-update.service";
 import { Capacitor } from "@capacitor/core";
 import { APP_LINKS } from "../../shared/app-links";
 import crew from "../../../assets/data/crew.json";
@@ -76,12 +83,14 @@ import { LocationAccessService } from "../../services/location-access.service";
 import { LocationAccessDialogComponent } from "../location-access-dialog/location-access-dialog.component";
 
 import { LocalLegendSettingsComponent } from "../local-legend-settings/local-legend-settings.component";
+import { DataExportCardComponent } from "../data-export-card/data-export-card.component";
 import { BlockedUsersSettingsComponent } from "../blocked-users-settings/blocked-users-settings.component";
 @Component({
   selector: "app-settings-page",
   templateUrl: "./settings-page.component.html",
   styleUrls: ["./settings-page.component.scss"],
   imports: [
+    DataExportCardComponent,
     LocalLegendSettingsComponent,
     BlockedUsersSettingsComponent,
     MatButtonModule,
@@ -116,9 +125,12 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
 
   readonly mapProfiler = injectFeatureTelemetry(MapPerformanceProfilerService);
   readonly appVersion = version;
+  /** Native apps: offers the update when the store has a newer build. */
+  readonly appUpdate = injectFeatureTelemetry(AppUpdateService);
   readonly externalMedia = injectFeatureTelemetry(ExternalMediaPreferencesService);
   /** Device opt-in to analytics that remember this device; off by default. */
   readonly persistentAnalytics = injectFeatureTelemetry(AnalyticsService).persistentAnalytics;
+  readonly ageEligibility = injectFeatureTelemetry(AgeEligibilityService);
   private readonly isBrowser = isPlatformBrowser(injectFeatureTelemetry(PLATFORM_ID));
   private readonly changeDetector = injectFeatureTelemetry(ChangeDetectorRef);
   private readonly destroyRef = injectFeatureTelemetry(DestroyRef);
@@ -157,6 +169,9 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
     $localize`:@@settings.profileAccess.public:Public`;
   readonly privateProfilePrivacyLabel =
     $localize`:@@settings.profileAccess.private:Private`;
+  @ViewChild("deleteAccountSection")
+  deleteAccountSection?: ElementRef<HTMLElement>;
+  private readonly _injector = inject(Injector);
   @ViewChild("editProfileComponent") editProfileComponent:
     | EditProfileComponent
     | undefined;
@@ -317,6 +332,9 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
   publicSearch = false;
   savedProfilePrivacy: UserAccountPrivacy = "private";
   savedPublicSearch = false;
+  /** "Show me on the leaderboard"; off unless switched on. */
+  leaderboardOptIn = false;
+  savedLeaderboardOptIn = false;
   profileAccessNeedsNormalization = false;
   isSavingProfileAccess: boolean = false;
 
@@ -324,12 +342,38 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
     return (
       this.profilePrivacy !== this.savedProfilePrivacy ||
       this.publicSearch !== this.savedPublicSearch ||
+      this.leaderboardOptIn !== this.savedLeaderboardOptIn ||
       this.profileAccessNeedsNormalization
     );
   }
 
+  /**
+   * New 18+ actions are paused (restricted IP or GPS region, usually
+   * travel): a profile that is already public stays public and editable,
+   * but a private one cannot be made public, and search discovery cannot be
+   * newly turned on. Going private always works.
+   */
+  get adultActionsPaused(): boolean {
+    return this.ageEligibility.adultActionsPaused();
+  }
+
+  readonly adultActionsPausedText = adultActionsPausedText();
+
   get canSelectPublicProfile(): boolean {
-    return this.ageAssurance.hasVerifiedAdultEligibility();
+    if (!this.ageAssurance.hasAdultFeatureEligibility()) return false;
+    return (
+      !this.adultActionsPaused ||
+      this.authService.user.data?.data?.public_profile_enabled === true
+    );
+  }
+
+  get canEnablePublicSearch(): boolean {
+    return (
+      this.canSelectPublicProfile &&
+      this.profilePrivacy === "public" &&
+      (!this.adultActionsPaused ||
+        this.authService.user.data?.data?.public_search === true)
+    );
   }
 
   get isOAuthUser(): boolean {
@@ -373,6 +417,16 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
         // authState$ re-emits the same mutated user object when the profile
         // loads, so no signal changes. Mark the OnPush view for the new fields.
         this.changeDetector.markForCheck();
+      });
+
+    // `?delete=1` (from the under-13 notice) opens the account deletion
+    // confirmation directly. Opening the section rewrites the URL without
+    // the parameter, so a reload does not reopen it.
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        if (params.get("delete") !== "1") return;
+        void this.openMenuPoint("account").then(() => this.openDeleteConfirmation());
       });
 
     // The component is reused between /settings/:tab URLs, so browser Back
@@ -480,6 +534,17 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
       profileAccessNeedsUnification(fields);
     this.savedProfilePrivacy = this.profilePrivacy;
     this.savedPublicSearch = this.publicSearch;
+    this.leaderboardOptIn = userData?.leaderboard_opt_in === true;
+    this.savedLeaderboardOptIn = this.leaderboardOptIn;
+  }
+
+  /** The leaderboard shows name and picture publicly: the same 18+ rule as a public profile. */
+  get canJoinLeaderboard(): boolean {
+    return this.canSelectPublicProfile || this.leaderboardOptIn;
+  }
+
+  setLeaderboardOptIn(enabled: boolean): void {
+    this.leaderboardOptIn = enabled && this.canSelectPublicProfile;
   }
 
   setProfilePrivacy(privacy: UserAccountPrivacy): void {
@@ -493,7 +558,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
   }
 
   setPublicSearch(enabled: boolean): void {
-    this.publicSearch = enabled && this.profilePrivacy === "public";
+    this.publicSearch = enabled && this.canEnablePublicSearch;
   }
 
   saveProfileAccessSettings() {
@@ -510,19 +575,26 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
       this.publicSearch,
     );
     this.isSavingProfileAccess = true;
+    // Only a changed switch is written: the field is age-gated in the rules.
+    const leaderboardChange =
+      this.leaderboardOptIn !== this.savedLeaderboardOptIn
+        ? { leaderboard_opt_in: this.leaderboardOptIn }
+        : {};
     this._usersService
       .updateUser(userId, {
         ...profileAccess,
+        ...leaderboardChange,
       })
       .then(() => {
         const currentUser = this.authService.user.data;
         const currentUserData = currentUser?.data;
         if (currentUserData) {
-          Object.assign(currentUserData, profileAccess);
+          Object.assign(currentUserData, profileAccess, leaderboardChange);
           currentUser.setUserData(currentUserData);
         }
         this.savedProfilePrivacy = this.profilePrivacy;
         this.savedPublicSearch = this.publicSearch;
+        this.savedLeaderboardOptIn = this.leaderboardOptIn;
         this.profileAccessNeedsNormalization = false;
         this._snackbar.open($localize`Profile access saved`, "OK", {
           duration: 3000,
@@ -692,6 +764,20 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
 
   confirmDeleteAccount() {
     this.showDeleteConfirmation = true;
+  }
+
+  /** Shows the deletion confirmation and scrolls it into view. */
+  openDeleteConfirmation(): void {
+    this.showDeleteConfirmation = true;
+    this.changeDetector.markForCheck();
+    afterNextRender(
+      () =>
+        this.deleteAccountSection?.nativeElement.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        }),
+      { injector: this._injector },
+    );
   }
 
   cancelDeleteAccount() {

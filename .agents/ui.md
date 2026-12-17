@@ -47,8 +47,16 @@ element (at least an 8 px gap).
 
 The app ships subsets of Material Symbols Rounded.
 
-- New icon name: add it to `src/assets/fonts/icons_list.txt` (one per line),
-  then run `npm run icons:optimize`.
+- After you use a new icon name, run `npm run icons:optimize`. It finds every
+  icon in `src/`, adds missing ones to `src/assets/fonts/icons_list.txt` and
+  rebuilds the fonts. It stops when Google's font has no icon of that name.
+  Commit the lists, both fonts, `scripts/icons/built-icons.json` and
+  `src/index.html` together.
+- `src/icon-subset.spec.ts` fails when an icon in the code is not in the fonts.
+  It reads `<mat-icon>` text and names in fields, variables and functions
+  called `icon`, `somethingIcon` or `SOMETHING_ICONS`, so use such a name for
+  code that chooses an icon. Icon names that only exist in stored data, such as
+  event markers, must be added to the list by hand.
 - Outlined icons use a second subset. Add the base name to
   `src/assets/fonts/icons_outline_list.txt`. If the name is not a real Google
   glyph (for example `mobile_border`), add an alias in

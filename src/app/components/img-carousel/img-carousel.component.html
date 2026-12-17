@@ -56,18 +56,42 @@
           </div>
 
           @if (!youtubeIds()[$index]) {
-          @if (getExternalSourceUrl(mediaObj); as sourceUrl) {
-            <a
-              mat-stroked-button
-              class="external-source-link"
-              [href]="sourceUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              (click)="onExternalSourceClick($event)"
-            >
-              <mat-icon>open_in_new</mat-icon>
-              <span i18n="@@img_carousel.external_media">External media</span>
-            </a>
+          @if (mediaSourceLinks()[$index]; as source) {
+            @if (source.external) {
+              <a
+                mat-stroked-button
+                class="external-source-link"
+                [href]="source.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                (click)="onExternalSourceClick($event)"
+              >
+                <mat-icon>open_in_new</mat-icon>
+                <span i18n="@@img_carousel.external_media">External media</span>
+              </a>
+            } @else if (source.url) {
+              <!-- Credit for a hosted photo from someone else, such as an import. -->
+              <a
+                mat-stroked-button
+                class="external-source-link media-credit-link"
+                [href]="source.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                (click)="onExternalSourceClick($event)"
+              >
+                <mat-icon>photo_camera</mat-icon>
+                @if (source.label) {
+                  <span class="media-credit-label">{{ source.label }}</span>
+                } @else {
+                  <span i18n="@@img_carousel.photo_source">Photo source</span>
+                }
+              </a>
+            } @else if (source.label) {
+              <span class="external-source-link media-credit-link mat-label-large">
+                <mat-icon>photo_camera</mat-icon>
+                <span class="media-credit-label">{{ source.label }}</span>
+              </span>
+            }
           }
 
           }

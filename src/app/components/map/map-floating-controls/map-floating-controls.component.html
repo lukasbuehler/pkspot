@@ -55,6 +55,8 @@
     <app-fab-menu
       id="mapCreateFabMenu"
       class="create-fab-menu"
+      animate.enter="create-fab-menu--enter"
+      animate.leave="create-fab-menu--leave"
       alignment="start"
       [actions]="createActions()"
       [matBadge]="draftCount()"

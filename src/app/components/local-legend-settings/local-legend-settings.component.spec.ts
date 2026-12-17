@@ -11,7 +11,7 @@ describe("LocalLegendSettingsComponent", () => {
     const dialog = {open: vi.fn()};
     TestBed.configureTestingModule({providers: [
       {provide: MatDialog, useValue: dialog},
-      {provide: LocalLegendService, useValue: {state: signal("off"), enabled: signal(false), saving: signal(false)}},
+      {provide: LocalLegendService, useValue: {state: signal("off"), enabled: signal(false), saving: signal(false), canJoin: signal(true)}},
     ]});
     const fixture = TestBed.createComponent(LocalLegendSettingsComponent);
     fixture.detectChanges();

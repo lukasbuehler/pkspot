@@ -174,7 +174,7 @@ function createComponent(options?: {
       {
         provide: AgeAssuranceService,
         useValue: {
-          hasVerifiedAdultEligibility: vi.fn().mockReturnValue(
+          hasAdultFeatureEligibility: vi.fn().mockReturnValue(
             options?.adult ?? options?.admin === true,
           ),
         },
@@ -571,19 +571,18 @@ describe("EventsPageComponent", () => {
       sortByNext: true,
     });
     expect(component.drafts()).toEqual([draft]);
+    // "Plan a session" stays hidden while `features.plannedSessions` is off.
     expect(component.createActions().map((action) => action.id)).toEqual([
       "event",
-      "session",
       "suggest",
     ]);
   });
 
-  it("keeps community authoring reachable while adult eligibility is pending", async () => {
+  it("offers members only a suggestion while sessions and member publishing are off", async () => {
     const { component } = createComponent({ signedIn: true });
     await flushResources();
 
     expect(component.createActions().map((action) => action.id)).toEqual([
-      "session",
       "suggest",
     ]);
   });

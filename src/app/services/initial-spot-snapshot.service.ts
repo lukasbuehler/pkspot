@@ -6,6 +6,7 @@ import { Spot } from "../../db/models/Spot";
 import type { LocaleCode } from "../../db/models/Interfaces";
 import type { SpotId, SpotSchema } from "../../db/schemas/SpotSchema";
 import type { EntityPlaceNames } from "../../scripts/EntityPlaceNames";
+import { withoutScreenshotLinkedPlace } from "../shared/local-screenshot-run";
 
 type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 interface Snapshot {
@@ -57,7 +58,7 @@ export class InitialSpotSnapshotService {
         }
         return value;
       }) as SpotSchema;
-      const spot = new Spot(snapshot.id, schema, locale);
+      const spot = new Spot(snapshot.id, withoutScreenshotLinkedPlace(schema), locale);
       spot.placeNames.set(snapshot.placeNames ?? undefined);
       this.restored.set(key, spot);
       return spot;

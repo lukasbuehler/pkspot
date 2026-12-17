@@ -28,6 +28,9 @@ describe("SupportPageComponent", () => {
     const fixture = TestBed.createComponent(SupportPageComponent);
     await fixture.whenStable();
 
+    // No third-party frame: Better Stack's badge loaded for every visitor and
+    // stayed blank in the iOS app. The status page is one tap away.
+    expect(fixture.nativeElement.querySelector("iframe")).toBeNull();
     const link = fixture.nativeElement.querySelector<HTMLAnchorElement>(
       'a[href="https://status.pkspot.app"]',
     );

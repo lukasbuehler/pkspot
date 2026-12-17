@@ -16,6 +16,7 @@ import {
   createRendererWranglerConfig,
   createAssetHeaders,
 } from "./cloudflare-build-profiles.mjs";
+import { createPreloadGraph } from "./preload-graph.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const action = process.argv[2] ?? "build";
@@ -60,6 +61,8 @@ async function buildWorkers() {
       "scripts/run-angular-build.mjs",
       `--configuration=${profile.configuration}`,
       "--localize",
+      // The esbuild metafile gives the import graph for full preload hints.
+      "--stats-json",
       `--output-path=${path.relative(repoRoot, outputDir)}`,
     ],
     { cwd: repoRoot, env: process.env, stdio: "inherit" }
@@ -70,10 +73,23 @@ async function buildWorkers() {
     path.join(outputDir, "browser", "_headers"),
     createAssetHeaders(readFileSync(path.join(repoRoot, "src", "cloudflare-headers"), "utf8"), profile),
   );
+  // Angular hints only 10 chunks per page; the renderer adds the rest from
+  // this graph (src/ssr-preload-graph.ts). The stats file is not deployed.
+  const browserStatsPath = path.join(outputDir, "browser-stats.json");
+  const preloadGraph = createPreloadGraph(JSON.parse(readFileSync(browserStatsPath, "utf8")));
+  rmSync(browserStatsPath, { force: true });
+  rmSync(path.join(outputDir, "server-stats.json"), { force: true });
+  writeFileSync(
+    path.join(outputDir, "server", "preload-graph.mjs"),
+    `export default ${JSON.stringify(preloadGraph)};\n`,
+  );
   writeFileSync(
     path.join(outputDir, "server", "worker.mjs"),
     [
+      'import preloadGraph from "./preload-graph.mjs";',
       'import { handleRenderRequest } from "./server.mjs";',
+      "// Read per request in prepareSsrDocument, so setting it here is early enough.",
+      "globalThis.__PKSPOT_PRELOAD_GRAPH__ = preloadGraph;",
       `const BUILD_ID = ${JSON.stringify(buildId)};`,
       "export default {",
       "  async fetch(request, env) {",

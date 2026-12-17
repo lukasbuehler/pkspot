@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { verifyPlayIntegrityPayload } from "../functions/src/playIntegrity";
+import {
+  playIntegrityVerdictSummary,
+  verifyPlayIntegrityPayload,
+} from "../functions/src/playIntegrity";
 
 const validPayload = (now: number) => ({
   requestDetails: {
@@ -89,5 +92,31 @@ describe("Play Integrity verdict verification", () => {
         now,
       ),
     ).toThrow("no longer fresh");
+  });
+
+  it("summarizes a sideloaded install for the rejection log without the hash", () => {
+    const now = Date.now();
+    const payload = validPayload(now);
+    payload.appIntegrity.appRecognitionVerdict = "UNRECOGNIZED_VERSION";
+    payload.accountDetails.appLicensingVerdict = "UNLICENSED";
+    const summary = playIntegrityVerdictSummary(payload, "other-hash", now);
+    expect(summary).toEqual({
+      request_package: "com.pkspot.app",
+      request_hash_matches: false,
+      verdict_age_ms: 1_000,
+      app_recognition: "UNRECOGNIZED_VERSION",
+      app_package: "com.pkspot.app",
+      version_code: "17",
+      app_licensing: "UNLICENSED",
+      device_recognition: ["MEETS_DEVICE_INTEGRITY"],
+    });
+    expect(JSON.stringify(summary)).not.toContain("bound-request-hash");
+    expect(JSON.stringify(summary)).not.toContain("release-certificate");
+  });
+
+  it("summarizes a missing payload", () => {
+    expect(playIntegrityVerdictSummary(undefined, "hash")).toEqual({
+      payload: "missing",
+    });
   });
 });

@@ -173,7 +173,7 @@ export class FunctionsAdapterService {
     });
 
     if (!response.ok) {
-      throw new Error(await this.readCallableError(functionName, response));
+      throw await this.callableError(functionName, response);
     }
 
     const body = (await response.json()) as CallableSuccessResponse;
@@ -185,6 +185,18 @@ export class FunctionsAdapterService {
     payload: TRequest,
     timeoutMs?: number,
   ): Promise<TResponse> {
+    if (getFirebaseEmulatorSettings()) {
+      // The web SDK sends no App Check token without a reCAPTCHA provider,
+      // so callables with `enforceAppCheck` would refuse every emulator call.
+      const [appCheckToken, authToken] = await Promise.all([
+        this.appCheckService.getTokenForRequest(),
+        this.getAuthenticationToken(),
+      ]);
+      return this.callDirect<TRequest, TResponse>(functionName, payload, {
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        "X-Firebase-AppCheck": appCheckToken,
+      });
+    }
     const callable = timeoutMs
       ? httpsCallable<TRequest, TResponse>(this.functions, functionName, {
           timeout: timeoutMs,
@@ -249,7 +261,7 @@ export class FunctionsAdapterService {
     });
 
     if (!response.ok) {
-      throw new Error(await this.readCallableError(functionName, response));
+      throw await this.callableError(functionName, response);
     }
 
     const body = (await response.json()) as CallableSuccessResponse;
@@ -270,21 +282,19 @@ export class FunctionsAdapterService {
     return `https://europe-west1-${projectId}.cloudfunctions.net/${functionName}`;
   }
 
-  private async readCallableError(
-    functionName: string,
-    response: Response,
-  ): Promise<string> {
+  /** Keeps the callable status (e.g. "PERMISSION_DENIED") on the error as `status`. */
+  private async callableError(functionName: string, response: Response): Promise<Error> {
     const fallback = `${functionName} failed with HTTP ${response.status}`;
     try {
       const body = (await response.json()) as CallableErrorResponse;
       const message = body.error?.message;
       const status = body.error?.status;
-      if (message && status) {
-        return `${functionName} failed: ${status} - ${message}`;
-      }
-      return message ? `${functionName} failed: ${message}` : fallback;
+      const text = message && status
+        ? `${functionName} failed: ${status} - ${message}`
+        : message ? `${functionName} failed: ${message}` : fallback;
+      return Object.assign(new Error(text), status ? { status } : {});
     } catch {
-      return fallback;
+      return new Error(fallback);
     }
   }
 }
