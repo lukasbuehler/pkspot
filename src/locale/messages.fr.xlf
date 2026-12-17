@@ -4160,6 +4160,12 @@
         <target>À propos de PK Spot</target>
       </segment>
     </unit>
+    <unit id="download.banner.alt">
+      <segment state="initial">
+        <source>PK Spot on a phone, showing a Spot with photos, a rating and details, in front of a photo of the same Spot</source>
+        <target>PK Spot sur un téléphone : un Spot avec des photos, une note et des détails, devant une photo du même Spot</target>
+      </segment>
+    </unit>
     <unit id="download.closing.heading">
       <segment state="initial">
         <source>Get PK Spot</source>
@@ -4252,8 +4258,8 @@
     </unit>
     <unit id="download.feature.contribute.body">
       <segment state="initial">
-        <source>Anyone can add a Spot, upload photos and fix details. Spot data is open and shared under a Creative Commons licence.</source>
-        <target>Tout le monde peut ajouter un Spot, publier des photos et corriger des détails. Les données des Spots sont ouvertes et partagées sous licence Creative Commons.</target>
+        <source>Anyone can add a Spot, upload photos and fix details.</source>
+        <target>Tout le monde peut ajouter un Spot, publier des photos et corriger des détails.</target>
       </segment>
     </unit>
     <unit id="download.feature.contribute.title">

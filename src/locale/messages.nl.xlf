@@ -4298,6 +4298,12 @@
         <target>Over PK Spot</target>
       </segment>
     </unit>
+    <unit id="download.banner.alt">
+      <segment state="initial">
+        <source>PK Spot on a phone, showing a Spot with photos, a rating and details, in front of a photo of the same Spot</source>
+        <target>PK Spot op een telefoon: een Spot met foto’s, een beoordeling en details, voor een foto van dezelfde Spot</target>
+      </segment>
+    </unit>
     <unit id="download.closing.heading">
       <segment state="initial">
         <source>Get PK Spot</source>
@@ -4390,8 +4396,8 @@
     </unit>
     <unit id="download.feature.contribute.body">
       <segment state="initial">
-        <source>Anyone can add a Spot, upload photos and fix details. Spot data is open and shared under a Creative Commons licence.</source>
-        <target>Iedereen kan een Spot toevoegen, foto’s uploaden en details verbeteren. Spotgegevens zijn open en worden gedeeld onder een Creative Commons-licentie.</target>
+        <source>Anyone can add a Spot, upload photos and fix details.</source>
+        <target>Iedereen kan een Spot toevoegen, foto’s uploaden en details verbeteren.</target>
       </segment>
     </unit>
     <unit id="download.feature.contribute.title">

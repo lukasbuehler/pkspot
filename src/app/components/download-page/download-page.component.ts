@@ -83,6 +83,18 @@ export class DownloadPageComponent {
       },
     };
 
+  /** The App Store search artwork in the page language. */
+  protected readonly banner = {
+    src: `assets/download/${this._assetLanguage}/banner-880.webp`,
+    srcset: [880, 1760]
+      .map(
+        (width) =>
+          `assets/download/${this._assetLanguage}/banner-${width}.webp ${width}w`
+      )
+      .join(", "),
+    alt: $localize`:@@download.banner.alt:PK Spot on a phone, showing a Spot with photos, a rating and details, in front of a photo of the same Spot`,
+  };
+
   /** Store screenshots in the page language, captured with the store sets. */
   protected readonly screenshots: readonly DownloadScreenshot[] = (() => {
     const folder = this._assetLanguage;
@@ -127,7 +139,7 @@ export class DownloadPageComponent {
       id: "contribute",
       icon: "add_location",
       title: $localize`:@@download.feature.contribute.title:Add and improve Spots`,
-      body: $localize`:@@download.feature.contribute.body:Anyone can add a Spot, upload photos and fix details. Spot data is open and shared under a Creative Commons licence.`,
+      body: $localize`:@@download.feature.contribute.body:Anyone can add a Spot, upload photos and fix details.`,
     },
   ];
 

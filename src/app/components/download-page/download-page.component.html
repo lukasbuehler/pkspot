@@ -38,15 +38,27 @@
     }
   </header>
 
+  <img
+    class="download-banner"
+    [src]="banner.src"
+    [attr.srcset]="banner.srcset"
+    sizes="(min-width: 912px) 880px, calc(100vw - 32px)"
+    [alt]="banner.alt"
+    width="880"
+    height="587"
+    fetchpriority="high"
+    decoding="async"
+  />
+
   <ul class="download-screens" i18n-aria-label="@@download.screenshots_label" aria-label="Screenshots of the PK Spot app">
-    @for (screenshot of screenshots; track screenshot.src; let first = $first) {
+    @for (screenshot of screenshots; track screenshot.src) {
       <li>
         <img
           [src]="screenshot.src"
           [alt]="screenshot.alt"
           width="540"
           height="1169"
-          [attr.loading]="first ? 'eager' : 'lazy'"
+          loading="lazy"
           decoding="async"
         />
       </li>

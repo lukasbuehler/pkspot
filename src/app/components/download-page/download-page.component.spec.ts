@@ -81,6 +81,19 @@ describe("DownloadPageComponent", () => {
     }
   });
 
+  it("leads with the store artwork in the page language, with English as the fallback", () => {
+    const banner = (locale: string) => {
+      TestBed.resetTestingModule();
+      return render({ locale }).element.querySelector<HTMLImageElement>(".download-banner")!;
+    };
+
+    expect(banner("de").getAttribute("srcset")).toBe(
+      "assets/download/de/banner-880.webp 880w, assets/download/de/banner-1760.webp 1760w",
+    );
+    expect(banner("de").alt.trim()).not.toBe("");
+    expect(banner("pt").getAttribute("src")).toBe("assets/download/en/banner-880.webp");
+  });
+
   it("keeps the store buttons out of the native apps", () => {
     const { element } = render({ native: true });
 

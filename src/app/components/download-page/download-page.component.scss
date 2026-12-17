@@ -80,6 +80,13 @@ p {
   color: var(--mat-sys-on-surface-variant);
 }
 
+.download-banner {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 18px;
+}
+
 // Phone-sized screenshots in a row; on narrow screens the row scrolls
 // sideways and snaps to each screenshot.
 .download-screens {
