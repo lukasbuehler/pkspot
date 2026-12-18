@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { routes } from "./app.routes";
+import { shouldShowEarlyWelcome } from "./startup/welcome-policy";
 
 describe("app routes", () => {
   it("keeps training notes owner-only with no public profile log route", () => {
@@ -130,6 +131,33 @@ describe("app routes", () => {
     expect(contactRoute).toBeDefined();
     expect(contactRoute?.data?.["routeName"]).toBe("Contact");
     expect(contactRoute?.data?.["acceptanceFree"]).toBe(true);
+  });
+
+  it("keeps the early welcome off every acceptance-free route", () => {
+    // The early welcome decides from the path alone, before the router runs.
+    // A route missing from its list shows the terms screen despite its flag.
+    const paths = routes.flatMap((route) =>
+      [route, ...(route.children ?? [])]
+        .filter((entry) => entry.data?.["acceptanceFree"] === true)
+        .map((entry) =>
+          [route.path, entry === route ? "" : entry.path]
+            .filter(Boolean)
+            .join("/")
+            .replace(/:[^/]+/g, "example"),
+        ),
+    );
+    expect(paths).toContain("download");
+    const blocked = paths.filter((path) =>
+      shouldShowEarlyWelcome({
+        pathname: `/en/${path}`,
+        acceptedVersion: null,
+        native: false,
+        bot: false,
+        embedded: false,
+        notFound: false,
+      }),
+    );
+    expect(blocked).toEqual([]);
   });
 
   it("should keep the development-only shop out of the default route table", () => {

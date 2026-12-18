@@ -394,7 +394,7 @@ export class MetaTagService {
    */
   public setDefaultMapMetaTags(canonicalPath?: string): void {
     const title = $localize`:@@pk.spotmap.title:Parkour Spots, Events & Communities | PK Spot`;
-    const description = $localize`:@@pk.spotmap.description:Find parkour spots near you, check in, discover events and jams, and connect with your local community.`;
+    const description = $localize`:@@pk.spotmap.description:Find parkour spots near you, check in, discover events and jams, and connect with your local community. On the web and in the app for iPhone and Android.`;
     const image = this.defaultImageUrl;
 
     const canonical = canonicalPath

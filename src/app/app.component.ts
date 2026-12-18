@@ -245,7 +245,7 @@ type NavigationPerfDetails = Record<string, unknown>;
 })
 export class AppComponent implements OnInit, AfterViewInit {
   /** App paths (without locale) that carry the site identity structured data. */
-  private static readonly SITE_IDENTITY_PATHS = new Set(["/", "/map", "/about"]);
+  private static readonly SITE_IDENTITY_PATHS = new Set(["/", "/map", "/about", "/download"]);
 
   readonly dialog = inject(MatDialog);
   private _snackbar = inject(MatSnackBar);
@@ -897,8 +897,9 @@ export class AppComponent implements OnInit, AfterViewInit {
 
   /**
    * Site identity markup (WebSite, Organization, SoftwareApplication) belongs
-   * on the home, map and About pages. Google reads it from the home page, and
-   * on every Spot page it only tied the app icon to random Spots in Images.
+   * on the home, map, About and Download pages. Google reads it from the home
+   * page, and on every Spot page it only tied the app icon to random Spots in
+   * Images.
    */
   private syncSiteStructuredData(url: string): void {
     const path = url.split(/[?#]/u)[0].replace(/\/$/u, "") || "/";
