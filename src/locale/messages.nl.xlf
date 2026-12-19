@@ -20810,10 +20810,13 @@
         <target>De organisatie is slechts gedeeltelijk aangemaakt of bijgewerkt. Controleer haar en probeer het logo zo nodig opnieuw.</target>
       </segment>
     </unit>
-    <unit id="7214717827274759008">
-      <segment state="initial">
-        <source> This spot&apos;s data is made available under the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;https://creativecommons.org/licenses/by-nc-sa/4.0/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; (click)=&quot;trackSourceLinkClick(&apos;license&apos;, &apos;https://creativecommons.org/licenses/by-nc-sa/4.0/&apos;)&quot; &gt;" dispEnd="&lt;/a &gt;">CC BY-NC-SA 4.0</pc> license. </source>
-        <target> De gegevens van deze Spot zijn beschikbaar onder de <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;https://creativecommons.org/licenses/by-nc-sa/4.0/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; &gt;" dispEnd="&lt;/a &gt;">CC BY-NC-SA 4.0</pc>-licentie. </target>
+    <unit id="spotProvenance.pkspotLicense">
+      <notes>
+        <note category="description">Licence line for a Spot created on PK Spot. Photos and videos are not part of the open data licence; they stay with their uploaders.</note>
+      </notes>
+      <segment state="translated">
+        <source> This Spot&apos;s name, location, description and details are available under the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;https://creativecommons.org/licenses/by-nc-sa/4.0/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; (click)=&quot;trackSourceLinkClick(&apos;license&apos;, &apos;https://creativecommons.org/licenses/by-nc-sa/4.0/&apos;)&quot; &gt;" dispEnd="&lt;/a &gt;">CC BY-NC-SA 4.0</pc> license. Photos and videos belong to the people who uploaded them. </source>
+        <target> De naam, locatie, beschrijving en details van deze Spot zijn beschikbaar onder de <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;https://creativecommons.org/licenses/by-nc-sa/4.0/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; (click)=&quot;trackSourceLinkClick(&apos;license&apos;, &apos;https://creativecommons.org/licenses/by-nc-sa/4.0/&apos;)&quot; &gt;" dispEnd="&lt;/a &gt;">CC BY-NC-SA 4.0</pc>-licentie. Foto&apos;s en video&apos;s zijn van de mensen die ze hebben geüpload. </target>
       </segment>
     </unit>
     <unit id="7215101881367554791">
