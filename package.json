@@ -181,7 +181,6 @@
     "@angular/cli": "22.2.3",
     "@angular/compiler-cli": "22.2.1",
     "@angular/language-service": "22.2.1",
-    "@apphosting/adapter-angular": "^17.2.17",
     "@capacitor/cli": "^8.5.2",
     "@playwright/test": "^1.60.0",
     "@types/core-js": "^2.5.8",
@@ -209,7 +208,7 @@
   "overrides": {
     "@xmldom/xmldom": "0.9.12",
     "axios": "^1.20.0",
-    "basic-ftp": "^6.2.2",
+    "basic-ftp": "^6.2.6",
     "browserslist": "4.28.8",
     "dompurify": "^3.5.1",
     "express-rate-limit": "^8.3.2",
@@ -220,13 +219,13 @@
     "handlebars": "^4.7.9",
     "esbuild": "^0.28.1",
     "follow-redirects": "^1.16.2",
-    "hono": "4.13.13",
+    "hono": "4.13.16",
     "@hono/node-server": "^2.0.10",
     "@modelcontextprotocol/sdk": "1.32.1",
     "lodash": "^4.18.1",
     "node-forge": "^1.4.0",
     "piscina": "^5.3.2",
-    "protobufjs": "^7.6.5",
+    "protobufjs": "^7.6.6",
     "qs": "6.16.1",
     "undici": "^6.29.1",
     "yaml": "^2.8.3",
@@ -251,7 +250,7 @@
       "picomatch": "^2.3.2"
     },
     "vite": {
-      ".": "8.3.3",
+      ".": "8.3.8",
       "picomatch": "^4.0.4"
     },
     "tinyglobby": {
@@ -282,6 +281,8 @@
     "xcode": {
       "uuid": "^11.1.1"
     },
+    "ws@8.21.0": "8.23.3",
+    "semver@^7.0.0": "^7.8.6",
     "@grpc/grpc-js": "^1.14.5",
     "@fastify/busboy": "^3.2.2",
     "proxy-addr": "^2.0.8",
