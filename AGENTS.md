@@ -34,6 +34,12 @@ hold the details; read the ones your task touches before you start.
   in ignored folders such as `output/` that exist nowhere else, for example
   rendered store assets. Save work in progress as a branch and copy such
   files to the main checkout first.
+- Open a PR only when its checks add something: CI tests code, routes,
+  rules, Functions, data, the build and translations. A change those checks
+  do not cover, such as wording in a template or an agent guide, goes
+  straight to `development` once it builds and looks right, after any review
+  it needs (an independent review for legal texts, for example). Such a
+  change needs no milestone entry.
 - Leave uncommitted changes in other worktrees, including the main checkout,
   alone.
 - Branch from `origin/development`, the default branch, and open PRs against
