@@ -177,6 +177,19 @@ export function smokeChecks(target) {
       },
     },
     {
+      name: "The latest release page renders",
+      async run() {
+        const list = await request(`${origin}/en/releases`);
+        expect(list.status === 200, `/en/releases: status ${list.status}`);
+        const link = (await list.text()).match(/href=["']([^"']*\/releases\/[\d.]+)["']/u)?.[1];
+        expect(link, "/en/releases: no link to a release");
+        const url = new URL(link.replace(/^\/releases\//u, "/en/releases/"), origin).toString();
+        const response = await request(url);
+        expect(response.status === 200, `${url}: status ${response.status}`);
+        assertRenderedPage(await response.text(), url);
+      },
+    },
+    {
       name: "Unknown pages return 404",
       async run() {
         const response = await request(`${origin}/en/smoke-test-page-that-does-not-exist`);

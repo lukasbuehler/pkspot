@@ -145,6 +145,27 @@ describe("Cloudflare request routing", () => {
     expect(render).not.toHaveBeenCalled();
   });
 
+  it("renders pages whose address ends in a version number", async () => {
+    const { request, render, assets } = setup("pkspot.app");
+    for (const path of ["/en/releases/1.3", "/de/releases/1.3.1", "/fr/releases/1.0.11"]) {
+      const response = await request(path);
+      expect(response.status, path).toBe(200);
+      expect(await response.text()).toContain("SSR page");
+    }
+    expect(render).toHaveBeenCalledTimes(3);
+
+    const unprefixed = await request("/releases/1.3", { headers: { "Accept-Language": "de" } });
+    expect(unprefixed.status).toBe(302);
+    expect(unprefixed.headers.get("Location")).toMatch(/\/de\/releases\/1\.3$/u);
+    expect(assets.fetch).not.toHaveBeenCalled();
+
+    for (const path of ["/en/main-abc12345.js", "/favicon.ico", "/en/media/font.woff2", "/en/clip.mp4"]) {
+      await request(path);
+    }
+    expect(assets.fetch).toHaveBeenCalledTimes(4);
+    expect(render).toHaveBeenCalledTimes(3);
+  });
+
   it("preserves Angular's 404 and keeps staging pages out of indexes", async () => {
     const { request, render } = setup();
     render.mockResolvedValue(new Response("Not Found", { status: 404 }));
