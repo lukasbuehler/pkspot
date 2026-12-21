@@ -644,6 +644,39 @@ async function main() {
       "About should carry the Organization structured data"
     );
 
+    // The Download page is where "parkour app" searches land: its own title,
+    // canonical and app markup must be in the server HTML of every language.
+    for (const locale of ["en", "de"]) {
+      const downloadResponse = await fetchWithTimeout(
+        `${baseUrl}/${locale}/download`,
+        { redirect: "manual" },
+        `${locale} download SSR route`
+      );
+      assert.equal(downloadResponse.status, 200, `${locale} Download page should render`);
+      const downloadHtml = await downloadResponse.text();
+      assert.match(
+        downloadHtml,
+        /<title>[^<]*Parkour[^<]*\| PK Spot<\/title>/iu,
+        `${locale} Download page should have its own title`
+      );
+      assert.match(
+        downloadHtml,
+        new RegExp(`<link rel="canonical" href="https://pkspot\\.app/${locale}/download"`, "u"),
+        `${locale} Download page should be its own canonical URL`
+      );
+      assert.match(downloadHtml, /<h1[^>]*>/u, `${locale} Download page should render its heading`);
+      assert.match(
+        downloadHtml,
+        /"@type":"SoftwareApplication"/u,
+        `${locale} Download page should carry the app structured data`
+      );
+      assert.doesNotMatch(
+        downloadHtml,
+        /<meta name="robots" content="noindex/u,
+        `${locale} Download page should be indexable`
+      );
+    }
+
     const socialPreviewResponse = await fetchWithTimeout(
       `${baseUrl}/en/map/spots/josefhalle`,
       {

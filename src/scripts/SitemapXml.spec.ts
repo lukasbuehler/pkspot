@@ -22,6 +22,13 @@ describe("sitemapXml", () => {
     expect(others.some((entry) => entry.includes("/assets/"))).toBe(false);
   });
 
+  it("lists the Download page in every language", () => {
+    const { xml } = buildSitemapXml({ includeStaticPages: true });
+    for (const locale of SUPPORTED_LOCALES) {
+      expect(xml).toContain(`<loc>${BASE_URL}/${locale}/download</loc>`);
+    }
+  });
+
   it("keeps account and auth utility pages out of the static entries", () => {
     const paths = STATIC_PAGES.map((page) => page.path);
     for (const path of ["/account", "/sign-in", "/sign-up", "/forgot-password"]) {
