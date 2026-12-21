@@ -1,4 +1,4 @@
-import { BehaviorSubject, of } from "rxjs";
+import { BehaviorSubject, Subject, of } from "rxjs";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
@@ -88,6 +88,8 @@ describe("CommunityLandingPageComponent", () => {
   let setCommunityRegionOverride: ReturnType<typeof vi.fn>;
   let removeCommunityRegionOverride: ReturnType<typeof vi.fn>;
   let getCommunityPage: ReturnType<typeof vi.fn>;
+  let rebuildDone$: Subject<void>;
+  let communityRebuildDone: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     follows.isFollowing.mockReset().mockResolvedValue(false);
@@ -117,6 +119,8 @@ describe("CommunityLandingPageComponent", () => {
       removedLocalityCount: 2,
     });
     getCommunityPage = vi.fn().mockResolvedValue(null);
+    rebuildDone$ = new Subject<void>();
+    communityRebuildDone = vi.fn(() => rebuildDone$);
     await TestBed.configureTestingModule({
       imports: [CommunityLandingPageComponent],
       providers: [
@@ -160,6 +164,7 @@ describe("CommunityLandingPageComponent", () => {
             setCommunityRegionOverride,
             removeCommunityRegionOverride,
             getCommunityPage,
+            communityRebuildDone,
           },
         },
         {
@@ -1052,6 +1057,30 @@ describe("CommunityLandingPageComponent", () => {
     expect(removeCommunityRegionOverride).toHaveBeenCalledWith(
       "locality:au:nsw:sydney",
     );
+  });
+
+  it("answers a radius change at once and follows the page rebuild", async () => {
+    fixture.componentRef.setInput("communityDataInput", {
+      ...communityData,
+      communityKey: "locality:au:nsw:sydney",
+      scope: "locality",
+      displayName: "Sydney",
+    });
+    isAdmin.set(true);
+    removeCommunityRegionOverride.mockResolvedValue({
+      ok: true,
+      addedLocalityCount: 0,
+      removedLocalityCount: 2,
+      rebuildSeq: 7,
+    });
+
+    await fixture.componentInstance.removeRegionOverride();
+
+    expect(fixture.componentInstance.isSavingRegionOverride()).toBe(false);
+    expect(fixture.componentInstance.isRebuildingCommunityPages()).toBe(true);
+    expect(communityRebuildDone).toHaveBeenCalledWith(7);
+    rebuildDone$.next();
+    expect(fixture.componentInstance.isRebuildingCommunityPages()).toBe(false);
   });
 
   it("confirms and saves a target-side locality merge", async () => {
