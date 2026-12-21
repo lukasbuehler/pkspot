@@ -166,6 +166,51 @@ export function followsSiteConsent(win: FrameWindow, termsAccepted: boolean): bo
   return termsAccepted && origin !== null && origin === originOf(win.location.href);
 }
 
+/** For browsers that cannot list their databases. */
+const KNOWN_DATABASES = [
+  "firebase-app-check-database",
+  "firebase-heartbeat-database",
+  "firebase-installations-database",
+  "firebase-messaging-database",
+  "firebaseLocalStorageDb",
+];
+
+/**
+ * Removes what an earlier visit left in a frame whose visitor has not chosen
+ * to load the content, or no longer does. Runs before the app starts: on the
+ * page where the visitor withdraws, open Firebase connections would block
+ * deleting their databases, and the running app could save data again.
+ *
+ * Browsers keep a frame's storage apart for each website. Where one does not,
+ * or where two pages of the same website share it, the storage also holds data
+ * the visitor still wants: their own pkspot.app visit or another page's choice.
+ * Then everything stays.
+ */
+export async function clearFrameWithoutConsent(
+  win: FrameWindow & Pick<Window, "localStorage" | "sessionStorage" | "indexedDB">,
+  now: number,
+): Promise<void> {
+  try {
+    if (!isFramed(win) || embeddingSiteOrigin(win) === originOf(win.location.href)) return;
+    const storage = win.localStorage;
+    const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? "");
+    const inUse = keys.some(
+      (key) =>
+        key === "acceptedVersion" ||
+        (key.startsWith(STORAGE_PREFIX) && readEmbedConsent(storage, key.slice(STORAGE_PREFIX.length), now)),
+    );
+    if (inUse) return;
+    storage.clear();
+    win.sessionStorage.clear();
+    const names = win.indexedDB.databases
+      ? (await win.indexedDB.databases()).flatMap(({ name }) => name ?? [])
+      : KNOWN_DATABASES;
+    for (const name of names) win.indexedDB.deleteDatabase(name);
+  } catch {
+    // Blocked storage holds nothing to remove.
+  }
+}
+
 export type EmbedContentKind =
   | "map"
   | "event"

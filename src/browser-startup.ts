@@ -3,6 +3,7 @@ import { isBot } from "./scripts/BrowserAgents";
 import { shouldShowEarlyWelcome } from "./app/startup/welcome-policy";
 import { loadApplication } from "./app/startup/application-loader";
 import { capturePreHydrationInput } from "./app/startup/pre-hydration-input";
+import { clearFrameWithoutConsent } from "./app/shared/embed-consent";
 
 /**
  * Browsers keep pinch zoom so people can enlarge text (WCAG 1.4.4). The app
@@ -19,6 +20,7 @@ export function lockNativePageZoom(): void {
 export function startBrowserApplication(): void {
   lockNativePageZoom();
   capturePreHydrationInput();
+  void clearFrameWithoutConsent(window, Date.now());
   let earlyWelcome = false;
   try {
     earlyWelcome = shouldShowEarlyWelcome({

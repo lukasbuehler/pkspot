@@ -16,6 +16,7 @@ import {
 import { AuthenticationService } from "./firebase/authentication.service";
 import { FirestoreAdapterService } from "./firebase/firestore-adapter.service";
 import { AnalyticsService } from "./analytics.service";
+import { ConsentService } from "./consent.service";
 import { WebPushClientService } from "./web-push-client.service";
 import { resolveNotificationPath } from "./notification-navigation";
 
@@ -42,6 +43,7 @@ export class PushNotificationsService {
   private readonly router = inject(Router);
   private readonly analytics = inject(AnalyticsService);
   private readonly webPush = inject(WebPushClientService);
+  private readonly consent = inject(ConsentService);
   private readonly locale = inject(LOCALE_ID);
   private readonly supportedState = signal(false);
   private readonly permission = signal<NotificationPermissionState>("unknown");
@@ -63,6 +65,10 @@ export class PushNotificationsService {
   async initialize(): Promise<void> {
     if (this.initialized) return;
     this.initialized = true;
+
+    // Firebase Messaging stores data on the device: an embedded page starts it
+    // only after the visitor chose to load the content.
+    if (this.consent.isEmbedded) await this.consent.waitForConsent();
 
     const isNative = Capacitor.isNativePlatform();
     const isSupported = isNative
