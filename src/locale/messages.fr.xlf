@@ -8085,6 +8085,48 @@
         <target>Ajoute des Spots étape par étape</target>
       </segment>
     </unit>
+    <unit id="release.1_3_1.download.body">
+      <segment state="translated">
+        <source>A download page links to the iPhone and Android apps.</source>
+        <target>Une page de téléchargement mène aux applis iPhone et Android.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.download.title">
+      <segment state="translated">
+        <source>Get the apps</source>
+        <target>Télécharge les applis</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.embeds.body">
+      <segment state="translated">
+        <source>Embedded maps and Events store nothing on your device until you choose to load them.</source>
+        <target>Les cartes et événements intégrés n’enregistrent rien sur ton appareil tant que tu ne choisis pas de les charger.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.embeds.title">
+      <segment state="translated">
+        <source>Private on other websites</source>
+        <target>Privé sur les autres sites web</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.icons.body">
+      <segment state="translated">
+        <source>Icons that were missing or had thin lines inside are drawn properly.</source>
+        <target>Les icônes manquantes ou traversées de fines lignes s’affichent correctement.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.icons.title">
+      <segment state="translated">
+        <source>Cleaner icons</source>
+        <target>Des icônes plus nettes</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.name">
+      <segment state="translated">
+        <source>Download Page &amp; Fixes</source>
+        <target>Page de téléchargement et corrections</target>
+      </segment>
+    </unit>
     <unit id="release.allChanges">
       <segment state="translated">
         <source>All changes</source>

@@ -72,6 +72,27 @@ export interface Release {
 /** Newest first. */
 export const RELEASES: readonly Release[] = [
   {
+    version: "1.3.1",
+    name: "Download Page & Fixes",
+    date: "2026-12-21",
+    platforms: ["web"],
+    hero: {
+      icons: [
+        { icon: "privacy_tip" },
+        { icon: "interests" },
+        { icon: "photo_camera" },
+      ],
+      centerpiece: { icon: "download" },
+    },
+    notes: [
+      "A download page with the links to the iPhone and Android apps",
+      "PK Spot maps and events on other websites store nothing on your device until you choose to load them",
+      "Icons that were missing or had thin lines inside are drawn properly",
+      "The licence note on Spot pages says that photos and videos stay with the people who uploaded them",
+      "Security updates",
+    ],
+  },
+  {
     version: "1.3",
     name: "December Update",
     date: "2026-12-15",

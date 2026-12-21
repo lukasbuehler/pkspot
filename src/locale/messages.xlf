@@ -14298,6 +14298,41 @@
         <source>Add Spots step by step</source>
       </segment>
     </unit>
+    <unit id="release.1_3_1.download.body">
+      <segment>
+        <source>A download page links to the iPhone and Android apps.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.download.title">
+      <segment>
+        <source>Get the apps</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.embeds.body">
+      <segment>
+        <source>Embedded maps and Events store nothing on your device until you choose to load them.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.embeds.title">
+      <segment>
+        <source>Private on other websites</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.icons.body">
+      <segment>
+        <source>Icons that were missing or had thin lines inside are drawn properly.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.icons.title">
+      <segment>
+        <source>Cleaner icons</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.name">
+      <segment>
+        <source>Download Page &amp; Fixes</source>
+      </segment>
+    </unit>
     <unit id="release.allChanges">
       <segment>
         <source>All changes</source>
