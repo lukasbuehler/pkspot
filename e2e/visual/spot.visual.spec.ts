@@ -377,6 +377,22 @@ for (const name of ["Lindenhof", "Riverside Training Walls"]) {
   });
 }
 
+// Several verifying organizations share one shield; their logos overlap and a
+// tap lists them all.
+test("spot verified by several organizations @visual", async ({page}) => {
+  await openSpotFixture(page, undefined, "loaded", "&stewards=1");
+  const badge = page.locator("app-spot-verification-badge").getByRole("button");
+  await expect(badge.locator("mat-icon")).toHaveCount(1);
+  await expect(badge.locator(".logo")).toHaveCount(3);
+  await expect(badge).toContainText("+1");
+  await expect(badge)
+    .toHaveScreenshot("spot-several-organizations.png", {animations: "disabled"});
+  await badge.click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    /PK Spot/u, /Riverside Club/u, /Riverside Gym/u, /Riverside Crew/u,
+  ]);
+});
+
 // Your own record at a Spot comes from your check-ins and logged sessions. It is
 // private: only the signed-in owner sees it, with the monthly rank only when
 // they take part in Local Legend.

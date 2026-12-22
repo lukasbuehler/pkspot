@@ -122,74 +122,20 @@
             }
             <!-- Verification stays with the name it vouches for. -->
             @if (managedOrganization(); as managed) {
-              <a
-                matIconButton
-                class="spot-verification-badge d-flex flex-row align-items-center"
-                [routerLink]="[
-                  '/organizations',
-                  managed.organization.slug || managed.organization_id,
-                ]"
-                matTooltip="Managed by {{ managed.organization.name }}"
-                i18n-matTooltip="@@spot.managed.tooltip"
-                [attr.aria-label]="'Managed by ' + managed.organization.name"
-                (click)="
-                  trackVerificationBadgeClick(
-                    'managed',
-                    managed.organization_id,
-                    managed.organization.name
-                  )
+              <app-spot-verification-badge
+                [managed]="true"
+                [organizations]="[managed]"
+                (organizationOpened)="
+                  trackVerificationBadgeClick('managed', $event)
                 "
-              >
-                <mat-icon>verified_user</mat-icon>
-                @if (managed.organization.logo_url) {
-                  <img
-                    class="spot-verification-logo"
-                    [src]="managed.organization.logo_url"
-                    [style.background]="
-                      managed.organization.logo_background_color ||
-                      'var(--mat-sys-surface)'
-                    "
-                    [alt]="managed.organization.name + ' logo'"
-                  />
-                }
-              </a>
-            } @else {
-              @for (
-                steward of stewardedOrganizations();
-                track steward.organization_id
-              ) {
-                <a
-                  matIconButton
-                  class="spot-verification-badge d-flex flex-row align-items-center"
-                  [routerLink]="[
-                    '/organizations',
-                    steward.organization.slug || steward.organization_id,
-                  ]"
-                  matTooltip="Verified by {{ steward.organization.name }}"
-                  i18n-matTooltip="@@spot.verified.tooltip"
-                  [attr.aria-label]="'Verified by ' + steward.organization.name"
-                  (click)="
-                    trackVerificationBadgeClick(
-                      'stewarded',
-                      steward.organization_id,
-                      steward.organization.name
-                    )
-                  "
-                >
-                  <mat-icon>verified_user</mat-icon>
-                  @if (steward.organization.logo_url) {
-                    <img
-                      class="spot-verification-logo"
-                      [src]="steward.organization.logo_url"
-                      [style.background]="
-                        steward.organization.logo_background_color ||
-                        'var(--mat-sys-surface)'
-                      "
-                      [alt]="steward.organization.name + ' logo'"
-                    />
-                  }
-                </a>
-              }
+              />
+            } @else if (stewardedOrganizations().length > 0) {
+              <app-spot-verification-badge
+                [organizations]="stewardedOrganizations()"
+                (organizationOpened)="
+                  trackVerificationBadgeClick('stewarded', $event)
+                "
+              />
             }
           </span>
 

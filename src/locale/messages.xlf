@@ -13739,7 +13739,7 @@
     </unit>
     <unit id="spot.managed.tooltip">
       <segment>
-        <source>Managed by <ph id="0" equiv="INTERPOLATION" disp="{{ managed.organization.name }}"/></source>
+        <source>Managed by <ph id="0" equiv="INTERPOLATION" disp="this.names()"/></source>
       </segment>
     </unit>
     <unit id="spot.more_actions">
@@ -13877,7 +13877,7 @@
     </unit>
     <unit id="spot.verified.tooltip">
       <segment>
-        <source>Verified by <ph id="0" equiv="INTERPOLATION" disp="{{ steward.organization.name }}"/></source>
+        <source>Verified by <ph id="0" equiv="INTERPOLATION" disp="this.names()"/></source>
       </segment>
     </unit>
     <unit id="spot.visited.tooltip_visited">

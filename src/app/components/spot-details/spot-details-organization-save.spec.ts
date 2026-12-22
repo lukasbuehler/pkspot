@@ -60,9 +60,8 @@ describe("SpotDetailsComponent organization relationship saving", () => {
     );
 
     expect(badgeHeader).toContain("stewardedOrganizations()");
-    expect(badgeHeader).toContain("Verified by {{ steward.organization.name }}");
+    expect(badgeHeader).toContain("app-spot-verification-badge");
     expect(badgeHeader).not.toContain("isAdmin()");
-    expect(template.indexOf("spot-verification-badge")).toBeGreaterThan(-1);
     // The admin-only panel lives in the editor, away from the public badge.
     expect(template).not.toContain("spot-org-admin-panel");
     expect(editorTemplate).toContain("spot-org-admin-panel");

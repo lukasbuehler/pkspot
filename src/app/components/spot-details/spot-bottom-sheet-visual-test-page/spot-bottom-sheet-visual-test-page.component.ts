@@ -112,6 +112,33 @@ const visualSpotData: SpotSchema = {
   },
 };
 
+/** The Spot's own verifying organization and three more, one without a logo. */
+const VISUAL_SEVERAL_STEWARDS: SpotSchema["stewardship"] = {
+  organization_ids: ["fixture-org", "fixture-club", "fixture-gym", "fixture-crew"],
+  organizations: Object.fromEntries(
+    [
+      ["fixture-org", "PK Spot", "assets/icons/icon-96.webp", "#000000"],
+      ["fixture-club", "Riverside Club", "assets/icons/icon-96.webp", "transparent"],
+      ["fixture-gym", "Riverside Gym", "assets/icons/icon-96.webp", "#ffffff"],
+      ["fixture-crew", "Riverside Crew"],
+    ].map(([id, name, logo_url, logo_background_color]) => [
+      id,
+      {
+        status: "active",
+        organization_id: id,
+        organization: {
+          id,
+          name,
+          slug: id,
+          ...(logo_url ? { logo_url, logo_background_color } : {}),
+        },
+        stewarded_by_user_id: "fixture-admin",
+        stewarded_at: Timestamp.fromDate(new Date("2026-01-15T12:00:00.000Z")),
+      },
+    ]),
+  ),
+};
+
 const visualPendingSpot: PendingSpotPanel = {
   id: "visual-riverside-training-walls",
   slug: "riverside-training-walls",
@@ -208,7 +235,7 @@ export class SpotBottomSheetVisualTestPageComponent implements AfterViewInit {
     "visual-riverside-training-walls" as SpotId,
     this.route.snapshot.queryParamMap.has("report")
       ? {...visualSpotData, is_reported: true, report_reason: "torn down"}
-      : {...visualSpotData, ...(this.route.snapshot.queryParamMap.has("longTitle") ? {name: {en: VISUAL_LONG_SPOT_TITLE, de: VISUAL_LONG_SPOT_TITLE}} : {}), recent_activity_min_30d: this.route.snapshot.queryParamMap.has("activity") ? 2 : null, ...(this.route.snapshot.queryParamMap.has("shortTitle")
+      : {...visualSpotData, ...(this.route.snapshot.queryParamMap.has("longTitle") ? {name: {en: VISUAL_LONG_SPOT_TITLE, de: VISUAL_LONG_SPOT_TITLE}} : {}), ...(this.route.snapshot.queryParamMap.has("stewards") ? {stewardship: VISUAL_SEVERAL_STEWARDS} : {}), recent_activity_min_30d: this.route.snapshot.queryParamMap.has("activity") ? 2 : null, ...(this.route.snapshot.queryParamMap.has("shortTitle")
           ? {name: {en: "Lindenhof", de: "Lindenhof"}} : {}),
         ...(this.route.snapshot.queryParamMap.has("website") ? {external_references: {website_url: "riverside.example.org/training"}} : {})},
     "de",

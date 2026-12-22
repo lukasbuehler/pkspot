@@ -192,6 +192,10 @@ import {
   type WeatherForecastDialogData,
 } from "../weather-forecast-dialog/weather-forecast-dialog.component";
 import { SpotEditorComponent } from "../spot-editor/spot-editor.component";
+import {
+  SpotVerificationBadgeComponent,
+  type SpotBadgeOrganization,
+} from "../spot-verification-badge/spot-verification-badge.component";
 import { SpotActivitySummaryComponent } from "../spot-activity-summary/spot-activity-summary.component";
 
 @Pipe({ name: "reverse" })
@@ -259,6 +263,7 @@ export class AsRatingKeyPipe implements PipeTransform {
     ]),
   ],
   imports: [
+    SpotVerificationBadgeComponent,
     ResizeObserverDirective,
     CommunityLinksComponent,
     SpotPersonalStatsComponent,
@@ -1679,14 +1684,13 @@ export class SpotDetailsComponent
 
   trackVerificationBadgeClick(
     relationship: "managed" | "stewarded",
-    organizationId: string,
-    organizationName: string,
+    organization: SpotBadgeOrganization,
   ): void {
     const spot = this.spot();
     this._analyticsService.trackEvent("spot_verification_badge_clicked", {
       spot_id: spot instanceof Spot ? spot.id : null,
-      organization_id: organizationId,
-      organization_name: organizationName,
+      organization_id: organization.organization_id,
+      organization_name: organization.organization.name,
       relationship,
     });
   }
