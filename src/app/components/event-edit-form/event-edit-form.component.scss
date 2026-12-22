@@ -327,6 +327,11 @@ input[type="number"] {
   gap: 0.75rem;
 }
 
+.organization-option mat-icon,
+.location-search-option mat-icon {
+  margin-inline: 0;
+}
+
 .organization-option img,
 .linked-organizer > img {
   width: 32px;

@@ -77,7 +77,10 @@
   // position: relative;
 }
 
-::ng-deep .mat-mdc-option .mat-icon {
+// Only these options, which space their icons themselves: the styles are global,
+// so a broader selector removes the icon gap in every select of the app.
+::ng-deep .spotAutocompleteOption .mat-icon,
+::ng-deep .searchStatusOption .mat-icon {
   margin-right: 0px !important;
 }
 
