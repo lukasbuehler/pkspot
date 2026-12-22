@@ -451,6 +451,33 @@ async function testLastUpdatedFollowsOnlyAppliedEdits() {
   );
 }
 
+async function testRatingFollowsReviewsUntilTheLastOneIsDeleted() {
+  const spotId = "integration-rating-aggregate";
+  const spotRef = db.collection("spots").doc(spotId);
+  await spotRef.set({ name: { en: "Rating Base" }, address: null, source: "pkspot" });
+  const review = (user, rating) => spotRef.collection("reviews").doc(user.uid).set({
+    spot: { id: spotId, name: "Rating Base" }, user, rating,
+  });
+  const ratingWith = (count) => waitFor(async () => {
+    const spot = await getSpot(spotId);
+    return spot.num_reviews === count ? spot : null;
+  }, `${count} review(s) in the rating`);
+
+  await review(USER, 5);
+  assert.equal((await ratingWith(1)).rating, 5);
+  await review(SECOND_USER, 2);
+  const two = await ratingWith(2);
+  assert.equal(two.rating, 3.5);
+  assert.deepEqual(two.rating_histogram, { 1: 0, 2: 1, 3: 0, 4: 0, 5: 1 });
+
+  await spotRef.collection("reviews").doc(USER.uid).delete();
+  assert.equal((await ratingWith(1)).rating, 2);
+  await spotRef.collection("reviews").doc(SECOND_USER.uid).delete();
+  const none = await ratingWith(0);
+  assert.equal(none.rating, 0, "0 means no rating; NaN breaks every reader");
+  assert.deepEqual(none.rating_histogram, { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 });
+}
+
 async function testBackfillDatesOlderSpots() {
   const importedAt = timestampAt(0);
   const editedAt = timestampAt(60_000);
@@ -1386,6 +1413,7 @@ async function main() {
   await testAdminEditBypassesCommunityVoting();
   await testUserContributionCounters();
   await testLeaderboardsReflectApprovedEdits();
+  await testRatingFollowsReviewsUntilTheLastOneIsDeleted();
   await testBackfillDatesOlderSpots();
 
   console.log("Spot edit integration flow passed.");

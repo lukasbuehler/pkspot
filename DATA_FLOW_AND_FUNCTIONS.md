@@ -383,7 +383,7 @@ transition from not-qualified to qualified.
 
 ### Review, challenge, and organization cascades
 
-- Review write: `V_s R + 1 W` to rebuild `rating`, `num_reviews`, and histogram.
+- Review write: `(V_s + 1) R + 1 W` to rebuild `rating`, `num_reviews`, and histogram.
   The resulting Spot write then runs the normal Spot fan-out above.
 - Challenge write: `H_s R + 1 W` to store count and at most three released,
   media-bearing challenges, ordered by completion and post count. It then runs
@@ -1047,7 +1047,7 @@ before invoking an administrator or maintenance callable.
 | `auditReservedSpotSlugs` | create `maintenance/run-audit-reserved-slugs` | One point read per reserved slug, one `in` Spot query, one status write. |
 | `detectDuplicateSpots` | create `maintenance/run-detect-duplicate-spots` | Paged full Spot scan; nine tile queries per geolocated Spot; one Spot write per runtime Spot; state start/end and trigger delete. |
 | `updateAllSpotAddresses` | create address maintenance doc | Reads all Spots, may call geocoder and write each; writes progress/result and cleans trigger as implemented. |
-| `computeRatingOnWrite` | write `spots/{spotId}/reviews/{reviewId}` | `V_s R + 1 Spot W`. |
+| `computeRatingOnWrite` | write `spots/{spotId}/reviews/{reviewId}` | Transaction: `(V_s + 1) R + 1 Spot W`; stores rating 0 when no review is left, and skips a deleted Spot. |
 | `setTopChallengesForSpotOnWrite` | write `spots/{spotId}/challenges/{challengeId}` | `H_s R + 1 Spot W`; embeds at most three. |
 | `syncVerifiedSpotOrganizationSnapshots` | update `organizations/{organizationId}` | Two Spot queries; two writes per linked relationship. |
 | `previewSpotDuplicateResolution` | admin callable | Reads report/source/candidate Spot and related metadata; dry preview only. |
