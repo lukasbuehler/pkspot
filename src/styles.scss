@@ -865,6 +865,16 @@ app-root.event-map-route .embedded-content {
   flex-direction: column;
 }
 
+// A map has no height of its own, so it takes the frame above the bar.
+.embedded-shell:has(> .embedded-content > app-embedded-map-page) {
+  height: 100dvh;
+}
+
+.embedded-content:has(> app-embedded-map-page) {
+  flex-basis: 0;
+  overflow: hidden;
+}
+
 // A regular page that another site framed (for example /map): the
 // click-to-load dialog covers the page, inside the insets passed with
 // ?safe-area=, until the visitor loads it (app.component).

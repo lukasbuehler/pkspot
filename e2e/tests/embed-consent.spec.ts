@@ -69,6 +69,13 @@ test("a framed map contacts nothing but PK Spot until the visitor loads it", asy
   await gate.getByRole("button", { name: "Karte laden" }).click();
   await expect(frame.locator("app-embedded-map-page")).toBeAttached();
   await expect(gate).toHaveCount(0);
+
+  // Now the map really loads, and it fills the frame above the bar.
+  await expect.poll(() => external).toContain("maps.googleapis.com");
+  const map = await frame.locator("app-embedded-map-page app-spot-map").boundingBox();
+  const loadedBar = await frame.locator(".embedded-promo").boundingBox();
+  expect(map!.height).toBeGreaterThan(LMB_PHONE.height / 2);
+  expect(map!.y + map!.height).toBeLessThanOrEqual(loadedBar!.y + 1);
 });
 
 test("the choice is kept for that site and can be withdrawn under Privacy", async ({ page, baseURL }) => {
