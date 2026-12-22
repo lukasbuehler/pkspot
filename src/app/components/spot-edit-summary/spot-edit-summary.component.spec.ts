@@ -109,6 +109,26 @@ describe("SpotEditSummaryComponent", () => {
     ]);
   });
 
+  it("shows a removed language and a removed website", async () => {
+    const edit = editWithMedia([]);
+    const component = await createComponent({
+      ...edit,
+      data: {
+        name: { de: "Neu", fr: null },
+        external_references: { website_url: null },
+      } as never,
+      prevData: {
+        name: { de: "Alt", fr: "Vieux" },
+        external_references: { website_url: "https://old.example" },
+      } as never,
+    });
+    const rows = component.detailedRows().map(({ key, value }) => [key, value]);
+    expect(rows).toEqual([
+      ["name", "de: Neu | fr: None"],
+      ["external_refs", "Website (None)"],
+    ]);
+  });
+
   it("summarizes every editable spot field including raw mobile location shapes", async () => {
     const existing = media("https://example.test/existing.jpg");
     const uploaded = media("https://example.test/uploaded.jpg");

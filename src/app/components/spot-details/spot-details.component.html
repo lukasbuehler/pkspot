@@ -956,11 +956,10 @@
             <mat-icon>where_to_vote</mat-icon>
             <p class="mat-body-small m-0">
               @if (pendingVoteCount() === 1) {
-                <span i18n>1 edit is waiting for community voting.</span>
+                <span i18n="@@spot.open_edits.one">1 edit is waiting for a decision.</span>
               } @else {
-                <span i18n
-                  >{{ pendingVoteCount() }} edits are waiting for community
-                  voting.</span
+                <span i18n="@@spot.open_edits.other"
+                  >{{ pendingVoteCount() }} edits are waiting for a decision.</span
                 >
               }
             </p>

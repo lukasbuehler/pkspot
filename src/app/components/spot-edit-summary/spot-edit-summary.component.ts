@@ -458,6 +458,8 @@ export class SpotEditSummaryComponent {
 
     const entries = Object.entries(value as Record<string, unknown>)
       .map(([locale, localeValue]) => {
+        // Null removes this language; whoever approves the edit must see it.
+        if (localeValue === null) return `${locale}: ${this._noneValue()}`;
         const text = this._extractLocaleText(localeValue);
         if (!text) {
           return null;
@@ -568,13 +570,16 @@ export class SpotEditSummaryComponent {
     };
 
     const labels: string[] = [];
+    const googleId = $localize`:@@spot-edit-summary.row.external-refs.google:Google Maps ID`;
+    if (refs.google_maps_place_id === null) labels.push(`${googleId} (${this._noneValue()})`);
     if (typeof refs.google_maps_place_id === "string" && refs.google_maps_place_id) {
-      labels.push($localize`:@@spot-edit-summary.row.external-refs.google:Google Maps ID`);
+      labels.push(googleId);
     }
+    const website = $localize`:@@spot-edit-summary.row.external-refs.website:Website`;
+    if (refs.website_url === null) labels.push(`${website} (${this._noneValue()})`);
     if (typeof refs.website_url === "string" && refs.website_url) {
       // Reviewers must see the address: the Spot page links to it.
-      const label = $localize`:@@spot-edit-summary.row.external-refs.website:Website`;
-      labels.push(`${label} (${refs.website_url})`);
+      labels.push(`${website} (${refs.website_url})`);
     }
 
     return labels.length > 0

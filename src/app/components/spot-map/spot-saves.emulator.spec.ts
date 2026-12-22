@@ -266,6 +266,26 @@ runWithEmulator("Spot editor saves (emulator)", () => {
     expect(stored["location_raw"]).toEqual(START);
   }, timeoutMs);
 
+  it("changes, adds and removes a translation without touching the others", async () => {
+    const { spot, unedited } = await openSpotForEditing();
+    spot.setName("Angepinnter Spot", "de");
+    spot.setName("Spot épinglé", "fr");
+    const translated = await saveAndWait(spot, unedited);
+    expect(Object.keys(translated["name"]).sort()).toEqual(["de", "en", "fr"]);
+
+    const { spot: second, unedited: secondUnedited } = await openSpotForEditing();
+    second.setName("Neuer Name", "de");
+    second.names.update((names) => {
+      const { fr: _removed, ...rest } = names;
+      return rest;
+    });
+    const stored = await saveAndWait(second, secondUnedited);
+    expect(stored["name"]["en"]["text"]).toBe("Pinned Spot");
+    expect(stored["name"]["de"]["text"]).toBe("Neuer Name");
+    expect(stored["name"]["fr"]).toBeUndefined();
+    expect(stored["description"]["en"]["text"]).toBe("A wall and some rails.");
+  }, timeoutMs);
+
   it("saves the type and access", async () => {
     const { spot, unedited } = await openSpotForEditing();
     spot.type.set(SpotTypes.Playground);

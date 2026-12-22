@@ -121,15 +121,26 @@ service cloud.firestore {
         && request.resource.data.time_updated_raw_ms is number;
     }
 
-    function canReadSpotEdit() {
-      return !('visibility' in resource.data)
-        || resource.data.visibility != 'private'
-        || (request.auth.uid != null && request.auth.uid == resource.data.user.uid)
-        || isAdmin()
-        || (
-          'review_organization_id' in resource.data
-          && isOrganizationReviewer(resource.data.review_organization_id)
-        );
+    // Public edits, one's own, or all of them for an admin. A list needs a
+    // matching filter (`visibility` or `user.uid`). Never add a check here that
+    // passes when a field is missing: an unfiltered list query satisfies it.
+    function canListSpotEdit() {
+      return resource.data.visibility == 'public'
+        || (request.auth != null && request.auth.uid == resource.data.user.uid)
+        || isAdmin();
+    }
+
+    // Reviewers can open one edit. Rules cannot loop, so this covers the first
+    // four organizations; `listOrganizationSpotEdits` covers all of them.
+    function canReviewSpotEdit() {
+      let ids = resource.data.get('review_organization_ids', []);
+      return (ids.size() > 0 && isOrganizationReviewer(ids[0]))
+        || (ids.size() > 1 && isOrganizationReviewer(ids[1]))
+        || (ids.size() > 2 && isOrganizationReviewer(ids[2]))
+        || (ids.size() > 3 && isOrganizationReviewer(ids[3]))
+        || (ids.size() == 0
+          && 'review_organization_id' in resource.data
+          && isOrganizationReviewer(resource.data.review_organization_id));
     }
 
     function isOpenCommunityVote(spotId, editId) {
@@ -1311,10 +1322,13 @@ service cloud.firestore {
 
       match /edits/{editId}
       {
-        allow read: if canReadSpotEdit();
+        allow get: if canListSpotEdit() || canReviewSpotEdit();
+        allow list: if canListSpotEdit();
         allow create: if request.auth.uid != null 
           && agePolicyAllowsPublicParticipation()
           && request.auth.uid == request.resource.data.user.uid
+          // Written by the server when the edit reaches the Spot.
+          && !('applied_at' in request.resource.data)
           && (!('target_type' in request.resource.data)
             || request.resource.data.target_type == 'spot')
           && (!('target_id' in request.resource.data)

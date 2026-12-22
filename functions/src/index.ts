@@ -98,6 +98,7 @@ export {
   reviewVerifiedSpotEdit,
   setSpotOrganizationRelationship,
 } from "./spotEditFunctions";
+export { listOrganizationSpotEdits } from "./spotEditReviewFunctions";
 export {
   cleanupSpotCreateSubmissions,
   createSpotSubmission,

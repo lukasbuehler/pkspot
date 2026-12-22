@@ -2,15 +2,23 @@ import { inject, Injectable } from "@angular/core";
 import { Timestamp } from "firebase/firestore";
 import {
   catchError,
+  combineLatest,
+  distinctUntilChanged,
+  EMPTY,
   filter,
   firstValueFrom,
+  from,
   map,
   Observable,
   of,
+  startWith,
+  Subject,
+  switchMap,
   take,
   timeout,
 } from "rxjs";
 import { SpotEditSchema } from "../../../../db/schemas/SpotEditSchema";
+import type { OrganizationMemberSchema } from "../../../../db/schemas/OrganizationSchema";
 import { ConsentAwareService } from "../../consent-aware.service";
 import {
   removeUndefinedProperties,
@@ -88,6 +96,31 @@ export function spotEditAwaitsOrganizationReview(
   );
 }
 
+/** Organizations that may review edits of this Spot: its manager, or its verifiers. */
+export function spotReviewOrganizationIds(
+  spot: Pick<SpotSchema, "management" | "stewardship">,
+): string[] {
+  return spot.management?.organization_id
+    ? [spot.management.organization_id]
+    : (spot.stewardship?.organization_ids ?? []);
+}
+
+/** Still undecided: neither live nor rejected. */
+export function spotEditIsOpen(edit: SpotEditSchema): boolean {
+  return edit.approved !== true && edit.review_status !== "rejected";
+}
+
+/** The server refused an approval that would undo a later change of the Spot. */
+export function isOutdatedSpotEditError(error: unknown): boolean {
+  // The web SDK gives `code`, a native callable the raw `status`.
+  const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
+  return code === "functions/aborted" || status === "ABORTED";
+}
+
+export function outdatedSpotEditMessage(): string {
+  return $localize`:@@spot_edit.outdated:The Spot changed after this edit was written. Approving it would undo the newer change. You can reject this edit.`;
+}
+
 export function spotEditProcessingFailed(edit: SpotEditSchema): boolean {
   return edit.processing_status === "ERROR" ||
     edit.processing_status === "VOTING_ERROR";
@@ -112,6 +145,19 @@ type ReviewVerifiedSpotEditRequest = {
 
 type ReviewVerifiedSpotEditResponse = { ok: true };
 
+export interface SpotEditWithId {
+  id: string;
+  schema: SpotEditSchema;
+}
+
+type ListOrganizationSpotEditsRequest =
+  | { spotId: string }
+  | { organizationId: string };
+
+type ListOrganizationSpotEditsResponse = {
+  edits: Array<{ spotId: string; editId: string; edit: SpotEditSchema }>;
+};
+
 @Injectable({
   providedIn: "root",
 })
@@ -121,6 +167,7 @@ export class SpotEditsService extends ConsentAwareService {
   private _authenticationService = inject(AuthenticationService, { optional: true });
   private _functionsAdapter = inject(FunctionsAdapterService);
   private _platform = inject(PlatformService);
+  private readonly _reviewed$ = new Subject<void>();
 
   constructor() {
     super();
@@ -136,18 +183,6 @@ export class SpotEditsService extends ConsentAwareService {
           return Promise.reject("No edit found for this edit id.");
         }
         return data as SpotEditSchema;
-      });
-  }
-
-  getSpotEditsBySpotId(spotId: string): Promise<SpotEditSchema[]> {
-    console.log("getting all edits for a spot");
-    return this._firestoreAdapter
-      .getCollection<SpotEditSchema & { id: string }>(`spots/${spotId}/edits`)
-      .then((docs) => {
-        if (docs.length === 0) {
-          return [];
-        }
-        return docs as SpotEditSchema[];
       });
   }
 
@@ -206,23 +241,141 @@ export class SpotEditsService extends ConsentAwareService {
     );
   }
 
+  /**
+   * Every edit of a Spot that this person may see: the public ones, their own,
+   * and the edits an organization of theirs may review. Admins see all.
+   * `reviewOrganizationIds` are the organizations that verify or manage the
+   * Spot; without them nobody but admins can have edits to review.
+   */
   getSpotEditsBySpotId$(
-    spotId: string
-  ): Observable<Array<{ id: string; schema: SpotEditSchema }>> {
-    console.debug("Getting all edits for spot: ", spotId);
+    spotId: string,
+    reviewOrganizationIds: readonly string[] = [],
+  ): Observable<SpotEditWithId[]> {
+    const authState$: Observable<{
+      uid?: string;
+      data?: { isAdmin?: boolean };
+    } | null> =
+      this._authenticationService?.authState$ ?? of(null);
+    return authState$.pipe(
+      map((user) => ({ uid: user?.uid, isAdmin: user?.data?.isAdmin === true })),
+      distinctUntilChanged(
+        (before, after) => before.uid === after.uid && before.isAdmin === after.isAdmin,
+      ),
+      switchMap(({ uid, isAdmin }) => {
+        if (isAdmin) return this._spotEdits$(spotId);
+        const publicEdits$ = this._spotEdits$(spotId, [
+          { fieldPath: "visibility", opStr: "==", value: "public" },
+        ]);
+        if (!uid) return publicEdits$;
+        // These two add to the public edits. They start empty and may fail
+        // without taking the public edits away.
+        return combineLatest([
+          publicEdits$,
+          this._optionalEdits(
+            this._spotEdits$(spotId, [
+              { fieldPath: "user.uid", opStr: "==", value: uid },
+            ]),
+          ),
+          this._optionalEdits(
+            this._reviewEditsForSpot$(spotId, uid, reviewOrganizationIds),
+          ),
+        ]).pipe(
+          map((groups) => {
+            // A listener is newer than the review list, so it wins.
+            const [publicEdits, ownEdits, reviewEdits] = groups;
+            return [
+              ...new Map(
+                [...reviewEdits, ...ownEdits, ...publicEdits].map((edit) => [edit.id, edit]),
+              ).values(),
+            ];
+          }),
+        );
+      }),
+    );
+  }
 
+  private _spotEdits$(
+    spotId: string,
+    filters?: QueryFilter[],
+  ): Observable<SpotEditWithId[]> {
     return this._firestoreAdapter
       .collectionSnapshots<SpotEditSchema & { id: string }>(
-        `spots/${spotId}/edits`
+        `spots/${spotId}/edits`,
+        filters,
       )
-      .pipe(
-        map((arr) =>
-          arr.map((d) => ({
-            id: d.id,
-            schema: d as SpotEditSchema,
-          }))
-        )
-      );
+      .pipe(map((edits) => edits.map((edit) => ({ id: edit.id, schema: edit }))));
+  }
+
+  /** Read again after each decision, because the list is not live. */
+  private _reviewEditsForSpot$(
+    spotId: string,
+    uid: string,
+    organizationIds: readonly string[],
+  ): Observable<SpotEditWithId[]> {
+    if (organizationIds.length === 0) return of([]);
+    return from(this._reviewsForAny(uid, organizationIds)).pipe(
+      switchMap((isReviewer) =>
+        isReviewer
+          ? this._reviewed$.pipe(
+              startWith(undefined),
+              switchMap(() =>
+                // A failed refresh keeps the list from before.
+                from(this._listOrganizationSpotEdits({ spotId })).pipe(
+                  catchError((error) => {
+                    console.warn("Could not load the edits to review", error);
+                    return EMPTY;
+                  }),
+                ),
+              ),
+              map((items) => items.map(({ edit }) => ({ id: edit.id, schema: edit }))),
+            )
+          : of([]),
+      ),
+    );
+  }
+
+  private async _reviewsForAny(
+    uid: string,
+    organizationIds: readonly string[],
+  ): Promise<boolean> {
+    const members = await Promise.all(
+      organizationIds.map((id) =>
+        this._firestoreAdapter.getDocument<OrganizationMemberSchema>(
+          `organizations/${id}/members/${uid}`,
+        ),
+      ),
+    );
+    return members.some(
+      (member) =>
+        member?.role === "owner" ||
+        member?.role === "admin" ||
+        member?.role === "reviewer",
+    );
+  }
+
+  private _optionalEdits(
+    edits$: Observable<SpotEditWithId[]>,
+  ): Observable<SpotEditWithId[]> {
+    return edits$.pipe(
+      catchError((error) => {
+        console.warn("Could not load all Spot edits for this person", error);
+        return of([]);
+      }),
+      startWith([]),
+    );
+  }
+
+  private async _listOrganizationSpotEdits(
+    request: ListOrganizationSpotEditsRequest,
+  ): Promise<Array<{ edit: SpotEditSchema & { id: string }; spotId: string }>> {
+    const { edits } = await this._functionsAdapter.call<
+      ListOrganizationSpotEditsRequest,
+      ListOrganizationSpotEditsResponse
+    >("listOrganizationSpotEdits", request);
+    return edits.map(({ edit, editId, spotId }) => ({
+      spotId,
+      edit: { ...edit, id: editId },
+    }));
   }
 
   // Now uses adapter for full native support
@@ -540,28 +693,11 @@ export class SpotEditsService extends ConsentAwareService {
     );
   }
 
-  async getPendingOrganizationReviewEdits(
+  /** Edits that wait for this organization, newest first. */
+  getPendingOrganizationReviewEdits(
     organizationId: string
   ): Promise<Array<{ edit: SpotEditSchema & { id: string }; spotId: string }>> {
-    const filters: QueryFilter[] = [
-      { fieldPath: "target_type", opStr: "==", value: "spot" },
-      {
-        fieldPath: "review_organization_ids",
-        opStr: "array-contains",
-        value: organizationId,
-      },
-      { fieldPath: "review_status", opStr: "==", value: "pending" },
-    ];
-    const constraints: QueryConstraintOptions[] = [
-      { type: "orderBy", fieldPath: "timestamp_raw_ms", direction: "desc" },
-    ];
-    const result = await this._firestoreAdapter.getCollectionGroupWithMetadata<
-      SpotEditSchema & { id: string }
-    >("edits", filters, constraints);
-    return result.data.map((edit) => ({
-      edit,
-      spotId: this._extractSpotIdFromPath(edit.path),
-    }));
+    return this._listOrganizationSpotEdits({ organizationId });
   }
 
   async getPendingModerationSpotEditQueues(
@@ -647,6 +783,7 @@ export class SpotEditsService extends ConsentAwareService {
       ReviewVerifiedSpotEditRequest,
       ReviewVerifiedSpotEditResponse
     >("reviewVerifiedSpotEdit", { spotId, editId, decision, reviewNote });
+    this._reviewed$.next();
   }
 
   setSpotEditVote(

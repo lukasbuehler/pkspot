@@ -347,7 +347,7 @@ async function testSourceAndSystemFieldsAreIgnoredOnUpdate() {
 async function testMergedAndDeletedFields() {
   const spotId = "integration-merge-delete-edits";
   await db.collection("spots").doc(spotId).set({
-    name: { en: "Merge Base" },
+    name: { en: "Merge Base", de: "Zusammenführen", fr: "Fusion" },
     location: new admin.firestore.GeoPoint(47.0, 8.0),
     location_raw: { lat: 47.0, lng: 8.0 },
     media: [],
@@ -371,7 +371,7 @@ async function testMergedAndDeletedFields() {
       type: "UPDATE",
       offsetMs: 4000,
       data: {
-        name: { en: "Merge Updated" },
+        name: { en: "Merge Updated", fr: null },
         description: { en: "Nested fields should merge and delete correctly." },
         external_references: {
           website_url: "https://new.example",
@@ -387,7 +387,8 @@ async function testMergedAndDeletedFields() {
   );
 
   const spot = await getSpot(spotId);
-  assert.deepEqual(spot.name, { en: "Merge Updated" });
+  assert.ok((await getEdit(spotId, "merge-delete")).applied_at, "Expected the edit to be marked applied");
+  assert.deepEqual(spot.name, { en: "Merge Updated", de: "Zusammenführen" });
   assert.equal(spot.external_references.website_url, "https://new.example");
   assert.equal("google_maps_place_id" in spot.external_references, false);
   assert.equal(spot.amenities.covered, true);
@@ -1229,6 +1230,19 @@ async function testVerifiedSpotRoutesToOrganizationReview() {
       data: { name: { en: "Should Wait For Review" } },
     })
   );
+  const forgedRef = db.collection("spots").doc(spotId).collection("edits").doc("forged");
+  await forgedRef.set({
+    ...editPayload({
+      type: "UPDATE",
+      offsetMs: 8801,
+      data: { name: { en: "Claims to be applied" } },
+    }),
+    applied_at: timestampAt(8801),
+  });
+  await waitFor(async () => {
+    const forged = (await forgedRef.get()).data();
+    return forged.processing_status === "PENDING_STEWARD_REVIEW" && !("applied_at" in forged);
+  }, "forged applied_at removed");
 
   const edit = await waitFor(async () => {
     const latest = await getEdit(spotId, editId);

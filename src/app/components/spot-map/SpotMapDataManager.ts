@@ -594,6 +594,7 @@ export class SpotMapDataManager {
   /**
    * Compute a diff for nested objects, returning only properties that changed.
    * Used for objects like amenities where we only want to include changed properties.
+   * A removed property becomes null, which tells the server to delete it.
    */
   private _computeNestedDiff(originalObj: any, currentObj: any): any {
     const diff: any = {};
@@ -609,7 +610,7 @@ export class SpotMapDataManager {
       const currentValue = currentObj[key];
 
       if (!this._deepEqual(originalValue, currentValue)) {
-        diff[key] = currentValue;
+        diff[key] = currentValue ?? null;
       }
     }
 

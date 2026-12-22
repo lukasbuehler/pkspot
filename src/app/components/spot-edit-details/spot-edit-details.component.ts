@@ -20,6 +20,8 @@ import { SpotEdit } from "../../../db/models/SpotEdit";
 import { SpotEditSummaryComponent } from "../spot-edit-summary/spot-edit-summary.component";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import {
+  isOutdatedSpotEditError,
+  outdatedSpotEditMessage,
   spotEditAwaitsCommunityVote,
   SpotEditsService,
 } from "../../services/firebase/firestore/spot-edits.service";
@@ -105,6 +107,7 @@ export class SpotEditDetailsComponent {
       this.reviewOrganizationIds().length > 0
     );
   });
+  isRejected = computed(() => this.spotEdit()?.review_status === "rejected");
   canReviewOrganizationEdit = computed(() => {
     if (!this.isOrganizationReviewEdit()) {
       return false;
@@ -354,11 +357,14 @@ export class SpotEditDetailsComponent {
     } catch (error) {
       this.featureTelemetry.failure("spot-edit-details", "_reviewOrganizationEdit", error);
       console.error("Failed to review organization edit", error);
+      const outdated = isOutdatedSpotEditError(error);
       this._snackBar.open(
-        $localize`Failed to submit organization review`,
+        outdated
+          ? outdatedSpotEditMessage()
+          : $localize`Failed to submit organization review`,
         $localize`Dismiss`,
         {
-          duration: 2500,
+          duration: outdated ? 10_000 : 2500,
         }
       );
     } finally {

@@ -70,6 +70,14 @@
           Waiting for an organization reviewer.
         </p>
       }
+    } @else if (isRejected()) {
+      <div class="d-flex flex-row align-items-center justify-content-between gap-2">
+        <div class="mat-label-medium d-flex align-items-center gap-1">
+          <mat-icon>verified_user</mat-icon>
+          <span>{{ reviewHeading() }}</span>
+        </div>
+        <span class="mat-label-small spot-edit-card__status">{{ statusText() }}</span>
+      </div>
     } @else {
       <div
         class="d-flex flex-row align-items-center justify-content-between gap-2 mb-2"

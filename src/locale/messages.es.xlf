@@ -194,6 +194,12 @@
         <target>Spots y eventos de <ph id="0" equiv="name" disp="organization.name"/> en PK Spot.</target>
       </segment>
     </unit>
+    <unit id="organization_review.load_failed">
+      <segment state="translated">
+        <source>Could not load all review requests.</source>
+        <target>No se pudieron cargar todas las solicitudes de revisión.</target>
+      </segment>
+    </unit>
     <unit id="open_google_maps_button_label">
       <segment state="initial">
         <source>Open in Google Maps</source>
@@ -5161,12 +5167,6 @@
         <target>Triaje</target>
       </segment>
     </unit>
-    <unit id="202472216784225575">
-      <segment state="initial">
-        <source>1 edit is waiting for community voting.</source>
-        <target>1 edición está esperando la votación de la comunidad.</target>
-      </segment>
-    </unit>
     <unit id="2029717048910432760">
       <segment state="initial">
         <source>Spot</source>
@@ -8944,6 +8944,12 @@
       <segment state="initial">
         <source>Spot Access</source>
         <target>Acceso al spot</target>
+      </segment>
+    </unit>
+    <unit id="spot_edit.outdated">
+      <segment state="translated">
+        <source>The Spot changed after this edit was written. Approving it would undo the newer change. You can reject this edit.</source>
+        <target>El Spot cambió después de que se escribiera esta edición. Aprobarla desharía el cambio más reciente. Puedes rechazar esta edición.</target>
       </segment>
     </unit>
     <unit id="spot_edit.votes_no">
@@ -17896,10 +17902,16 @@
         <target>No se pudieron cargar las comunidades</target>
       </segment>
     </unit>
-    <unit id="5311639828224503795">
-      <segment state="initial">
-        <source><ph id="0" equiv="INTERPOLATION" disp="{{ pendingVoteCount() }}"/> edits are waiting for community voting.</source>
-        <target><ph id="0" equiv="INTERPOLATION" disp="{{ pendingVoteCount() }}"/> ediciones esperan la votación de la comunidad.</target>
+    <unit id="spot.open_edits.one">
+      <segment state="translated">
+        <source>1 edit is waiting for a decision.</source>
+        <target>1 edición está pendiente de una decisión.</target>
+      </segment>
+    </unit>
+    <unit id="spot.open_edits.other">
+      <segment state="translated">
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ pendingVoteCount() }}"/> edits are waiting for a decision.</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ pendingVoteCount() }}"/> ediciones están pendientes de una decisión.</target>
       </segment>
     </unit>
     <unit id="5314253099893134125">

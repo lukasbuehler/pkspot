@@ -18,6 +18,12 @@ import {
   makeUsedSpotIndexData,
   makeVerifiedSpotIndexData,
 } from "./organizationVerificationHelpers";
+import {
+  isAdminUser,
+  isOrganizationReviewer,
+  reviewOrganizationIds as getReviewOrganizationIds,
+} from "./organizationReviewers";
+import {editsAppliedSince, outdatedSpotEditFields} from "./spotEditConflicts";
 
 interface SpotEditSchema {
   target_type?: "spot";
@@ -48,6 +54,8 @@ interface SpotEditSchema {
   modification_type?: "APPEND" | "OVERWRITE";
   timestamp_raw_ms?: number;
   processing_status?: string;
+  /** Written together with the Spot's data, before the edit is `approved`. */
+  applied_at?: FirebaseFirestore.Timestamp;
   vote_summary?: SpotEditVoteSummary;
   creation_submission_id?: string;
   creation_channel?: "callable" | "legacy";
@@ -85,7 +93,8 @@ interface SpotMediaReference {
   isInStorage?: boolean;
 }
 
-const STORED_MEDIA_CREDIT_FIELDS = [
+/** Set by imports, admins and moderation, never by a Spot edit. */
+const SERVER_OWNED_MEDIA_FIELDS = [
   "attribution",
   "source_page_url",
   "attribution_text",
@@ -94,9 +103,10 @@ const STORED_MEDIA_CREDIT_FIELDS = [
 /**
  * Credits on stored media come from imports and admin tooling. A Spot edit may
  * reorder or remove an item, but it keeps that item's stored credit. Older
- * clients sent media without these fields, which erased the credits.
+ * clients sent media without these fields, which erased the credits. The same
+ * goes for a report: an edit written before it must not show the photo again.
  */
-export function keepStoredMediaCredits(
+export function keepServerOwnedMediaFields(
   next: SpotMediaReference[],
   current: SpotMediaReference[],
 ): SpotMediaReference[] {
@@ -105,9 +115,12 @@ export function keepStoredMediaCredits(
     const previous = stored.get(item.src) as Record<string, unknown> | undefined;
     if (!previous) return item;
     const merged: Record<string, unknown> = { ...item };
-    for (const field of STORED_MEDIA_CREDIT_FIELDS) {
+    for (const field of SERVER_OWNED_MEDIA_FIELDS) {
       if (previous[field] === undefined) delete merged[field];
       else merged[field] = previous[field];
+    }
+    if (merged["isReported"] !== undefined || previous["isReported"] !== undefined) {
+      merged["isReported"] = previous["isReported"] === true;
     }
     return merged as unknown as SpotMediaReference;
   });
@@ -191,6 +204,12 @@ export const applySpotEditOnCreate = onDocumentCreated(
       }
 
       const editData = editSnapshot.data() as SpotEditSchema;
+
+      // Only the server may say that an edit is on the Spot. Forged, it would
+      // stop approvals of other edits.
+      if (editData.applied_at !== undefined) {
+        await editSnapshot.ref.update({ applied_at: FieldValue.delete() });
+      }
 
       if (editData.target_type !== "spot" || editData.target_id !== spotId) {
         await editSnapshot.ref.set(
@@ -305,7 +324,7 @@ export const applySpotEditOnCreate = onDocumentCreated(
       }
       // For UPDATE edits, merge the changes into the existing spot
       else if (editData.type === "UPDATE") {
-        appliedSummary = await applyUpdateEditToSpot(spotRef, editData, spotId);
+        appliedSummary = await applyUpdateEditToSpot(spotRef, editSnapshot.ref, editData, spotId);
         console.log(`Updated spot ${spotId} from edit ${editId}`);
       }
 
@@ -526,6 +545,10 @@ function buildNestedMergeUpdate(
   );
 }
 
+function isPlainMap(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function removeProtectedSpotEditFields(
   data: Record<string, unknown>,
   options?: { allowAdminProtectedFields?: boolean }
@@ -604,14 +627,17 @@ function summarizeVotes(
 
 async function applyUpdateEditToSpot(
   spotRef: FirebaseFirestore.DocumentReference,
+  editRef: FirebaseFirestore.DocumentReference,
   editData: SpotEditSchema,
-  spotId: string
+  spotId: string,
+  /** Runs in the same transaction, before any write; throws to stop the edit. */
+  check?: (transaction: FirebaseFirestore.Transaction) => Promise<void>,
 ): Promise<AppliedEditSummary> {
   const submitterUid = editData.user?.uid;
   const submitterIsAdmin =
     typeof submitterUid === "string" && (await isAdminUser(submitterUid));
   // Extract fields that need special merge logic
-  const { media, external_references, amenities, ...regularData } =
+  const { media, external_references, amenities, name, description, ...regularData } =
     editData.data;
   const { source: _ignoredSource, ...rawRegularDataWithoutSource } =
     regularData || {};
@@ -624,6 +650,7 @@ async function applyUpdateEditToSpot(
   // scanner approvals previously read the same list and overwrote each other.
   const { summary, removedMedia } = await spotRef.firestore.runTransaction(
     async (transaction) => {
+      await check?.(transaction);
       const summary: AppliedEditSummary = {};
       let removedMedia: SpotMediaReference[] = [];
       // `time_updated` is the public "last updated" date of the Spot's content.
@@ -669,7 +696,7 @@ async function applyUpdateEditToSpot(
           const nextSources = new Set(media.map((item: SpotMediaReference) => item.src));
           removedMedia = currentMedia.filter((item) => !nextSources.has(item.src) && item.isInStorage);
 
-          updateData.media = keepStoredMediaCredits(media, currentMedia);
+          updateData.media = keepServerOwnedMediaFields(media, currentMedia);
         } else {
           // Legacy/Default behavior: Append only
           if (spotSnapshot.exists) {
@@ -700,7 +727,19 @@ async function applyUpdateEditToSpot(
       if (amenities) {
         Object.assign(updateData, buildNestedMergeUpdate("amenities", amenities));
       }
+
+      // The editor sends only the languages that changed, so the others stay.
+      for (const [field, texts] of Object.entries({ name, description })) {
+        if (texts === undefined) continue;
+        if (isPlainMap(texts)) {
+          Object.assign(updateData, buildNestedMergeUpdate(field, texts));
+        } else {
+          updateData[field] = texts;
+        }
+      }
       transaction.update(spotRef, updateData);
+      // Approvals of other edits look at this: see `editsAppliedSince`.
+      transaction.update(editRef, { applied_at: appliedAt });
       return { summary, removedMedia };
     }
   );
@@ -804,18 +843,6 @@ async function markEditApprovedAndUpdateContributions(
   // and only list people who opted in.
 }
 
-async function isOrganizationReviewer(
-  uid: string,
-  organizationId: string
-): Promise<boolean> {
-  const memberSnap = await admin
-    .firestore()
-    .doc(`organizations/${organizationId}/members/${uid}`)
-    .get();
-  const role = memberSnap.data()?.["role"];
-  return role === "owner" || role === "admin" || role === "reviewer";
-}
-
 async function firstReviewableOrganizationId(
   uid: string,
   organizationIds: string[]
@@ -828,9 +855,39 @@ async function firstReviewableOrganizationId(
   return null;
 }
 
-async function isAdminUser(uid: string): Promise<boolean> {
-  const userSnap = await admin.firestore().doc(`users/${uid}`).get();
-  return userSnap.data()?.["is_admin"] === true;
+/**
+ * Stops an approval that would undo a later change. Compared field by field, so
+ * an older edit stays approvable while nobody touched its fields since.
+ */
+async function assertSpotEditIsCurrent(
+  transaction: FirebaseFirestore.Transaction,
+  spotRef: FirebaseFirestore.DocumentReference,
+  editId: string,
+): Promise<void> {
+  const [spotSnap, editsSnap] = await Promise.all([
+    transaction.get(spotRef),
+    transaction.get(spotRef.collection("edits")),
+  ]);
+  // The server's own time: `timestamp` comes from the author's device.
+  const edits = editsSnap.docs.map((doc) => ({
+    id: doc.id,
+    createdAtMs: doc.createTime.toMillis(),
+    edit: doc.data(),
+  }));
+  const stored = edits.find((other) => other.id === editId);
+  if (!stored) throw new HttpsError("not-found", "Spot edit was not found.");
+  const fields = outdatedSpotEditFields(
+    stored.edit,
+    editsAppliedSince(stored, edits),
+    spotSnap.data() ?? {},
+  );
+  if (fields.length > 0) {
+    throw new HttpsError(
+      "aborted",
+      `The Spot changed after this edit was written: ${fields.join(", ")}.`,
+      {reason: "newer-change", fields},
+    );
+  }
 }
 
 async function reviewVerifiedSpotEditImpl(
@@ -855,10 +912,13 @@ async function reviewVerifiedSpotEditImpl(
   const spotRef = db.doc(`spots/${spotId}`);
 
   const reviewerSnap = await db.doc(`users/${uid}`).get();
+  // Firestore refuses `undefined`, and many people have no profile picture.
+  const displayName = reviewerSnap.data()?.["display_name"];
+  const profilePicture = reviewerSnap.data()?.["profile_picture"];
   const reviewer = {
     uid,
-    display_name: reviewerSnap.data()?.["display_name"],
-    profile_picture: reviewerSnap.data()?.["profile_picture"],
+    ...(displayName !== undefined ? {display_name: displayName} : {}),
+    ...(profilePicture !== undefined ? {profile_picture: profilePicture} : {}),
   };
 
   await db.runTransaction(async (tx) => {
@@ -871,14 +931,7 @@ async function reviewVerifiedSpotEditImpl(
     }
 
     const editData = editSnap.data() as SpotEditSchema;
-    const reviewOrganizationIds = Array.isArray(editData.review_organization_ids)
-      ? editData.review_organization_ids.filter(
-          (organizationId): organizationId is string =>
-            typeof organizationId === "string"
-        )
-      : typeof editData.review_organization_id === "string"
-      ? [editData.review_organization_id]
-      : [];
+    const reviewOrganizationIds = getReviewOrganizationIds(editData);
     if (
       editData.review_status !== "pending" ||
       reviewOrganizationIds.length === 0 ||
@@ -915,6 +968,7 @@ async function reviewVerifiedSpotEditImpl(
       return;
     }
 
+    await assertSpotEditIsCurrent(tx, spotRef, editId);
     tx.update(editRef, {
       processing_status: "APPLYING_ORG_REVIEW",
       reviewed_by: reviewer,
@@ -926,7 +980,22 @@ async function reviewVerifiedSpotEditImpl(
   const refreshedEdit = await editRef.get();
   const editData = refreshedEdit.data() as SpotEditSchema;
   if (decision === "approve") {
-    await applyUpdateEditToSpot(spotRef, editData, spotId);
+    try {
+      // Checked again with the write: a newer edit may have landed meanwhile.
+      await applyUpdateEditToSpot(spotRef, editRef, editData, spotId, (transaction) =>
+        assertSpotEditIsCurrent(transaction, spotRef, editId));
+    } catch (error) {
+      // Nothing was applied, so the edit goes back to its reviewers.
+      await editRef.update({
+        processing_status: editData.review_kind === "managed"
+          ? "PENDING_MANAGEMENT_REVIEW"
+          : "PENDING_STEWARD_REVIEW",
+        reviewed_by: FieldValue.delete(),
+        reviewed_by_organization_id: FieldValue.delete(),
+        reviewed_at: FieldValue.delete(),
+      });
+      throw error;
+    }
     await editRef.update({
       reviewed_by: reviewer,
       reviewed_by_organization_id: editData.reviewed_by_organization_id,
@@ -1272,7 +1341,7 @@ async function evaluatePendingEditVotes(
       return;
     }
 
-    const appliedSummary = await applyUpdateEditToSpot(spotRef, editData, spotId);
+    const appliedSummary = await applyUpdateEditToSpot(spotRef, editRef, editData, spotId);
     await markEditApprovedAndUpdateContributions(
       editRef,
       editData,

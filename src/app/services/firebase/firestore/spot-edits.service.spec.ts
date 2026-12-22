@@ -1,7 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GeoPoint } from "firebase/firestore";
-import { of } from "rxjs";
+import { BehaviorSubject, NEVER, of, throwError } from "rxjs";
 import { SpotEditSchema } from "../../../../db/schemas/SpotEditSchema";
 import { SpotId } from "../../../../db/schemas/SpotSchema";
 import { AnalyticsService } from "../../analytics.service";
@@ -13,8 +13,12 @@ import {
   spotEditAwaitsCommunityVote,
   spotEditAwaitsOrganizationReview,
   spotEditAwaitsReviewOutcome,
+  isOutdatedSpotEditError,
+  spotEditIsOpen,
   spotEditProcessingFailed,
   SpotEditsService,
+  type SpotEditWithId,
+  spotReviewOrganizationIds,
 } from "./spot-edits.service";
 import { UsersService } from "./users.service";
 import { PlatformService } from "../../platform.service";
@@ -25,6 +29,7 @@ const createMockFirestoreAdapter = () => ({
   setDocument: vi.fn().mockResolvedValue(undefined),
   getDocument: vi.fn().mockResolvedValue({}),
   documentSnapshots: vi.fn(),
+  collectionSnapshots: vi.fn(),
   getCollectionGroupWithMetadata: vi.fn(),
 });
 
@@ -54,6 +59,7 @@ const createMockFunctionsAdapter = () => ({
 });
 
 const createMockAuthenticationService = () => ({
+  authState$: new BehaviorSubject<{ uid: string; data?: { isAdmin?: boolean } } | null>(null),
   user: {
     data: {
       isAdmin: false,
@@ -200,6 +206,158 @@ describe("SpotEditsService", () => {
     expect(result.organizationReview).toEqual([
       { edit: orgReviewEdit, spotId: "spot-org" },
     ]);
+  });
+
+  describe("edits of one Spot", () => {
+    const publicFilter = [{ fieldPath: "visibility", opStr: "==", value: "public" }];
+    const publicEdit = { ...buildEdit("public", "user-1", 1), visibility: "public" };
+    const ownEdit = { ...buildEdit("own", "reader", 2), visibility: "private" };
+    const reviewEdit = { ...buildEdit("review", "user-2", 3), visibility: "private" };
+
+    const listEdits = (organizationIds: string[] = []) => {
+      const lists: string[][] = [];
+      const errors: unknown[] = [];
+      service.getSpotEditsBySpotId$("spot-1", organizationIds).subscribe({
+        next: (edits: SpotEditWithId[]) => lists.push(edits.map(({ id }) => id).sort()),
+        error: (error: unknown) => errors.push(error),
+      });
+      return { lists, errors };
+    };
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+    beforeEach(() => {
+      mockFirestoreAdapter.collectionSnapshots.mockImplementation(
+        (_path: string, filters?: Array<{ fieldPath: string }>) =>
+          of(
+            !filters
+              ? [publicEdit, ownEdit, reviewEdit]
+              : filters[0].fieldPath === "visibility"
+                ? [publicEdit]
+                : [ownEdit],
+          ),
+      );
+      mockFunctionsAdapter.call.mockResolvedValue({
+        edits: [{ spotId: "spot-1", editId: "review", edit: reviewEdit }],
+      });
+    });
+
+    it("asks only for public edits while signed out", async () => {
+      const { lists } = listEdits(["org-1"]);
+      await settle();
+
+      expect(lists.at(-1)).toEqual(["public"]);
+      expect(mockFirestoreAdapter.collectionSnapshots.mock.calls).toEqual([
+        ["spots/spot-1/edits", publicFilter],
+      ]);
+      expect(mockFunctionsAdapter.call).not.toHaveBeenCalled();
+    });
+
+    it("adds a person's own edits, and follows the session", async () => {
+      mockFirestoreAdapter.getDocument.mockResolvedValue(null);
+      const { lists } = listEdits(["org-1"]);
+      mockAuthenticationService.authState$.next({ uid: "reader" });
+      await settle();
+      expect(lists.at(-1)).toEqual(["own", "public"]);
+      expect(mockFunctionsAdapter.call).not.toHaveBeenCalled();
+
+      mockAuthenticationService.authState$.next(null);
+      await settle();
+      expect(lists.at(-1)).toEqual(["public"]);
+    });
+
+    it("adds the edits a reviewer of any verifying organization may see", async () => {
+      mockFirestoreAdapter.getDocument.mockImplementation(async (path: string) =>
+        path === "organizations/org-2/members/reader" ? { role: "reviewer" } : null,
+      );
+      mockAuthenticationService.authState$.next({ uid: "reader" });
+      const { lists } = listEdits(["org-1", "org-2"]);
+      await settle();
+      expect(lists.at(-1)).toEqual(["own", "public", "review"]);
+      expect(mockFunctionsAdapter.call).toHaveBeenCalledWith("listOrganizationSpotEdits", {
+        spotId: "spot-1",
+      });
+
+      // A failed refresh keeps the list, and later ones still arrive.
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      mockFunctionsAdapter.call
+        .mockResolvedValueOnce({ ok: true })
+        .mockRejectedValueOnce(new Error("offline"));
+      await service.reviewVerifiedSpotEdit("spot-1", "other", "reject");
+      await settle();
+      expect(lists.at(-1)).toEqual(["own", "public", "review"]);
+
+      mockFunctionsAdapter.call.mockResolvedValue({ edits: [] });
+      await service.reviewVerifiedSpotEdit("spot-1", "review", "approve");
+      await settle();
+      expect(lists.at(-1)).toEqual(["own", "public"]);
+    });
+
+    it("loads everything for an admin", async () => {
+      mockAuthenticationService.authState$.next({ uid: "boss", data: { isAdmin: true } });
+      const { lists } = listEdits();
+      await settle();
+      expect(lists.at(-1)).toEqual(["own", "public", "review"]);
+      expect(mockFirestoreAdapter.collectionSnapshots.mock.calls).toEqual([
+        ["spots/spot-1/edits", undefined],
+      ]);
+    });
+
+    it("keeps the public edits when the other lists fail or hang", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      mockFirestoreAdapter.collectionSnapshots.mockImplementation(
+        (_path: string, filters: Array<{ fieldPath: string }>) =>
+          filters[0].fieldPath === "visibility"
+            ? of([publicEdit])
+            : throwError(() => new Error("denied")),
+      );
+      mockFirestoreAdapter.getDocument.mockReturnValue(new Promise(() => undefined));
+      mockAuthenticationService.authState$.next({ uid: "reader" });
+      const { lists, errors } = listEdits(["org-1"]);
+      await settle();
+      expect(lists.at(-1)).toEqual(["public"]);
+      expect(errors).toEqual([]);
+    });
+
+    it("keeps waiting for the public edits", () => {
+      mockFirestoreAdapter.collectionSnapshots.mockReturnValue(NEVER);
+      expect(listEdits().lists).toEqual([]);
+    });
+  });
+
+  it("lists an organization's review requests through the server", async () => {
+    const edit = buildEdit("open", "user-1", 1);
+    mockFunctionsAdapter.call.mockResolvedValueOnce({
+      edits: [{ spotId: "spot-1", editId: "open", edit }],
+    });
+    await expect(service.getPendingOrganizationReviewEdits("org-2")).resolves.toEqual([
+      { spotId: "spot-1", edit },
+    ]);
+    expect(mockFunctionsAdapter.call).toHaveBeenCalledWith("listOrganizationSpotEdits", {
+      organizationId: "org-2",
+    });
+  });
+
+  it("counts neither approved nor rejected edits as open", () => {
+    const edit = buildEdit("edit", "user-1", 1);
+    expect(spotEditIsOpen({ ...edit, approved: false })).toBe(true);
+    expect(spotEditIsOpen({ ...edit, approved: true })).toBe(false);
+    expect(spotEditIsOpen({ ...edit, approved: false, review_status: "rejected" })).toBe(false);
+  });
+
+  it("knows who reviews a Spot: its manager, otherwise its verifiers", () => {
+    const stewardship = { organization_ids: ["org-1", "org-2"] } as never;
+    expect(spotReviewOrganizationIds({ stewardship })).toEqual(["org-1", "org-2"]);
+    expect(
+      spotReviewOrganizationIds({ stewardship, management: { organization_id: "boss" } as never }),
+    ).toEqual(["boss"]);
+    expect(spotReviewOrganizationIds({})).toEqual([]);
+  });
+
+  it("recognizes a refused outdated approval on the web and in the apps", () => {
+    expect(isOutdatedSpotEditError({ code: "functions/aborted" })).toBe(true);
+    expect(isOutdatedSpotEditError({ status: "ABORTED" })).toBe(true);
+    expect(isOutdatedSpotEditError({ code: "functions/internal" })).toBe(false);
+    expect(isOutdatedSpotEditError(undefined)).toBe(false);
   });
 
   it("distinguishes pending review from immediate approval", () => {
