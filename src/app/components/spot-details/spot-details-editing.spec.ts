@@ -653,8 +653,9 @@ describe("Spot editor behaviour (through app-spot-details)", () => {
       expect(select(harness, "Managed by").options.length).toBe(3);
     });
 
-    it("saves an organization-only change without emitting a Spot save", async () => {
-      const harness = await openAsAdmin(existingSpot());
+    it("hands the Spot to the map after a management change", async () => {
+      const spot = existingSpot();
+      const harness = await openAsAdmin(spot);
       await choose(harness, "Managed by", "org-a");
 
       await click(harness, "Save changes");
@@ -664,12 +665,13 @@ describe("Spot editor behaviour (through app-spot-details)", () => {
         "spot-1",
         "org-a",
       );
-      expect(harness.saved).toEqual([]);
-      expect(harness.editing.at(-1)).toBe(false);
+      expect(harness.saved).toEqual([spot]);
     });
 
-    it("adds a verifying organization without emitting a Spot save", async () => {
-      const harness = await openAsAdmin(existingSpot());
+    it("saves the other changes together with a new verifying organization", async () => {
+      const spot = existingSpot();
+      const harness = await openAsAdmin(spot);
+      spot.type.set(SpotTypes.Playground);
       await choose(harness, "Add verifying organization", "org-b");
 
       await click(harness, "Save changes");
@@ -680,7 +682,36 @@ describe("Spot editor behaviour (through app-spot-details)", () => {
         "org-b",
         true,
       );
-      expect(harness.saved).toEqual([]);
+      expect(harness.saved).toEqual([spot]);
+      expect(harness.saved[0].type()).toBe(SpotTypes.Playground);
+    });
+
+    it("shows a new verifying organization once the save ends, with the saved draft", async () => {
+      hasConsent = true;
+      const spot = existingSpot();
+      const harness = await render(spot, { liveUpdates: true });
+      await settle(harness);
+      spot.type.set(SpotTypes.Playground);
+      await choose(harness, "Add verifying organization", "org-b");
+      const stewardship = {
+        organization_ids: ["org-b"],
+        organizations: { "org-b": { status: "active", organization_id: "org-b", organization: { id: "org-b", name: "Org B" } } },
+      } as unknown as SpotSchema["stewardship"];
+      organizations.setSpotStewardship.mockImplementationOnce(async () => {
+        // The server's copy with the organization arrives before the other changes.
+        liveSpot$.next(existingSpot({ stewardship }));
+        return undefined;
+      });
+
+      await click(harness, "Save changes");
+      await settle(harness);
+      expect(harness.saved[0]).toBe(spot);
+      harness.fixture.componentRef.setInput("isEditing", false);
+      await settle(harness);
+
+      const shown = harness.fixture.componentInstance.spot() as Spot;
+      expect(shown.stewardship?.organization_ids).toEqual(["org-b"]);
+      expect(shown.type()).toBe(SpotTypes.Playground);
     });
 
     it("keeps editing and does not save the Spot when the organization save fails", async () => {

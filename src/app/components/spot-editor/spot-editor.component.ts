@@ -77,7 +77,6 @@ import type { SpotAmenitiesDialogComponent } from "../spot-amenities-dialog/spot
 import { SpotAccessPickerComponent } from "../spot-access-picker/spot-access-picker.component";
 import { SpotTypePickerComponent } from "../spot-type-picker/spot-type-picker.component";
 
-type OrganizationRelationshipSaveResult = "unchanged" | "changed" | "failed";
 
 /** A place suggestion with its distance label resolved once, not per render. */
 interface PlaceSuggestion<T> {
@@ -152,8 +151,6 @@ export class SpotEditorComponent {
   readonly addBounds = output<void>();
   /** Open the media upload flow for this (saved) Spot. */
   readonly addMedia = output<void>();
-  /** Only organization relationships changed; they are saved already. */
-  readonly organizationsSaved = output<void>();
 
   readonly isNewSpot = computed(() => !(this.spot() instanceof Spot));
   readonly savedSpotId = computed(() => {
@@ -188,16 +185,9 @@ export class SpotEditorComponent {
           spot instanceof Spot && this.isAdmin(),
       });
       if (spot instanceof Spot) {
-        const relationshipSaveResult =
-          await this._saveOrganizationRelationshipChangesIfNeeded(spot);
-        if (relationshipSaveResult === "failed") {
-          return;
-        }
-
-        if (relationshipSaveResult === "changed") {
-          this.organizationsSaved.emit();
-          return;
-        }
+        // Organizations have their own save. The rest of the draft follows in
+        // every case: the map sends only what changed, or nothing.
+        if (!(await this._saveOrganizationRelationships(spot))) return;
       }
 
       this.save.emit(spot);
@@ -438,15 +428,11 @@ export class SpotEditorComponent {
     }
   }
 
-  private async _saveOrganizationRelationshipChangesIfNeeded(
-    spot: Spot,
-  ): Promise<OrganizationRelationshipSaveResult> {
-    if (!this.isAdmin()) {
-      return "unchanged";
-    }
+  /** Saves changed organizations; false when that failed. */
+  private async _saveOrganizationRelationships(spot: Spot): Promise<boolean> {
+    if (!this.isAdmin()) return true;
 
     try {
-      let hasChanges = false;
       const nextManagerId = this.selectedManagerOrganizationId() || null;
       const currentManagerId = spot.management?.organization_id ?? null;
       if (nextManagerId !== currentManagerId) {
@@ -461,7 +447,6 @@ export class SpotEditorComponent {
           undefined,
           { duration: 2200 },
         );
-        hasChanges = true;
       }
 
       const nextStewardId = this.selectedStewardOrganizationId();
@@ -478,14 +463,13 @@ export class SpotEditorComponent {
         this._snackbar.open($localize`Verified organization added`, undefined, {
           duration: 2200,
         });
-        hasChanges = true;
       }
 
-      return hasChanges ? "changed" : "unchanged";
+      return true;
     } catch (error) {
       this._featureTelemetry.failure(
         "spot-editor",
-        "_saveOrganizationRelationshipChangesIfNeeded",
+        "_saveOrganizationRelationships",
         error,
       );
       console.error("Failed to update spot organization relationship", error);
@@ -494,7 +478,7 @@ export class SpotEditorComponent {
         undefined,
         { duration: 3000 },
       );
-      return "failed";
+      return false;
     }
   }
 
