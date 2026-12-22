@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertNativeEnvironments } from "./native-environment.mjs";
 import { withHeavyCommandLock } from "./resource-lock.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -23,6 +24,7 @@ if (!existsSync(ngBin)) {
 }
 
 assertCodexSandboxBuildIsSafe(buildConfigurations);
+await assertNativeEnvironments(repoRoot, buildConfigurations);
 
 withHeavyCommandLock(repoRoot, "Angular build", () => {
   console.log(
