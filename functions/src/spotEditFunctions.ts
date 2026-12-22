@@ -292,6 +292,7 @@ export const applySpotEditOnCreate = onDocumentCreated(
           source: "pkspot",
           // Initialize is_iconic to false (will be computed by scheduled function)
           is_iconic: false,
+          time_updated: FieldValue.serverTimestamp(),
         };
 
         applyLocationFields(createData, spotId);
@@ -625,9 +626,16 @@ async function applyUpdateEditToSpot(
     async (transaction) => {
       const summary: AppliedEditSummary = {};
       let removedMedia: SpotMediaReference[] = [];
+      // `time_updated` is the public "last updated" date of the Spot's content.
+      // The sitemap and the community pages read it, so only applied edits and
+      // imports may set it: ratings, activity, geocoding and other background
+      // writes must leave it alone. `updated_at` is the older name for the same
+      // moment and stays filled.
+      const appliedAt = FieldValue.serverTimestamp();
       const updateData: Record<string, unknown> = {
         ...regularDataWithoutSource,
-        updated_at: FieldValue.serverTimestamp(),
+        updated_at: appliedAt,
+        time_updated: appliedAt,
       };
 
       applyLocationFields(updateData, spotId);

@@ -13,6 +13,8 @@ admin.initializeApp({
   projectId: process.env.GCLOUD_PROJECT,
 });
 
+const { backfill } = require("./backfill_spot_time_updated.cjs");
+
 const db = admin.firestore();
 const { Timestamp } = admin.firestore;
 
@@ -171,6 +173,7 @@ async function testCreateSpotFromPlainLocation() {
   assertCoordinate(spot.location_raw, 47.3769, 8.5417, "spot.location_raw");
   assert.ok(spot.location, "Expected function to write a Firestore GeoPoint");
   assert.ok(spot.tile_coordinates?.z16, "Expected tile coordinates for map queries");
+  assert.ok(spot.time_updated?.seconds, "Expected CREATE edits to stamp time_updated");
 }
 
 async function testCreateSpotMaterializesWithoutPlaceholder() {
@@ -391,6 +394,103 @@ async function testMergedAndDeletedFields() {
   assert.equal(spot.amenities.lit, true);
   assert.equal("toilets" in spot.amenities, false);
   assert.ok(spot.updated_at, "Expected UPDATE edits to stamp updated_at");
+  assert.ok(
+    spot.time_updated?.isEqual(spot.updated_at),
+    "Expected UPDATE edits to stamp time_updated with the same moment"
+  );
+}
+
+async function testLastUpdatedFollowsOnlyAppliedEdits() {
+  const spotId = "integration-last-updated";
+  const spotRef = db.collection("spots").doc(spotId);
+  const importedAt = timestampAt(0);
+  await spotRef.set({
+    name: { en: "Last Updated Base" },
+    location: new admin.firestore.GeoPoint(47.0, 8.0),
+    location_raw: { lat: 47.0, lng: 8.0 },
+    media: [],
+    address: null,
+    source: "pkspot",
+    time_updated: importedAt,
+  });
+
+  // A client cannot choose the date.
+  await createEdit(
+    spotId,
+    "edit-with-own-date",
+    editPayload({
+      type: "UPDATE",
+      offsetMs: 4100,
+      user: SECOND_USER,
+      data: { type: "park", time_updated: timestampAt(-1000) },
+    })
+  );
+  const edited = await getSpot(spotId);
+  assert.ok(
+    edited.time_updated.toMillis() > importedAt.toMillis(),
+    "Expected an applied edit to move time_updated forward"
+  );
+
+  await spotRef.collection("reviews").doc(USER.uid).set({
+    spot: { id: spotId, name: "Last Updated Base" },
+    user: USER,
+    rating: 4,
+  });
+  const rated = await waitFor(async () => {
+    const spot = await getSpot(spotId);
+    return spot.num_reviews === 1 ? spot : null;
+  }, "rating aggregate");
+  assert.equal(rated.rating, 4);
+
+  await spotRef.update({ recent_activity_min_30d: null });
+  await sleep(1500);
+  const after = await getSpot(spotId);
+  assert.ok(
+    after.time_updated.isEqual(edited.time_updated),
+    "Ratings, activity and derived fields must not change time_updated"
+  );
+}
+
+async function testBackfillDatesOlderSpots() {
+  const importedAt = timestampAt(0);
+  const editedAt = timestampAt(60_000);
+  const base = { address: null, source: "pkspot" };
+  const ref = (id) => db.collection("spots").doc(`integration-backfill-${id}`);
+  await ref("edited-import").set({
+    ...base, name: { en: "Edited import" }, time_updated: importedAt, updated_at: editedAt,
+  });
+  await ref("history-only").set({ ...base, name: { en: "History only" } });
+  // Written as already decided, so the edit trigger's stamp has to go first.
+  await createEdit("integration-backfill-history-only", "old-create", editPayload({
+    type: "UPDATE", offsetMs: 0, user: THIRD_USER, data: { type: "park" },
+  }));
+  await ref("history-only").update({
+    time_updated: admin.firestore.FieldValue.delete(),
+    updated_at: admin.firestore.FieldValue.delete(),
+  });
+  await ref("history-only").collection("edits").doc("old-create").update({ decision_at: editedAt });
+  await ref("no-history").set({ ...base, name: { en: "No history" } });
+  await ref("placeholder").set({});
+  await db.doc("spots/typesense").set({ status: "control document" });
+  await sleep(1500);
+
+  const run = (apply) => backfill({ db, Timestamp, apply, log: () => {} });
+  const dryRun = await run(false);
+  assert.equal(dryRun.written, 0);
+  assert.equal((await ref("history-only").get()).get("time_updated"), undefined);
+
+  const applied = await run(true);
+  assert.equal(applied.changedMeanwhile, 0);
+  assert.equal(applied.written, dryRun.toWrite);
+  assert.equal((await ref("edited-import").get()).get("time_updated").toMillis(), editedAt.toMillis());
+  assert.equal((await ref("history-only").get()).get("time_updated").toMillis(), editedAt.toMillis());
+  const untouched = await ref("no-history").get();
+  assert.equal(untouched.get("time_updated").toMillis(), untouched.createTime.toMillis());
+  assert.equal((await ref("placeholder").get()).get("time_updated"), undefined);
+  assert.equal((await db.doc("spots/typesense").get()).get("time_updated"), undefined);
+
+  await sleep(1500);
+  assert.equal((await run(true)).toWrite, 0, "A second backfill run must have nothing to do");
 }
 
 async function testMediaAppendAndOverwrite() {
@@ -1270,6 +1370,7 @@ async function main() {
   await testLocationAndBoundsMobileShapes();
   await testSourceAndSystemFieldsAreIgnoredOnUpdate();
   await testMergedAndDeletedFields();
+  await testLastUpdatedFollowsOnlyAppliedEdits();
   await testMediaAppendAndOverwrite();
   await testConcurrentMediaAppendsPreserveAllPhotos();
   await testOverwriteMediaEditRecordsOnlyNewMediaInHistory();
@@ -1285,6 +1386,7 @@ async function main() {
   await testAdminEditBypassesCommunityVoting();
   await testUserContributionCounters();
   await testLeaderboardsReflectApprovedEdits();
+  await testBackfillDatesOlderSpots();
 
   console.log("Spot edit integration flow passed.");
 }
