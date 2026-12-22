@@ -28,10 +28,6 @@ async function openFramed(page: Page, path: string, baseURL: string): Promise<{ 
       body: `<!doctype html><body style="margin:0"><iframe src="${baseURL}${path}" style="border:0;width:402px;height:874px"></iframe></body>`,
     }),
   );
-  // With production App Check on localhost, reCAPTCHA fails after loading.
-  await page.addLocatorHandler(page.frameLocator("iframe").locator("app-app-check-error-dialog"), async (dialog) => {
-    await dialog.locator("[mat-dialog-close]").first().click();
-  });
   await page.goto(`${SITE}/`);
   const frame = page.frames().find((candidate) => candidate.url().startsWith(baseURL));
   if (!frame) throw new Error("PK Spot frame not found");
@@ -119,7 +115,8 @@ test("another site framing a regular page sees the dialog over it first", async 
   await frame.locator('a[role="button"]:visible', { hasText: "Datenschutz" }).first().click();
   await frame.getByRole("button", { name: "Externe Inhalte nicht mehr laden" }).click();
   await expect(frame.locator("app-embed-consent-gate")).toBeVisible();
-  await expect.poll(() => storedInFrame(frame)).toEqual([]);
+  // The dialog shows before the frame reloads, and reading during the reload throws.
+  await expect(async () => expect(await storedInFrame(frame)).toEqual([])).toPass({ timeout: 10_000 });
   await page.waitForTimeout(3000);
   expect(await storedInFrame(frame)).toEqual([]);
 });

@@ -74,7 +74,7 @@ export const RELEASES: readonly Release[] = [
   {
     version: "1.3.1",
     name: "Download Page & Fixes",
-    date: "2026-12-21",
+    date: "2026-12-22",
     platforms: ["web"],
     hero: {
       icons: [

@@ -1689,9 +1689,9 @@
       </segment>
     </unit>
     <unit id="settings.app_check.detail.ready">
-      <segment state="initial">
-        <source>This app installation can request App Check tokens.</source>
-        <target>Deze app-installatie kan App Check-tokens aanvragen.</target>
+      <segment state="translated">
+        <source>App verification works on this device.</source>
+        <target>App-verificatie werkt op dit apparaat.</target>
       </segment>
     </unit>
     <unit id="settings.app_check.label">
@@ -5971,10 +5971,22 @@
         <target> App-verificatie mislukt </target>
       </segment>
     </unit>
+    <unit id="app_check_error.web_body">
+      <segment state="translated">
+        <source> PK Spot could not verify your browser. Some data and features, such as weather and check-ins, may not work. </source>
+        <target> PK Spot kon je browser niet verifiëren. Sommige gegevens en functies, zoals het weer en check-ins, werken mogelijk niet. </target>
+      </segment>
+    </unit>
     <unit id="app_check_error.web_hint">
       <segment state="translated">
-        <source> Reload the page, check your connection, disable aggressive script blocking, or use the official app. </source>
-        <target> Laad de pagina opnieuw, controleer je verbinding, schakel agressieve scriptblokkering uit of gebruik de officiële app. </target>
+        <source> Reload the page, check your connection, or turn off strict script blocking for PK Spot. </source>
+        <target> Laad de pagina opnieuw, controleer je verbinding of schakel strenge scriptblokkering voor PK Spot uit. </target>
+      </segment>
+    </unit>
+    <unit id="app_check_error.web_title">
+      <segment state="translated">
+        <source>Browser verification failed</source>
+        <target>Browserverificatie mislukt</target>
       </segment>
     </unit>
     <unit id="app_store_choice.body">

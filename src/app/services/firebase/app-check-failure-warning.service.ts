@@ -2,6 +2,7 @@ import { isPlatformBrowser } from "@angular/common";
 import { Injectable, PLATFORM_ID, inject } from "@angular/core";
 import { MatDialog } from "@angular/material/dialog";
 import { AppCheckErrorDialogComponent } from "../../components/app-check-error-dialog/app-check-error-dialog.component";
+import { ConsentService } from "../consent.service";
 import { MapsApiService } from "../maps-api.service";
 import { PlatformService } from "../platform.service";
 import { FirebaseAppCheckService } from "./app-check.service";
@@ -10,6 +11,7 @@ import { FirebaseAppCheckService } from "./app-check.service";
 export class AppCheckFailureWarningService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly appCheck = inject(FirebaseAppCheckService);
+  private readonly consent = inject(ConsentService);
   private readonly dialog = inject(MatDialog);
   private readonly maps = inject(MapsApiService);
   private readonly platformService = inject(PlatformService);
@@ -44,6 +46,11 @@ export class AppCheckFailureWarningService {
     ) {
       return;
     }
+
+    // In a frame on another website the dialog would cover the Privacy link,
+    // the visitor's way to withdraw consent. The failure stays in the console
+    // and in `status()`.
+    if (this.consent.isEmbedded) return;
 
     this.warningShown = true;
     this.dialog.open(AppCheckErrorDialogComponent, {

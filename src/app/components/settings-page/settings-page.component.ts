@@ -266,7 +266,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
     }
 
     if (status.state === "ready") {
-      return $localize`:@@settings.app_check.detail.ready:This app installation can request App Check tokens.`;
+      return $localize`:@@settings.app_check.detail.ready:App verification works on this device.`;
     }
 
     if (status.state === "failed") {

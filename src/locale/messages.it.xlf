@@ -1587,9 +1587,9 @@
       </segment>
     </unit>
     <unit id="settings.app_check.detail.ready">
-      <segment state="initial">
-        <source>This app installation can request App Check tokens.</source>
-        <target>Questa installazione dell’app può richiedere token App Check.</target>
+      <segment state="translated">
+        <source>App verification works on this device.</source>
+        <target>La verifica dell’app funziona su questo dispositivo.</target>
       </segment>
     </unit>
     <unit id="settings.app_check.label">
@@ -6346,10 +6346,22 @@
         <target> Verifica dell&apos;app non riuscita </target>
       </segment>
     </unit>
+    <unit id="app_check_error.web_body">
+      <segment state="translated">
+        <source> PK Spot could not verify your browser. Some data and features, such as weather and check-ins, may not work. </source>
+        <target> PK Spot non è riuscito a verificare il tuo browser. Alcuni dati e alcune funzioni, come il meteo e i check-in, potrebbero non funzionare. </target>
+      </segment>
+    </unit>
     <unit id="app_check_error.web_hint">
       <segment state="translated">
-        <source> Reload the page, check your connection, disable aggressive script blocking, or use the official app. </source>
-        <target> Ricarica la pagina, controlla la connessione, disattiva eventuali blocchi aggressivi degli script oppure usa l&apos;app ufficiale. </target>
+        <source> Reload the page, check your connection, or turn off strict script blocking for PK Spot. </source>
+        <target> Ricarica la pagina, controlla la connessione o disattiva il blocco degli script per PK Spot. </target>
+      </segment>
+    </unit>
+    <unit id="app_check_error.web_title">
+      <segment state="translated">
+        <source>Browser verification failed</source>
+        <target>Verifica del browser non riuscita</target>
       </segment>
     </unit>
     <unit id="app_store_choice.body">
