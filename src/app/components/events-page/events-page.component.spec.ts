@@ -238,7 +238,10 @@ describe("EventsPageComponent", () => {
   });
 
   it("keeps error-state derivations readable and recovers after retry", async () => {
-    const { component, searchService } = createComponent({ platform: "server" });
+    const { component, searchService } = createComponent({
+      platform: "server",
+      queryParams: { view: "list" },
+    });
     const failure = new Error("Typesense request failed with HTTP 403.");
     searchService.searchEventDiscovery.mockRejectedValue(failure);
     await flushResources();
@@ -283,19 +286,31 @@ describe("EventsPageComponent", () => {
     expect(notificationMigration.maybePrompt).not.toHaveBeenCalled();
   });
 
-  it("defaults to list even when a previous visit remembered calendar", () => {
-    globalThis.localStorage?.setItem("eventsDiscoveryView", "calendar");
+  it("defaults to the calendar at every width, until the list is chosen", () => {
     const { component } = createComponent();
 
     component.containerWidth.set(1200);
-    expect(component.view()).toBe("list");
-
-    component.containerWidth.set(700);
-    expect(component.view()).toBe("list");
-
-    component.onViewChange("calendar");
     expect(component.view()).toBe("calendar");
 
+    component.containerWidth.set(700);
+    expect(component.view()).toBe("calendar");
+
+    component.onViewChange("list");
+    expect(component.view()).toBe("list");
+  });
+
+  it("keeps older list links without an explicit view on the list", () => {
+    const { component, queryParams } = createComponent({
+      queryParams: { when: "past" },
+    });
+    expect(component.view()).toBe("list");
+    expect(component.period()).toBe("past");
+
+    queryParams.next(convertToParamMap({ dates: "this-month" }));
+    expect(component.view()).toBe("list");
+
+    queryParams.next(convertToParamMap({ when: "past", month: "2026-08" }));
+    expect(component.view()).toBe("calendar");
   });
 
   it("keeps calendar links without an explicit view backward compatible", () => {
@@ -490,7 +505,13 @@ describe("EventsPageComponent", () => {
     component.resultLimit.set(48);
     await flushResources();
     expect(searchService.searchEventDiscovery).toHaveBeenCalledTimes(calls + 1);
-    expect(searchService.searchEventDiscovery.mock.calls.filter(([request]) => request.perPage === 1)).toHaveLength(1);
+    const counts = searchService.searchEventDiscovery.mock.calls
+      .map(([request]) => request).filter(request => request.perPage === 1);
+    expect(counts.filter(request => request.areaKeys)).toHaveLength(1);
+    // The location chip counts past events outside the chosen community too.
+    expect(counts.filter(request => !request.areaKeys)).toEqual([
+      expect.objectContaining({ query: "parkour", endsBeforeSeconds: expect.any(Number) }),
+    ]);
   });
 
   it("filters by country from the URL and offers countries of the selected continent", async () => {
@@ -517,10 +538,33 @@ describe("EventsPageComponent", () => {
     expect(component.countryFilterOptions().map((option) => [option.id, option.count]))
       .toEqual([["CH", 10], ["DE", 2]]);
 
-    component.toggleCountry("DE");
+    // The location chip offers every country and replaces the earlier places.
+    expect(component.placeCountryOptions().map((option) => option.id))
+      .toEqual(["CH", "AU", "DE"]);
+    component.choosePlace({ countryCode: "DE" });
     expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
-      queryParams: { country: "ch,de" },
+      queryParams: { area: null, region: null, country: "de" },
     }));
+  });
+
+  it("counts upcoming events per region for the location chip, whatever is selected", async () => {
+    const { component, searchService } = createComponent({
+      queryParams: { view: "calendar", region: "europe", area: "country:ch", q: "jam" },
+    });
+    searchService.searchEventDiscovery.mockResolvedValue({
+      ...EMPTY_RESULT,
+      found: 5,
+      facets: { ...EMPTY_RESULT.facets, regions: [{ value: "europe", count: 4 }, { value: "asia", count: 1 }] },
+    });
+    await flushResources();
+
+    expect(searchService.searchEventDiscovery).toHaveBeenCalledWith({
+      query: "jam", endsAfterSeconds: expect.any(Number), perPage: 1, abortSignal: expect.any(AbortSignal),
+    });
+    expect(component.placeAvailability()?.found).toBe(5);
+    expect(component.placeRegionOptions().map((option) => [option.id, option.count])).toEqual([
+      ["europe", 4], ["north-america", 0], ["south-america", 0], ["asia", 1], ["africa", 0], ["oceania", 0],
+    ]);
   });
 
   it("opens the subscription dialog with a feed URL for the active filters", async () => {
@@ -725,10 +769,10 @@ describe("EventsPageComponent", () => {
       replaceUrl: false,
     });
 
-    component.toggleRegion("europe");
+    component.choosePlace({ region: "europe" });
     expect(router.navigate).toHaveBeenLastCalledWith([], {
       relativeTo: expect.anything(),
-      queryParams: { region: "europe" },
+      queryParams: { area: null, region: "europe", country: null },
       queryParamsHandling: "merge",
       replaceUrl: false,
     });
@@ -792,7 +836,7 @@ describe("EventsPageComponent", () => {
     });
 
     TestBed.resetTestingModule();
-    const list = createComponent();
+    const list = createComponent({ queryParams: { view: "list" } });
     list.component.onContainerResize({ width: 700 } as DOMRectReadOnly);
 
     expect(list.router.navigate).toHaveBeenLastCalledWith([], {

@@ -91,6 +91,15 @@ body {
   --map-glass-blur: none;
   --app-access-off-limits: var(--mat-sys-error);
   --app-access-private: rgb(250, 238, 79);
+  // World regions of events, in the calendar and its location menu. Kept apart
+  // from green (live) and red (cancelled). Always paired with a flag or name.
+  // For a light theme: #257de0, #f47230, #ee7fac, #6a4ce2, #f2a600, #00a3b5.
+  --event-region-europe: #338ced;
+  --event-region-north-america: #e76624;
+  --event-region-south-america: #e24d8b;
+  --event-region-asia: #9887ef;
+  --event-region-africa: #d28e05;
+  --event-region-oceania: #00a2b3;
   --app-card-outline-width: 1px;
   --app-card-outline-color: var(--mat-sys-outline-variant);
   --app-card-radius: 18px;

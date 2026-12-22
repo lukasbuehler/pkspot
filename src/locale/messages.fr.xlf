@@ -13933,6 +13933,12 @@
         <target>Afficher <ph id="0" equiv="eventCount" disp="day.hiddenEventCount"/> événements supplémentaires le <ph id="1" equiv="localDate" disp="date"/></target>
       </segment>
     </unit>
+    <unit id="events.calendar_next_events">
+      <segment state="translated">
+        <source> Next events </source>
+        <target> Prochains événements </target>
+      </segment>
+    </unit>
     <unit id="events.count_many">
       <segment state="initial">
         <source><ph id="0" equiv="eventCount" disp="count"/> events</source>
@@ -22746,6 +22752,24 @@
       <segment state="initial">
         <source>now</source>
         <target>maintenant</target>
+      </segment>
+    </unit>
+    <unit id="events.place.aria">
+      <segment state="translated">
+        <source>Location: <ph id="0" equiv="place" disp="this.label()"/></source>
+        <target>Lieu : <ph id="0" equiv="place" disp="this.label()"/></target>
+      </segment>
+    </unit>
+    <unit id="events.place.countries">
+      <segment state="translated">
+        <source>Countries…</source>
+        <target>Pays…</target>
+      </segment>
+    </unit>
+    <unit id="events.place.everywhere">
+      <segment state="translated">
+        <source>Everywhere</source>
+        <target>Partout</target>
       </segment>
     </unit>
     <unit id="event_map.loading">

@@ -225,7 +225,7 @@ const routeVisualCases: RouteVisualCase[] = [
   },
   {
     name: "events-mobile-list",
-    path: "/events",
+    path: "/events?view=list",
     viewport: mobileViewport,
     fullPage: true,
     maxDiffPixels: 2_000,
@@ -963,8 +963,8 @@ test.describe("Route visual regression @visual", () => {
       viewport: mobileViewport, eventIndexFixture: true, fixedTime: "2026-07-20T12:00:00.000Z",
     });
 
-    // The community shows as a selected chip in the filter row.
-    const chip = page.locator("app-event-discovery-toolbar .detail-filters mat-chip-option", { hasText: "Basel" });
+    // The community shows in the location chip at the start of the filter row.
+    const chip = page.locator("app-event-discovery-toolbar app-event-place-chip mat-chip", { hasText: "Basel" });
     await expect(chip).toHaveCount(1);
     await expect(page.locator("app-event-discovery-toolbar")).toHaveScreenshot(
       "events-filtered-community-toolbar.png", { maxDiffPixels: 500 },
@@ -982,10 +982,11 @@ test.describe("Route visual regression @visual", () => {
       "href", /embedType=events&area=locality(%3A|:)ch(%3A|:)bs(%3A|:)basel/u,
     );
 
-    // Removing the chip clears the community from the URL.
+    // Choosing "Everywhere" clears the community from the URL.
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await chip.click();
+    await page.getByRole("menuitemradio", { name: /Überall/u }).click();
     await expect(page).not.toHaveURL(/area=/u);
   });
 
@@ -1232,6 +1233,7 @@ test.describe("Route visual regression @visual", () => {
         await row.locator('.scroll-button.right').click();
         await expect.poll(() => row.locator('.chips-scroll-area').evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
         await row.locator('.chips-scroll-area').evaluate(element => element.scrollTo({ left: 0, behavior: 'instant' }));
+        await expect(row.locator('.scroll-button.left')).toHaveCount(0);
       }
       if (route.name === 'events-admin-drafts') {
         const header = page.locator('.drafts-section mat-expansion-panel-header');

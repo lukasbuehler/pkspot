@@ -46,7 +46,6 @@ import {
   type FabMenuAction,
   FabMenuComponent,
 } from "../fab-menu/fab-menu.component";
-import type { EntityReferenceOption } from "../entity-reference-autocomplete/entity-reference-autocomplete.component";
 import {
   buildEventCalendarMonth,
   currentMonthKey,
@@ -63,13 +62,16 @@ import {
 } from "./event-discovery-issues-dialog.component";
 import {
   type EventCategoryFilterOption,
-  type EventCountryFilterOption,
   EventDiscoveryToolbarComponent,
   type EventListingTierFilterOption,
-  type EventRegionFilterOption,
   type EventSeriesFilterOption,
   type EventsListPeriod,
 } from "./event-discovery-toolbar.component";
+import type {
+  EventCountryFilterOption,
+  EventPlaceChoice,
+  EventRegionFilterOption,
+} from "./event-place-chip.component";
 import type { EventFiltersDialogResult } from "./event-filters-dialog.component";
 import {
   eventDateRangeWindow,
@@ -279,10 +281,13 @@ export class EventsPageComponent {
 
   readonly containerWidth = signal(0);
   readonly explicitView = signal<EventsDiscoveryView | null>(null);
-  readonly legacyCalendarRequested = signal(false);
+  /**
+   * Links from before the calendar became the default carry list settings
+   * without naming the view; they keep opening the list.
+   */
+  readonly listLinkOpened = signal(false);
   readonly query = signal("");
   readonly areaKey = signal("");
-  readonly areaAliases = signal<string[]>([]);
   readonly selectedCategories = signal<EventCategory[]>([], {
     equal: sameOrderedValues,
   });
@@ -310,9 +315,7 @@ export class EventsPageComponent {
   );
   readonly view = computed<EventsDiscoveryView>(
     () =>
-      this.explicitView() ??
-      (this.legacyCalendarRequested() ? "calendar" : null) ??
-      "list",
+      this.explicitView() ?? (this.listLinkOpened() ? "list" : "calendar"),
   );
   readonly calendarRange = computed(() =>
     buildEventCalendarMonth(this.month(), this._locale, []),
@@ -347,7 +350,7 @@ export class EventsPageComponent {
     // merged into it, like the picker does, so their events are listed too.
     return [
       ...new Set([
-        ...(this.areaAliases().length ? this.areaAliases() : [key]),
+        key,
         ...(this._areaCommunity()?.mergedCommunityKeys ?? []),
       ]),
     ];
@@ -468,7 +471,7 @@ export class EventsPageComponent {
         limit: Number.POSITIVE_INFINITY,
         categories: [], listingTiers: [], regionKeys: [], countryCodes: [], seriesIds: [],
       }, params.period === null);
-      if (screenshot) return screenshot.facets;
+      if (screenshot) return screenshot;
 
       const nowSeconds = Math.floor(Date.now() / 1000);
       const result = await this._search.searchEventDiscovery({
@@ -480,13 +483,54 @@ export class EventsPageComponent {
         perPage: 1,
         abortSignal,
       });
-      return result.facets;
+      return result;
     },
   });
   private readonly availableFacets = computed(() =>
     this.availableFiltersResource.hasValue()
-      ? this.availableFiltersResource.value() : this.filterDiscoveryResult()?.facets,
+      ? this.availableFiltersResource.value().facets : this.filterDiscoveryResult()?.facets,
   );
+  /**
+   * Counts for the location chip: every place, whatever place is chosen now.
+   * They cover upcoming events, or past ones in the past list. Undefined when
+   * the request above already answers that.
+   */
+  readonly placeAvailabilityResource = resource({
+    params: () => {
+      const past = this.view() === "list" && this.period() === "past";
+      return this.view() === "list" && this.discoveryAreaKeys().length === 0
+        ? undefined
+        : { query: this.query(), past };
+    },
+    loader: async ({ params, abortSignal }) => {
+      const screenshot = this._screenshotDiscovery({
+        query: params.query,
+        period: params.past ? "past" : "upcoming",
+        view: "list",
+        month: "",
+        limit: Number.POSITIVE_INFINITY,
+        areaKeys: [], categories: [], listingTiers: [], regionKeys: [], countryCodes: [], seriesIds: [],
+      });
+      if (screenshot) return screenshot;
+
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      return this._search.searchEventDiscovery({
+        query: params.query,
+        ...(params.past
+          ? { endsBeforeSeconds: nowSeconds }
+          : { endsAfterSeconds: nowSeconds }),
+        perPage: 1,
+        abortSignal,
+      });
+    },
+  });
+  readonly placeAvailability = computed(() => {
+    const resource =
+      this.view() === "list" && this.discoveryAreaKeys().length === 0
+        ? this.availableFiltersResource
+        : this.placeAvailabilityResource;
+    return resource.hasValue() ? resource.value() : undefined;
+  });
   readonly facetSeriesIds = computed(() => [...new Set([
     ...(this.availableFacets()?.series.filter(facet => facet.count > 0)
       .map(facet => facet.value) ?? []),
@@ -630,6 +674,31 @@ export class EventsPageComponent {
     }));
   });
 
+  readonly placeRegionOptions = computed<EventRegionFilterOption[]>(() => {
+    const facets = this.placeAvailability()?.facets.regions ?? [];
+    return EVENT_REGION_MENU_ORDER.map((region) => ({
+      id: region,
+      label: regionLabel(region),
+      count: facets.find((facet) => facet.value === region)?.count ?? 0,
+    }));
+  });
+
+  readonly placeCountryOptions = computed<EventCountryFilterOption[]>(() => {
+    const facets = this.placeAvailability()?.facets.countries ?? [];
+    return [
+      ...facets.filter((facet) => facet.count > 0),
+      // Keep a chosen country named, even without events.
+      ...this.selectedCountries()
+        .filter((code) => !facets.some((facet) => facet.value === code && facet.count > 0))
+        .map((code) => ({ value: code, count: 0 })),
+    ].map(({ value, count }) => ({
+      id: value,
+      label: eventCountryName(value, this._locale),
+      flag: eventCountryFlag(value),
+      count,
+    }));
+  });
+
   readonly draftsResource = resource({
     params: () => (this.isAdmin() ? true : undefined),
     loader: async () => {
@@ -747,25 +816,6 @@ export class EventsPageComponent {
     void this._updateQueryParams({ q: query || null });
   }
 
-  onAreaChange(option: EntityReferenceOption | null): void {
-    const community = option?.communityPreview;
-    const key = community?.communityKey ?? option?.id ?? "";
-    this.areaAliases.set(
-      key
-        ? [
-            ...new Set([
-              key,
-              ...(community?.mergedCommunityKeys ?? []),
-            ]),
-          ]
-        : [],
-    );
-    if (key !== this.areaKey()) {
-      this.resultLimit.set(LIST_PAGE_SIZE);
-      void this._updateQueryParams({ area: key || null });
-    }
-  }
-
   toggleCategory(category: EventCategory): void {
     const values = this.selectedCategories().includes(category)
       ? this.selectedCategories().filter((item) => item !== category)
@@ -789,21 +839,13 @@ export class EventsPageComponent {
     });
   }
 
-  toggleRegion(region: EventRegionKey): void {
+  /** The location chip picks one place, which replaces any earlier one. */
+  choosePlace(place: EventPlaceChoice): void {
     this.resultLimit.set(LIST_PAGE_SIZE);
     void this._updateQueryParams({
-      region: serializeList(toggleValue(this.selectedRegions(), region)),
-    });
-  }
-
-  toggleCountry(countryCode: string): void {
-    this.resultLimit.set(LIST_PAGE_SIZE);
-    void this._updateQueryParams({
-      country: serializeList(
-        toggleValue(this.selectedCountries(), countryCode).map((code) =>
-          code.toLowerCase(),
-        ),
-      ),
+      area: null,
+      region: place.region ?? null,
+      country: place.countryCode?.toLowerCase() ?? null,
     });
   }
 
@@ -825,7 +867,6 @@ export class EventsPageComponent {
   }
 
   clearFilters(): void {
-    this.areaAliases.set([]);
     this.resultLimit.set(LIST_PAGE_SIZE);
     void this._updateQueryParams({
       q: null,
@@ -967,15 +1008,15 @@ export class EventsPageComponent {
     const explicitView =
       view === "list" || view === "calendar" ? view : null;
     this.explicitView.set(explicitView);
-    this.legacyCalendarRequested.set(
-      explicitView === null && (params.has("month") || params.has("day")),
+    this.listLinkOpened.set(
+      explicitView === null &&
+        (params.has("when") || params.has("dates")) &&
+        !params.has("month") &&
+        !params.has("day"),
     );
     this.query.set(params.get("q")?.trim() ?? "");
     const area = params.get("area")?.trim() ?? "";
-    if (area !== this.areaKey()) {
-      this.areaKey.set(area);
-      this.areaAliases.set(area ? [area] : []);
-    }
+    this.areaKey.set(area);
     this.selectedCategories.set(
       parseList(params, "category").filter(isEventCategory),
     );
@@ -1199,6 +1240,15 @@ const EVENT_REGION_FILTERS = [
   "europe",
   "north-america",
   "south-america",
+  "oceania",
+] satisfies EventRegionKey[];
+/** Fixed order, so the legend does not move when the counts change. */
+const EVENT_REGION_MENU_ORDER = [
+  "europe",
+  "north-america",
+  "south-america",
+  "asia",
+  "africa",
   "oceania",
 ] satisfies EventRegionKey[];
 const EVENT_REGION_SET: ReadonlySet<EventRegionKey> = new Set(

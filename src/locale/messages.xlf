@@ -7708,6 +7708,11 @@
         <source>Show <ph id="0" equiv="eventCount" disp="day.hiddenEventCount"/> more events on <ph id="1" equiv="localDate" disp="date"/></source>
       </segment>
     </unit>
+    <unit id="events.calendar_next_events">
+      <segment>
+        <source> Next events </source>
+      </segment>
+    </unit>
     <unit id="events.count_many">
       <segment>
         <source><ph id="0" equiv="eventCount" disp="count"/> events</source>
@@ -7761,6 +7766,21 @@
     <unit id="events.now_or_past">
       <segment>
         <source>now</source>
+      </segment>
+    </unit>
+    <unit id="events.place.aria">
+      <segment>
+        <source>Location: <ph id="0" equiv="place" disp="this.label()"/></source>
+      </segment>
+    </unit>
+    <unit id="events.place.countries">
+      <segment>
+        <source>Countries…</source>
+      </segment>
+    </unit>
+    <unit id="events.place.everywhere">
+      <segment>
+        <source>Everywhere</source>
       </segment>
     </unit>
     <unit id="events.rsvp_going">

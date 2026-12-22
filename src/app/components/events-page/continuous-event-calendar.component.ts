@@ -60,6 +60,8 @@ export type ContinuousEventCalendarLoader = (
 
 const MONTH_LOAD_BATCH_SIZE = 2;
 const SCROLL_LOAD_THRESHOLD_PX = 480;
+/** Events offered below a day that has none. */
+const NEXT_EVENTS_LIMIT = 6;
 
 @Component({
   selector: "app-continuous-event-calendar",
@@ -202,6 +204,22 @@ export class ContinuousEventCalendarComponent {
           timeZone: "UTC",
         })
       : "";
+  });
+  /**
+   * What comes after a selected day without events. The calendar opens on
+   * today, which is mostly empty, and narrow calendars link events only from
+   * the agenda, so this is also what server-rendered pages link to.
+   */
+  readonly nextEvents = computed(() => {
+    const day = this.selectedDayModel();
+    if (!day || day.events.length > 0) return [];
+    const upcoming = new Map<string, EventDiscoveryItem>();
+    for (const later of this.calendar().days) {
+      if (later.key <= day.key) continue;
+      for (const event of later.events) upcoming.set(event.id, event);
+      if (upcoming.size >= NEXT_EVENTS_LIMIT) break;
+    }
+    return [...upcoming.values()].slice(0, NEXT_EVENTS_LIMIT);
   });
   readonly dateJumpValue = computed(
     () =>

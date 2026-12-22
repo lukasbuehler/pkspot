@@ -3,11 +3,13 @@
     class="calendar-bar"
     [class.is-live]="isLive()"
     [class.is-past]="isPast()"
-    [class.is-community]="isCommunity()"
     [class.is-cancelled]="event().lifecycleStatus === 'cancelled'"
     [class.continues-before]="continuesBefore()"
     [class.continues-after]="continuesAfter()"
-    ><span class="calendar-bar__name">{{ event().name }}</span></span
+    >@if (flag()) {<span class="event-flag">{{ flag() }}</span>}<span
+      class="calendar-bar__name"
+      >{{ event().name }}</span
+    ></span
   >
 } @else {
 <a
@@ -23,6 +25,9 @@
 >
   <app-event-calendar-thumbnail [event]="event()" [muted]="isPast()" />
   <span class="event-copy">
+    @if (flag()) {
+      <span class="event-flag" aria-hidden="true">{{ flag() }}</span>
+    }
     <span class="event-name">{{ event().name }}</span>
     <app-event-host-line [event]="event()" [compact]="true" />
     @if (

@@ -44,6 +44,17 @@
     display: none; // Chrome/Safari
   }
 
+  &:has(> [leadingChip]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-inline-start: 1px;
+
+    mat-chip-listbox {
+      flex: none;
+    }
+  }
+
   mat-chip-listbox {
     display: flex;
     flex-wrap: nowrap;

@@ -13,10 +13,15 @@
   min-width: 0;
   padding: 0.25rem 0.4rem;
   overflow: hidden;
-  border: 1px solid var(--mat-sys-primary);
+  border: 1px solid transparent;
+  border-inline-start: 3px solid var(--event-region-color);
   border-radius: 8px;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: color-mix(
+    in srgb,
+    var(--event-region-color) 26%,
+    var(--mat-sys-surface)
+  );
+  color: var(--mat-sys-on-surface);
   text-decoration: none;
 }
 
@@ -74,6 +79,13 @@
   white-space: nowrap;
 }
 
+.event-flag {
+  flex: 0 0 auto;
+  // Not struck through or bold with the event name.
+  display: inline-block;
+  font-weight: 400;
+}
+
 .event-rsvp {
   display: inline-flex;
   flex: 0 0 auto;
@@ -113,9 +125,14 @@
   min-width: 0;
   padding: 0 4px;
   overflow: hidden;
+  border-inline-start: 3px solid var(--event-region-color);
   border-radius: 4px;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: color-mix(
+    in srgb,
+    var(--event-region-color) 26%,
+    var(--mat-sys-surface)
+  );
+  color: var(--mat-sys-on-surface);
 }
 
 .calendar-bar__name {
@@ -129,23 +146,29 @@
   white-space: nowrap;
 }
 
-.calendar-bar.is-community {
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+.calendar-bar .event-flag {
+  margin-inline-end: 3px;
+  font-size: 10px;
+  line-height: 16px;
 }
 
 // Green only while an event is happening.
 .calendar-bar.is-live {
+  border-color: var(--mat-sys-secondary);
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
 }
 
 .calendar-bar.is-past {
+  border-color: var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-highest);
   color: var(--mat-sys-on-surface-variant);
 }
 
 .calendar-bar.is-cancelled {
+  border-color: var(--mat-sys-error);
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
   text-decoration: line-through;
   opacity: 0.7;
 }

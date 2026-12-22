@@ -76,23 +76,11 @@
               [compact]="!wide()"
             />
           }
-          @if (!wide()) {
-            <!-- Narrow weeks: the rest of a day's events as "+N"; the day
-                 itself is the tap target and opens its agenda. -->
-            @for (day of week.days; track day.key; let column = $index) {
-              @if (day.hiddenEventCount > 0) {
-                <span
-                  class="more-events more-events--compact"
-                  [style.grid-column]="column + 1"
-                  aria-hidden="true"
-                  >+{{ day.hiddenEventCount }}</span
-                >
-              }
-            }
-          }
-          @if (wide()) {
-            @for (day of week.days; track day.key; let column = $index) {
-              @if (day.hiddenEventCount > 0) {
+          <!-- One loop for both layouts: with one per layout, the counts the
+               server rendered for the narrow one stayed beside the buttons. -->
+          @for (day of week.days; track day.key; let column = $index) {
+            @if (day.hiddenEventCount > 0) {
+              @if (wide()) {
                 <button
                   type="button"
                   class="more-events"
@@ -102,6 +90,15 @@
                   +{{ day.hiddenEventCount }}
                   <span i18n>more</span>
                 </button>
+              } @else {
+                <!-- Narrow weeks: the day itself is the tap target and opens
+                     its agenda. -->
+                <span
+                  class="more-events more-events--compact"
+                  [style.grid-column]="column + 1"
+                  aria-hidden="true"
+                  >+{{ day.hiddenEventCount }}</span
+                >
               }
             }
           }
@@ -142,6 +139,16 @@
         <p class="empty-day mat-body-medium" i18n>
           No events on this day.
         </p>
+        @if (nextEvents().length > 0) {
+          <h3 class="mat-title-medium" i18n="@@events.calendar_next_events">
+            Next events
+          </h3>
+          <app-event-discovery-list
+            [events]="nextEvents()"
+            [found]="nextEvents().length"
+            [seriesById]="seriesById()"
+          />
+        }
       }
     </section>
   }

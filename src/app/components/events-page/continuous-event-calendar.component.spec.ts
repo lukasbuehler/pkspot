@@ -1,9 +1,13 @@
 import { LOCALE_ID } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideNoopAnimations } from "@angular/platform-browser/animations";
+import { provideRouter } from "@angular/router";
 import { vi } from "vitest";
 import { DateTimeFormatService } from "../../services/date-time-format.service";
-import type { EventDiscoverySearchResult } from "../../services/search.service";
+import type {
+  EventDiscoveryItem,
+  EventDiscoverySearchResult,
+} from "../../services/search.service";
 import {
   ContinuousEventCalendarComponent,
   type ContinuousEventCalendarLoader,
@@ -29,6 +33,7 @@ describe("ContinuousEventCalendarComponent", () => {
     TestBed.configureTestingModule({
       providers: [
         provideNoopAnimations(),
+        provideRouter([]),
         { provide: LOCALE_ID, useValue: "en-CH" },
         {
           provide: DateTimeFormatService,
@@ -37,6 +42,7 @@ describe("ContinuousEventCalendarComponent", () => {
               value: Date | number | string,
               options: Intl.DateTimeFormatOptions,
             ) => new Intl.DateTimeFormat("en-CH", options).format(new Date(value)),
+            formatDateRange: () => "",
           },
         },
       ],
@@ -144,5 +150,32 @@ describe("ContinuousEventCalendarComponent", () => {
     expect(component.selectedDayModel()?.key).toBe("2027-09-12");
     expect(component.monthKeys()).toBe(months);
     expect(loader).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the next events below a day without events, once each", async () => {
+    const day = (key: string): number => Date.parse(`${key}T12:00:00.000Z`) / 1000;
+    const event = (id: string, start: string, end = start): EventDiscoveryItem => ({
+      id, name: id, startSeconds: day(start), endSeconds: day(end), timeZone: "UTC",
+      lifecycleStatus: "planned", listingTier: "formal", communityKeys: [], regionKeys: [],
+      seriesIds: [], eventCategories: [],
+      rsvpCounts: { going: 0, interested: 0, notgoing: 0, total: 0 },
+    }) as unknown as EventDiscoveryItem;
+    loader.mockResolvedValue({
+      ...EMPTY_RESULT,
+      items: [
+        event("before", "2026-08-10"),
+        event("weekend", "2026-08-20", "2026-08-22"),
+        event("later", "2026-09-05"),
+      ],
+      found: 3,
+    });
+    const component = fixture.componentInstance;
+    TestBed.tick();
+    await vi.waitFor(() => expect(component.nextEvents().map((item) => item.id))
+      .toEqual(["weekend", "later"]));
+
+    fixture.componentRef.setInput("selectedDay", "2026-08-21");
+    expect(component.selectedDayModel()?.events.map((item) => item.id)).toEqual(["weekend"]);
+    expect(component.nextEvents()).toEqual([]);
   });
 });

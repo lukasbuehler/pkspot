@@ -1,0 +1,87 @@
+<mat-chip
+  #menuTrigger="matMenuTrigger"
+  class="place-chip solid-chip"
+  role="button"
+  tabindex="0"
+  [class.is-active]="isFiltered()"
+  [aria-label]="accessibleLabel()"
+  [matMenuTriggerFor]="placeMenu"
+  (keydown.enter)="$event.preventDefault(); menuTrigger.openMenu()"
+  (keydown.space)="$event.preventDefault(); menuTrigger.openMenu()"
+>
+  @if (single()?.icon; as icon) {
+    <mat-icon matChipAvatar>{{ icon }}</mat-icon>
+  } @else if (single()?.color; as color) {
+    <span matChipAvatar class="chip-dot" [style.--region-color]="color"></span>
+  }
+  <!-- In the label: Material's trailing icon sits outside the chip outline. -->
+  <span class="chip-label"
+    >{{ label() }}<mat-icon>arrow_drop_down</mat-icon></span
+  >
+</mat-chip>
+
+<mat-menu #placeMenu="matMenu">
+  <button
+    mat-menu-item
+    type="button"
+    role="menuitemradio"
+    [attr.aria-checked]="!isFiltered()"
+    [class.is-selected]="!isFiltered()"
+    (click)="placeSelected.emit({})"
+  >
+    <mat-icon>public</mat-icon>
+    <span class="place-option">
+      <span i18n="@@events.place.everywhere">Everywhere</span>
+      @if (total() !== null) {
+        <span class="place-count">{{ total() }}</span>
+      }
+    </span>
+  </button>
+  @for (region of regions(); track region.id) {
+    <button
+      mat-menu-item
+      type="button"
+      role="menuitemradio"
+      [attr.aria-checked]="selectedRegions().includes(region.id)"
+      [class.is-selected]="selectedRegions().includes(region.id)"
+      [class.is-empty]="region.count === 0"
+      (click)="placeSelected.emit({ region: region.id })"
+    >
+      <span
+        matMenuItemIcon
+        class="menu-dot"
+        aria-hidden="true"
+        [style.--region-color]="regionColor(region.id)"
+      ></span>
+      <span class="place-option">
+        <span>{{ region.label }}</span>
+        <span class="place-count">{{ region.count }}</span>
+      </span>
+    </button>
+  }
+  @if (countries().length > 0) {
+    <mat-divider />
+    <button mat-menu-item type="button" [matMenuTriggerFor]="countryMenu">
+      <span class="country-teaser" aria-hidden="true">{{ teaserFlags() }}</span>
+      <span i18n="@@events.place.countries">Countries…</span>
+    </button>
+  }
+</mat-menu>
+
+<mat-menu #countryMenu="matMenu">
+  @for (country of countries(); track country.id) {
+    <button
+      mat-menu-item
+      type="button"
+      role="menuitemradio"
+      [attr.aria-checked]="selectedCountries().includes(country.id)"
+      [class.is-selected]="selectedCountries().includes(country.id)"
+      (click)="placeSelected.emit({ countryCode: country.id })"
+    >
+      <span class="place-option">
+        <span>{{ country.flag }} {{ country.label }}</span>
+        <span class="place-count">{{ country.count }}</span>
+      </span>
+    </button>
+  }
+</mat-menu>

@@ -29,6 +29,9 @@
       (pointercancel)="onScrollPointerEnd($event)"
       (pointerleave)="onScrollPointerEnd($event)"
     >
+      <!-- A chip that scrolls with the row but is no filter value, such as
+           one that opens a menu. -->
+      <ng-content select="[leadingChip]" />
       <!-- With the deselect icon, the selected chip shows a close icon instead
            of Material's checkmark, to say that tapping it shows everything. -->
       <mat-chip-listbox

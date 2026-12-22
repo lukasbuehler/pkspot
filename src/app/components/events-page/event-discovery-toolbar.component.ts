@@ -24,6 +24,13 @@ import {
   type EventFiltersDialogData,
   type EventFiltersDialogResult,
 } from "./event-filters-dialog.component";
+import {
+  EventPlaceChipComponent,
+  type EventCountryFilterOption,
+  type EventPlaceChoice,
+  type EventRegionFilterOption,
+} from "./event-place-chip.component";
+
 export type EventsListPeriod = "upcoming" | "past";
 
 export interface EventCategoryFilterOption {
@@ -47,23 +54,10 @@ export interface EventListingTierFilterOption {
   count: number;
 }
 
-export interface EventRegionFilterOption {
-  id: EventRegionKey;
-  label: string;
-  count: number;
-}
-
-export interface EventCountryFilterOption {
-  /** Uppercase ISO 3166-1 alpha-2 code. */
-  id: string;
-  label: string;
-  flag: string;
-  count: number;
-}
-
 @Component({
   selector: "app-event-discovery-toolbar",
   imports: [
+    EventPlaceChipComponent,
     FilterChipsBarComponent,
     MatButtonModule,
     MatButtonToggleModule,
@@ -87,6 +81,10 @@ export class EventDiscoveryToolbarComponent {
   );
   readonly regionOptions = input<readonly EventRegionFilterOption[]>([]);
   readonly countryOptions = input<readonly EventCountryFilterOption[]>([]);
+  /** All regions and countries for the location chip, whatever is selected. */
+  readonly placeRegionOptions = input<readonly EventRegionFilterOption[]>([]);
+  readonly placeCountryOptions = input<readonly EventCountryFilterOption[]>([]);
+  readonly placeTotal = input<number | null>(null);
   readonly selectedCountries = input<readonly string[]>([]);
   readonly selectedCategories = input<readonly EventCategory[]>([]);
   readonly selectedSeriesIds = input<readonly string[]>([]);
@@ -103,10 +101,10 @@ export class EventDiscoveryToolbarComponent {
   private readonly _dialog = inject(MatDialog);
 
   /**
-   * The row holds event types. Country, region, series and organiser live in
-   * the Filter dialog; once chosen they also show here, so they can be removed
-   * with one tap. A community comes from a community page link and shows here
-   * the same way.
+   * The row holds event types, after the location chip that shows the chosen
+   * region, country or community. Series and organiser live in the Filter
+   * dialog; once chosen they also show here, so they can be removed with one
+   * tap.
    */
   readonly detailChips = computed(() => [
     ...this.categoryOptions().map(option => ({
@@ -120,23 +118,16 @@ export class EventDiscoveryToolbarComponent {
     ...this.listingTierOptions()
       .filter(option => this.selectedListingTiers().includes(option.id))
       .map(option => ({ urlParam: `tier:${option.id}`, label: option.label, icon: "groups" })),
-    ...this.areaChips(),
-    ...this.countryOptions()
-      .filter(option => this.selectedCountries().includes(option.id))
-      .map(country => ({ urlParam: `country:${country.id}`, label: `${country.flag} ${country.label}`.trim() })),
-    ...this.regionOptions()
-      .filter(option => this.selectedRegions().includes(option.id))
-      .map(region => ({ urlParam: `region:${region.id}`, label: region.label, icon: "public" })),
     ...this.activeDateRanges().map(range => ({
       urlParam: `date:${range}`, label: eventDateRangeLabel(range), icon: "date_range",
     })),
   ]);
-  /** Only community keys get a chip; other `area` values are map areas. */
-  private readonly areaChips = computed(() => {
+  /** Only community keys have a name; other `area` values are map areas. */
+  readonly communityLabel = computed(() => {
     const key = this.areaKey();
     return isCommunityKey(key)
-      ? [{ urlParam: `community:${key}`, label: this.areaLabel() || communityKeyFallbackName(key), icon: "location_city" }]
-      : [];
+      ? this.areaLabel() || communityKeyFallbackName(key)
+      : "";
   });
   private readonly activeDateRanges = computed(() => {
     const range = this.dateRange();
@@ -151,21 +142,17 @@ export class EventDiscoveryToolbarComponent {
       this.regionOptions().length > 0 ||
       this.countryOptions().length > 0,
   );
+  /** Places are left out: the location chip already shows them as chosen. */
   readonly dialogFiltersActive = computed(
     () =>
       this.activeDateRanges().length > 0 ||
       this.selectedSeriesIds().length > 0 ||
-      this.selectedListingTiers().length > 0 ||
-      this.selectedRegions().length > 0 ||
-      this.selectedCountries().length > 0,
+      this.selectedListingTiers().length > 0,
   );
   readonly selectedDetails = computed(() => [
     ...this.selectedCategories().map(id => `category:${id}`),
     ...this.selectedSeriesIds().map(id => `series:${id}`),
     ...this.selectedListingTiers().map(id => `tier:${id}`),
-    ...this.areaChips().map(chip => chip.urlParam),
-    ...this.selectedCountries().map(code => `country:${code}`),
-    ...this.selectedRegions().map(id => `region:${id}`),
     ...this.activeDateRanges().map(range => `date:${range}`),
   ]);
 
@@ -176,11 +163,6 @@ export class EventDiscoveryToolbarComponent {
     if (series) { this.seriesToggled.emit(series.id); return; }
     const tier = this.listingTierOptions().find(option => `tier:${option.id}` === value);
     if (tier) { this.listingTierToggled.emit(tier.id); return; }
-    const region = this.regionOptions().find(option => `region:${option.id}` === value);
-    if (region) { this.regionToggled.emit(region.id); return; }
-    const country = this.countryOptions().find(option => `country:${option.id}` === value);
-    if (country) { this.countryToggled.emit(country.id); return; }
-    if (value.startsWith("community:")) { this.areaCleared.emit(); return; }
     if (value.startsWith("date:")) this.dateRangeCleared.emit();
   }
 
@@ -213,9 +195,7 @@ export class EventDiscoveryToolbarComponent {
   readonly categoryToggled = output<EventCategory>();
   readonly seriesToggled = output<string>();
   readonly listingTierToggled = output<EventListingTier>();
-  readonly regionToggled = output<EventRegionKey>();
-  readonly countryToggled = output<string>();
-  readonly areaCleared = output<void>();
+  readonly placeSelected = output<EventPlaceChoice>();
   readonly filtersCleared = output<void>();
   readonly subscribeRequested = output<void>();
   readonly dateRangeCleared = output<void>();

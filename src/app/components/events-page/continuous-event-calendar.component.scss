@@ -131,6 +131,9 @@
 }
 
 .day-cell.is-selected {
+  // Browsers that know this open the server-rendered calendar at the selected
+  // day; without it the grid shows earlier months until the app has started.
+  scroll-initial-target: nearest;
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
 }
@@ -199,6 +202,10 @@
 
 .day-agenda h3 {
   margin-bottom: 0.75rem;
+}
+
+.empty-day + h3 {
+  margin-top: 1.25rem;
 }
 
 .empty-day {
