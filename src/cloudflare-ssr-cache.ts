@@ -96,7 +96,7 @@ export const RENDER_QUERY_PARAMS: ReadonlySet<string> = new Set([
   "userID", "mid",
   // Diagnostics and visual tests
   "mapProfile", "photos", "report", "state", "crop", "mapdrafts", "longTitle",
-  "shortTitle", "activity", "step",
+  "shortTitle", "activity", "step", "website",
 ]);
 
 const RENDERED_AT_HEADER = "X-PKSpot-Rendered-At";

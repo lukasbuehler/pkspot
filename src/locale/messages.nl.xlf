@@ -19596,6 +19596,15 @@
         <target>Typ om te zoeken</target>
       </segment>
     </unit>
+    <unit id="spotLink.website">
+      <notes>
+        <note category="description">Button that opens the Spot&apos;s own website</note>
+      </notes>
+      <segment state="translated">
+        <source>Website</source>
+        <target>Website</target>
+      </segment>
+    </unit>
     <unit id="spotPersonalStats.allStats">
       <segment state="translated">
         <source>Your stats</source>

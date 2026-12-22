@@ -508,6 +508,14 @@ export class SpotDetailsComponent
       : null;
   });
 
+  trackWebsiteClick(): void {
+    const spot = this.spot();
+    this._analyticsService.trackEvent("click_spot_link", {
+      spot_id: spot instanceof Spot ? spot.id : undefined,
+      link_kind: "website",
+    });
+  }
+
   onGooglePlacePhotoChange(photo: GooglePlacePhoto | null): void {
     this._googlePlacePhoto.set(photo);
   }

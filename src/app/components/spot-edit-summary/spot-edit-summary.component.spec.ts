@@ -211,7 +211,7 @@ describe("SpotEditSummaryComponent", () => {
     expect(rowsByKey.get("slug")?.value).toBe("updated-spot");
     expect(rowsByKey.get("bounds")?.value).toBe("3 points");
     expect(rowsByKey.get("external_refs")?.value).toBe(
-      "Google Maps ID, Website"
+      "Google Maps ID, Website (https://example.test)"
     );
 
     for (const key of [

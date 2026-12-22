@@ -14913,6 +14913,14 @@
         <source>Type to search</source>
       </segment>
     </unit>
+    <unit id="spotLink.website">
+      <notes>
+        <note category="description">Button that opens the Spot&apos;s own website</note>
+      </notes>
+      <segment>
+        <source>Website</source>
+      </segment>
+    </unit>
     <unit id="spotPersonalStats.allStats">
       <segment>
         <source>Your stats</source>

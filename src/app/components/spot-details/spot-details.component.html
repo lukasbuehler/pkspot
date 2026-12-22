@@ -587,7 +587,7 @@
         </div>
         } -->
 
-        <div class="d-flex mb-4">
+        <div class="d-flex gap-2 mb-4">
           <button
             mat-stroked-button
             color="primary"
@@ -599,6 +599,21 @@
             <mat-icon>place</mat-icon>
             <span i18n="@@spot.open_maps.label">Open in Maps</span>
           </button>
+          @if (spot()?.websiteUrl(); as url) {
+            <!-- People can add links to Spots, so search engines give them no credit. -->
+            <a
+              mat-stroked-button
+              color="primary"
+              class="flex-grow-1 py-2"
+              [href]="url"
+              target="_blank"
+              rel="noopener noreferrer nofollow ugc"
+              (click)="trackWebsiteClick()"
+            >
+              <mat-icon>language</mat-icon>
+              <span i18n="Button that opens the Spot's own website@@spotLink.website">Website</span>
+            </a>
+          }
         </div>
 
         <!-- Google place (reusable component) -->

@@ -572,7 +572,9 @@ export class SpotEditSummaryComponent {
       labels.push($localize`:@@spot-edit-summary.row.external-refs.google:Google Maps ID`);
     }
     if (typeof refs.website_url === "string" && refs.website_url) {
-      labels.push($localize`:@@spot-edit-summary.row.external-refs.website:Website`);
+      // Reviewers must see the address: the Spot page links to it.
+      const label = $localize`:@@spot-edit-summary.row.external-refs.website:Website`;
+      labels.push(`${label} (${refs.website_url})`);
     }
 
     return labels.length > 0
