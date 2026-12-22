@@ -20,7 +20,7 @@ export const TARGETS = {
 };
 const SEARCH_HEALTH_URL = "https://search.pkspot.app/health";
 const TIMEOUT_MS = 20_000;
-// The sitemap is tens of MB; the first few MB hold enough Spots and events.
+// Sitemap files are tens of MB; the first few MB hold enough Spots and events.
 const SITEMAP_READ_LIMIT = 6 * 1024 * 1024;
 const USER_AGENT = "PKSpotSmokeTest/1.0 (+https://pkspot.app)";
 
@@ -34,6 +34,12 @@ export function expect(condition, message) {
 export function onOrigin(url, origin) {
   const parsed = new URL(url);
   return `${origin}${parsed.pathname}${parsed.search}`;
+}
+
+/** The files a sitemap index lists; empty for a plain sitemap. */
+export function filesFromSitemapIndex(xml) {
+  if (!/<sitemapindex[\s>]/u.test(xml)) return [];
+  return [...xml.matchAll(/<loc>([^<]+)<\/loc>/gu)].map((match) => match[1].trim());
 }
 
 /** Spot and event page URLs from (the start of) a sitemap. */
@@ -140,7 +146,15 @@ export function smokeChecks(target) {
       async run() {
         const response = await request(state.sitemapUrl, { redirect: "follow" });
         expect(response.status === 200, `status ${response.status}`);
-        state.pages = pagesFromSitemap(await readStart(response, SITEMAP_READ_LIMIT));
+        const xml = await readStart(response, SITEMAP_READ_LIMIT);
+        state.pages = pagesFromSitemap(xml);
+        for (const file of filesFromSitemapIndex(xml)) {
+          const part = await request(file, { redirect: "follow" });
+          expect(part.status === 200, `${file}: status ${part.status}`);
+          const pages = pagesFromSitemap(await readStart(part, SITEMAP_READ_LIMIT));
+          state.pages.spots.push(...pages.spots);
+          state.pages.events.push(...pages.events);
+        }
         expect(state.pages.spots.length > 0, "no Spot pages in the first part");
         expect(state.pages.events.length > 0, "no event pages in the first part");
       },

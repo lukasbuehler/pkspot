@@ -131,13 +131,13 @@ async function routeRequest(
   }
   const legacy = getLegacySsrRedirectTarget(url.pathname + url.search);
   if (legacy) return redirect(legacy, 301);
-  if (
-    /^(?:\/(?:en|de|fr|it|es|nl))?\/(?:assets\/)?sitemap\.xml$/u.test(
-      url.pathname,
-    )
-  ) {
+  // The index and the files it lists, such as /sitemap-spots-1.xml.
+  const sitemap = url.pathname.match(
+    /^(?:(?:\/(?:en|de|fr|it|es|nl))?\/(?:assets\/)?(sitemap\.xml)|\/(sitemap-[a-z]+-\d+\.xml))$/u,
+  );
+  if (sitemap) {
     return redirect(
-      "https://storage.googleapis.com/parkour-base-project.appspot.com/sitemap.xml",
+      `https://storage.googleapis.com/parkour-base-project.appspot.com/${sitemap[1] ?? sitemap[2]}`,
       301,
     );
   }

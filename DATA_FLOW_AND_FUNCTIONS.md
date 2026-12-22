@@ -175,7 +175,7 @@ CPU, timeout, and instance limits.
 | Notifications | deterministic `notification_intents/{intentId}` | `users/{uid}/notifications/{intentId}` plus FCM delivery | The intent is durable/cancelable. The user feed is a projection; FCM acceptance is not proof of display. |
 | Safety case | `safety_cases/{caseId}` plus private intake/events | projections from legacy reports/actions, outbox and hold docs | Case actions can deliberately mutate or hold the reported target; inspect the case event trail before repairing target data. |
 | Development-only support shop | server-owned `support_orders/{orderId}` | Stripe Checkout Session, signed webhook receipt in `support_shop_webhook_events/{eventId}` | Prices, customer data, payment status, and shipping addresses are server-owned. Customer history is returned only through the App-Check-protected callable and never includes address or email. |
-| Sitemap | Firestore sources at generation time | public Storage `sitemap.xml` and IndexNow submissions | The file is a snapshot, regenerated nightly or by the manual HTTP handler. |
+| Sitemap | Firestore sources at generation time | public Storage `sitemap.xml` index with its `sitemap-*.xml` files, and IndexNow submissions | The file is a snapshot, regenerated nightly or by the manual HTTP handler. |
 | Weather/OSM | upstream APIs | bounded Firestore cache docs | Cache documents are disposable. A cache hit avoids the upstream request, not the initial cache document read. |
 | Search | Firestore documents selected by the installed extension | Typesense collections | The extension's live configuration is external to this repo; JSON schemas and alignment tests are the checked-in field contract, but the deployed source collection must be verified separately. |
 
@@ -989,8 +989,11 @@ all Spots + opted-in public user profiles + all community pages
 ```
 
 That is `N_spots + N_public_users + N_communities + N_discovery_events` document
-reads, followed by one Storage object write/make-public operation and batched
-IndexNow network submissions. It emits only the canonical `pkspot.app` host from
+reads, followed by one write/make-public operation per sitemap file and batched
+IndexNow network submissions. Pages go into `sitemap-pages-<n>.xml` and Spots
+into `sitemap-spots-<n>.xml`, each below the protocol limits; `sitemap.xml` is
+their index and is written last. The web redirects all of them to Storage, so
+its release goes live before a generator that adds a new file name pattern. It emits only the canonical `pkspot.app` host from
 the sitemap helper constants; `origin.pkspot.app` is not a data source.
 
 ## 13. Maintenance and debugging rules
