@@ -56,6 +56,23 @@ describe("StorageAdapterService", () => {
     vi.clearAllMocks();
   });
 
+  it("creates no Firebase service until it is used", () => {
+    const create = vi.fn(() => storage);
+    TestBed.configureTestingModule({
+      providers: [
+        StorageAdapterService,
+        { provide: FIREBASE_STORAGE, useFactory: create },
+        { provide: PlatformService, useValue: createPlatformService(false) },
+        { provide: FirebaseAppCheckService, useValue: createAppCheckService() },
+      ],
+    });
+
+    const service = TestBed.inject(StorageAdapterService);
+    expect(create).not.toHaveBeenCalled();
+    service.buildPublicUrl("a.jpg");
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it("waits for App Check readiness before using the web SDK", async () => {
     const { getDownloadURL } = await import("firebase/storage");
     const appCheck = createAppCheckService();

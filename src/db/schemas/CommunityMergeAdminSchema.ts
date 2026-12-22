@@ -64,6 +64,33 @@ export type UnmergeUnpublishedLocalityRequest =
 
 export interface CommunityMergeActionResponse {
   ok: true;
+  /**
+   * The background rebuild of every community page that includes this
+   * change. Missing from Functions deployed before the rebuild queue.
+   */
+  rebuildSeq?: number;
+}
+
+/** Admin-readable state of the queued community page rebuild. */
+export const COMMUNITY_REBUILD_STATE_PATH = "maintenance/community-rebuild-state";
+
+export interface CommunityRebuildStateSchema {
+  status: "queued" | "running" | "done" | "failed";
+  /** Increases with every request; a rebuild covers all requests up to it. */
+  requested_seq: number;
+  /** The highest request whose changes are in the rebuilt pages. */
+  completed_seq?: number;
+  lease_owner?: string;
+  /** A run that crashed is taken over once its lease ends. */
+  lease_until_raw_ms?: number;
+  requested_at_raw_ms?: number;
+  started_at_raw_ms?: number;
+  completed_at_raw_ms?: number;
+  last_reason?: string;
+  last_target_community_key?: string;
+  generated_count?: number;
+  warning_count?: number;
+  error?: string;
 }
 
 export interface SetCommunityRegionOverrideRequest {
@@ -79,4 +106,6 @@ export interface CommunityRegionOverrideActionResponse {
   ok: true;
   addedLocalityCount: number;
   removedLocalityCount: number;
+  /** See `CommunityMergeActionResponse.rebuildSeq`. */
+  rebuildSeq?: number;
 }

@@ -19,6 +19,10 @@ import type {
   SetCommunityRegionOverrideRequest,
   UnmergeUnpublishedLocalityRequest,
 } from "../../src/db/schemas/CommunityMergeAdminSchema";
+import {
+  COMMUNITY_REBUILD_STATE_PATH,
+  type CommunityRebuildStateSchema,
+} from "../../src/db/schemas/CommunityMergeAdminSchema";
 import { CommunityPageSchema } from "../../src/db/schemas/CommunityPageSchema";
 import {
   CommunityChildSummarySchema,
@@ -82,6 +86,20 @@ const COMMUNITY_REGION_OVERRIDES_COLLECTION = "community_region_overrides";
 const MAINTENANCE_COLLECTION = "maintenance";
 const SPOTS_COLLECTION = "spots";
 const MANUAL_REBUILD_DOC = `${MAINTENANCE_COLLECTION}/run-rebuild-community-pages`;
+/** Each document starts the queued rebuild; the runner deletes it. */
+const COMMUNITY_REBUILD_REQUESTS_COLLECTION = "community_rebuild_requests";
+/** Longer than the runner's 540 s timeout, so a live run keeps its lease. */
+const COMMUNITY_REBUILD_LEASE_MS = 10 * 60 * 1000;
+/**
+ * A runner starts another full rebuild (about 2 minutes) only within this
+ * time. After it, it queues a fresh run instead of nearing its timeout.
+ */
+const COMMUNITY_REBUILD_LOOP_BUDGET_MS = 4 * 60 * 1000;
+/**
+ * Failed deliveries of a request are retried until this age. That outlasts an
+ * abandoned lease, and a rebuild that always fails does not repeat for a day.
+ */
+const COMMUNITY_REBUILD_RETRY_WINDOW_MS = 60 * 60 * 1000;
 const DEFAULT_LOCALE = "en";
 const MAX_SPOTS_PER_LEGACY_SECTION = 10;
 const MAX_STANDOUT_COMMUNITY_PICKS = 4;
@@ -95,9 +113,8 @@ const COMMUNITY_MERGE_CALLABLE_OPTIONS = {
   invoker: "public" as const,
   timeoutSeconds: 540,
 };
-// Merging, unmerging and saving an override all end by rebuilding every
-// community page, which loads the full Spot inventory like the manual rebuild.
-// 256 MiB ran out of memory there after the merge was already saved.
+// Merging, unmerging and saving an override read the Spots of every locality
+// they move, then queue the rebuild of all community pages.
 const COMMUNITY_REBUILDING_CALLABLE_OPTIONS = {
   ...COMMUNITY_MERGE_CALLABLE_OPTIONS,
   memory: "1GiB" as const,
@@ -2487,6 +2504,187 @@ export const patchCommunityPageOnWrite = onDocumentWritten(
   }
 );
 
+/**
+ * Queues a rebuild of every community page and returns its sequence number.
+ * Admin actions save their change, call this and answer at once; the rebuild
+ * takes about two minutes. Requests made during a run are covered by one more
+ * run, so pages never miss a change and two rebuilds never overlap.
+ */
+const requestCommunityRebuild = async (
+  db: admin.firestore.Firestore,
+  reason: string,
+  targetCommunityKey?: string
+): Promise<number> => {
+  const stateRef = db.doc(COMMUNITY_REBUILD_STATE_PATH);
+  const seq = await db.runTransaction(async (transaction) => {
+    const state = (await transaction.get(stateRef)).data() as
+      | CommunityRebuildStateSchema
+      | undefined;
+    const now = Date.now();
+    const next = (state?.requested_seq ?? 0) + 1;
+    const running =
+      state?.status === "running" && (state.lease_until_raw_ms ?? 0) > now;
+    transaction.set(
+      stateRef,
+      removeUndefinedValues({
+        status: running ? "running" : "queued",
+        requested_seq: next,
+        requested_at_raw_ms: now,
+        last_reason: reason,
+        last_target_community_key: targetCommunityKey,
+      }),
+      { merge: true }
+    );
+    return next;
+  });
+  await db.collection(COMMUNITY_REBUILD_REQUESTS_COLLECTION).add({
+    seq,
+    reason,
+    created_at: FieldValue.serverTimestamp(),
+  });
+  return seq;
+};
+
+/**
+ * Takes the lease when a rebuild is due; returns the seq it will cover, or
+ * null when every request is covered. Throws while another runner holds the
+ * lease, so the delivery is retried: that runner normally covers the request,
+ * but if it crashed, only a retry after its lease ends rebuilds the pages.
+ */
+const acquireCommunityRebuildLease = (
+  db: admin.firestore.Firestore,
+  owner: string
+): Promise<number | null> => {
+  const stateRef = db.doc(COMMUNITY_REBUILD_STATE_PATH);
+  return db.runTransaction(async (transaction) => {
+    const state = (await transaction.get(stateRef)).data() as
+      | CommunityRebuildStateSchema
+      | undefined;
+    const now = Date.now();
+    const requested = state?.requested_seq ?? 0;
+    if ((state?.completed_seq ?? 0) >= requested) return null;
+    if (
+      state?.lease_owner &&
+      state.lease_owner !== owner &&
+      (state.lease_until_raw_ms ?? 0) > now
+    ) {
+      throw new Error("Another community rebuild is running; retrying later.");
+    }
+    transaction.set(
+      stateRef,
+      {
+        status: "running",
+        lease_owner: owner,
+        lease_until_raw_ms: now + COMMUNITY_REBUILD_LEASE_MS,
+        started_at_raw_ms: now,
+        error: FieldValue.delete(),
+      },
+      { merge: true }
+    );
+    return requested;
+  });
+};
+
+const runQueuedCommunityRebuilds = async (
+  db: admin.firestore.Firestore,
+  owner: string
+): Promise<void> => {
+  const stateRef = db.doc(COMMUNITY_REBUILD_STATE_PATH);
+  const startedAt = Date.now();
+  let seq = await acquireCommunityRebuildLease(db, owner);
+  while (seq !== null) {
+    const coveredSeq: number = seq;
+    let result: { generatedCount: number; warnings: OverlapWarning[] };
+    try {
+      result = await rebuildAllCommunityPagesForDb(db);
+    } catch (error) {
+      await stateRef.set(
+        {
+          status: "failed",
+          error: error instanceof Error ? error.message : String(error),
+          completed_at_raw_ms: Date.now(),
+          lease_owner: FieldValue.delete(),
+          lease_until_raw_ms: FieldValue.delete(),
+        },
+        { merge: true }
+      );
+      throw error;
+    }
+    const next = await db.runTransaction(async (transaction) => {
+      const state = (await transaction.get(stateRef)).data() as
+        | CommunityRebuildStateSchema
+        | undefined;
+      // Another runner took over after this lease ran out; it reports.
+      if (state?.lease_owner !== owner) return { seq: null, requeue: false };
+      const now = Date.now();
+      const requested = state.requested_seq ?? coveredSeq;
+      const done = {
+        completed_seq: coveredSeq,
+        generated_count: result.generatedCount,
+        warning_count: result.warnings.length,
+      };
+      if (
+        requested > coveredSeq &&
+        now - startedAt < COMMUNITY_REBUILD_LOOP_BUDGET_MS
+      ) {
+        transaction.set(
+          stateRef,
+          {
+            ...done,
+            started_at_raw_ms: now,
+            lease_until_raw_ms: now + COMMUNITY_REBUILD_LEASE_MS,
+          },
+          { merge: true }
+        );
+        return { seq: requested, requeue: false };
+      }
+      transaction.set(
+        stateRef,
+        {
+          ...done,
+          status: requested > coveredSeq ? "queued" : "done",
+          completed_at_raw_ms: now,
+          lease_owner: FieldValue.delete(),
+          lease_until_raw_ms: FieldValue.delete(),
+        },
+        { merge: true }
+      );
+      return { seq: null, requeue: requested > coveredSeq };
+    });
+    if (next.requeue) {
+      await db.collection(COMMUNITY_REBUILD_REQUESTS_COLLECTION).add({
+        reason: "continuation",
+        created_at: FieldValue.serverTimestamp(),
+      });
+    }
+    seq = next.seq;
+  }
+};
+
+export const runCommunityRebuildRequest = onDocumentCreated(
+  // Full rebuilds load the Spot inventory; the default 256 MiB cannot hold it.
+  {
+    document: `${COMMUNITY_REBUILD_REQUESTS_COLLECTION}/{requestId}`,
+    timeoutSeconds: 540,
+    memory: "1GiB",
+    retry: true,
+  },
+  async (event) => {
+    const db = admin.firestore();
+    try {
+      const ageMs = Date.now() - Date.parse(event.time);
+      if (ageMs > COMMUNITY_REBUILD_RETRY_WINDOW_MS) {
+        console.error("Gave up on a community rebuild request", event.id);
+        return;
+      }
+      await runQueuedCommunityRebuilds(db, event.id);
+    } finally {
+      // Retries redeliver the event and do not need the document.
+      await event.data?.ref.delete().catch(() => undefined);
+    }
+  }
+);
+
 export const rebuildAllCommunityPages = onDocumentCreated(
   // Full rebuilds load the Spot inventory; the default 256 MiB cannot hold it.
   { document: MANUAL_REBUILD_DOC, timeoutSeconds: 540, memory: "1GiB" },
@@ -3261,16 +3459,18 @@ const recordRegionOverrideRun = async (
   db: admin.firestore.Firestore,
   targetCommunityKey: string,
   result: { added: string[]; removed: string[] },
-  rebuild: { generatedCount: number; warnings: OverlapWarning[] }
+  rebuildSeq: number
 ): Promise<void> => {
+  // Pages are rebuilt in the background; see COMMUNITY_REBUILD_STATE_PATH.
   await db.collection(MAINTENANCE_COLLECTION).doc("last-community-region-override").set(
     {
       target_community_key: targetCommunityKey,
-      status: "DONE",
+      status: "REBUILD_QUEUED",
       added_locality_count: result.added.length,
       removed_locality_count: result.removed.length,
-      generated_count: rebuild.generatedCount,
-      warnings: rebuild.warnings.length ? rebuild.warnings : null,
+      rebuild_seq: rebuildSeq,
+      generated_count: FieldValue.delete(),
+      warnings: FieldValue.delete(),
       completed_at: FieldValue.serverTimestamp(),
     },
     { merge: true }
@@ -3336,12 +3536,17 @@ const setCommunityRegionOverrideImpl = async (
     countryCodes: [scope.country_code],
     mergedBy: uid,
   });
-  const rebuild = await rebuildAllCommunityPagesForDb(db);
-  await recordRegionOverrideRun(db, targetCommunityKey, result, rebuild);
+  const rebuildSeq = await requestCommunityRebuild(
+    db,
+    "region_override",
+    targetCommunityKey
+  );
+  await recordRegionOverrideRun(db, targetCommunityKey, result, rebuildSeq);
   return {
     ok: true,
     addedLocalityCount: result.added.length,
     removedLocalityCount: result.removed.length,
+    rebuildSeq,
   };
 };
 
@@ -3369,12 +3574,17 @@ const removeCommunityRegionOverrideImpl = async (
   const result = await reconcileCommunityRegionOverrides(db, {
     countryCodes: existing ? [existing.country_code] : undefined,
   });
-  const rebuild = await rebuildAllCommunityPagesForDb(db);
-  await recordRegionOverrideRun(db, targetCommunityKey, result, rebuild);
+  const rebuildSeq = await requestCommunityRebuild(
+    db,
+    "region_override_removed",
+    targetCommunityKey
+  );
+  await recordRegionOverrideRun(db, targetCommunityKey, result, rebuildSeq);
   return {
     ok: true,
     addedLocalityCount: result.added.length,
     removedLocalityCount: result.removed.length,
+    rebuildSeq,
   };
 };
 
@@ -3484,8 +3694,15 @@ const mergeUnpublishedLocalityImpl = async (
       existingMerge.target_community_key === targetCommunityKey &&
       existingMerge.source_origin === "unpublished_locality"
     ) {
-      await rebuildAllCommunityPagesForDb(db);
-      return { ok: true };
+      // A retry of a merge that saved: make sure its pages get rebuilt.
+      return {
+        ok: true,
+        rebuildSeq: await requestCommunityRebuild(
+          db,
+          "locality_merge",
+          targetCommunityKey
+        ),
+      };
     }
     throw new HttpsError("already-exists", "The source locality is already merged.");
   }
@@ -3523,6 +3740,7 @@ const mergeUnpublishedLocalityImpl = async (
     transaction.create(sourceRef, placeholder);
   });
 
+  let rebuildSeq: number;
   try {
     await applyCommunityMergePatch(
       db,
@@ -3531,14 +3749,19 @@ const mergeUnpublishedLocalityImpl = async (
       targetCommunityKey,
       { sourceOrigin: "unpublished_locality", mergedBy: uid }
     );
-    const result = await rebuildAllCommunityPagesForDb(db);
+    rebuildSeq = await requestCommunityRebuild(
+      db,
+      "locality_merge",
+      targetCommunityKey
+    );
     await db.collection(MAINTENANCE_COLLECTION).doc("last-community-merge").set(
       {
         source_community_key: sourceCommunityKey,
         target_community_key: targetCommunityKey,
-        status: "DONE",
-        generated_count: result.generatedCount,
-        warnings: result.warnings.length ? result.warnings : null,
+        status: "REBUILD_QUEUED",
+        rebuild_seq: rebuildSeq,
+        generated_count: FieldValue.delete(),
+        warnings: FieldValue.delete(),
         completed_at: FieldValue.serverTimestamp(),
       },
       { merge: true }
@@ -3550,7 +3773,7 @@ const mergeUnpublishedLocalityImpl = async (
     }
     throw error;
   }
-  return { ok: true };
+  return { ok: true, rebuildSeq };
 };
 
 const unmergeUnpublishedLocalityImpl = async (
@@ -3634,19 +3857,24 @@ const unmergeUnpublishedLocalityImpl = async (
     { merge: true }
   );
   await batch.commit();
-  const result = await rebuildAllCommunityPagesForDb(db);
+  const rebuildSeq = await requestCommunityRebuild(
+    db,
+    "locality_unmerge",
+    targetCommunityKey
+  );
   await db.collection(MAINTENANCE_COLLECTION).doc("last-community-unmerge").set(
     {
       source_community_key: sourceCommunityKey,
       target_community_key: targetCommunityKey,
-      status: "DONE",
-      generated_count: result.generatedCount,
-      warnings: result.warnings.length ? result.warnings : null,
+      status: "REBUILD_QUEUED",
+      rebuild_seq: rebuildSeq,
+      generated_count: FieldValue.delete(),
+      warnings: FieldValue.delete(),
       completed_at: FieldValue.serverTimestamp(),
     },
     { merge: true }
   );
-  return { ok: true };
+  return { ok: true, rebuildSeq };
 };
 
 export const getCommunityMergeAdminState = onCall(

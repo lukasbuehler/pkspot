@@ -146,7 +146,8 @@ async function routeRequest(
   if (
     url.pathname.includes("/assets/") ||
     url.pathname.startsWith("/.well-known/") ||
-    /\/[^/]+\.[^/]+$/u.test(url.pathname)
+    // A last part made of digits is no extension: `/releases/1.3` is a page.
+    /\/[^/]+\.(?!\d+$)[^./]+$/u.test(url.pathname)
   ) {
     const assetUrl = new URL(url);
     if (!localized) {

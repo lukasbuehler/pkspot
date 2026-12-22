@@ -445,6 +445,11 @@
         <source>Skip to content</source>
       </segment>
     </unit>
+    <unit id="about.apps.more_link">
+      <segment>
+        <source> More about the app </source>
+      </segment>
+    </unit>
     <unit id="about.crew.contact_button">
       <segment>
         <source>Join us</source>
@@ -7862,6 +7867,186 @@
         <source>For Parkour</source>
       </segment>
     </unit>
+    <unit id="download.about_link">
+      <segment>
+        <source>About PK Spot</source>
+      </segment>
+    </unit>
+    <unit id="download.banner.alt">
+      <segment>
+        <source>PK Spot on a phone, showing a Spot with photos, a rating and details, in front of a photo of the same Spot</source>
+      </segment>
+    </unit>
+    <unit id="download.closing.heading">
+      <segment>
+        <source>Get PK Spot</source>
+      </segment>
+    </unit>
+    <unit id="download.cta.app_store">
+      <segment>
+        <source>Download on the App Store</source>
+      </segment>
+    </unit>
+    <unit id="download.cta.google_play">
+      <segment>
+        <source>Get it on Google Play</source>
+      </segment>
+    </unit>
+    <unit id="download.cta.web">
+      <segment>
+        <source>Open in your browser</source>
+      </segment>
+    </unit>
+    <unit id="download.faq.account.answer">
+      <segment>
+        <source>No. You can explore the map, Spots and events without one. To check in, add Spots or log your training, create a free account.</source>
+      </segment>
+    </unit>
+    <unit id="download.faq.account.question">
+      <segment>
+        <source>Do I need an account?</source>
+      </segment>
+    </unit>
+    <unit id="download.faq.devices.answer">
+      <segment>
+        <source>iPhone and iPad with iOS 16 or later, Android phones and tablets with Android 7.0 or later, and any modern browser at pkspot.app.</source>
+      </segment>
+    </unit>
+    <unit id="download.faq.devices.question">
+      <segment>
+        <source>Which devices does PK Spot work on?</source>
+      </segment>
+    </unit>
+    <unit id="download.faq.free.answer">
+      <segment>
+        <source>Yes. The PK Spot app and the website are free to download and use.</source>
+      </segment>
+    </unit>
+    <unit id="download.faq.free.question">
+      <segment>
+        <source>Is PK Spot free?</source>
+      </segment>
+    </unit>
+    <unit id="download.faq.heading">
+      <segment>
+        <source>Questions about the app</source>
+      </segment>
+    </unit>
+    <unit id="download.faq.privacy.answer">
+      <segment>
+        <source>Only you see where and when you trained. Spots show only a rough range of how many people trained there recently.</source>
+      </segment>
+    </unit>
+    <unit id="download.faq.privacy.question">
+      <segment>
+        <source>Who can see my check-ins?</source>
+      </segment>
+    </unit>
+    <unit id="download.feature.communities.body">
+      <segment>
+        <source>Community pages collect a city&apos;s Spots, events and local knowledge, such as where the weekly jam meets.</source>
+      </segment>
+    </unit>
+    <unit id="download.feature.communities.title">
+      <segment>
+        <source>Get to know the local scene</source>
+      </segment>
+    </unit>
+    <unit id="download.feature.contribute.body">
+      <segment>
+        <source>Anyone can add a Spot, upload photos and fix details.</source>
+      </segment>
+    </unit>
+    <unit id="download.feature.contribute.title">
+      <segment>
+        <source>Add and improve Spots</source>
+      </segment>
+    </unit>
+    <unit id="download.feature.events.body">
+      <segment>
+        <source>See upcoming jams, workshops and competitions near you, and mark the ones you want to join.</source>
+      </segment>
+    </unit>
+    <unit id="download.feature.events.title">
+      <segment>
+        <source>Discover events and jams</source>
+      </segment>
+    </unit>
+    <unit id="download.feature.spots.body">
+      <segment>
+        <source>Browse a map of Spots with photos, ratings and tags. Filter for covered or lit Spots, dry training or parkour gyms.</source>
+      </segment>
+    </unit>
+    <unit id="download.feature.spots.title">
+      <segment>
+        <source>Find parkour Spots near you</source>
+      </segment>
+    </unit>
+    <unit id="download.feature.training.body">
+      <segment>
+        <source>Check in at a Spot and keep a private training log. Only you see where and when you trained.</source>
+      </segment>
+    </unit>
+    <unit id="download.feature.training.title">
+      <segment>
+        <source>Check in and log your training</source>
+      </segment>
+    </unit>
+    <unit id="download.features.heading">
+      <segment>
+        <source> What you can do with PK Spot </source>
+      </segment>
+    </unit>
+    <unit id="download.screenshot.community">
+      <segment>
+        <source>A local community page with Spots and local knowledge</source>
+      </segment>
+    </unit>
+    <unit id="download.screenshot.map">
+      <segment>
+        <source>The PK Spot map with parkour Spots in Zurich</source>
+      </segment>
+    </unit>
+    <unit id="download.screenshot.spot">
+      <segment>
+        <source>A Spot with photos, a rating and details</source>
+      </segment>
+    </unit>
+    <unit id="download.screenshot.training">
+      <segment>
+        <source>The training log with your weekly rhythm and sessions</source>
+      </segment>
+    </unit>
+    <unit id="download.screenshots_label">
+      <segment>
+        <source>Screenshots of the PK Spot app</source>
+      </segment>
+    </unit>
+    <unit id="download.subtitle">
+      <segment>
+        <source> PK Spot is free on iPhone, iPad and Android, and works in your browser too. Find places to train, check in, and see what is happening near you. </source>
+      </segment>
+    </unit>
+    <unit id="download.title">
+      <segment>
+        <source>The parkour app for Spots, jams and your local scene</source>
+      </segment>
+    </unit>
+    <unit id="download.trademarks">
+      <segment>
+        <source> Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC. </source>
+      </segment>
+    </unit>
+    <unit id="download.web.body">
+      <segment>
+        <source> The app and pkspot.app share one account, with the same Spots and events. Use the app on the go and the website on a bigger screen. Every Spot and event has a link you can share with anyone, even if they do not have the app. </source>
+      </segment>
+    </unit>
+    <unit id="download.web.heading">
+      <segment>
+        <source> On your phone or in your browser </source>
+      </segment>
+    </unit>
     <unit id="dry_spots_chip_label">
       <segment>
         <source>Dry</source>
@@ -8608,9 +8793,12 @@
         <source>Mark as false positive without publishing</source>
       </segment>
     </unit>
-    <unit id="7214717827274759008">
+    <unit id="spotProvenance.pkspotLicense">
+      <notes>
+        <note category="description">Licence line for a Spot created on PK Spot. Photos and videos are not part of the open data licence; they stay with their uploaders.</note>
+      </notes>
       <segment>
-        <source> This spot&apos;s data is made available under the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;https://creativecommons.org/licenses/by-nc-sa/4.0/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; (click)=&quot;trackSourceLinkClick(&apos;license&apos;, &apos;https://creativecommons.org/licenses/by-nc-sa/4.0/&apos;)&quot; &gt;" dispEnd="&lt;/a &gt;">CC BY-NC-SA 4.0</pc> license. </source>
+        <source> This Spot&apos;s name, location, description and details are available under the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;https://creativecommons.org/licenses/by-nc-sa/4.0/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; (click)=&quot;trackSourceLinkClick(&apos;license&apos;, &apos;https://creativecommons.org/licenses/by-nc-sa/4.0/&apos;)&quot; &gt;" dispEnd="&lt;/a &gt;">CC BY-NC-SA 4.0</pc> license. Photos and videos belong to the people who uploaded them. </source>
       </segment>
     </unit>
     <unit id="7215101881367554791">
@@ -8831,6 +9019,16 @@
         <source>Account</source>
       </segment>
     </unit>
+    <unit id="page_meta.download.description">
+      <segment>
+        <source>PK Spot is the free parkour app for iPhone, iPad, Android and the web. Find parkour spots near you, discover events and jams, and log your training.</source>
+      </segment>
+    </unit>
+    <unit id="page_meta.download.title">
+      <segment>
+        <source>The Parkour App for iPhone, Android &amp; Web</source>
+      </segment>
+    </unit>
     <unit id="page_meta.duplicates.title">
       <segment>
         <source>Possible duplicate Spots</source>
@@ -8938,7 +9136,7 @@
     </unit>
     <unit id="pk.spotmap.description">
       <segment>
-        <source>Find parkour spots near you, check in, discover events and jams, and connect with your local community.</source>
+        <source>Find parkour spots near you, check in, discover events and jams, and connect with your local community. On the web and in the app for iPhone and Android.</source>
       </segment>
     </unit>
     <unit id="map.object_type_label">
@@ -8971,6 +9169,11 @@
         <source>Spot</source>
       </segment>
     </unit>
+    <unit id="map.seo.about_apps">
+      <segment>
+        <source> Use PK Spot in your browser, or get the free parkour app for iPhone, iPad and Android. </source>
+      </segment>
+    </unit>
     <unit id="map.seo.about_heading">
       <segment>
         <source> About PK Spot </source>
@@ -8989,6 +9192,11 @@
     <unit id="map.seo.about_p2">
       <segment>
         <source> Every spot can be edited by people who actually train there. You&apos;ll find photos, ratings, and tags telling you whether a spot is good for Parkour, Freerunning, dry training, indoor sessions, and more! </source>
+      </segment>
+    </unit>
+    <unit id="map.seo.download_link">
+      <segment>
+        <source>Get the app</source>
       </segment>
     </unit>
     <unit id="map.seo.spots_suffix">
@@ -14088,6 +14296,41 @@
     <unit id="release.1_3.stepper.title">
       <segment>
         <source>Add Spots step by step</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.download.body">
+      <segment>
+        <source>A download page links to the iPhone and Android apps.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.download.title">
+      <segment>
+        <source>Get the apps</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.embeds.body">
+      <segment>
+        <source>Embedded maps and Events store nothing on your device until you choose to load them.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.embeds.title">
+      <segment>
+        <source>Private on other websites</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.icons.body">
+      <segment>
+        <source>Icons that were missing or had thin lines inside are drawn properly.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.icons.title">
+      <segment>
+        <source>Cleaner icons</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.name">
+      <segment>
+        <source>Download Page &amp; Fixes</source>
       </segment>
     </unit>
     <unit id="release.allChanges">

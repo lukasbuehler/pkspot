@@ -5,6 +5,7 @@ import { ReleaseIconTone } from "./release-notes";
  * matches `name` in `release-notes.ts`; the README uses that one.
  */
 export const RELEASE_NAMES: Readonly<Record<string, string>> = {
+  "1.3.1": $localize`:@@release.1_3_1.name:Download Page & Fixes`,
   "1.3": $localize`:@@release.1_3.name:December Update`,
   "1.2.3": $localize`:@@release.1_2_3.name:Event Hosts & Communities`,
   "1.2.2": $localize`:@@release.1_2_2.name:Faster & More Private`,
@@ -38,6 +39,24 @@ export interface ReleaseHighlight {
  * translations carry over.
  */
 export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly ReleaseHighlight[]>> = {
+  "1.3.1": [
+    {
+      icon: "download",
+      tone: "primary",
+      title: $localize`:@@release.1_3_1.download.title:Get the apps`,
+      body: $localize`:@@release.1_3_1.download.body:A download page links to the iPhone and Android apps.`,
+    },
+    {
+      icon: "privacy_tip",
+      title: $localize`:@@release.1_3_1.embeds.title:Private on other websites`,
+      body: $localize`:@@release.1_3_1.embeds.body:Embedded maps and Events store nothing on your device until you choose to load them.`,
+    },
+    {
+      icon: "interests",
+      title: $localize`:@@release.1_3_1.icons.title:Cleaner icons`,
+      body: $localize`:@@release.1_3_1.icons.body:Icons that were missing or had thin lines inside are drawn properly.`,
+    },
+  ],
   "1.3": [
     {
       icon: "add_location_alt",

@@ -152,6 +152,11 @@
           />
           Google Play
         </a>
+        @if (!isNative) {
+          <a mat-button routerLink="/download" i18n="@@about.apps.more_link">
+            More about the app
+          </a>
+        }
       </div>
     </section>
 

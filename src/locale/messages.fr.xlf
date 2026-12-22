@@ -78,6 +78,12 @@
         <target>Aller au contenu</target>
       </segment>
     </unit>
+    <unit id="about.apps.more_link">
+      <segment state="initial">
+        <source> More about the app </source>
+        <target>En savoir plus sur l’app</target>
+      </segment>
+    </unit>
     <unit id="about.crew.contact_button">
       <segment state="initial">
         <source>Join us</source>
@@ -1996,6 +2002,12 @@
         <target>Spot</target>
       </segment>
     </unit>
+    <unit id="map.seo.about_apps">
+      <segment state="initial">
+        <source> Use PK Spot in your browser, or get the free parkour app for iPhone, iPad and Android. </source>
+        <target>Utilise PK Spot dans ton navigateur ou télécharge l’app de parkour gratuite pour iPhone, iPad et Android.</target>
+      </segment>
+    </unit>
     <unit id="map.seo.about_heading">
       <segment state="initial">
         <source> About PK Spot </source>
@@ -2018,6 +2030,12 @@
       <segment state="initial">
         <source> Every spot can be edited by people who actually train there. You&apos;ll find photos, ratings, and tags telling you whether a spot is good for Parkour, Freerunning, dry training, indoor sessions, and more! </source>
         <target> Chaque spot peut être modifié par des personnes qui s’y entraînent vraiment. Tu trouveras des photos, des notes et des tags indiquant si un spot convient au parkour, au freerunning, à l’entraînement au sec, aux sessions en intérieur et plus encore ! </target>
+      </segment>
+    </unit>
+    <unit id="map.seo.download_link">
+      <segment state="initial">
+        <source>Get the app</source>
+        <target>Obtenir l’app</target>
       </segment>
     </unit>
     <unit id="map.seo.spots_suffix">
@@ -4134,6 +4152,222 @@
       <segment state="translated">
         <source>Discard changes?</source>
         <target>Abandonner les modifications ?</target>
+      </segment>
+    </unit>
+    <unit id="download.about_link">
+      <segment state="initial">
+        <source>About PK Spot</source>
+        <target>À propos de PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="download.banner.alt">
+      <segment state="initial">
+        <source>PK Spot on a phone, showing a Spot with photos, a rating and details, in front of a photo of the same Spot</source>
+        <target>PK Spot sur un téléphone : un Spot avec des photos, une note et des détails, devant une photo du même Spot</target>
+      </segment>
+    </unit>
+    <unit id="download.closing.heading">
+      <segment state="initial">
+        <source>Get PK Spot</source>
+        <target>Obtenir PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="download.cta.app_store">
+      <segment state="initial">
+        <source>Download on the App Store</source>
+        <target>Télécharger dans l’App Store</target>
+      </segment>
+    </unit>
+    <unit id="download.cta.google_play">
+      <segment state="initial">
+        <source>Get it on Google Play</source>
+        <target>Disponible sur Google Play</target>
+      </segment>
+    </unit>
+    <unit id="download.cta.web">
+      <segment state="initial">
+        <source>Open in your browser</source>
+        <target>Ouvrir dans le navigateur</target>
+      </segment>
+    </unit>
+    <unit id="download.faq.account.answer">
+      <segment state="initial">
+        <source>No. You can explore the map, Spots and events without one. To check in, add Spots or log your training, create a free account.</source>
+        <target>Non. Tu peux explorer la carte, les Spots et les événements sans compte. Pour faire des check-ins, ajouter des Spots ou noter tes entraînements, crée un compte gratuit.</target>
+      </segment>
+    </unit>
+    <unit id="download.faq.account.question">
+      <segment state="initial">
+        <source>Do I need an account?</source>
+        <target>Ai-je besoin d’un compte ?</target>
+      </segment>
+    </unit>
+    <unit id="download.faq.devices.answer">
+      <segment state="initial">
+        <source>iPhone and iPad with iOS 16 or later, Android phones and tablets with Android 7.0 or later, and any modern browser at pkspot.app.</source>
+        <target>iPhone et iPad avec iOS 16 ou plus récent, téléphones et tablettes Android avec Android 7.0 ou plus récent, et tout navigateur moderne sur pkspot.app.</target>
+      </segment>
+    </unit>
+    <unit id="download.faq.devices.question">
+      <segment state="initial">
+        <source>Which devices does PK Spot work on?</source>
+        <target>Sur quels appareils PK Spot fonctionne-t-il ?</target>
+      </segment>
+    </unit>
+    <unit id="download.faq.free.answer">
+      <segment state="initial">
+        <source>Yes. The PK Spot app and the website are free to download and use.</source>
+        <target>Oui. L’app PK Spot et le site web sont gratuits à télécharger et à utiliser.</target>
+      </segment>
+    </unit>
+    <unit id="download.faq.free.question">
+      <segment state="initial">
+        <source>Is PK Spot free?</source>
+        <target>PK Spot est-il gratuit ?</target>
+      </segment>
+    </unit>
+    <unit id="download.faq.heading">
+      <segment state="initial">
+        <source>Questions about the app</source>
+        <target>Questions sur l’app</target>
+      </segment>
+    </unit>
+    <unit id="download.faq.privacy.answer">
+      <segment state="initial">
+        <source>Only you see where and when you trained. Spots show only a rough range of how many people trained there recently.</source>
+        <target>Toi seul vois où et quand tu t’es entraîné. Les Spots indiquent seulement une fourchette approximative du nombre de personnes qui s’y sont entraînées récemment.</target>
+      </segment>
+    </unit>
+    <unit id="download.faq.privacy.question">
+      <segment state="initial">
+        <source>Who can see my check-ins?</source>
+        <target>Qui peut voir mes check-ins ?</target>
+      </segment>
+    </unit>
+    <unit id="download.feature.communities.body">
+      <segment state="initial">
+        <source>Community pages collect a city&apos;s Spots, events and local knowledge, such as where the weekly jam meets.</source>
+        <target>Les pages de communauté rassemblent les Spots, les événements et les connaissances locales d’une ville, par exemple le lieu de rendez-vous de la jam hebdomadaire.</target>
+      </segment>
+    </unit>
+    <unit id="download.feature.communities.title">
+      <segment state="initial">
+        <source>Get to know the local scene</source>
+        <target>Découvre la scène locale</target>
+      </segment>
+    </unit>
+    <unit id="download.feature.contribute.body">
+      <segment state="initial">
+        <source>Anyone can add a Spot, upload photos and fix details.</source>
+        <target>Tout le monde peut ajouter un Spot, publier des photos et corriger des détails.</target>
+      </segment>
+    </unit>
+    <unit id="download.feature.contribute.title">
+      <segment state="initial">
+        <source>Add and improve Spots</source>
+        <target>Ajoute et améliore des Spots</target>
+      </segment>
+    </unit>
+    <unit id="download.feature.events.body">
+      <segment state="initial">
+        <source>See upcoming jams, workshops and competitions near you, and mark the ones you want to join.</source>
+        <target>Consulte les prochaines jams, workshops et compétitions près de chez toi, et marque ceux auxquels tu veux participer.</target>
+      </segment>
+    </unit>
+    <unit id="download.feature.events.title">
+      <segment state="initial">
+        <source>Discover events and jams</source>
+        <target>Découvre des événements et des jams</target>
+      </segment>
+    </unit>
+    <unit id="download.feature.spots.body">
+      <segment state="initial">
+        <source>Browse a map of Spots with photos, ratings and tags. Filter for covered or lit Spots, dry training or parkour gyms.</source>
+        <target>Parcours une carte de Spots avec photos, notes et tags. Filtre les Spots couverts ou éclairés, l’entraînement au sec ou les salles de parkour.</target>
+      </segment>
+    </unit>
+    <unit id="download.feature.spots.title">
+      <segment state="initial">
+        <source>Find parkour Spots near you</source>
+        <target>Trouve des Spots de parkour près de chez toi</target>
+      </segment>
+    </unit>
+    <unit id="download.feature.training.body">
+      <segment state="initial">
+        <source>Check in at a Spot and keep a private training log. Only you see where and when you trained.</source>
+        <target>Fais un check-in sur un Spot et tiens un journal d’entraînement privé. Toi seul vois où et quand tu t’es entraîné.</target>
+      </segment>
+    </unit>
+    <unit id="download.feature.training.title">
+      <segment state="initial">
+        <source>Check in and log your training</source>
+        <target>Fais des check-ins et note tes entraînements</target>
+      </segment>
+    </unit>
+    <unit id="download.features.heading">
+      <segment state="initial">
+        <source> What you can do with PK Spot </source>
+        <target>Ce que tu peux faire avec PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="download.screenshot.community">
+      <segment state="initial">
+        <source>A local community page with Spots and local knowledge</source>
+        <target>Une page de communauté locale avec des Spots et des connaissances locales</target>
+      </segment>
+    </unit>
+    <unit id="download.screenshot.map">
+      <segment state="initial">
+        <source>The PK Spot map with parkour Spots in Zurich</source>
+        <target>La carte PK Spot avec des Spots de parkour à Zurich</target>
+      </segment>
+    </unit>
+    <unit id="download.screenshot.spot">
+      <segment state="initial">
+        <source>A Spot with photos, a rating and details</source>
+        <target>Un Spot avec des photos, une note et des détails</target>
+      </segment>
+    </unit>
+    <unit id="download.screenshot.training">
+      <segment state="initial">
+        <source>The training log with your weekly rhythm and sessions</source>
+        <target>Le journal d’entraînement avec ton rythme hebdomadaire et tes sessions</target>
+      </segment>
+    </unit>
+    <unit id="download.screenshots_label">
+      <segment state="initial">
+        <source>Screenshots of the PK Spot app</source>
+        <target>Captures d’écran de l’app PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="download.subtitle">
+      <segment state="initial">
+        <source> PK Spot is free on iPhone, iPad and Android, and works in your browser too. Find places to train, check in, and see what is happening near you. </source>
+        <target>PK Spot est gratuit sur iPhone, iPad et Android, et fonctionne aussi dans ton navigateur. Trouve des endroits où t’entraîner, fais des check-ins et découvre ce qui se passe près de chez toi.</target>
+      </segment>
+    </unit>
+    <unit id="download.title">
+      <segment state="initial">
+        <source>The parkour app for Spots, jams and your local scene</source>
+        <target>L’app de parkour pour les Spots, les jams et ta scène locale</target>
+      </segment>
+    </unit>
+    <unit id="download.trademarks">
+      <segment state="initial">
+        <source> Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC. </source>
+        <target>Apple et le logo Apple sont des marques d’Apple Inc., déposées aux États-Unis et dans d’autres pays. App Store est une marque de service d’Apple Inc. Google Play et le logo Google Play sont des marques de Google LLC.</target>
+      </segment>
+    </unit>
+    <unit id="download.web.body">
+      <segment state="initial">
+        <source> The app and pkspot.app share one account, with the same Spots and events. Use the app on the go and the website on a bigger screen. Every Spot and event has a link you can share with anyone, even if they do not have the app. </source>
+        <target>L’app et pkspot.app partagent le même compte, avec les mêmes Spots et événements. Utilise l’app en déplacement et le site web sur un plus grand écran. Chaque Spot et chaque événement a un lien que tu peux partager avec tout le monde, même avec les personnes qui n’ont pas l’app.</target>
+      </segment>
+    </unit>
+    <unit id="download.web.heading">
+      <segment state="initial">
+        <source> On your phone or in your browser </source>
+        <target>Sur ton téléphone ou dans ton navigateur</target>
       </segment>
     </unit>
     <unit id="dry_spots_chip_label">
@@ -7849,6 +8083,48 @@
       <segment state="translated">
         <source>Add Spots step by step</source>
         <target>Ajoute des Spots étape par étape</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.download.body">
+      <segment state="translated">
+        <source>A download page links to the iPhone and Android apps.</source>
+        <target>Une page de téléchargement mène aux applis iPhone et Android.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.download.title">
+      <segment state="translated">
+        <source>Get the apps</source>
+        <target>Télécharge les applis</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.embeds.body">
+      <segment state="translated">
+        <source>Embedded maps and Events store nothing on your device until you choose to load them.</source>
+        <target>Les cartes et événements intégrés n’enregistrent rien sur ton appareil tant que tu ne choisis pas de les charger.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.embeds.title">
+      <segment state="translated">
+        <source>Private on other websites</source>
+        <target>Privé sur les autres sites web</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.icons.body">
+      <segment state="translated">
+        <source>Icons that were missing or had thin lines inside are drawn properly.</source>
+        <target>Les icônes manquantes ou traversées de fines lignes s’affichent correctement.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.icons.title">
+      <segment state="translated">
+        <source>Cleaner icons</source>
+        <target>Des icônes plus nettes</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_1.name">
+      <segment state="translated">
+        <source>Download Page &amp; Fixes</source>
+        <target>Page de téléchargement et corrections</target>
       </segment>
     </unit>
     <unit id="release.allChanges">
@@ -16934,6 +17210,18 @@
         <target>Compte</target>
       </segment>
     </unit>
+    <unit id="page_meta.download.description">
+      <segment state="initial">
+        <source>PK Spot is the free parkour app for iPhone, iPad, Android and the web. Find parkour spots near you, discover events and jams, and log your training.</source>
+        <target>PK Spot est l’app de parkour gratuite pour iPhone, iPad, Android et le web. Trouve des spots de parkour près de chez toi, découvre des événements et des jams, et note tes entraînements.</target>
+      </segment>
+    </unit>
+    <unit id="page_meta.download.title">
+      <segment state="initial">
+        <source>The Parkour App for iPhone, Android &amp; Web</source>
+        <target>L’app de parkour pour iPhone, Android et le web</target>
+      </segment>
+    </unit>
     <unit id="page_meta.duplicates.title">
       <segment state="translated">
         <source>Possible duplicate Spots</source>
@@ -17062,8 +17350,8 @@
     </unit>
     <unit id="pk.spotmap.description">
       <segment state="initial">
-        <source>Find parkour spots near you, check in, discover events and jams, and connect with your local community.</source>
-        <target>Trouve des spots de parkour près de chez toi, fais des check-ins, découvre des événements et des jams, et rejoins ta communauté locale.</target>
+        <source>Find parkour spots near you, check in, discover events and jams, and connect with your local community. On the web and in the app for iPhone and Android.</source>
+        <target>Trouve des spots de parkour près de chez toi, fais des check-ins, découvre des événements et des jams, et rejoins ta communauté locale. Sur le web et dans l’app pour iPhone et Android.</target>
       </segment>
     </unit>
     <unit id="8015743935724181617">
@@ -20564,10 +20852,13 @@
         <target>L’organisation n’a été créée ou mise à jour que partiellement. Vérifie-la et réessaie le logo si nécessaire.</target>
       </segment>
     </unit>
-    <unit id="7214717827274759008">
-      <segment state="initial">
-        <source> This spot&apos;s data is made available under the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;https://creativecommons.org/licenses/by-nc-sa/4.0/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; (click)=&quot;trackSourceLinkClick(&apos;license&apos;, &apos;https://creativecommons.org/licenses/by-nc-sa/4.0/&apos;)&quot; &gt;" dispEnd="&lt;/a &gt;">CC BY-NC-SA 4.0</pc> license. </source>
-        <target> Les données de ce Spot sont mises à disposition sous la licence <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;https://creativecommons.org/licenses/by-nc-sa/4.0/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; &gt;" dispEnd="&lt;/a &gt;">CC BY-NC-SA 4.0</pc>. </target>
+    <unit id="spotProvenance.pkspotLicense">
+      <notes>
+        <note category="description">Licence line for a Spot created on PK Spot. Photos and videos are not part of the open data licence; they stay with their uploaders.</note>
+      </notes>
+      <segment state="translated">
+        <source> This Spot&apos;s name, location, description and details are available under the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;https://creativecommons.org/licenses/by-nc-sa/4.0/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; (click)=&quot;trackSourceLinkClick(&apos;license&apos;, &apos;https://creativecommons.org/licenses/by-nc-sa/4.0/&apos;)&quot; &gt;" dispEnd="&lt;/a &gt;">CC BY-NC-SA 4.0</pc> license. Photos and videos belong to the people who uploaded them. </source>
+        <target> Le nom, l&apos;emplacement, la description et les détails de ce Spot sont disponibles sous la licence <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;https://creativecommons.org/licenses/by-nc-sa/4.0/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; (click)=&quot;trackSourceLinkClick(&apos;license&apos;, &apos;https://creativecommons.org/licenses/by-nc-sa/4.0/&apos;)&quot; &gt;" dispEnd="&lt;/a &gt;">CC BY-NC-SA 4.0</pc>. Les photos et les vidéos appartiennent aux personnes qui les ont mises en ligne. </target>
       </segment>
     </unit>
     <unit id="7215101881367554791">

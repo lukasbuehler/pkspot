@@ -14,6 +14,11 @@ import {
 } from "../../../../db/schemas/CommunityPageSchema";
 import { EventId, EventSchema } from "../../../../db/schemas/EventSchema";
 import { CommunitySlugSchema } from "../../../../db/schemas/CommunitySlugSchema";
+import { Observable, filter, map, take, timeout } from "rxjs";
+import {
+  COMMUNITY_REBUILD_STATE_PATH,
+  type CommunityRebuildStateSchema,
+} from "../../../../db/schemas/CommunityMergeAdminSchema";
 import type {
   CommunityMergeActionResponse,
   CommunityMergeAdminStateSchema,
@@ -125,11 +130,13 @@ const publicCommunityInfoCard = (
 };
 
 /**
- * Merges and region radii rebuild every community page on the server, which
- * takes about two minutes. Wait as long as the Functions may run (540 s), so
- * a slow save is not reported as failed while it still completes.
+ * Merges and region radii save quickly and queue a rebuild of every community
+ * page (`communityRebuildDone`). Functions deployed before that queue rebuild
+ * inside the call, about two minutes, so wait as long as they may run (540 s).
  */
 const COMMUNITY_REBUILD_CALLABLE_OPTIONS = { timeoutMs: 550_000 };
+/** Covers a queued rebuild plus one full run of the 540 s runner. */
+const COMMUNITY_REBUILD_WAIT_MS = 12 * 60_000;
 
 @Injectable({
   providedIn: "root",
@@ -323,11 +330,11 @@ export class LandingPagesService {
     >("getCommunityMergeAdminState", { targetCommunityKey });
   }
 
-  async mergeUnpublishedLocality(
+  mergeUnpublishedLocality(
     sourceCommunityKey: string,
     targetCommunityKey: string,
-  ): Promise<void> {
-    await this._functionsAdapter.call<
+  ): Promise<CommunityMergeActionResponse> {
+    return this._functionsAdapter.call<
       MergeUnpublishedLocalityRequest,
       CommunityMergeActionResponse
     >(
@@ -337,11 +344,11 @@ export class LandingPagesService {
     );
   }
 
-  async unmergeUnpublishedLocality(
+  unmergeUnpublishedLocality(
     sourceCommunityKey: string,
     targetCommunityKey: string,
-  ): Promise<void> {
-    await this._functionsAdapter.call<
+  ): Promise<CommunityMergeActionResponse> {
+    return this._functionsAdapter.call<
       UnmergeUnpublishedLocalityRequest,
       CommunityMergeActionResponse
     >(
@@ -380,6 +387,32 @@ export class LandingPagesService {
       { targetCommunityKey },
       COMMUNITY_REBUILD_CALLABLE_OPTIONS,
     );
+  }
+
+  /**
+   * Emits once the background rebuild of every community page covers
+   * `rebuildSeq`, and errors when that rebuild fails or stalls. Admin only:
+   * the state lives in `maintenance/`.
+   */
+  communityRebuildDone(rebuildSeq: number): Observable<void> {
+    return this._firestoreAdapter
+      .documentSnapshots<CommunityRebuildStateSchema>(
+        COMMUNITY_REBUILD_STATE_PATH,
+      )
+      .pipe(
+        map((state) => {
+          if ((state?.completed_seq ?? 0) >= rebuildSeq) return true;
+          if (state?.status === "failed") {
+            throw new Error(state.error ?? "The community rebuild failed.");
+          }
+          return false;
+        }),
+        filter(Boolean),
+        take(1),
+        map(() => undefined),
+        // The runner gives up after 9 minutes; a crashed run never reports.
+        timeout(COMMUNITY_REBUILD_WAIT_MS),
+      );
   }
 
   private _normalizeCommunityPath(path: string): string {
