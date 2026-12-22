@@ -330,21 +330,16 @@
 
     <div class="spot-org-admin-panel__verified-list">
       <div class="mat-label-large" i18n>Verified by</div>
-      @if (stewardedOrganizations().length > 0) {
+      @if (stewardOrganizations().length > 0) {
         <div class="d-flex flex-wrap gap-2 mb-2">
-          @for (
-            steward of stewardedOrganizations();
-            track steward.organization_id
-          ) {
+          @for (steward of stewardOrganizations(); track steward.id) {
             <button
               matButton="outlined"
               type="button"
-              (click)="
-                removeStewardedOrganization(steward.organization_id)
-              "
+              (click)="removeStewardOrganization(steward.id)"
             >
               <mat-icon>close</mat-icon>
-              <span>{{ steward.organization.name }}</span>
+              <span>{{ steward.name }}</span>
             </button>
           }
         </div>
@@ -359,12 +354,12 @@
       <mat-label i18n>Add verifying organization</mat-label>
       <select
         matNativeControl
-        [ngModel]="selectedStewardOrganizationId()"
-        (ngModelChange)="selectedStewardOrganizationId.set($event)"
+        #stewardSelect
+        (change)="addStewardOrganization(stewardSelect)"
         [disabled]="isLoadingOrganizations()"
       >
         <option value="" i18n>Choose organization</option>
-        @for (organization of organizations(); track organization.id) {
+        @for (organization of addableStewardOrganizations(); track organization.id) {
           <option [value]="organization.id">
             {{ organization.name }}
           </option>

@@ -14,6 +14,7 @@ import {
   output,
   resource,
   signal,
+  untracked,
 } from "@angular/core";
 import { isPlatformBrowser } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -51,7 +52,6 @@ import { AmenityQuestions, QuestionValue } from "../../../db/models/Amenities";
 import { AnyMedia } from "../../../db/models/Media";
 import { LocalSpot, Spot } from "../../../db/models/Spot";
 import { AmenitiesMap } from "../../../db/schemas/Amenities";
-import { SpotStewardshipSchema } from "../../../db/schemas/SpotSchema";
 import { SpotAccess, SpotTypes } from "../../../db/schemas/SpotTypeAndAccess";
 import { createUserReference } from "../../../scripts/Helpers";
 import { normalizeSpotSlug } from "../../../scripts/SpotLandingHelpers";
@@ -385,25 +385,39 @@ export class SpotEditorComponent {
     const spot = this.spot();
     return spot instanceof Spot ? (spot.management?.organization_id ?? "") : "";
   });
-  readonly selectedStewardOrganizationId = linkedSignal({
+  /** Verifying organizations as they will be saved; changes wait for the save. */
+  readonly stewardOrganizationIds = linkedSignal<string | null, readonly string[]>({
     source: this.savedSpotId,
-    computation: () => "",
+    computation: () => untracked(() => this._savedStewardOrganizationIds(this.spot())),
   });
-
-  readonly stewardedOrganizations = computed((): SpotStewardshipSchema[] => {
+  readonly stewardOrganizations = computed(() => {
     const spot = this.spot();
-    if (!(spot instanceof Spot)) return [];
-
-    const stewardship = spot.stewardship;
-    return (
-      stewardship?.organization_ids
-        .map((organizationId) => stewardship.organizations[organizationId])
-        .filter(
-          (organization): organization is SpotStewardshipSchema =>
-            organization !== undefined,
-        ) ?? []
-    );
+    const saved = spot instanceof Spot ? spot.stewardship?.organizations : undefined;
+    return this.stewardOrganizationIds().map((id) => ({
+      id,
+      name:
+        this.organizations().find((organization) => organization.id === id)?.name ??
+        saved?.[id]?.organization.name ??
+        id,
+    }));
   });
+  readonly addableStewardOrganizations = computed(() =>
+    this.organizations().filter(({ id }) => !this.stewardOrganizationIds().includes(id)),
+  );
+
+  addStewardOrganization(select: HTMLSelectElement): void {
+    const id = select.value;
+    select.value = "";
+    if (id) this.stewardOrganizationIds.update((ids) => [...new Set([...ids, id])]);
+  }
+
+  removeStewardOrganization(organizationId: string): void {
+    this.stewardOrganizationIds.update((ids) => ids.filter((id) => id !== organizationId));
+  }
+
+  private _savedStewardOrganizationIds(spot: Spot | LocalSpot): readonly string[] {
+    return (spot instanceof Spot && spot.stewardship?.organization_ids) || [];
+  }
 
   private async _loadOrganizationsForAdmin(): Promise<void> {
     if (!this.isAdmin()) {
@@ -449,20 +463,14 @@ export class SpotEditorComponent {
         );
       }
 
-      const nextStewardId = this.selectedStewardOrganizationId();
-      const currentStewardIds = new Set(
-        spot.stewardship?.organization_ids ?? [],
-      );
-      if (nextStewardId && !currentStewardIds.has(nextStewardId)) {
-        await this._organizationsService.setSpotStewardship(
-          spot.id,
-          nextStewardId,
-          true,
-        );
-        this.selectedStewardOrganizationId.set("");
-        this._snackbar.open($localize`Verified organization added`, undefined, {
-          duration: 2200,
-        });
+      // One at a time: each call rewrites the Spot's list of organizations.
+      const savedIds = this._savedStewardOrganizationIds(spot);
+      const nextIds = this.stewardOrganizationIds();
+      for (const id of nextIds.filter((id) => !savedIds.includes(id))) {
+        await this._organizationsService.setSpotStewardship(spot.id, id, true);
+      }
+      for (const id of savedIds.filter((id) => !nextIds.includes(id))) {
+        await this._organizationsService.setSpotStewardship(spot.id, id, false);
       }
 
       return true;
@@ -479,36 +487,6 @@ export class SpotEditorComponent {
         { duration: 3000 },
       );
       return false;
-    }
-  }
-
-  async removeStewardedOrganization(organizationId: string): Promise<void> {
-    const spot = this.spot();
-    if (!(spot instanceof Spot) || !this.isAdmin()) {
-      return;
-    }
-
-    try {
-      await this._organizationsService.setSpotStewardship(
-        spot.id,
-        organizationId,
-        false,
-      );
-      this._snackbar.open($localize`Verified organization removed`, undefined, {
-        duration: 2200,
-      });
-    } catch (error) {
-      this._featureTelemetry.failure(
-        "spot-editor",
-        "removeStewardedOrganization",
-        error,
-      );
-      console.error("Failed to remove stewarded organization", error);
-      this._snackbar.open(
-        $localize`Failed to remove verified organization`,
-        undefined,
-        { duration: 3000 },
-      );
     }
   }
 

@@ -16591,12 +16591,6 @@
         <target>Deblokkeren</target>
       </segment>
     </unit>
-    <unit id="4867740992596809732">
-      <segment state="initial">
-        <source>Verified organization removed</source>
-        <target>Verifiërende organisatie verwijderd</target>
-      </segment>
-    </unit>
     <unit id="4873149362496451858">
       <segment state="initial">
         <source>Last 7 days</source>
@@ -16784,12 +16778,6 @@
       <segment state="initial">
         <source> — All community spot data is <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en&quot; (click)=&quot; trackOutboundLinkClick( &apos;license&apos;, &apos;https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en&apos;, &apos;CC BY-NC-SA 4.0&apos; ) &quot; &gt;" dispEnd="&lt;/a &gt;">CC BY-NC-SA 4.0</pc> licensed. Open, shareable, yours forever. </source>
         <target> — Alle community-spotdata heeft een <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en&quot; &gt;" dispEnd="&lt;/a &gt;">CC BY-NC-SA 4.0</pc>-licentie. Open, deelbaar en voor altijd van jou. </target>
-      </segment>
-    </unit>
-    <unit id="5983471714471102526">
-      <segment state="initial">
-        <source>Verified organization added</source>
-        <target>Verifiërende organisatie toegevoegd</target>
       </segment>
     </unit>
     <unit id="599066928832045467">
@@ -17238,12 +17226,6 @@
       <segment state="initial">
         <source>Loading event</source>
         <target>Evenement laden</target>
-      </segment>
-    </unit>
-    <unit id="8323953180652912227">
-      <segment state="initial">
-        <source>Failed to remove verified organization</source>
-        <target>Verifiërende organisatie kon niet worden verwijderd</target>
       </segment>
     </unit>
     <unit id="8324331879973734366">

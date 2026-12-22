@@ -97,7 +97,7 @@ const organizations = {
     { id: "org-b", name: "Org B" },
   ]),
   setSpotManagement: vi.fn(async () => undefined),
-  setSpotStewardship: vi.fn(async () => undefined),
+  setSpotStewardship: vi.fn(async (_spotId: string, _organizationId: string, _enabled: boolean) => undefined),
 };
 const analytics = { trackEvent: vi.fn(), reportError: vi.fn() };
 const snackbar = { open: vi.fn() };
@@ -684,6 +684,39 @@ describe("Spot editor behaviour (through app-spot-details)", () => {
       );
       expect(harness.saved).toEqual([spot]);
       expect(harness.saved[0].type()).toBe(SpotTypes.Playground);
+    });
+
+    it("adds and removes several verifying organizations in one save", async () => {
+      const spot = existingSpot({
+        stewardship: {
+          organization_ids: ["org-c"],
+          organizations: { "org-c": { organization_id: "org-c", organization: { id: "org-c", name: "Org C" } } },
+        },
+      } as unknown as Partial<SpotSchema>);
+      const harness = await openAsAdmin(spot);
+      const options = () => Array.from(select(harness, "Add verifying organization").options, (option) => option.value);
+
+      await choose(harness, "Add verifying organization", "org-a");
+      await choose(harness, "Add verifying organization", "org-b");
+      expect(buttons(harness, "Org ").map((button) => button.querySelector("span:not([class])")?.textContent))
+        .toEqual(["Org C", "Org A", "Org B"]);
+      expect(options()).toEqual([""]);
+      expect(select(harness, "Add verifying organization").value).toBe("");
+
+      await click(harness, "Org C");
+      await click(harness, "Org B");
+      expect(options()).toEqual(["", "org-b"]);
+      expect(organizations.setSpotStewardship).not.toHaveBeenCalled();
+      await choose(harness, "Add verifying organization", "org-b");
+
+      await click(harness, "Save changes");
+      await settle(harness);
+      expect(organizations.setSpotStewardship.mock.calls).toEqual([
+        ["spot-1", "org-a", true],
+        ["spot-1", "org-b", true],
+        ["spot-1", "org-c", false],
+      ]);
+      expect(harness.saved).toEqual([spot]);
     });
 
     it("shows a new verifying organization once the save ends, with the saved draft", async () => {

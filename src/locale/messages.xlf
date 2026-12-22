@@ -664,11 +664,6 @@
         <source>Unblock</source>
       </segment>
     </unit>
-    <unit id="4867740992596809732">
-      <segment>
-        <source>Verified organization removed</source>
-      </segment>
-    </unit>
     <unit id="4873149362496451858">
       <segment>
         <source>Last 7 days</source>
@@ -1860,11 +1855,6 @@
     <unit id="5982693261061871155">
       <segment>
         <source> — All community spot data is <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en&quot; (click)=&quot; trackOutboundLinkClick( &apos;license&apos;, &apos;https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en&apos;, &apos;CC BY-NC-SA 4.0&apos; ) &quot; &gt;" dispEnd="&lt;/a &gt;">CC BY-NC-SA 4.0</pc> licensed. Open, shareable, yours forever. </source>
-      </segment>
-    </unit>
-    <unit id="5983471714471102526">
-      <segment>
-        <source>Verified organization added</source>
       </segment>
     </unit>
     <unit id="599066928832045467">
@@ -16940,11 +16930,6 @@
     <unit id="event_page.loading_aria">
       <segment>
         <source>Loading event</source>
-      </segment>
-    </unit>
-    <unit id="8323953180652912227">
-      <segment>
-        <source>Failed to remove verified organization</source>
       </segment>
     </unit>
     <unit id="8324331879973734366">
