@@ -434,7 +434,10 @@ Every canonical event write invokes `syncEventDiscoveryOnEventWrite`:
 - legacy timestamp-shaped maps are converted back to Firestore `Timestamp`s;
 - the projection copies only `EVENT_DISCOVERY_FIELDS`, including `rsvp_counts`.
 
-Cost: `1 W` or `1 D` per canonical event write. The projection is disposable and
+The function reads the current event in the same transaction that writes the
+entry, because triggers can run out of order.
+
+Cost: `1 R + 1 W` or `1 R + 1 D` per canonical event write. The projection is disposable and
 must never become a write source.
 
 ### Worked RSVP cascade
@@ -1088,7 +1091,7 @@ Source modules: [`spotCreationFunctions.ts`](functions/src/spotCreationFunctions
 | Export | Trigger/interface | Primary interaction and cost shape |
 | --- | --- | --- |
 | `updateEventFieldsOnWrite` | write `events/{eventId}` | Normalizes canonical/compatibility/search fields and refreshes a stale organizer organization snapshot; 0..1 organization read; 0..1 Event write. |
-| `syncEventDiscoveryOnEventWrite` | write `events/{eventId}` | One discovery set/delete. |
+| `syncEventDiscoveryOnEventWrite` | write `events/{eventId}` | One event read and one discovery set/delete. |
 | `countEventRsvpsOnWrite` | write `events/{eventId}/rsvps/{uid}` | `R_e R + 1 Event W`. |
 | `syncSpotUpcomingEventsOnEventWrite` | write `event_discovery/{eventId}` | `S * (1 + E_s) R + 0..S Spot W`. |
 | `backfillSpotUpcomingEvents` | create maintenance doc | `E R + sum(1 + E_s) R + 0..S W + 1 D`. |

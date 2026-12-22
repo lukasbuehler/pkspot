@@ -85,17 +85,29 @@ const normalizeLegacyTimestampMaps = (value: unknown): unknown => {
   );
 };
 
-const writeEventDiscoveryProjection = async (
-  target: FirebaseFirestore.DocumentReference,
-  projection: ReturnType<typeof buildEventDiscoveryProjection>,
-): Promise<void> => {
-  if (!projection) {
-    await target.delete();
-    return;
-  }
-  await target.set(
-    normalizeLegacyTimestampMaps(projection) as FirebaseFirestore.DocumentData,
-  );
+/**
+ * Rebuilds one entry from the event as it is now. Triggers can run late or out
+ * of order, so the event in their payload may be older than what is stored.
+ * The transaction keeps the event from changing between the read and the write.
+ */
+const syncEventDiscoveryEntry = async (eventId: string): Promise<void> => {
+  const db = admin.firestore();
+  const source = db.collection(EVENTS_COLLECTION).doc(eventId);
+  const target = db.collection(EVENT_DISCOVERY_COLLECTION).doc(eventId);
+  await db.runTransaction(async (transaction) => {
+    const current = await transaction.get(source);
+    const projection = current.exists
+      ? buildEventDiscoveryProjection(current.data() as EventSchema)
+      : null;
+    if (projection) {
+      transaction.set(
+        target,
+        normalizeLegacyTimestampMaps(projection) as FirebaseFirestore.DocumentData,
+      );
+    } else {
+      transaction.delete(target);
+    }
+  });
 };
 
 export const syncEventDiscoveryOnEventWrite = onDocumentWritten(
@@ -103,21 +115,7 @@ export const syncEventDiscoveryOnEventWrite = onDocumentWritten(
   async (event) => {
     const eventId = event.params.eventId;
     if (!isRuntimeEvent(eventId)) return;
-
-    const target = admin
-      .firestore()
-      .collection(EVENT_DISCOVERY_COLLECTION)
-      .doc(eventId);
-    const after = event.data?.after;
-    if (!after?.exists) {
-      await target.delete();
-      return;
-    }
-
-    const projection = buildEventDiscoveryProjection(
-      after.data() as EventSchema,
-    );
-    await writeEventDiscoveryProjection(target, projection);
+    await syncEventDiscoveryEntry(eventId);
   },
 );
 
@@ -194,11 +192,7 @@ const rebuildEventDiscoveryPage = async (
     if (dryRun) continue;
 
     try {
-      const target = admin
-        .firestore()
-        .collection(EVENT_DISCOVERY_COLLECTION)
-        .doc(document.id);
-      await writeEventDiscoveryProjection(target, projection);
+      await syncEventDiscoveryEntry(document.id);
     } catch (error) {
       if (projection) {
         result.projected -= 1;
