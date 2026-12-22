@@ -65,6 +65,7 @@ import {
   getDataFromClusterTileKey,
 } from "../../../db/schemas/SpotClusterTile";
 import { MapsApiService } from "../../services/maps-api.service";
+import { ConsentService } from "../../services/consent.service";
 import { MapPerformanceProfilerService } from "../../services/map-performance-profiler.service";
 import { MatSnackBar, MatSnackBarModule } from "@angular/material/snack-bar";
 import { isPlatformServer } from "@angular/common";
@@ -146,6 +147,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   geolocationLoading = this.geolocationService.loading;
 
   mapsApiService = inject(MapsApiService);
+  private readonly _consentService = inject(ConsentService);
   startRegionService = inject(StartRegionService);
 
   private _router = inject(Router);
@@ -694,6 +696,13 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
         // Schedule refresh in next tick to ensure signal has fully propagated
         this._schedule(() => this._spotMapDataManager.refresh());
       }
+    });
+
+    // The template shows the map once Google Maps is loaded. Pages like the
+    // embeds rely on this component to start the download.
+    effect(() => {
+      if (!this._consentService.hasConsent()) return;
+      untracked(() => this.mapsApiService.loadGoogleMapsApi());
     });
 
     // Initialize map when API is loaded
