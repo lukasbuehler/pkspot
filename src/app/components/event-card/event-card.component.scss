@@ -64,8 +64,9 @@ mat-card-content {
 }
 
 .series-badge {
-  width: 34px;
-  height: 34px;
+  // A short name of four or five letters makes the circle a pill.
+  min-width: 2.125rem;
+  height: 2.125rem;
   border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 55%, transparent);
   border-radius: 999px;
   display: grid;
@@ -77,8 +78,12 @@ mat-card-content {
   font-weight: 800;
   line-height: 1;
 
+  > span {
+    padding-inline: 0.4rem;
+  }
+
   img {
-    width: 100%;
+    width: 2.125rem;
     height: 100%;
     object-fit: contain;
   }

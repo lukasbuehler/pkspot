@@ -11,6 +11,11 @@ export type SeriesId = string & { __brand: "SeriesId" };
 export interface SeriesSchema {
   /** Display name, e.g. "Swiss Parkour Tour". */
   name: string;
+  /**
+   * Abbreviation for badges without a logo, e.g. "SPT". Two to five characters.
+   * Without it the badge shows initials of the name.
+   */
+  short_name?: string;
   /** URL slug used at `/series/{slug}` (admin-curated; no auto-slugify). */
   slug?: string;
   /** Long description shown on the series landing page. */
