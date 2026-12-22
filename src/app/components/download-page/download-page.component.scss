@@ -56,6 +56,12 @@ p {
   margin-block-start: 8px;
 }
 
+.download-links {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
 // Official store badges: kept unmodified at one shared height. Apple asks
 // for at least 40px on screen and Google for the same size as other badges.
 .store-badge {
@@ -166,16 +172,4 @@ p {
 .download-closing {
   justify-items: center;
   text-align: center;
-}
-
-.download-about-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  color: var(--mat-sys-primary);
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
 }
