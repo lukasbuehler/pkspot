@@ -1,5 +1,6 @@
 import { ParamMap } from "@angular/router";
 import { isCommunityKey } from "../../../../db/schemas/EventCommunities";
+import type { MapEmbedContent } from "../../../shared/map-embed";
 import {
   type EventCalendarFilters,
   eventCalendarFilterParams,
@@ -135,6 +136,26 @@ export function readEmbedPageLanguage(
   );
 }
 
+export interface MapEmbedSettings {
+  content: MapEmbedContent;
+  /** Public slug of the community. */
+  community: string;
+  /** Slug or ID of the verifying organization. */
+  organization: string;
+  /** `south,west,north,east`, see `parseMapEmbedArea`. */
+  area: string;
+}
+
+/**
+ * The query of `/embedded/map` for these settings, or null while the part that
+ * the chosen content needs is still missing.
+ */
+export function mapEmbedContentParams(map: MapEmbedSettings): Record<string, string> | null {
+  if (map.content === "all") return {};
+  const value = map[map.content];
+  return value ? { [map.content]: value } : null;
+}
+
 export function buildEmbedPageQueryParams(input: {
   eventId: string;
   embedType: EmbedType;
@@ -143,6 +164,8 @@ export function buildEmbedPageQueryParams(input: {
   communityId?: string;
   communitySlug?: string;
   showMap?: boolean;
+  /** What the map shows; only used by the `map` embed type. */
+  map?: MapEmbedSettings;
   /** Event calendar filters; only used by the `events` embed type. */
   eventFilters?: EventCalendarFilters;
   showSubscribe?: boolean;
@@ -162,6 +185,15 @@ export function buildEmbedPageQueryParams(input: {
     ...(input.communityId ? { communityId: input.communityId } : {}),
     ...(input.communitySlug ? { communitySlug: input.communitySlug } : {}),
     ...(input.showMap === false ? { showMap: "false" } : {}),
+    ...(input.embedType === "map" && input.map && input.map.content !== "all"
+      ? {
+          mapContent: input.map.content,
+          ...(input.map.content === "area" && input.map.area ? { area: input.map.area } : {}),
+          ...(input.map.content === "organization" && input.map.organization
+            ? { organization: input.map.organization }
+            : {}),
+        }
+      : {}),
     embedType: input.embedType,
     language: input.language === "auto" ? null : input.language,
     ...(input.safeArea && formatSafeAreaInsets(input.safeArea)

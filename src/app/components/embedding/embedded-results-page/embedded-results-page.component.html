@@ -12,6 +12,7 @@
     @if (showMap() && spots().length) {
       <div class="selection-map">
         <app-spot-map [spots]="spots()" [centerStart]="center()" [focusedSpotPreviews]="spotPreviews()"
+          [delegateSpotOpening]="true" (spotOpenRequested)="openSpot($event)"
           [showGeolocation]="false" [showSatelliteToggle]="true" gestureHandling="cooperative" />
       </div>
     }

@@ -5,6 +5,14 @@ const EMBED_CTA_UTM_PARAMETERS: Record<string, string> = {
   utm_content: "bottom_banner",
 };
 
+const MAP_EMBED_PARAMETERS = [
+  "community",
+  "organization",
+  "area",
+  "showSatelliteToggle",
+  "showGeolocation",
+];
+
 interface BuildUnembeddedUrlOptions {
   includeEmbedCtaUtm?: boolean;
 }
@@ -16,12 +24,24 @@ export function buildUnembeddedUrlFromHref(
   const url = new URL(href, "https://pkspot.app");
   const includeEmbedCtaUtm = options.includeEmbedCtaUtm ?? true;
 
+  const isEmbeddedMap = /\/embedded\/map\/?$/.test(url.pathname);
   url.pathname = url.pathname.replace(/\/embedded(?=\/|$)/, "") || "/";
 
   if (/\/results$/.test(url.pathname)) {
     url.pathname = url.pathname.replace(/results$/, "map");
     url.searchParams.delete("refs");
     url.searchParams.delete("showMap");
+  }
+  if (isEmbeddedMap) {
+    // The embedded map's own settings, and the page that shows the same thing.
+    const community = url.searchParams.get("community")?.trim();
+    const organization = url.searchParams.get("organization")?.trim();
+    if (community) {
+      url.pathname += `/communities/${encodeURIComponent(community)}`;
+    } else if (organization) {
+      url.pathname = url.pathname.replace(/map$/, `organizations/${encodeURIComponent(organization)}`);
+    }
+    for (const key of MAP_EMBED_PARAMETERS) url.searchParams.delete(key);
   }
   if (url.pathname.length > 1 && url.pathname.endsWith("/")) {
     url.pathname = url.pathname.slice(0, -1);

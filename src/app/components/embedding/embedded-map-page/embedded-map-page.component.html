@@ -1,10 +1,33 @@
 <div class="w-100 h-100">
-  <app-spot-map
-    #spotMap
-    id="spotMap"
-    gestureHandling="cooperative"
-    [isClickable]="true"
-    [showSatelliteToggle]="showSatelliteToggle()"
-    [showGeolocation]="showGeolocation()"
-  ></app-spot-map>
+  @if (isWholeMap()) {
+    <app-spot-map
+      id="spotMap"
+      gestureHandling="cooperative"
+      [delegateSpotOpening]="true"
+      (spotOpenRequested)="openSpot($event)"
+      [showSatelliteToggle]="showSatelliteToggle()"
+      [showGeolocation]="showGeolocation()"
+    ></app-spot-map>
+  } @else if (loadedView(); as view) {
+    <app-spot-map
+      id="spotMap"
+      gestureHandling="cooperative"
+      [startBounds]="view.bounds"
+      [fitPadding]="view.fitPadding ?? null"
+      [boundRestriction]="restriction()"
+      [focusedSpotPreviews]="view.spots"
+      [communityArea]="view.communityArea"
+      [delegateSpotOpening]="true"
+      (spotOpenRequested)="openSpot($event)"
+      [showSatelliteToggle]="showSatelliteToggle()"
+      [showGeolocation]="showGeolocation()"
+    ></app-spot-map>
+  } @else if (content.isLoading()) {
+    <p class="p-4" role="status" i18n="@@embedded_map.loading">Loading the map…</p>
+  } @else {
+    <div class="p-4">
+      <p role="status" i18n>No public content is available for this selection.</p>
+      <button mat-button (click)="content.reload()" i18n>Retry</button>
+    </div>
+  }
 </div>

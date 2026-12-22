@@ -11,6 +11,8 @@ import {
   ChangeDetectionStrategy,
   effect,
   LOCALE_ID,
+  resource,
+  untracked,
 } from "@angular/core";
 import { FormsModule, ReactiveFormsModule } from "@angular/forms";
 import { MatButtonModule } from "@angular/material/button";
@@ -28,6 +30,16 @@ import { MatSelectModule } from "@angular/material/select";
 import { languageCodes } from "../../../../scripts/Languages";
 import { Event as PkEvent } from "../../../../db/models/Event";
 import { EventsService } from "../../../services/firebase/firestore/events.service";
+import { OrganizationsService } from "../../../services/firebase/firestore/organizations.service";
+import { SpotMapComponent } from "../../spot-map/spot-map.component";
+import {
+  coerceMapEmbedContent,
+  formatMapEmbedArea,
+  type MapEmbedContent,
+  noMapPadding,
+  parseMapEmbedArea,
+} from "../../../shared/map-embed";
+import { debounceTime, Subject } from "rxjs";
 import {
   ChipSelectorComponent,
   ChipSelectorOption,
@@ -59,6 +71,7 @@ import {
   EmbedLanguage,
   EmbedType,
   NO_SAFE_AREA,
+  mapEmbedContentParams,
   normalizeEmbedLanguage,
   parseSafeAreaInsets,
   readEmbedPageEventId,
@@ -73,7 +86,7 @@ import {
 @Component({
   selector: "app-embed-page",
   imports: [
-    SpotPickerComponent, EntityReferenceAutocompleteComponent,
+    SpotPickerComponent, EntityReferenceAutocompleteComponent, SpotMapComponent,
     MatSlideToggleModule,
     FormsModule,
     MatButtonModule,
@@ -109,6 +122,7 @@ export class EmbedPageComponent {
   baseHref = inject(APP_BASE_HREF);
   private _platformId = inject(PLATFORM_ID);
   private _eventsService = inject(EventsService);
+  private readonly _organizationsService = inject(OrganizationsService);
   private _analytics = inject(AnalyticsService);
   private _locale = inject<LocaleCode>(LOCALE_ID);
   private _route = inject(ActivatedRoute);
@@ -171,6 +185,37 @@ export class EmbedPageComponent {
 
   tab = signal<EmbedType>(this.defaultEmbedType);
 
+  readonly mapContent = signal<MapEmbedContent>("all");
+  readonly mapArea = signal("");
+  readonly mapOrganization = signal("");
+  readonly mapSettings = computed(() => ({
+    content: this.mapContent(),
+    community: this.communitySlug(),
+    organization: this.mapOrganization(),
+    area: this.mapArea(),
+  }));
+  readonly mapContentOptions: readonly { value: MapEmbedContent; label: string }[] = [
+    { value: "all", label: $localize`:@@embed.map.all:All Spots` },
+    { value: "community", label: $localize`:@@embed.map.community:The area of a community` },
+    { value: "area", label: $localize`:@@embed.map.area:An area you choose` },
+    { value: "organization", label: $localize`:@@embed.map.organization:Spots an organization verified` },
+  ];
+  /** Where the area map opens; read once, so the map does not follow itself. */
+  readonly areaMapStart = computed(() =>
+    this.mapContent() === "area" ? untracked(() => parseMapEmbedArea(this.mapArea())) : null,
+  );
+  readonly organizations = resource({
+    params: () => (this.tab() === "map" && this.mapContent() === "organization" ? true : undefined),
+    loader: async () =>
+      (await this._organizationsService.getOrganizations())
+        .map(({ id, slug, name }) => ({ value: slug || id, name }))
+        .sort((left, right) => left.name.localeCompare(right.name, this._locale)),
+  });
+  private readonly _areaMoves = new Subject<google.maps.LatLngBounds>();
+  /** The person used the area map, so its view replaces the area from the address. */
+  private _areaMapUsed = false;
+  readonly areaMapPadding = noMapPadding;
+
   /** Filters for the event calendar embed, shared with the iCal feed. */
   eventFilters = signal<EventCalendarFilters>(EMPTY_EVENT_CALENDAR_FILTERS);
   showSubscribeButton = signal(true);
@@ -232,9 +277,13 @@ export class EmbedPageComponent {
         url += "events" + (params.size ? `?${params}` : "");
         break;
       }
-      case "map":
-        url += "map?" + new URLSearchParams({ showSatelliteToggle: String(this.showSatelliteToggle()), showGeolocation: String(this.showGeolocation()) });
+      case "map": {
+        const content = mapEmbedContentParams(this.mapSettings());
+        if (!content) return "";
+        // Commas are allowed in a query and keep the copied area readable.
+        url += "map?" + new URLSearchParams({ ...content, showSatelliteToggle: String(this.showSatelliteToggle()), showGeolocation: String(this.showGeolocation()) }).toString().replaceAll("%2C", ",");
         break;
+      }
       case "event":
         if (!eventId) return "";
         url += "events/";
@@ -290,6 +339,7 @@ export class EmbedPageComponent {
     show_event_header: this.showEventHeader(),
     show_satellite_toggle: this.showSatelliteToggle(),
     show_geolocation: this.showGeolocation(),
+    map_content: this.mapContent(),
   }));
 
   constructor() {
@@ -297,6 +347,14 @@ export class EmbedPageComponent {
     this._route.queryParamMap
       .pipe(takeUntilDestroyed())
       .subscribe((paramMap) => this._applyEmbedPageQueryParams(paramMap));
+
+    // The preview reloads with every new area, so wait until the map rests.
+    this._areaMoves
+      .pipe(debounceTime(600), takeUntilDestroyed())
+      .subscribe((bounds) => {
+        const area = parseMapEmbedArea(formatMapEmbedArea(bounds.toJSON()));
+        if (area) this.mapArea.set(formatMapEmbedArea(area));
+      });
 
     effect(() => {
       if (!isPlatformBrowser(this._platformId) || !this._queryParamsReady()) {
@@ -307,6 +365,7 @@ export class EmbedPageComponent {
         eventId: this.eventId(),
         embedType: this.tab(),
         language: this.embedLanguage(),
+        map: this.mapSettings(),
         spotIds: this.spotIds(), communityId: this.communityId(), communitySlug: this.communitySlug(), showMap: this.showSelectionMap(),
         eventFilters: this.eventFilters(),
         showSubscribe: this.showSubscribeButton(),
@@ -346,6 +405,27 @@ export class EmbedPageComponent {
         value,
       });
     }
+  }
+
+  onMapContentChange(content: MapEmbedContent): void {
+    // The area map opens anew, on the area chosen so far.
+    this._areaMapUsed = false;
+    this.mapContent.set(content);
+    this._analytics.trackEvent("embed_option_changed", {
+      ...this.embedAnalyticsProperties(),
+      option: "map_content",
+      value: content,
+    });
+  }
+
+  onAreaMapUse(): void {
+    this._areaMapUsed = true;
+  }
+
+  onAreaMapMove(bounds: google.maps.LatLngBounds): void {
+    // Opening the map shows a little more than the saved area; that alone must not change it.
+    if (this.areaMapStart() && !this._areaMapUsed) return;
+    this._areaMoves.next(bounds);
   }
 
   onEventCommunitySelection(option: EntityReferenceOption | null): void {
@@ -490,6 +570,10 @@ export class EmbedPageComponent {
     this.communityId.set(paramMap.get("communityId") ?? "");
     this.communitySlug.set(paramMap.get("communitySlug") ?? "");
     this.showSelectionMap.set(paramMap.get("showMap") !== "false");
+    this.mapContent.set(coerceMapEmbedContent(paramMap.get("mapContent")));
+    const area = parseMapEmbedArea(paramMap.get("area"));
+    if (area) this.mapArea.set(formatMapEmbedArea(area));
+    this.mapOrganization.set(paramMap.get("organization") ?? "");
     this.eventFilters.set(readEventCalendarFilters((key) => paramMap.getAll(key)));
     this.showSubscribeButton.set(paramMap.get("showSubscribe") !== "false");
     this.safeArea.set(parseSafeAreaInsets(paramMap.get("safeArea")));

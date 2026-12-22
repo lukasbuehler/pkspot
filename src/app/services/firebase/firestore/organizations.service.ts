@@ -196,9 +196,15 @@ export class OrganizationsService {
     return this.getStewardedSpots(organizationId, locale);
   }
 
+  /** Every Spot the organization verifies now, for maps on partner websites. */
+  getSpotsVerifiedBy(organizationId: string, locale: LocaleCode = this._locale): Promise<Spot[]> {
+    return this.getStewardedSpotsBySpotQuery(organizationId, locale, 300);
+  }
+
   private async getStewardedSpotsBySpotQuery(
     organizationId: string,
-    locale: LocaleCode
+    locale: LocaleCode,
+    limit = 24
   ): Promise<Spot[]> {
     const spotDocs = await this._firestoreAdapter.getCollection<
       SpotSchema & { id: string }
@@ -211,7 +217,7 @@ export class OrganizationsService {
           value: organizationId,
         },
       ],
-      [{ type: "limit", limit: 24 }]
+      [{ type: "limit", limit }]
     );
 
     return spotDocs

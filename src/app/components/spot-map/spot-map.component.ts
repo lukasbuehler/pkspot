@@ -111,7 +111,7 @@ import {
   SpotEditsService,
 } from "../../services/firebase/firestore/spot-edits.service";
 
-interface CommunityAreaOverlay {
+export interface CommunityAreaOverlay {
   center: { lat: number; lng: number };
   radiusM: number;
   googleBoundary?: {
@@ -241,6 +241,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     west: number;
     east: number;
 } | null>(null);
+  /** Opens the map on this area; a later change moves the map there. */
+  readonly startBounds = input<google.maps.LatLngBoundsLiteral | null>(null);
   readonly spots = input<(Spot | LocalSpot)[]>([]);
 
   /**
@@ -698,6 +700,11 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       }
     });
 
+    effect(() => {
+      this.startBounds();
+      untracked(() => this._showStartBounds());
+    });
+
     // The template shows the map once Google Maps is loaded. Pages like the
     // embeds rely on this component to start the download.
     effect(() => {
@@ -837,6 +844,14 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     this.visibleMarkers.set(this.markers()); // ?????
 
     this.isInitiated = true;
+    this._showStartBounds();
+  }
+
+  private _showStartBounds(): void {
+    const bounds = this.startBounds();
+    if (this.isInitiated && isFiniteBoundsLiteral(bounds)) {
+      this.focusBounds(new google.maps.LatLngBounds(bounds));
+    }
   }
 
   ngOnDestroy(): void {

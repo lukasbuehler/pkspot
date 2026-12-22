@@ -10855,6 +10855,60 @@
         <target>Tu peux choisir jusqu’à <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> pays.</target>
       </segment>
     </unit>
+    <unit id="embed.map.all">
+      <segment state="translated">
+        <source>All Spots</source>
+        <target>Tous les Spots</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.area">
+      <segment state="translated">
+        <source>An area you choose</source>
+        <target>Une zone de ton choix</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.area_hint">
+      <segment state="translated">
+        <source> Move this map until it shows the area you want. </source>
+        <target>Déplace cette carte jusqu&apos;à ce qu&apos;elle montre la zone voulue.</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.community">
+      <segment state="translated">
+        <source>The area of a community</source>
+        <target>La zone d&apos;une communauté</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.content_label">
+      <segment state="translated">
+        <source>What the map shows</source>
+        <target>Ce que montre la carte</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.limit_hint">
+      <segment state="translated">
+        <source> Visitors can look around the area, but not far beyond it. </source>
+        <target>Les visiteurs peuvent explorer les alentours de la zone, mais pas beaucoup plus loin.</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.organization">
+      <segment state="translated">
+        <source>Spots an organization verified</source>
+        <target>Les Spots vérifiés par une organisation</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.organization_hint">
+      <segment state="translated">
+        <source>The map always shows the Spots the organization verifies at that moment.</source>
+        <target>La carte montre toujours les Spots que l&apos;organisation vérifie à ce moment-là.</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.organization_label">
+      <segment state="translated">
+        <source>Organization</source>
+        <target>Organisation</target>
+      </segment>
+    </unit>
     <unit id="embed.safe_area.bottom">
       <segment state="translated">
         <source>Bottom</source>
@@ -11051,6 +11105,12 @@
       <segment state="translated">
         <source> Privacy </source>
         <target>Confidentialité</target>
+      </segment>
+    </unit>
+    <unit id="embedded_map.loading">
+      <segment state="translated">
+        <source>Loading the map…</source>
+        <target>Chargement de la carte…</target>
       </segment>
     </unit>
     <unit id="embedPrivacy.close">

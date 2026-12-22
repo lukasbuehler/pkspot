@@ -3722,6 +3722,51 @@
         <source>You can choose up to <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> countries.</source>
       </segment>
     </unit>
+    <unit id="embed.map.all">
+      <segment>
+        <source>All Spots</source>
+      </segment>
+    </unit>
+    <unit id="embed.map.area">
+      <segment>
+        <source>An area you choose</source>
+      </segment>
+    </unit>
+    <unit id="embed.map.area_hint">
+      <segment>
+        <source> Move this map until it shows the area you want. </source>
+      </segment>
+    </unit>
+    <unit id="embed.map.community">
+      <segment>
+        <source>The area of a community</source>
+      </segment>
+    </unit>
+    <unit id="embed.map.content_label">
+      <segment>
+        <source>What the map shows</source>
+      </segment>
+    </unit>
+    <unit id="embed.map.limit_hint">
+      <segment>
+        <source> Visitors can look around the area, but not far beyond it. </source>
+      </segment>
+    </unit>
+    <unit id="embed.map.organization">
+      <segment>
+        <source>Spots an organization verified</source>
+      </segment>
+    </unit>
+    <unit id="embed.map.organization_hint">
+      <segment>
+        <source>The map always shows the Spots the organization verifies at that moment.</source>
+      </segment>
+    </unit>
+    <unit id="embed.map.organization_label">
+      <segment>
+        <source>Organization</source>
+      </segment>
+    </unit>
     <unit id="embed.safe_area.bottom">
       <segment>
         <source>Bottom</source>
@@ -3885,6 +3930,11 @@
     <unit id="embedded-promo-privacy">
       <segment>
         <source> Privacy </source>
+      </segment>
+    </unit>
+    <unit id="embedded_map.loading">
+      <segment>
+        <source>Loading the map…</source>
       </segment>
     </unit>
     <unit id="embedPrivacy.close">
