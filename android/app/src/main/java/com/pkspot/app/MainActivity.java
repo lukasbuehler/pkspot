@@ -16,6 +16,7 @@ import android.webkit.WebView;
 import androidx.core.graphics.Insets;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.os.ConfigurationCompat;
+import androidx.core.os.LocaleListCompat;
 import androidx.core.view.OnApplyWindowInsetsListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -325,9 +326,11 @@ public class MainActivity extends BridgeActivity {
         server = new JSONObject();
         root.put("server", server);
       }
-      if (!server.has("appStartPath")) {
-        server.put("appStartPath", "/" + locale + "/index.html");
+      // Keep live-reload (`server.url`) and explicit `appStartPath` untouched.
+      if (server.has("url") || server.has("appStartPath")) {
+        return null;
       }
+      server.put("appStartPath", "/" + locale + "/index.html");
 
       boolean isDebug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
       JSONObject androidConfig = root.optJSONObject("android");
@@ -337,6 +340,11 @@ public class MainActivity extends BridgeActivity {
       }
       if (!androidConfig.has("webContentsDebuggingEnabled")) {
         androidConfig.put("webContentsDebuggingEnabled", isDebug);
+      }
+      // `new CapConfig(AssetManager, JSONObject)` skips Context-based debug
+      // detection, so mirror Capacitor's default debug logging behavior here.
+      if (!androidConfig.has("loggingBehavior") && !root.has("loggingBehavior")) {
+        androidConfig.put("loggingBehavior", isDebug ? "production" : "none");
       }
 
       return new CapConfig(getAssets(), root);
@@ -353,9 +361,11 @@ public class MainActivity extends BridgeActivity {
     if (saved != null && DateTimePreferencesPlugin.SUPPORTED_LOCALES.contains(saved)) {
       return saved;
     }
-    Locale primary = ConfigurationCompat.getLocales(getResources().getConfiguration()).get(0);
-    if (primary != null) {
-      String base = primary.getLanguage().toLowerCase(Locale.ROOT);
+    LocaleListCompat locales = ConfigurationCompat.getLocales(getResources().getConfiguration());
+    for (int i = 0; i < locales.size(); i++) {
+      Locale candidate = locales.get(i);
+      if (candidate == null) continue;
+      String base = candidate.getLanguage().toLowerCase(Locale.ROOT);
       if (DateTimePreferencesPlugin.SUPPORTED_LOCALES.contains(base)) {
         return base;
       }

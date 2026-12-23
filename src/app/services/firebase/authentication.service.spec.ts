@@ -5,6 +5,7 @@ import {
   createUserWithEmailAndPassword,
   deleteUser,
   getIdToken,
+  initializeAuth,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -12,6 +13,7 @@ import {
   signOut,
   updateProfile,
 } from "firebase/auth";
+import { Capacitor } from "@capacitor/core";
 import { BehaviorSubject, Observable, of, Subject } from "rxjs";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { AnalyticsService } from "../analytics.service";
@@ -29,6 +31,17 @@ const authMock = vi.hoisted(() => ({
   currentUser: null as unknown,
   onAuthStateChanged: vi.fn(),
   setPersistence: vi.fn().mockResolvedValue(undefined),
+}));
+
+const nativeAuthMock = vi.hoisted(() => ({
+  addListener: vi.fn().mockResolvedValue({ remove: vi.fn() }),
+  getCurrentUser: vi.fn().mockResolvedValue({ user: null }),
+  getIdToken: vi.fn().mockResolvedValue({ token: "native-token" }),
+  signOut: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("@capacitor-firebase/authentication", () => ({
+  FirebaseAuthentication: nativeAuthMock,
 }));
 
 vi.mock("firebase/auth", async (importOriginal) => {
@@ -827,5 +840,57 @@ describe("AuthenticationService", () => {
       service.auth,
       "reset@example.test",
     );
+  });
+
+  it("skips eager web Firebase Auth setup on iOS startup while still supporting password reset", async () => {
+    TestBed.resetTestingModule();
+    vi.clearAllMocks();
+    const isNativeSpy = vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(true);
+    const platformSpy = vi.spyOn(Capacitor, "getPlatform").mockReturnValue("ios");
+
+    try {
+      TestBed.configureTestingModule({
+        providers: [
+          AuthenticationService,
+          { provide: UsersService, useValue: usersServiceSpy },
+          {
+            provide: FIREBASE_APP,
+            useValue: {
+              name: "test-app",
+              options: {},
+              automaticDataCollectionEnabled: false,
+            } satisfies Partial<FirebaseApp>,
+          },
+          { provide: ConsentService, useValue: consentServiceSpy },
+          { provide: AnalyticsService, useValue: analyticsServiceSpy },
+          { provide: RestoreCredentialsService, useValue: restoreCredentialsSpy },
+          { provide: FunctionsAdapterService, useValue: functionsAdapterSpy },
+          { provide: PLATFORM_ID, useValue: "browser" },
+        ],
+      });
+
+      const iosService = TestBed.inject(AuthenticationService);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(nativeAuthMock.addListener).toHaveBeenCalledWith(
+        "authStateChange",
+        expect.any(Function),
+      );
+      expect(nativeAuthMock.getCurrentUser).toHaveBeenCalled();
+      expect(initializeAuth).not.toHaveBeenCalled();
+      expect(authMock.setPersistence).not.toHaveBeenCalled();
+
+      (sendPasswordResetEmail as Mock).mockResolvedValueOnce(undefined);
+      await iosService.sendPasswordReset("ios@example.test");
+      expect(initializeAuth).toHaveBeenCalledTimes(1);
+      expect(sendPasswordResetEmail).toHaveBeenCalledWith(
+        authMock,
+        "ios@example.test",
+      );
+    } finally {
+      isNativeSpy.mockRestore();
+      platformSpy.mockRestore();
+    }
   });
 });

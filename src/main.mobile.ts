@@ -1,6 +1,6 @@
 /// <reference types="@angular/localize" />
 
-import { lockNativePageZoom } from "./browser-startup";
+import { lockNativePageZoom } from "./app/startup/lock-native-page-zoom";
 import { bootstrap } from "./main.bootstrap";
 
 // Native Capacitor builds never show the web first-visit early-welcome entry

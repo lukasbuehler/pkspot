@@ -9,8 +9,9 @@ interface NativeDateTimePreferences {
   hourCycle: HourCycle;
 }
 
-interface DateTimePreferencesPlugin {
+export interface DateTimePreferencesPlugin {
   getPreferences(): Promise<NativeDateTimePreferences>;
+  setPreferredLocale(options: { locale: string }): Promise<void>;
 }
 
 type LocaleWithTimeZones = Intl.Locale & {
@@ -18,9 +19,8 @@ type LocaleWithTimeZones = Intl.Locale & {
   getTimeZones?: () => readonly string[];
 };
 
-const nativeDateTimePreferences = registerPlugin<DateTimePreferencesPlugin>(
-  "DateTimePreferences",
-);
+export const nativeDateTimePreferences =
+  registerPlugin<DateTimePreferencesPlugin>("DateTimePreferences");
 
 export type SystemDateFormat =
   | "short"

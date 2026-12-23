@@ -66,7 +66,7 @@ function readEarlyMapsStartScript(target) {
   // download Google Maps JS and open the tile connection in parallel with
   // Angular bootstrap instead of waiting until MapPageComponent mounts.
   return (
-    `try{if(window.self===window.top&&localStorage.getItem("acceptedVersion")===${JSON.stringify(termsVersion)}){` +
+    `try{if(!window.__pkspotRedirecting&&window.self===window.top&&localStorage.getItem("acceptedVersion")===${JSON.stringify(termsVersion)}){` +
     `window.mapsCallback=function(){window.pkspotMapsReady=true};` +
     `var s=document.createElement("script");s.id="pkspot-early-maps-api";` +
     `s.src=${JSON.stringify(mapsUrl)};s.async=true;s.onerror=function(){s.remove()};` +
@@ -100,7 +100,7 @@ languages.forEach((lang) => {
   const headScripts =
     `<script>(${restoreMobileRoute.toString()})(${JSON.stringify(lang)});</script>` +
     (earlyMapsStartScript ? `<script>${earlyMapsStartScript}</script>` : "");
-  content = content.replace("</head>", `${headScripts}</head>`);
+  content = content.replace("</head>", () => `${headScripts}</head>`);
   fs.writeFileSync(indexHtmlPath, content);
 
 });

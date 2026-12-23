@@ -29,8 +29,9 @@ function restoreMobileRoute(locale) {
     if (url.pathname === '/' + locale + '/index.html') {
       let saved;
       try { saved = localStorage.getItem('language'); } catch { /* Storage may be unavailable. */ }
-      const preferred = (saved || '').toLowerCase().split('-')[0];
+      const preferred = (saved || '').toLowerCase().split(/[-_]/)[0];
       if (preferred && preferred !== locale && locales.includes(preferred)) {
+        window.__pkspotRedirecting = true;
         window.location.replace(new URL('/' + preferred + '/index.html' + url.search + url.hash, url).href);
       }
     }

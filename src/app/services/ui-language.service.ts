@@ -1,19 +1,12 @@
 import { inject, Injectable, LOCALE_ID } from "@angular/core";
 import { MatDialog } from "@angular/material/dialog";
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor } from "@capacitor/core";
 import { LocaleCode } from "../../db/models/Interfaces";
 import {
   normalizeUiLocale,
   SUPPORTED_UI_LOCALES,
 } from "../config/ui-locales";
-
-interface NativeLocalePreferencePlugin {
-  setPreferredLocale(options: { locale: string }): Promise<void>;
-}
-
-const nativeLocalePreference = registerPlugin<NativeLocalePreferencePlugin>(
-  "DateTimePreferences",
-);
+import { nativeDateTimePreferences } from "./date-time-format.service";
 
 @Injectable({
   providedIn: "root",
@@ -63,29 +56,38 @@ export class UiLanguageService {
             return;
           }
 
-          try {
-            localStorage.setItem("language", localeCode);
-          } catch (error) {
-            console.error("Could not save language preference", error);
-          }
-          this._persistNativePreferredLocale(localeCode);
-
-          segments[1] = localeCode;
-          url.pathname = segments.join("/");
-
-          if (
-            Capacitor.isNativePlatform() &&
-            !url.pathname.endsWith("index.html")
-          ) {
-            const baseUrl = window.location.href.split(`/${currentLocale}/`)[0];
-            window.location.href = `${baseUrl}/${localeCode}/index.html`;
-            return;
-          }
-
-          window.location.href = url.toString();
+          void this._applySelectedLanguage(localeCode, currentLocale, url, segments);
         });
       }
     );
+  }
+
+  private async _applySelectedLanguage(
+    localeCode: LocaleCode,
+    currentLocale: LocaleCode,
+    url: URL,
+    segments: string[],
+  ): Promise<void> {
+    try {
+      localStorage.setItem("language", localeCode);
+    } catch (error) {
+      console.error("Could not save language preference", error);
+    }
+    await this._persistNativePreferredLocale(localeCode);
+
+    segments[1] = localeCode;
+    url.pathname = segments.join("/");
+
+    if (
+      Capacitor.isNativePlatform() &&
+      !url.pathname.endsWith("index.html")
+    ) {
+      const baseUrl = window.location.href.split(`/${currentLocale}/`)[0];
+      window.location.href = `${baseUrl}/${localeCode}/index.html`;
+      return;
+    }
+
+    window.location.href = url.toString();
   }
 
   private _syncStoredLocaleToNative(): void {
@@ -93,18 +95,19 @@ export class UiLanguageService {
     try {
       const saved = localStorage.getItem("language");
       if (saved) {
-        this._persistNativePreferredLocale(this._normalizeLocale(saved));
+        void this._persistNativePreferredLocale(this._normalizeLocale(saved));
       }
     } catch {
       // Storage unavailable; OS locale fallback still applies.
     }
   }
 
-  private _persistNativePreferredLocale(locale: LocaleCode): void {
+  private async _persistNativePreferredLocale(locale: LocaleCode): Promise<void> {
     if (!Capacitor.isNativePlatform()) return;
-    void nativeLocalePreference
-      .setPreferredLocale({ locale })
-      .catch(() => undefined);
+    await Promise.race([
+      nativeDateTimePreferences.setPreferredLocale({ locale }).catch(() => undefined),
+      new Promise<void>((resolve) => setTimeout(resolve, 200)),
+    ]);
   }
 
   private _normalizeLocale(locale?: string | null): LocaleCode {

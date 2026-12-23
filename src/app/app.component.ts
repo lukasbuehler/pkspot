@@ -99,6 +99,7 @@ import {
   SystemBarType,
   SystemBarsStyle,
 } from "@capacitor/core";
+import { App } from "@capacitor/app";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { BackHandlingService } from "./services/back-handling.service";
 import { CheckInService } from "./services/check-in.service";
@@ -288,6 +289,12 @@ export class AppComponent implements OnInit, AfterViewInit {
   private _desktopNavigationFooter?: HTMLElement;
   private _desktopNavigationLayoutObserver?: ResizeObserver;
   private _desktopNavigationMeasurementFrame?: number;
+  private _destroyed = false;
+  private _deferredBackgroundServicesStarted = false;
+  private _resolveAnalyticsReady!: () => void;
+  private readonly _analyticsReadyPromise = new Promise<void>((resolve) => {
+    this._resolveAnalyticsReady = resolve;
+  });
 
   @ViewChild("desktopNavigationRail", { read: ElementRef })
   set desktopNavigationRail(element: ElementRef<HTMLElement> | undefined) {
@@ -315,6 +322,7 @@ export class AppComponent implements OnInit, AfterViewInit {
     afterNextRender(() => this._embedHydrated.set(true));
 
     this._destroyRef.onDestroy(() => {
+      this._destroyed = true;
       this._desktopNavigationLayoutObserver?.disconnect();
       if (
         this._desktopNavigationMeasurementFrame !== undefined &&
@@ -504,6 +512,9 @@ export class AppComponent implements OnInit, AfterViewInit {
 
     this._keyboardService.init();
     this._mapProfiler.ensureInstalled();
+    // Start required-update checks immediately on native (async, never blocks
+    // splash) so a cached minimum-build block engages right away.
+    this.appUpdate.start();
     this.installNavigationPerformanceLogging();
 
     this.router.events
@@ -518,75 +529,70 @@ export class AppComponent implements OnInit, AfterViewInit {
 
     this.maybeOpenInitialWelcomeDialog();
 
-    // Defer analytics, push notifications, update checks, share ingestion, and
-    // age/review background services until after the first frame paints so they
-    // never compete with initial JS parsing, layout, or map tile loading.
+    // Register Universal Links / App Links and Android hardware back button
+    // immediately so cold-start deep links and early back presses are never missed.
     if (typeof window !== "undefined") {
-      this._scheduleAfterFirstPaint(() => {
-        this._startDeferredBackgroundServices();
-      });
-    }
+      void App.addListener("appUrlOpen", (event: any) => {
+        const url = new URL(event.url);
+        let path = url.pathname;
 
-    // Handle Deep Links (Universal Links/App Links)
-    if (typeof window !== "undefined") {
-      import("@capacitor/app").then(({ App }) => {
-        App.addListener("appUrlOpen", (event: any) => {
-          // Normalize the URL
-          const url = new URL(event.url);
-          // Get the path and query params (everything after domain)
-          let path = url.pathname;
+        // Check for OAuth callback from Chrome Custom Tabs
+        if (path === "/oauth/callback" || path.endsWith("/oauth/callback")) {
+          const hashParams = new URLSearchParams(url.hash.substring(1));
+          const idToken = hashParams.get("id_token");
 
-          // Check for OAuth callback from Chrome Custom Tabs
-          if (path === "/oauth/callback" || path.endsWith("/oauth/callback")) {
-            // OAuth callback - extract ID token from URL fragment
-            const hashParams = new URLSearchParams(url.hash.substring(1));
-            const idToken = hashParams.get("id_token");
-
-            if (idToken) {
-              console.log("OAuth callback received, processing ID token...");
-              this._injector.get(NgZone).run(() => {
-                // Import Browser to close the Custom Tab
-                import("@capacitor/browser").then(({ Browser }) => {
-                  this._authService
-                    .handleOAuthCallback(idToken)
-                    .then(() => {
-                      Browser.close(); // Close the browser
-                      this.router.navigateByUrl("/map");
-                    })
-                    .catch((err) => {
-                      console.error("OAuth callback error:", err);
-                      Browser.close();
-                    });
-                });
+          if (idToken) {
+            console.log("OAuth callback received, processing ID token...");
+            this._injector.get(NgZone).run(() => {
+              import("@capacitor/browser").then(({ Browser }) => {
+                this._authService
+                  .handleOAuthCallback(idToken)
+                  .then(() => {
+                    Browser.close();
+                    this.router.navigateByUrl("/map");
+                  })
+                  .catch((err) => {
+                    console.error("OAuth callback error:", err);
+                    Browser.close();
+                  });
               });
-              return; // Don't process as regular deep link
-            }
-          }
-
-          // Strip locale prefix if present (e.g. /fr/map -> /map)
-          const segments = path.split("/");
-          if (segments.length > 1 && isKnownUiLocalePrefix(segments[1])) {
-            segments.splice(1, 1);
-            path = segments.join("/");
-          }
-
-          const slug = path + url.search;
-
-          if (slug) {
-            this._injector.get(NgZone).run(() => {
-              this.router.navigateByUrl(slug);
             });
+            return;
           }
-        });
+        }
 
-        if (this.isNativePlatform) {
-          App.addListener("backButton", () => {
-            this._injector.get(NgZone).run(() => {
-              this._backHandlingService.handleBack();
-            });
+        // Strip locale prefix if present (e.g. /fr/map -> /map)
+        const segments = path.split("/");
+        if (segments.length > 1 && isKnownUiLocalePrefix(segments[1])) {
+          segments.splice(1, 1);
+          path = segments.join("/");
+        }
+
+        const slug = path + url.search;
+
+        if (slug) {
+          this._injector.get(NgZone).run(() => {
+            this.router.navigateByUrl(slug);
           });
         }
       });
+
+      if (this.isNativePlatform) {
+        void App.addListener("backButton", () => {
+          this._injector.get(NgZone).run(() => {
+            this._backHandlingService.handleBack();
+          });
+        });
+      }
+
+      // Defer analytics, push notifications, share ingestion, and age/review
+      // background services until after the first frame paints so they never
+      // compete with initial JS parsing, layout, or map tile loading.
+      this._scheduleAfterFirstPaint(() => {
+        this._startDeferredBackgroundServices();
+      });
+    } else {
+      this._resolveAnalyticsReady();
     }
 
 
@@ -606,15 +612,20 @@ export class AppComponent implements OnInit, AfterViewInit {
 
           // set person + super-properties for consent so future events are labeled
           const version = this._consentService.CURRENT_TERMS_VERSION;
-          this._analyticsService.setConsentProperties(true, version);
-
           if (consentChangedToGranted) {
-            this._analyticsService.trackEvent("Consent Granted", {
-              source: "welcome_dialog_or_flow",
-              accepted_version: version,
-              is_user_action: false,
-            });
+            this._startDeferredBackgroundServices();
           }
+          void this._analyticsReadyPromise.then(() => {
+            if (this._destroyed) return;
+            this._analyticsService.setConsentProperties(true, version);
+            if (consentChangedToGranted) {
+              this._analyticsService.trackEvent("Consent Granted", {
+                source: "welcome_dialog_or_flow",
+                accepted_version: version,
+                is_user_action: false,
+              });
+            }
+          });
 
           // If we're currently tracking engagement for a page, start sending pings
           if (this._engagement) {
@@ -628,8 +639,11 @@ export class AppComponent implements OnInit, AfterViewInit {
 
     this.earlyWelcomeContext?.ready(() => {
       this._consentService.grantConsent();
-      this._analyticsService.trackEvent("Visitor Agreed to Terms", {
-        version: this._consentService.CURRENT_TERMS_VERSION, method: "welcome_dialog",
+      void this._analyticsReadyPromise.then(() => {
+        if (this._destroyed) return;
+        this._analyticsService.trackEvent("Visitor Agreed to Terms", {
+          version: this._consentService.CURRENT_TERMS_VERSION, method: "welcome_dialog",
+        });
       });
     });
 
@@ -769,22 +783,27 @@ export class AppComponent implements OnInit, AfterViewInit {
           // finalize previous page's engagement before starting new
           this._engagement.finalizeAndSend();
 
-          // Emit manual pageview using PostHog's standard $pageview event
-
+          // Emit manual pageview using PostHog's standard $pageview event once
+          // analytics finishes its deferred init, so the landing pageview, UTM
+          // attribution, and QR sticker scans are never dropped or stripped early.
           if (!this.isNativePlatform) {
-            const attribution =
-              this._analyticsService.getCurrentAttributionProperties();
-            this._analyticsService.trackEvent("$pageview", {
-              path: nav.urlAfterRedirects,
-              current_url: url,
-              ...attribution,
-              authenticated: authenticated,
-              consent_granted: consentGranted,
-              accepted_version: acceptedVersion,
-              source: "manual",
+            const pathAfterRedirects = nav.urlAfterRedirects;
+            void this._analyticsReadyPromise.then(() => {
+              if (this._destroyed) return;
+              const attribution =
+                this._analyticsService.getCurrentAttributionProperties();
+              this._analyticsService.trackEvent("$pageview", {
+                path: pathAfterRedirects,
+                current_url: url,
+                ...attribution,
+                authenticated: authenticated,
+                consent_granted: consentGranted,
+                accepted_version: acceptedVersion,
+                source: "manual",
+              });
+              this._analyticsService.trackStickerScanFromCurrentUrl();
+              this._analyticsService.cleanCurrentUtmParametersFromUrl();
             });
-            this._analyticsService.trackStickerScanFromCurrentUrl();
-            this._analyticsService.cleanCurrentUtmParametersFromUrl();
           }
 
           if (this.shouldSyncCanonicalFromNavigation()) {
@@ -1170,7 +1189,13 @@ html.pkspot-roboto-loaded body {
     }
 
     if (this.isNativePlatform) {
-      await SplashScreen.hide({ fadeOutDuration: 150 });
+      // Android 12+ ignores `fadeOutDuration` on `hide()` and logs a warning;
+      // it reads `launchFadeOutDuration` from capacitor.config.ts instead.
+      if (Capacitor.getPlatform() === "ios") {
+        await SplashScreen.hide({ fadeOutDuration: 150 });
+      } else {
+        await SplashScreen.hide();
+      }
     }
   }
 
@@ -1226,11 +1251,14 @@ html.pkspot-roboto-loaded body {
 
         const currentAuthUid = user?.uid ?? null;
         if (currentAuthUid && this._lastTrackedAuthUid !== currentAuthUid) {
-          this._analyticsService.trackEvent("User Authenticated", {
-            authenticated: true,
-            is_user_action: false,
-          });
           this._lastTrackedAuthUid = currentAuthUid;
+          void this._analyticsReadyPromise.then(() => {
+            if (this._destroyed) return;
+            this._analyticsService.trackEvent("User Authenticated", {
+              authenticated: true,
+              is_user_action: false,
+            });
+          });
         }
       },
       (error) => {
@@ -1318,43 +1346,74 @@ html.pkspot-roboto-loaded body {
   }
 
   private _startDeferredBackgroundServices(): void {
-    this.appUpdate.start();
-    void this._analyticsService.init();
+    if (this._destroyed || this._deferredBackgroundServicesStarted) return;
+    // Framed pages must not touch storage or external origins before consent.
+    if (this._consentService.isEmbedded && !this._consentService.hasConsent()) {
+      return;
+    }
+    this._deferredBackgroundServicesStarted = true;
 
-    void import("./services/native-map-share.service").then(
-      ({ NativeMapShareService }) =>
-        this._injector.get(NativeMapShareService).initialize(),
-    );
-    void import("./media-ingestion/native-photo-share.service").then(
-      ({ NativePhotoShareService }) =>
-        this._injector
-          .get(NativePhotoShareService)
-          .initialize()
-          .catch(() => console.warn("Photo sharing initialization failed")),
-    );
+    void this._analyticsService
+      .init()
+      .catch((error) => {
+        console.error("Analytics initialization failed", error);
+      })
+      .finally(() => {
+        this._resolveAnalyticsReady();
+      });
+
+    if (this.isNativePlatform) {
+      void import("./services/native-map-share.service").then(
+        ({ NativeMapShareService }) => {
+          if (this._destroyed) return;
+          void this._injector.get(NativeMapShareService).initialize();
+        },
+      );
+      void import("./media-ingestion/native-photo-share.service").then(
+        ({ NativePhotoShareService }) => {
+          if (this._destroyed) return;
+          void this._injector
+            .get(NativePhotoShareService)
+            .initialize()
+            .catch(() => console.warn("Photo sharing initialization failed"));
+        },
+      );
+      void import("./reviews/store-review.service").then(
+        ({ StoreReviewService }) => {
+          if (this._destroyed) return;
+          this._injector.get(StoreReviewService);
+        },
+      );
+    }
+
     void import("./services/push-notifications.service").then(
-      ({ PushNotificationsService }) =>
-        this._injector
+      ({ PushNotificationsService }) => {
+        if (this._destroyed) return;
+        void this._injector
           .get(PushNotificationsService)
           .initialize()
           .catch((error) => {
             console.warn("Push notification initialization failed", error);
-          }),
-    );
-    void import("./reviews/store-review.service").then(
-      ({ StoreReviewService }) => this._injector.get(StoreReviewService),
+          });
+      },
     );
     void import("./services/account-locale.service").then(
-      ({ AccountLocaleService }) => this._injector.get(AccountLocaleService),
+      ({ AccountLocaleService }) => {
+        if (this._destroyed) return;
+        this._injector.get(AccountLocaleService);
+      },
     );
     void import("./services/age-declaration-prompt.service").then(
-      ({ AgeDeclarationPromptService }) =>
-        this._injector.get(AgeDeclarationPromptService),
+      ({ AgeDeclarationPromptService }) => {
+        if (this._destroyed) return;
+        this._injector.get(AgeDeclarationPromptService);
+      },
     );
     void Promise.all([
       import("./services/age-eligibility.service"),
       import("./services/age-assurance.service"),
     ]).then(([{ AgeEligibilityService }, { AgeAssuranceService }]) => {
+      if (this._destroyed) return;
       const ageEligibility = this._injector.get(AgeEligibilityService);
       const ageAssurance = this._injector.get(AgeAssuranceService);
       this.authService.authState$

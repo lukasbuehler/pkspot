@@ -23,14 +23,14 @@ public class GooglePlacePhotoPlugin: CAPPlugin, CAPBridgedPlugin {
         let maxWidth = clampedImageSize(call.getInt("maxWidth") ?? 300)
         let maxHeight = clampedImageSize(call.getInt("maxHeight") ?? 200)
         let allowAttributed = call.getBool("allowAttributed") ?? false
-        let request = GMSFetchPlaceRequest(
-            placeID: placeId,
-            placeProperties: [GMSPlaceProperty.photos.rawValue],
-            sessionToken: nil
-        )
 
         DispatchQueue.main.async {
             (UIApplication.shared.delegate as? AppDelegate)?.ensureGooglePlacesConfigured()
+            let request = GMSFetchPlaceRequest(
+                placeID: placeId,
+                placeProperties: [GMSPlaceProperty.photos.rawValue],
+                sessionToken: nil
+            )
             GMSPlacesClient.shared().fetchPlace(with: request) { [weak self] place, error in
                 guard let self else { return }
 

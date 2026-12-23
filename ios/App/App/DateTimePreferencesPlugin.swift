@@ -28,7 +28,7 @@ public class DateTimePreferencesPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func setPreferredLocale(_ call: CAPPluginCall) {
         let raw = (call.getString("locale") ?? "").lowercased()
-        let base = raw.split(separator: "-").first.map(String.init) ?? ""
+        let base = raw.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? ""
         if Self.supportedLocales.contains(base) {
             UserDefaults.standard.set(base, forKey: Self.preferredLocaleDefaultsKey)
         }
