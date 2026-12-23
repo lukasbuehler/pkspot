@@ -1,5 +1,5 @@
 import { FeatureTelemetryService } from "../feature-telemetry.service";
-import { Injectable, inject } from "@angular/core";
+import { Injectable, Injector, inject } from "@angular/core";
 import { PlatformService } from "../platform.service";
 
 import {
@@ -63,9 +63,14 @@ export interface UploadFileOptions {
 export class StorageAdapterService {
   private readonly telemetry = inject(FeatureTelemetryService);
 
+  private readonly injector = inject(Injector);
   private platformService = inject(PlatformService);
   private appCheckService = inject(FirebaseAppCheckService);
-  private storage = inject(FIREBASE_STORAGE);
+
+  /** Resolved on first web storage call; native uses the Capacitor plugin. */
+  private get storage() {
+    return this.injector.get(FIREBASE_STORAGE);
+  }
 
   constructor() {
     console.log(

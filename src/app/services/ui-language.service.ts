@@ -1,11 +1,19 @@
 import { inject, Injectable, LOCALE_ID } from "@angular/core";
 import { MatDialog } from "@angular/material/dialog";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { LocaleCode } from "../../db/models/Interfaces";
 import {
   normalizeUiLocale,
   SUPPORTED_UI_LOCALES,
 } from "../config/ui-locales";
+
+interface NativeLocalePreferencePlugin {
+  setPreferredLocale(options: { locale: string }): Promise<void>;
+}
+
+const nativeLocalePreference = registerPlugin<NativeLocalePreferencePlugin>(
+  "DateTimePreferences",
+);
 
 @Injectable({
   providedIn: "root",
@@ -15,6 +23,10 @@ export class UiLanguageService {
   private readonly _locale = inject(LOCALE_ID) as LocaleCode;
 
   readonly supportedUiLocales = [...SUPPORTED_UI_LOCALES];
+
+  constructor() {
+    this._syncStoredLocaleToNative();
+  }
 
   get currentUiLocale(): LocaleCode {
     if (typeof window === "undefined") {
@@ -56,6 +68,7 @@ export class UiLanguageService {
           } catch (error) {
             console.error("Could not save language preference", error);
           }
+          this._persistNativePreferredLocale(localeCode);
 
           segments[1] = localeCode;
           url.pathname = segments.join("/");
@@ -73,6 +86,25 @@ export class UiLanguageService {
         });
       }
     );
+  }
+
+  private _syncStoredLocaleToNative(): void {
+    if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
+    try {
+      const saved = localStorage.getItem("language");
+      if (saved) {
+        this._persistNativePreferredLocale(this._normalizeLocale(saved));
+      }
+    } catch {
+      // Storage unavailable; OS locale fallback still applies.
+    }
+  }
+
+  private _persistNativePreferredLocale(locale: LocaleCode): void {
+    if (!Capacitor.isNativePlatform()) return;
+    void nativeLocalePreference
+      .setPreferredLocale({ locale })
+      .catch(() => undefined);
   }
 
   private _normalizeLocale(locale?: string | null): LocaleCode {

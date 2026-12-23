@@ -342,8 +342,15 @@ export class AuthenticationService extends ConsentAwareService {
       return this._authInitializationPromise;
     }
 
-    const auth = this._ensureAuth();
     this._initializeAuthStateListener();
+    // iOS uses the native Capacitor Firebase Authentication SDK exclusively;
+    // avoid eagerly initializing the web Firebase Auth SDK at cold launch.
+    if (this._isNative && Capacitor.getPlatform() === "ios") {
+      this._authInitializationPromise = Promise.resolve();
+      return this._authInitializationPromise;
+    }
+
+    const auth = this._ensureAuth();
     this._authInitializationPromise = this._configurePersistence(auth).catch(
       (err) => {
         console.warn("Auth persistence configuration failed:", err);

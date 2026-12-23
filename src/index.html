@@ -262,6 +262,12 @@
         opacity: 0;
         pointer-events: none;
       }
+      /* Native apps already show Capacitor's native SplashScreen until the
+         first rendered frame; hide the web splash overlay so it never burns
+         animation frames underneath or plays a second fade-out. */
+      html.pk-native-shell #app-splash-screen {
+        display: none;
+      }
       /* Server-rendered first-visit welcome; see WelcomePrerenderComponent. */
       app-welcome-prerender {
         display: none;
@@ -271,6 +277,19 @@
       }
     </style>
     <script>
+      // Mark native Capacitor WebViews before first paint so the web splash
+      // overlay stays hidden behind the native SplashScreen.
+      try {
+        if (
+          window.androidBridge ||
+          (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge)
+        ) {
+          document.documentElement.classList.add("pk-native-shell");
+        }
+      } catch (error) {
+        // Non-fatal: AppComponent still removes #app-splash-screen.
+      }
+
       // Reveal the server-rendered welcome before first paint. Mirrors the
       // browser checks in shouldShowEarlyWelcome; the bot pattern is isBot().
       try {

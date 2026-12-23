@@ -30,6 +30,7 @@ public class GooglePlacePhotoPlugin: CAPPlugin, CAPBridgedPlugin {
         )
 
         DispatchQueue.main.async {
+            (UIApplication.shared.delegate as? AppDelegate)?.ensureGooglePlacesConfigured()
             GMSPlacesClient.shared().fetchPlace(with: request) { [weak self] place, error in
                 guard let self else { return }
 

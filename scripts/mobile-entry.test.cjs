@@ -34,3 +34,15 @@ test('plain launch works when storage is unavailable', () => {
   });
   assert.equal(redirected, 'capacitor://pkspot.app/en/index.html');
 });
+test('direct locale launch redirects once when localStorage holds a different saved language', () => {
+  let redirected;
+  vm.runInNewContext(`(${restoreMobileRoute.toString()})('en')`, {
+    URL,
+    localStorage: { getItem: () => 'de-CH' },
+    window: {
+      location: { href: 'capacitor://pkspot.app/en/index.html', replace: value => redirected = value },
+      history: { replaceState() { throw Error('unexpected'); } },
+    },
+  });
+  assert.equal(redirected, 'capacitor://pkspot.app/de/index.html');
+});

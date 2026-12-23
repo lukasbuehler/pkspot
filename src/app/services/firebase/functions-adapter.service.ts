@@ -1,6 +1,7 @@
 import { FeatureTelemetryService } from "../feature-telemetry.service";
 import {
   Injectable,
+  Injector,
   PendingTasks,
   inject,
 } from "@angular/core";
@@ -37,11 +38,16 @@ type CallableSuccessResponse = {
 export class FunctionsAdapterService {
   private readonly telemetry = inject(FeatureTelemetryService);
 
-  private readonly functions = inject(FIREBASE_FUNCTIONS);
+  private readonly injector = inject(Injector);
   private readonly firebaseApp = inject(FIREBASE_APP);
   private readonly platformService = inject(PlatformService);
   private readonly appCheckService = inject(FirebaseAppCheckService);
   private readonly pendingTasks = inject(PendingTasks);
+
+  /** Resolved on first web callable; native uses fetch directly. */
+  private get functions() {
+    return this.injector.get(FIREBASE_FUNCTIONS);
+  }
 
   /**
    * `timeoutMs` overrides the web SDK's 70-second wait, for callables that

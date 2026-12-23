@@ -19,9 +19,24 @@ function redirectMobileEntry() {
 }
 
 function restoreMobileRoute(locale) {
+  const locales = ['en', 'de', 'it', 'fr', 'es', 'nl'];
   const url = new URL(window.location.href);
   const route = url.searchParams.get('__pkspot_route');
-  if (!route || !route.startsWith('/') || route.startsWith('//')) return;
+  if (!route) {
+    // Native launches directly into the OS/saved locale to skip the root
+    // redirect. If an upgraded install still has a different language only in
+    // localStorage, honor it once on plain entry.
+    if (url.pathname === '/' + locale + '/index.html') {
+      let saved;
+      try { saved = localStorage.getItem('language'); } catch { /* Storage may be unavailable. */ }
+      const preferred = (saved || '').toLowerCase().split('-')[0];
+      if (preferred && preferred !== locale && locales.includes(preferred)) {
+        window.location.replace(new URL('/' + preferred + '/index.html' + url.search + url.hash, url).href);
+      }
+    }
+    return;
+  }
+  if (!route.startsWith('/') || route.startsWith('//')) return;
   // Restore the route before Angular starts without requesting another local file.
   const destination = new URL('/' + locale + route, url);
   if (destination.protocol !== url.protocol || destination.host !== url.host ||

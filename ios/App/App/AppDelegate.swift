@@ -11,13 +11,26 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?
     private let placesAppCheckTokenProvider = GooglePlacesFirebaseAppCheckTokenProvider()
+    private var googlePlacesConfigured = false
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // Keep cold launch minimal: Firebase must configure before plugins use
+        // it, while Google Places initializes lazily on first photo lookup and
+        // notification categories register off the main launch path.
         configureFirebase()
-        configureGooglePlaces()
-        configureNotificationCategories()
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            self?.configureNotificationCategories()
+        }
         return true
+    }
+
+    /// Configures Google Places SDK on demand from the main thread so cold
+    /// launch does not pay for Places SDK initialization.
+    func ensureGooglePlacesConfigured() {
+        assert(Thread.isMainThread)
+        guard !googlePlacesConfigured else { return }
+        googlePlacesConfigured = true
+        configureGooglePlaces()
     }
 
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {

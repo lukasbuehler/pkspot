@@ -41,6 +41,43 @@ console.log("Post-processing build artifacts for Capacitor...");
 const distPath = path.join(__dirname, "../dist/pkspot/browser");
 const languages = ["en", "de", "it", "fr", "es", "nl"]; // List all your languages
 
+function readEarlyMapsStartScript(target) {
+  const repoRoot = path.resolve(__dirname, "..");
+  const envFile = target.startsWith("android")
+    ? "src/environments/environment.android.ts"
+    : "src/environments/environment.ios.ts";
+  const envPath = path.join(repoRoot, envFile);
+  const consentPath = path.join(repoRoot, "src/app/services/consent-version.ts");
+  if (!fs.existsSync(envPath) || !fs.existsSync(consentPath)) return "";
+
+  const envSource = fs.readFileSync(envPath, "utf8");
+  const consentSource = fs.readFileSync(consentPath, "utf8");
+  const apiKey = envSource.match(/firebaseConfig\s*:\s*\{[\s\S]*?apiKey\s*:\s*["']([^"']+)["']/)?.[1];
+  const mapId = envSource.match(/mapId\s*:\s*["']([^"']*)["']/)?.[1] || "";
+  const termsVersion = consentSource.match(/CURRENT_TERMS_VERSION\s*=\s*["']([^"']+)["']/)?.[1];
+  if (!apiKey || !termsVersion) return "";
+
+  const mapIdParam = mapId ? `&map_ids=${mapId}` : "";
+  const mapsUrl =
+    `https://maps.googleapis.com/maps/api/js?key=${apiKey}` +
+    `&libraries=marker&v=weekly${mapIdParam}&loading=async&callback=mapsCallback`;
+
+  // Mirrors MapsApiService.getEarlyMapStartScript() so returning mobile users
+  // download Google Maps JS and open the tile connection in parallel with
+  // Angular bootstrap instead of waiting until MapPageComponent mounts.
+  return (
+    `try{if(window.self===window.top&&localStorage.getItem("acceptedVersion")===${JSON.stringify(termsVersion)}){` +
+    `window.mapsCallback=function(){window.pkspotMapsReady=true};` +
+    `var s=document.createElement("script");s.id="pkspot-early-maps-api";` +
+    `s.src=${JSON.stringify(mapsUrl)};s.async=true;s.onerror=function(){s.remove()};` +
+    `document.head.appendChild(s);` +
+    `var l=document.createElement("link");l.rel="preconnect";l.href="https://mapsresources-pa.googleapis.com";` +
+    `document.head.appendChild(l)}}catch(e){}`
+  );
+}
+
+const earlyMapsStartScript = readEarlyMapsStartScript(targetConfig);
+
 languages.forEach((lang) => {
   const langPath = path.join(distPath, lang);
   const indexHtmlPath = path.join(langPath, "index.html");
@@ -60,7 +97,10 @@ languages.forEach((lang) => {
   // A fixed locale base keeps assets valid after restoring a nested SPA route.
   let content = fs.readFileSync(indexHtmlPath, "utf8");
   content = content.replace(/<base href="[^"]*">/, `<base href="/${lang}/">`);
-  content = content.replace('</head>', `<script>(${restoreMobileRoute.toString()})(${JSON.stringify(lang)});</script></head>`);
+  const headScripts =
+    `<script>(${restoreMobileRoute.toString()})(${JSON.stringify(lang)});</script>` +
+    (earlyMapsStartScript ? `<script>${earlyMapsStartScript}</script>` : "");
+  content = content.replace("</head>", `${headScripts}</head>`);
   fs.writeFileSync(indexHtmlPath, content);
 
 });
@@ -102,10 +142,12 @@ const redirectionScript = `
         }
     </style>
     <script>
-        window.onload = ${redirectMobileEntry.toString()};
+        (${redirectMobileEntry.toString()})();
         window.setTimeout(function () {
-            document.querySelector('.loader').hidden = true;
-            document.getElementById('mobile-entry-recovery').hidden = false;
+            var loader = document.querySelector('.loader');
+            var recovery = document.getElementById('mobile-entry-recovery');
+            if (loader) loader.hidden = true;
+            if (recovery) recovery.hidden = false;
         }, 8000);
     </script>
 </head>

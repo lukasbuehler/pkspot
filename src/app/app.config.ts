@@ -47,7 +47,12 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       inject(MapPerformanceProfilerService).ensureInstalled();
     }),
-    provideAppInitializer(() => inject(DateTimeFormatService).initialize()),
+    // DateTimeFormatService starts synchronously with browser defaults and
+    // updates its signal when the native plugin responds; do not block Angular
+    // bootstrap on a Capacitor bridge round-trip.
+    provideAppInitializer(() => {
+      void inject(DateTimeFormatService).initialize();
+    }),
     // Listens from the start: created only by the first Spot panel, it
     // would miss the tap that opened that panel from the map.
     provideAppInitializer(() => {

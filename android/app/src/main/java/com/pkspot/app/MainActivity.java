@@ -1,6 +1,9 @@
 package com.pkspot.app;
 
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Build;
@@ -12,6 +15,7 @@ import android.webkit.WebView;
 
 import androidx.core.graphics.Insets;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.os.ConfigurationCompat;
 import androidx.core.view.OnApplyWindowInsetsListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -19,7 +23,16 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.CapConfig;
 import com.getcapacitor.WebViewListener;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
   private static final String TAG = "PKSpotMainActivity";
@@ -38,6 +51,7 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(DateTimePreferencesPlugin.class);
     registerPlugin(NotificationSettingsPlugin.class);
     registerPlugin(RestoreCredentialsPlugin.class);
+    this.config = buildLocaleDirectCapConfig();
     // Insets can arrive while the WebView still contains its initial document.
     // Replay them into every loaded document, including a WebView reload.
     bridgeBuilder.addWebViewListener(new WebViewListener() {
@@ -51,10 +65,12 @@ public class MainActivity extends BridgeActivity {
     });
     super.onCreate(savedInstanceState);
     dismissNotificationFromAction(getIntent());
-    logWebViewStartupDiagnostics();
+    boolean isDebuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    if (isDebuggable) {
+      logWebViewStartupDiagnostics();
+    }
     // Enable edge-to-edge on Android versions before SDK 35, where it is not automatic.
     WindowCompat.enableEdgeToEdge(getWindow());
-    Log.d(TAG, "onCreate: edge-to-edge enabled");
     setupImeInsetsGuard();
   }
 
@@ -279,6 +295,72 @@ public class MainActivity extends BridgeActivity {
     }
 
     return String.valueOf(packageInfo.versionCode);
+  }
+
+  /**
+   * Builds the Capacitor config with `server.appStartPath` pointing directly at
+   * `/<locale>/index.html` so Android WebView skips the root redirect document.
+   */
+  @SuppressWarnings("deprecation")
+  private CapConfig buildLocaleDirectCapConfig() {
+    try {
+      String locale = resolveInitialLocale();
+      String assetEntry = "public/" + locale + "/index.html";
+      try (InputStream check = getAssets().open(assetEntry)) {
+        // Asset exists; safe to launch directly into this locale.
+      }
+
+      StringBuilder jsonBuilder = new StringBuilder();
+      try (InputStream is = getAssets().open("capacitor.config.json");
+           BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+        String line;
+        while ((line = reader.readLine()) != null) {
+          jsonBuilder.append(line);
+        }
+      }
+
+      JSONObject root = new JSONObject(jsonBuilder.toString());
+      JSONObject server = root.optJSONObject("server");
+      if (server == null) {
+        server = new JSONObject();
+        root.put("server", server);
+      }
+      if (!server.has("appStartPath")) {
+        server.put("appStartPath", "/" + locale + "/index.html");
+      }
+
+      boolean isDebug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+      JSONObject androidConfig = root.optJSONObject("android");
+      if (androidConfig == null) {
+        androidConfig = new JSONObject();
+        root.put("android", androidConfig);
+      }
+      if (!androidConfig.has("webContentsDebuggingEnabled")) {
+        androidConfig.put("webContentsDebuggingEnabled", isDebug);
+      }
+
+      return new CapConfig(getAssets(), root);
+    } catch (Exception e) {
+      Log.d(TAG, "Falling back to default Capacitor config", e);
+      return null;
+    }
+  }
+
+  private String resolveInitialLocale() {
+    SharedPreferences prefs =
+        getSharedPreferences(DateTimePreferencesPlugin.PREFS_NAME, Context.MODE_PRIVATE);
+    String saved = prefs.getString(DateTimePreferencesPlugin.KEY_PREFERRED_LOCALE, null);
+    if (saved != null && DateTimePreferencesPlugin.SUPPORTED_LOCALES.contains(saved)) {
+      return saved;
+    }
+    Locale primary = ConfigurationCompat.getLocales(getResources().getConfiguration()).get(0);
+    if (primary != null) {
+      String base = primary.getLanguage().toLowerCase(Locale.ROOT);
+      if (DateTimePreferencesPlugin.SUPPORTED_LOCALES.contains(base)) {
+        return base;
+      }
+    }
+    return "en";
   }
 
   private String layerTypeToString(int layerType) {
