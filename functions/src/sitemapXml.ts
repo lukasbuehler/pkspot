@@ -18,6 +18,7 @@ const STATIC_PAGES = [
   { path: "/events", priority: "0.8", changefreq: "weekly" },
   { path: "/events/swissjam25", priority: "0.7", changefreq: "weekly" },
   { path: "/about", priority: "0.7", changefreq: "monthly" },
+  { path: "/download", priority: "0.7", changefreq: "monthly" },
   { path: "/support", priority: "0.5", changefreq: "monthly" },
   { path: "/releases", priority: "0.4", changefreq: "monthly" },
   { path: "/contribute", priority: "0.4", changefreq: "monthly" },

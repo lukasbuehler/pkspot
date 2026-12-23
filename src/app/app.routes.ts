@@ -686,6 +686,19 @@ export const routes: Routes = [
     resolve: { content: contentResolver },
     data: { routeName: "About", acceptanceFree: true },
   },
+  {
+    path: "download",
+    loadComponent: () =>
+      import("./components/download-page/download-page.component").then(
+        (m) => m.DownloadPageComponent,
+      ),
+    resolve: { pageMeta: pageMetaResolver },
+    data: {
+      routeName: "Download",
+      acceptanceFree: true,
+      pageMeta: PAGE_META.download,
+    },
+  },
   ...(supportShopFeatureEnabled
     ? [
         {

@@ -123,7 +123,11 @@ import { RouteContentData } from "../../resolvers/content.resolver";
 import { BreakpointObserver, Breakpoints } from "@angular/cdk/layout";
 import { Timestamp } from "firebase/firestore";
 import { SpotEdit } from "../../../db/models/SpotEdit";
-import { SpotEditsService } from "../../services/firebase/firestore/spot-edits.service";
+import {
+  spotEditIsOpen,
+  SpotEditsService,
+  spotReviewOrganizationIds,
+} from "../../services/firebase/firestore/spot-edits.service";
 import {
   MatDrawerContainer,
   MatSidenavModule,
@@ -3019,7 +3023,7 @@ export class MapPageComponent
       if (showEditHistory && spot instanceof Spot) {
         // Load edits for this spot
         const spotEditsSub = this._spotEditsService
-          .getSpotEditsBySpotId$(spot.id)
+          .getSpotEditsBySpotId$(spot.id, spotReviewOrganizationIds(spot))
           .subscribe({
             next: (editsWithIds) => {
               // Convert to SpotEdit instances with proper IDs
@@ -3043,7 +3047,6 @@ export class MapPageComponent
                 return timeB - timeA;
               });
               this.spotEdits.set(spotEdits);
-              console.log("Loaded spot edits:", spotEdits);
             },
             error: (err) => {
               console.error("Error loading spot edits:", err);
@@ -3071,11 +3074,11 @@ export class MapPageComponent
       }
 
       const pendingSub = this._spotEditsService
-        .getSpotEditsBySpotId$(spot.id)
+        .getSpotEditsBySpotId$(spot.id, spotReviewOrganizationIds(spot))
         .subscribe({
           next: (editsWithIds) => {
-            const pendingCount = editsWithIds.filter(
-              (item) => item.schema.approved !== true,
+            const pendingCount = editsWithIds.filter((item) =>
+              spotEditIsOpen(item.schema),
             ).length;
             this.pendingSpotEditsCount.set(pendingCount);
           },

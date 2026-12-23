@@ -136,7 +136,9 @@ export class FirebaseAppCheckService {
    * What a Firestore or Storage request waits for. On the web that is nothing:
    * reCAPTCHA must not delay the first map, and no product enforces App Check
    * for these requests. Requests sent before the deferred start carry no token,
-   * so wait for `initialize()` here before enforcing either product.
+   * so wait for `initialize()` here before enforcing either product. Embedded
+   * pages show no warning when the check fails, so with enforcement they also
+   * need a message in the page that leaves the Privacy link reachable.
    */
   readyForDataRequests(): Promise<void> {
     return this.platformService.getPlatform() === "web"

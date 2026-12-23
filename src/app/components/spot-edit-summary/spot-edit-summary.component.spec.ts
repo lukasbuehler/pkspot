@@ -109,6 +109,26 @@ describe("SpotEditSummaryComponent", () => {
     ]);
   });
 
+  it("shows a removed language and a removed website", async () => {
+    const edit = editWithMedia([]);
+    const component = await createComponent({
+      ...edit,
+      data: {
+        name: { de: "Neu", fr: null },
+        external_references: { website_url: null },
+      } as never,
+      prevData: {
+        name: { de: "Alt", fr: "Vieux" },
+        external_references: { website_url: "https://old.example" },
+      } as never,
+    });
+    const rows = component.detailedRows().map(({ key, value }) => [key, value]);
+    expect(rows).toEqual([
+      ["name", "de: Neu | fr: None"],
+      ["external_refs", "Website (None)"],
+    ]);
+  });
+
   it("summarizes every editable spot field including raw mobile location shapes", async () => {
     const existing = media("https://example.test/existing.jpg");
     const uploaded = media("https://example.test/uploaded.jpg");
@@ -211,7 +231,7 @@ describe("SpotEditSummaryComponent", () => {
     expect(rowsByKey.get("slug")?.value).toBe("updated-spot");
     expect(rowsByKey.get("bounds")?.value).toBe("3 points");
     expect(rowsByKey.get("external_refs")?.value).toBe(
-      "Google Maps ID, Website"
+      "Google Maps ID, Website (https://example.test)"
     );
 
     for (const key of [

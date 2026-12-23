@@ -2,6 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { webcrypto } from "node:crypto";
 import { BehaviorSubject } from "rxjs";
+import { ConsentService } from "./consent.service";
 import { AnalyticsService } from "./analytics.service";
 import { AuthenticationService } from "./firebase/authentication.service";
 import { FirestoreAdapterService } from "./firebase/firestore-adapter.service";
@@ -30,6 +31,7 @@ describe("PushNotificationsService", () => {
     onMessage: vi.fn().mockResolvedValue(vi.fn()),
     showNotification: vi.fn().mockResolvedValue(true),
   };
+  const consent = { isEmbedded: false, waitForConsent: vi.fn() };
   const router = { navigate: vi.fn(), navigateByUrl: vi.fn() };
 
   beforeEach(() => {
@@ -37,6 +39,7 @@ describe("PushNotificationsService", () => {
     authState.next(null);
     auth.user = {};
     vi.clearAllMocks();
+    consent.isEmbedded = false;
     webPush.isSupported.mockResolvedValue(false);
     webPush.permissionState.mockReturnValue("prompt");
     webPush.requestPermission.mockResolvedValue("granted");
@@ -47,6 +50,7 @@ describe("PushNotificationsService", () => {
         { provide: Router, useValue: router },
         { provide: AnalyticsService, useValue: { trackEvent: vi.fn() } },
         { provide: WebPushClientService, useValue: webPush },
+        { provide: ConsentService, useValue: consent },
       ],
     });
   });
@@ -67,6 +71,19 @@ describe("PushNotificationsService", () => {
     expect(service.supported()).toBe(false);
     expect(service.permissionState()).toBe("unsupported");
     expect(service.registrationActive()).toBe(false);
+  });
+
+  it("does not start in a frame until the visitor loads the content", async () => {
+    let load!: () => void;
+    consent.isEmbedded = true;
+    consent.waitForConsent.mockReturnValueOnce(new Promise<void>((resolve) => { load = resolve; }));
+    const initialized = TestBed.inject(PushNotificationsService).initialize();
+    await Promise.resolve();
+    expect(webPush.isSupported).not.toHaveBeenCalled();
+
+    load();
+    await initialized;
+    expect(webPush.isSupported).toHaveBeenCalledTimes(1);
   });
 
   it("waits for a user action when web permission has not been requested", async () => {

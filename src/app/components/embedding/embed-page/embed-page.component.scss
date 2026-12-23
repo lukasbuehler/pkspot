@@ -52,3 +52,9 @@
   grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
   gap: 8px;
 }
+
+.embed-area-map {
+  height: 360px;
+  overflow: hidden;
+  border-radius: 12px;
+}

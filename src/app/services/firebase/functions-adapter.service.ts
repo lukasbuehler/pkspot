@@ -44,7 +44,11 @@ export class FunctionsAdapterService {
   private readonly appCheckService = inject(FirebaseAppCheckService);
   private readonly pendingTasks = inject(PendingTasks);
 
-  /** Resolved on first web callable; native uses fetch directly. */
+  /**
+   * Created on the first web callable: creating any Firebase service writes
+   * the SDK's heartbeat database, which a frame must not do before consent,
+   * and native builds call endpoints through fetch directly.
+   */
   private get functions() {
     return this.injector.get(FIREBASE_FUNCTIONS);
   }

@@ -8,7 +8,12 @@ import { MatButtonModule } from "@angular/material/button";
 import { MatCardModule } from "@angular/material/card";
 import { MatIconModule } from "@angular/material/icon";
 import { SpotEditSummaryComponent } from "../spot-edit-summary/spot-edit-summary.component";
-import { SpotEditsService } from "../../services/firebase/firestore/spot-edits.service";
+import { MatSnackBar } from "@angular/material/snack-bar";
+import {
+  isOutdatedSpotEditError,
+  outdatedSpotEditMessage,
+  SpotEditsService,
+} from "../../services/firebase/firestore/spot-edits.service";
 import { OrganizationsService } from "../../services/firebase/firestore/organizations.service";
 import { SpotsService } from "../../services/firebase/firestore/spots.service";
 import { Spot } from "../../../db/models/Spot";
@@ -38,6 +43,7 @@ export class OrganizationReviewInboxComponent {
   private _organizationsService = inject(OrganizationsService);
   private _spotsService = inject(SpotsService);
   private _locale = inject(LOCALE_ID) as LocaleCode;
+  private readonly _snackBar = inject(MatSnackBar);
 
   readonly unknownEditor = $localize`:An editor whose profile is not public@@spotEdit.privateAuthor:PK Spot member`;
   readonly items = signal<ReviewItem[]>([]);
@@ -53,7 +59,7 @@ export class OrganizationReviewInboxComponent {
     try {
       const organizations =
         await this._organizationsService.getReviewerOrganizations();
-      const grouped = await Promise.all(
+      const grouped = await Promise.allSettled(
         organizations.map(async (organization) => {
           const edits =
             await this._spotEditsService.getPendingOrganizationReviewEdits(
@@ -71,10 +77,32 @@ export class OrganizationReviewInboxComponent {
           );
         })
       );
-      this.items.set(grouped.flat());
+      const items = new Map<string, ReviewItem>();
+      const failed = grouped.find((group) => group.status === "rejected");
+      if (failed) this._showLoadError(failed.reason);
+      for (const group of grouped) {
+        if (group.status === "rejected") continue;
+        // Several of the reader's organizations may verify the same Spot.
+        for (const item of group.value) {
+          const key = `${item.spotId}/${item.edit.id}`;
+          if (!items.has(key)) items.set(key, item);
+        }
+      }
+      this.items.set([...items.values()]);
+    } catch (error) {
+      this._showLoadError(error);
     } finally {
       this.loading.set(false);
     }
+  }
+
+  private _showLoadError(error: unknown): void {
+    console.error("Failed to load review requests", error);
+    this._snackBar.open(
+      $localize`:@@organization_review.load_failed:Could not load all review requests.`,
+      $localize`Dismiss`,
+      { duration: 10_000 },
+    );
   }
 
   async decide(item: ReviewItem, decision: "approve" | "reject"): Promise<void> {
@@ -86,9 +114,20 @@ export class OrganizationReviewInboxComponent {
         item.edit.id,
         decision
       );
-      await this.reload();
+    } catch (error) {
+      console.error("Failed to review organization edit", error);
+      this._snackBar.open(
+        isOutdatedSpotEditError(error)
+          ? outdatedSpotEditMessage()
+          : $localize`Failed to submit organization review`,
+        $localize`Dismiss`,
+        { duration: 10_000 },
+      );
+      return;
     } finally {
       this.actionInFlight.set(null);
     }
+    this.items.update((items) => items.filter((other) => other !== item));
+    await this.reload();
   }
 }

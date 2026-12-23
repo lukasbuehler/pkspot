@@ -23,6 +23,7 @@ import {
   eventScheduleLabel,
   type EventStatus,
 } from "../event-display/event-display.helpers";
+import { seriesBadge } from "../event-display/series-badge";
 import { AnalyticsService } from "../../services/analytics.service";
 import { DateTimeFormatService } from "../../services/date-time-format.service";
 import { AppHrefPipe } from "../../pipes/app-href.pipe";
@@ -80,18 +81,7 @@ export class EventCardComponent {
     return eventImageDisplaySrc(bannerSrc);
   });
   readonly seriesBadges = computed(() =>
-    this.event().seriesIds.map((seriesId) => {
-      const series = this.seriesById()[seriesId];
-      return {
-        id: seriesId,
-        label: series?.name ?? this._seriesFallbackLabel(seriesId),
-        shortLabel: this._seriesShortLabel(series?.name ?? seriesId),
-        logoSrc: eventImageDisplaySrc(series?.logo_src),
-        background:
-          series?.logo_background_color ??
-          "var(--mat-sys-surface-container-high)",
-      };
-    }),
+    this.event().seriesIds.map((id) => seriesBadge(id, this.seriesById()[id])),
   );
 
   onSelectClick(event: MouseEvent): void {
@@ -121,38 +111,5 @@ export class EventCardComponent {
       is_promoted: event.isPromoted,
       external_provider: event.externalSource?.provider ?? null,
     });
-  }
-
-  private _seriesShortLabel(label: string): string {
-    const normalized = label.trim().toLowerCase();
-    if (normalized === "parkour-earth" || normalized === "parkour earth") {
-      return "PKE";
-    }
-    if (
-      normalized === "sport-parkour-league" ||
-      normalized === "sport parkour league"
-    ) {
-      return "SPL";
-    }
-    if (
-      normalized === "swiss-parkour-tour" ||
-      normalized === "swiss parkour tour"
-    ) {
-      return "SPT";
-    }
-    return label
-      .split(/[\s-]+/u)
-      .filter(Boolean)
-      .slice(0, 3)
-      .map((word) => word[0]?.toUpperCase() ?? "")
-      .join("");
-  }
-
-  private _seriesFallbackLabel(seriesId: string): string {
-    return seriesId
-      .split("-")
-      .filter(Boolean)
-      .map((word) => word[0]?.toUpperCase() + word.slice(1))
-      .join(" ");
   }
 }

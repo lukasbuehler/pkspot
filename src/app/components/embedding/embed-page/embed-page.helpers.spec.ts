@@ -7,6 +7,7 @@ import {
   embedCreditTextForLanguage,
   eventCommunitiesAfterSelection,
   NO_SAFE_AREA,
+  mapEmbedContentParams,
   normalizeEmbedLanguage,
   parseSafeAreaInsets,
   readEmbedPageEventId,
@@ -141,5 +142,26 @@ describe("safe-area embed parameter", () => {
     expect(
       buildEmbedPageQueryParams({ eventId: "", embedType: "map", language: "auto", safeArea: NO_SAFE_AREA })["safeArea"],
     ).toBeUndefined();
+  });
+});
+
+describe("map embed settings", () => {
+  const map = { content: "all", community: "basel", organization: "wpf", area: "47,7,48,8" } as const;
+
+  it("sends only what the chosen content needs", () => {
+    expect(mapEmbedContentParams(map)).toEqual({});
+    expect(mapEmbedContentParams({ ...map, content: "community" })).toEqual({ community: "basel" });
+    expect(mapEmbedContentParams({ ...map, content: "organization" })).toEqual({ organization: "wpf" });
+    expect(mapEmbedContentParams({ ...map, content: "area" })).toEqual({ area: "47,7,48,8" });
+    expect(mapEmbedContentParams({ ...map, content: "area", area: "" })).toBeNull();
+  });
+
+  it("keeps the settings in the address of the embed page, for the map only", () => {
+    const params = (embedType: "map" | "spot", content: "all" | "area") =>
+      buildEmbedPageQueryParams({ eventId: "", embedType, language: "auto", map: { ...map, content } });
+    expect(params("map", "area")).toMatchObject({ mapContent: "area", area: "47,7,48,8" });
+    expect(params("map", "area")).not.toHaveProperty("organization");
+    expect(params("map", "all")).not.toHaveProperty("mapContent");
+    expect(params("spot", "area")).not.toHaveProperty("mapContent");
   });
 });

@@ -594,6 +594,7 @@ export class SpotMapDataManager {
   /**
    * Compute a diff for nested objects, returning only properties that changed.
    * Used for objects like amenities where we only want to include changed properties.
+   * A removed property becomes null, which tells the server to delete it.
    */
   private _computeNestedDiff(originalObj: any, currentObj: any): any {
     const diff: any = {};
@@ -609,7 +610,7 @@ export class SpotMapDataManager {
       const currentValue = currentObj[key];
 
       if (!this._deepEqual(originalValue, currentValue)) {
-        diff[key] = currentValue;
+        diff[key] = currentValue ?? null;
       }
     }
 
@@ -629,6 +630,11 @@ export class SpotMapDataManager {
     if (a == null && b == null) return true;
     if (a == null || b == null) return false;
 
+    // The unedited copy went through JSON, which turns a Date into text.
+    if (a instanceof Date || b instanceof Date) {
+      return new Date(a).getTime() === new Date(b).getTime();
+    }
+
     // Handle primitive types
     if (typeof a !== "object" || typeof b !== "object") return false;
 
@@ -643,11 +649,6 @@ export class SpotMapDataManager {
     // Handle Timestamp (Firebase Firestore type)
     if (a.seconds !== undefined && b.seconds !== undefined) {
       return a.seconds === b.seconds && a.nanoseconds === b.nanoseconds;
-    }
-
-    // Handle Date objects
-    if (a instanceof Date && b instanceof Date) {
-      return a.getTime() === b.getTime();
     }
 
     // Handle arrays

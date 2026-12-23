@@ -38,6 +38,13 @@ export const PAGE_META = {
   moderationActivity: (): PageMeta => ({ title: $localize`:@@moderation_activity.title:Moderation activity` }),
   moderationMedia: (): PageMeta => ({ title: $localize`:@@page_meta.moderation_media.title:Media upload stream` }),
   safetyIncident: (): PageMeta => ({ title: $localize`:@@page_meta.safety_incident.title:Safety incident` }),
+  // Names the apps plainly so "parkour app" searches find this page; the map
+  // keeps the wider platform title.
+  download: (): PageMeta => ({
+    title: $localize`:@@page_meta.download.title:The Parkour App for iPhone, Android & Web`,
+    description: $localize`:@@page_meta.download.description:PK Spot is the free parkour app for iPhone, iPad, Android and the web. Find parkour spots near you, discover events and jams, and log your training.`,
+    indexable: true,
+  }),
   embed: (): PageMeta => ({
     title: $localize`:@@page_meta.embed.title:Embed PK Spot`,
     description: $localize`:@@page_meta.embed.description:Add a PK Spot map or event to your own website.`,

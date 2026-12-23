@@ -209,7 +209,8 @@ export class SpotBottomSheetVisualTestPageComponent implements AfterViewInit {
     this.route.snapshot.queryParamMap.has("report")
       ? {...visualSpotData, is_reported: true, report_reason: "torn down"}
       : {...visualSpotData, ...(this.route.snapshot.queryParamMap.has("longTitle") ? {name: {en: VISUAL_LONG_SPOT_TITLE, de: VISUAL_LONG_SPOT_TITLE}} : {}), recent_activity_min_30d: this.route.snapshot.queryParamMap.has("activity") ? 2 : null, ...(this.route.snapshot.queryParamMap.has("shortTitle")
-          ? {name: {en: "Lindenhof", de: "Lindenhof"}} : {})},
+          ? {name: {en: "Lindenhof", de: "Lindenhof"}} : {}),
+        ...(this.route.snapshot.queryParamMap.has("website") ? {external_references: {website_url: "riverside.example.org/training"}} : {})},
     "de",
   );
 

@@ -4,6 +4,7 @@ import { MatDialog } from "@angular/material/dialog";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppCheckErrorDialogComponent } from "../../components/app-check-error-dialog/app-check-error-dialog.component";
 import { AppCheckFailureWarningService } from "./app-check-failure-warning.service";
+import { ConsentService } from "../consent.service";
 import { MapsApiService } from "../maps-api.service";
 import { PlatformService } from "../platform.service";
 import { FirebaseAppCheckService } from "./app-check.service";
@@ -13,6 +14,7 @@ describe("AppCheckFailureWarningService", () => {
   const open = vi.fn();
   let state: "ready" | "failed";
   let platform: "web" | "ios";
+  let isEmbedded: boolean;
   let firstTiles: Promise<void>;
   let markFirstTiles: () => void;
 
@@ -20,6 +22,7 @@ describe("AppCheckFailureWarningService", () => {
     vi.clearAllMocks();
     state = "failed";
     platform = "web";
+    isEmbedded = false;
     firstTiles = new Promise((resolve) => (markFirstTiles = resolve));
     initialize.mockResolvedValue(undefined);
   });
@@ -40,6 +43,7 @@ describe("AppCheckFailureWarningService", () => {
             }),
           },
         },
+        { provide: ConsentService, useValue: { isEmbedded } },
         { provide: MatDialog, useValue: { open } },
         {
           provide: MapsApiService,
@@ -96,6 +100,15 @@ describe("AppCheckFailureWarningService", () => {
         data: expect.objectContaining({ state: "failed" }),
       }),
     );
+  });
+
+  it("never covers an embedded page, so its Privacy link stays reachable", async () => {
+    isEmbedded = true;
+
+    await configure("browser").initializeAndWarn();
+
+    expect(initialize).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it("does not open a warning after successful attestation", async () => {

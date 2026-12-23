@@ -51,6 +51,18 @@ describe("AppSettingsService", () => {
     });
   });
 
+  it("stores nothing until a setting is changed", () => {
+    const service = createSettingsService();
+    flushSignalEffects();
+    expect(localStorage.length).toBe(0);
+
+    service.timeFormat.set("24-hour");
+    flushSignalEffects();
+    service.timeFormat.set("automatic");
+    flushSignalEffects();
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}")).toMatchObject({ timeFormat: "automatic" });
+  });
+
   it("keeps map glass blur disabled by default", () => {
     const service = createSettingsService();
 

@@ -80,8 +80,13 @@ describe("ReleasesPageComponent", () => {
     const panels = element.querySelectorAll("mat-expansion-panel");
     expect(panels.length).toBeGreaterThan(0);
     expect(element.querySelectorAll(":scope .releases-page > app-release-card").length).toBe(appReleases.length);
-    expect(panels[0].textContent).toContain("2 web updates");
-    expect(panels[0].querySelectorAll("app-release-card").length).toBe(2);
+    const runs = releaseListEntries(RELEASES.map(releaseView), true).flatMap((entry) =>
+      entry.kind === "web-updates" ? [entry.views.length] : [],
+    );
+    expect([...panels].map((panel) => panel.querySelectorAll("app-release-card").length)).toEqual(runs);
+    runs.forEach((count, index) =>
+      expect(panels[index].textContent).toContain(count === 1 ? "1 web update" : `${count} web updates`),
+    );
   });
 
   it("groups only neighbouring web-only patches", () => {

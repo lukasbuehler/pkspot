@@ -254,6 +254,48 @@ describe("SpotEditDetailsComponent", () => {
     expect(getButtonText(own)).not.toContain("Report edit");
   });
 
+  it("offers no vote on an edit that an organization rejected", async () => {
+    const edit = makeOrganizationReviewEdit();
+    const fixture = createFixture();
+    fixture.componentRef.setInput("spotId", "spot-1");
+    fixture.componentRef.setInput(
+      "spotEdit",
+      new SpotEdit(edit.id, {
+        ...edit,
+        review_status: "rejected",
+        processing_status: "REJECTED_ORG_REVIEW",
+      } as SpotEditSchema),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain("Rejected by organization");
+    expect(text).not.toContain("Vote to merge");
+    expect(getButtonText(fixture)).not.toMatch(/Yes|No|Approve|Reject/u);
+  });
+
+  it("explains why an outdated edit was not approved", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    organizationsService.getReviewerOrganizations.mockResolvedValue([{ id: "wpf", name: "WPF" }]);
+    spotEditsService.reviewVerifiedSpotEdit.mockRejectedValue({ code: "functions/aborted" });
+    const fixture = createFixture();
+    fixture.componentRef.setInput("spotId", "spot-1");
+    fixture.componentRef.setInput("spotEdit", makeOrganizationReviewEdit());
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    clickButton(fixture, "Approve");
+    await fixture.whenStable();
+
+    expect(snackBar.open).toHaveBeenCalledWith(
+      expect.stringContaining("The Spot changed after this edit was written"),
+      "Dismiss",
+      { duration: 10_000 },
+    );
+  });
+
   it("confirms a community vote immediately while the aggregate refreshes", async () => {
     const fixture = createFixture();
     fixture.componentRef.setInput("spotId", "spot-1");

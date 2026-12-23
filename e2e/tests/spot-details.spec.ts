@@ -1,10 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { acceptCurrentTerms } from "../fixtures/consent";
 
-async function openSpotDetailsFixture(page: Page): Promise<void> {
+async function openSpotDetailsFixture(page: Page, query = ""): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
   await acceptCurrentTerms(page);
-  await page.goto("/de/__visual/spot-bottom-sheet", {
+  await page.goto(`/de/__visual/spot-bottom-sheet${query}`, {
     waitUntil: "domcontentloaded",
   });
   await expect(page.locator("app-spot-details")).toBeVisible({
@@ -34,6 +34,17 @@ test.describe("Spot Details", () => {
     );
     await expect(details).toContainText(/Source|Quelle/u);
     await expect(details).toContainText(/License|Lizenz/u);
+  });
+
+  test("links to the Spot's own website only when it has one", async ({ page }) => {
+    await openSpotDetailsFixture(page, "?website=1");
+    const website = page.locator("app-spot-details").getByRole("link", { name: "Website" });
+    await expect(website).toHaveAttribute("href", "https://riverside.example.org/training");
+    await expect(website).toHaveAttribute("rel", /nofollow/u);
+
+    await openSpotDetailsFixture(page);
+    await expect(page.locator("app-spot-details")).toContainText("Riverside Training Walls");
+    await expect(website).toHaveCount(0);
   });
 
   test("keeps the bottom-sheet header usable when collapsed", async ({ page }) => {

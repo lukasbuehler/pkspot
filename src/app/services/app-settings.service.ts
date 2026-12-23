@@ -66,6 +66,8 @@ export class AppSettingsService {
    */
   useClassicSpotEditor = signal<boolean>(false);
 
+  private readonly defaults = this._serialize();
+
   constructor(@Inject(PLATFORM_ID) private platformId: Object) {
     this._loadSettings();
 
@@ -126,20 +128,27 @@ export class AppSettingsService {
     }
 
     try {
-      const vectorMaps = this.enableVectorMaps();
-      const settings = {
-        debugMode: this.debugMode(),
-        // Saved only as a choice against the default, so that a later change
-        // of the default still reaches everyone who never chose.
-        ...(vectorMaps === this.vectorMapsDefault ? {} : { vectorMaps }),
-        enableMapGlassBlur: this.enableMapGlassBlur(),
-        timeFormat: this.timeFormat(),
-        mapsApp: this.mapsApp(),
-        useClassicSpotEditor: this.useClassicSpotEditor(),
-      };
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(settings));
+      const settings = this._serialize();
+      // Nothing was chosen, so nothing is stored. A frame on another website
+      // must not store anything before the visitor loads the content.
+      if (settings === this.defaults && localStorage.getItem(this.STORAGE_KEY) === null) return;
+      localStorage.setItem(this.STORAGE_KEY, settings);
     } catch (e) {
       console.warn("Failed to save app settings", e);
     }
+  }
+
+  private _serialize(): string {
+    const vectorMaps = this.enableVectorMaps();
+    return JSON.stringify({
+      debugMode: this.debugMode(),
+      // Saved only as a choice against the default, so that a later change
+      // of the default still reaches everyone who never chose.
+      ...(vectorMaps === this.vectorMapsDefault ? {} : { vectorMaps }),
+      enableMapGlassBlur: this.enableMapGlassBlur(),
+      timeFormat: this.timeFormat(),
+      mapsApp: this.mapsApp(),
+      useClassicSpotEditor: this.useClassicSpotEditor(),
+    });
   }
 }

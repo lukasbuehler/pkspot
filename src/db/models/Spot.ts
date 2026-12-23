@@ -48,6 +48,7 @@ import {
 } from "../schemas/SpotChallengeLabels";
 import { Event as PkEvent } from "./Event";
 import { EventId, EventSchema } from "../schemas/EventSchema";
+import { websiteUrl } from "../utils/website-url";
 
 /**
  * A spot is a location of interest to the Parkour and Freerunning community.
@@ -138,6 +139,9 @@ export class LocalSpot {
   hideStreetview: boolean;
 
   googlePlaceId: WritableSignal<string | undefined>;
+  private readonly _storedWebsite: WritableSignal<string | undefined>;
+  /** The Spot's own website as a link that is safe to open. */
+  readonly websiteUrl: Signal<string | null>;
 
   type: WritableSignal<SpotTypes>;
   access: WritableSignal<SpotAccess>;
@@ -419,6 +423,8 @@ export class LocalSpot {
     } else {
       this.googlePlaceId = signal(undefined);
     }
+    this._storedWebsite = signal(data.external_references?.website_url);
+    this.websiteUrl = computed(() => websiteUrl(this._storedWebsite()));
 
     // Coerce raw strings from DB to known enums with fallback to Other
     this.type = signal(parseSpotType(data.type ?? null));
@@ -575,6 +581,7 @@ export class LocalSpot {
     } else {
       this.googlePlaceId.set(undefined);
     }
+    this._storedWebsite.set(data.external_references?.website_url);
 
     // Type & access (with robust parsing)
     this.type.set(parseSpotType(data.type ?? null));
@@ -624,9 +631,7 @@ export class LocalSpot {
       type: this.type(),
       access: this.access(),
       amenities: this.amenities(),
-      external_references: this.googlePlaceId()
-        ? { google_maps_place_id: this.googlePlaceId() }
-        : undefined,
+      external_references: this._externalReferences(),
       bounds: this._makeBoundsFromPaths(this.paths() ?? []),
       hide_streetview: this.hideStreetview,
       public_import_provenance: this.publicImportProvenance(),
@@ -641,6 +646,16 @@ export class LocalSpot {
     }
 
     return data;
+  }
+
+  private _externalReferences(): SpotSchema["external_references"] {
+    const placeId = this.googlePlaceId();
+    const website = this._storedWebsite();
+    if (!placeId && !website) return undefined;
+    return {
+      ...(placeId ? { google_maps_place_id: placeId } : {}),
+      ...(website ? { website_url: website } : {}),
+    };
   }
 
   public setName(newName: string | undefined, locale: LocaleCode) {

@@ -6,6 +6,16 @@ describe("buildUnembeddedUrlFromHref", () => {
   it("opens the real map rather than a nonexistent results page", () => {
     expect(buildUnembeddedUrlFromHref("https://pkspot.app/de/embedded/results?refs=test&showMap=false", { includeEmbedCtaUtm: false })).toBe("https://pkspot.app/de/map");
   });
+  it.each([
+    ["embedded/map?community=basel&showGeolocation=false", "map/communities/basel"],
+    ["embedded/map?organization=wpf&showSatelliteToggle=true", "organizations/wpf"],
+    ["embedded/map?area=47,7,48,8", "map"],
+    ["embedded/map", "map"],
+    ["embedded/events/swissjam26/map?community=basel", "events/swissjam26/map?community=basel"],
+  ])("opens the page that shows the same as %s", (embed, page) => {
+    expect(buildUnembeddedUrlFromHref(`https://pkspot.app/de/${embed}`, { includeEmbedCtaUtm: false }))
+      .toBe(`https://pkspot.app/de/${page}`);
+  });
   it("removes embedded path segment and embed-only header query", () => {
     expect(
       buildUnembeddedUrlFromHref(

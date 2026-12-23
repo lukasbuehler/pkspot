@@ -51,6 +51,7 @@ export class AboutPageComponent implements AfterViewInit, OnDestroy {
   readonly appLinks = APP_LINKS;
   readonly crew = crew;
   private readonly platformService = inject(PlatformService);
+  protected readonly isNative = this.platformService.isNative();
   private readonly analytics = inject(AnalyticsService);
 
   openPKSpotinAppStore(): void {

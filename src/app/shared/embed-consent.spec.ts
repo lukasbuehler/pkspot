@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   EMBED_CONSENT_MAX_AGE_MS,
   EMBED_CONSENT_VERSION,
   clearEmbedConsent,
+  clearFrameWithoutConsent,
   embedConsentStorageKey,
   embedContentRef,
   embeddingSiteName,
@@ -20,6 +21,9 @@ class MemoryStorage {
   getItem(key: string) { return this.values.get(key) ?? null; }
   setItem(key: string, value: string) { this.values.set(key, value); }
   removeItem(key: string) { this.values.delete(key); }
+  clear() { this.values.clear(); }
+  key(index: number) { return [...this.values.keys()][index] ?? null; }
+  get length() { return this.values.size; }
 }
 
 function fakeWindow(options: {
@@ -101,6 +105,66 @@ describe("embed consent", () => {
     const direct = fakeWindow({ href, framed: false });
     expect(followsSiteConsent(direct, true)).toBe(true);
     expect(followsSiteConsent(direct, false)).toBe(false);
+  });
+
+  describe("clearing a frame without consent", () => {
+    const club = "https://club.example";
+    const open = async (
+      stored: Record<string, string>,
+      options: { framed?: boolean; site?: string; listsDatabases?: boolean } = {},
+    ) => {
+      const { framed = true, site = club, listsDatabases = true } = options;
+      const localStorage = new MemoryStorage();
+      const sessionStorage = new MemoryStorage();
+      for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, value);
+      sessionStorage.setItem("left", "1");
+      const deleteDatabase = vi.fn();
+      const win = Object.assign(
+        fakeWindow({ href: "https://pkspot.app/en/embedded/map", framed, ancestors: [site] }),
+        {
+          localStorage,
+          sessionStorage,
+          indexedDB: {
+            deleteDatabase,
+            ...(listsDatabases ? { databases: async () => [{ name: "firebase-heartbeat-database" }] } : {}),
+          },
+        },
+      );
+      await clearFrameWithoutConsent(win as unknown as Window, now);
+      return { localStorage, sessionStorage, deleted: deleteDatabase.mock.calls.map(([name]) => name) };
+    };
+    const choice = (at: number) => JSON.stringify({ v: EMBED_CONSENT_VERSION, at });
+
+    it("removes what an earlier visit saved", async () => {
+      const result = await open({ _grecaptcha: "x", lastLocationAndZoom: "{}" });
+      expect(result.localStorage.length).toBe(0);
+      expect(result.sessionStorage.length).toBe(0);
+      expect(result.deleted).toEqual(["firebase-heartbeat-database"]);
+    });
+
+    it("removes it once the choice has expired", async () => {
+      const result = await open({ [embedConsentStorageKey(club)]: choice(now - EMBED_CONSENT_MAX_AGE_MS), _grecaptcha: "x" });
+      expect(result.localStorage.length).toBe(0);
+    });
+
+    it("names the Firebase databases where the browser cannot list them", async () => {
+      const { deleted } = await open({}, { listsDatabases: false });
+      expect(deleted).toContain("firebase-heartbeat-database");
+      expect(deleted).toContain("firebaseLocalStorageDb");
+    });
+
+    it.each([
+      ["the visitor loaded the content", { [embedConsentStorageKey(club)]: choice(now) }, {}],
+      ["another page of that website is loaded", { [embedConsentStorageKey("https://shop.club.example")]: choice(now) }, {}],
+      ["the storage is shared with the visitor's own PK Spot", { acceptedVersion: "1" }, {}],
+      ["the page is not in a frame", {}, { framed: false }],
+      ["the frame is on PK Spot itself", {}, { site: "https://pkspot.app" }],
+    ])("keeps everything when %s", async (_case, stored, options) => {
+      const result = await open({ ...stored, lastLocationAndZoom: "{}" }, options);
+      expect(result.localStorage.getItem("lastLocationAndZoom")).toBe("{}");
+      expect(result.sessionStorage.length).toBe(1);
+      expect(result.deleted).toEqual([]);
+    });
   });
 
   it("describes regular pages that another site framed", () => {

@@ -108,6 +108,10 @@ describe("Cloudflare request routing", () => {
     ["/en/map/imax?x=1", "/en/map/spots/imax?x=1"],
     ["/en/map/events/swissjam25", "/en/events/swissjam25"],
     ["/en/map/spots/imax/index.html", "/en/map/spots/imax"],
+    ...["sitemap.xml", "sitemap-pages-1.xml", "sitemap-spots-12.xml"].map((file) => [
+      `/${file}`,
+      `https://storage.googleapis.com/parkour-base-project.appspot.com/${file}`,
+    ]),
   ])("keeps the permanent redirect for %s", async (path, target) => {
     const response = await setup().request(path);
     expect(response.status).toBe(301);
@@ -143,6 +147,27 @@ describe("Cloudflare request routing", () => {
     expect(response.headers.get("Location")).toBeNull();
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(render).not.toHaveBeenCalled();
+  });
+
+  it("renders pages whose address ends in a version number", async () => {
+    const { request, render, assets } = setup("pkspot.app");
+    for (const path of ["/en/releases/1.3", "/de/releases/1.3.1", "/fr/releases/1.0.11"]) {
+      const response = await request(path);
+      expect(response.status, path).toBe(200);
+      expect(await response.text()).toContain("SSR page");
+    }
+    expect(render).toHaveBeenCalledTimes(3);
+
+    const unprefixed = await request("/releases/1.3", { headers: { "Accept-Language": "de" } });
+    expect(unprefixed.status).toBe(302);
+    expect(unprefixed.headers.get("Location")).toMatch(/\/de\/releases\/1\.3$/u);
+    expect(assets.fetch).not.toHaveBeenCalled();
+
+    for (const path of ["/en/main-abc12345.js", "/favicon.ico", "/en/media/font.woff2", "/en/clip.mp4"]) {
+      await request(path);
+    }
+    expect(assets.fetch).toHaveBeenCalledTimes(4);
+    expect(render).toHaveBeenCalledTimes(3);
   });
 
   it("preserves Angular's 404 and keeps staging pages out of indexes", async () => {

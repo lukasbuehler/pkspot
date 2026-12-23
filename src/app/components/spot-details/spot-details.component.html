@@ -587,7 +587,7 @@
         </div>
         } -->
 
-        <div class="d-flex mb-4">
+        <div class="d-flex gap-2 mb-4">
           <button
             mat-stroked-button
             color="primary"
@@ -599,6 +599,21 @@
             <mat-icon>place</mat-icon>
             <span i18n="@@spot.open_maps.label">Open in Maps</span>
           </button>
+          @if (spot()?.websiteUrl(); as url) {
+            <!-- People can add links to Spots, so search engines give them no credit. -->
+            <a
+              mat-stroked-button
+              color="primary"
+              class="flex-grow-1 py-2"
+              [href]="url"
+              target="_blank"
+              rel="noopener noreferrer nofollow ugc"
+              (click)="trackWebsiteClick()"
+            >
+              <mat-icon>language</mat-icon>
+              <span i18n="Button that opens the Spot's own website@@spotLink.website">Website</span>
+            </a>
+          }
         </div>
 
         <!-- Google place (reusable component) -->
@@ -941,11 +956,10 @@
             <mat-icon>where_to_vote</mat-icon>
             <p class="mat-body-small m-0">
               @if (pendingVoteCount() === 1) {
-                <span i18n>1 edit is waiting for community voting.</span>
+                <span i18n="@@spot.open_edits.one">1 edit is waiting for a decision.</span>
               } @else {
-                <span i18n
-                  >{{ pendingVoteCount() }} edits are waiting for community
-                  voting.</span
+                <span i18n="@@spot.open_edits.other"
+                  >{{ pendingVoteCount() }} edits are waiting for a decision.</span
                 >
               }
             </p>
@@ -1092,7 +1106,6 @@
             (discard)="onEditorDiscard()"
             (addBounds)="addBoundsClick.emit()"
             (addMedia)="openMediaUploadDialog()"
-            (organizationsSaved)="isEditing.set(false)"
           />
         } @error {
           <!-- Without this, a failed chunk load leaves an empty card and no way out of editing. -->

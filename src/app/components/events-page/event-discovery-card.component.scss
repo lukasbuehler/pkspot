@@ -63,6 +63,11 @@
     min-height: 144px;
   }
 
+  // Two badges can wrap onto two lines, in rem because they grow with the text.
+  .event-card.no-cover > .image-wrap:has(.series-badge + .series-badge) {
+    min-height: calc(90px + 4.5rem);
+  }
+
   .no-cover .image-wrap ::ng-deep .event-cover__watermark {
     display: none;
   }
@@ -76,10 +81,12 @@
 
   .no-cover .series-badges {
     top: auto;
-    right: auto;
+    right: 2px;
     bottom: 12px;
-    left: 50%;
-    transform: translateX(-50%);
+    left: 2px;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    justify-content: center;
   }
 
   .no-cover mat-card-header {
@@ -116,20 +123,25 @@
 
 .series-badge {
   display: grid;
-  // In rem so the circle grows with the initials at large text sizes.
-  width: 2.125rem;
+  // In rem so the circle grows with the letters at large text sizes. A short
+  // name of four or five letters makes it a pill.
+  min-width: 2.125rem;
   height: 2.125rem;
   place-items: center;
   overflow: hidden;
   border: 1px solid var(--mat-sys-outline);
-  border-radius: 50%;
+  border-radius: 999px;
   box-shadow: var(--mat-sys-level2);
   font: var(--mat-sys-label-small);
   font-weight: 700;
 }
 
+.series-badge > span {
+  padding-inline: 0.4rem;
+}
+
 .series-badge img {
-  width: 100%;
+  width: 2.125rem;
   height: 100%;
   object-fit: contain;
 }

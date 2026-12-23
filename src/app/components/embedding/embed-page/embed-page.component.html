@@ -24,6 +24,64 @@
         <app-entity-reference-autocomplete kind="community" [value]="communityId()"
           (selectionChange)="onCommunitySelection($event)" />
       }
+      @if (tab() === "map") {
+        <mat-form-field class="w-100 mb-3" appearance="outline">
+          <mat-label i18n="@@embed.map.content_label">What the map shows</mat-label>
+          <mat-select [value]="mapContent()" (valueChange)="onMapContentChange($event)">
+            @for (option of mapContentOptions; track option.value) {
+              <mat-option [value]="option.value">{{ option.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        @switch (mapContent()) {
+          @case ("community") {
+            <app-entity-reference-autocomplete class="d-block mb-3" kind="community" [value]="communityId()"
+              (selectionChange)="onCommunitySelection($event)" />
+          }
+          @case ("organization") {
+            <mat-form-field class="w-100 mb-3" appearance="outline">
+              <mat-label i18n="@@embed.map.organization_label">Organization</mat-label>
+              <mat-select [value]="mapOrganization()" (valueChange)="mapOrganization.set($event)" [disabled]="!organizations.hasValue()">
+                @if (organizations.hasValue()) {
+                  @for (organization of organizations.value(); track organization.value) {
+                    <mat-option [value]="organization.value">{{ organization.name }}</mat-option>
+                  }
+                }
+              </mat-select>
+              <mat-hint i18n="@@embed.map.organization_hint">The map always shows the Spots the organization verifies at that moment.</mat-hint>
+            </mat-form-field>
+          }
+          @case ("area") {
+            <p class="mat-body-medium" id="embedAreaHint" i18n="@@embed.map.area_hint">
+              Move this map until it shows the area you want.
+            </p>
+            @defer {
+              <div
+                class="embed-area-map mb-3"
+                role="group"
+                aria-describedby="embedAreaHint"
+                (pointerdown)="onAreaMapUse()"
+                (wheel)="onAreaMapUse()"
+                (keydown)="onAreaMapUse()"
+              >
+                <app-spot-map
+                  gestureHandling="cooperative"
+                  [startBounds]="areaMapStart()"
+                  [fitPadding]="areaMapPadding"
+                  [isClickable]="false"
+                  [showGeolocation]="false"
+                  (viewportBoundsChange)="onAreaMapMove($event)"
+                />
+              </div>
+            }
+          }
+        }
+        @if (mapContent() !== "all") {
+          <p class="mat-body-small" i18n="@@embed.map.limit_hint">
+            Visitors can look around the area, but not far beyond it.
+          </p>
+        }
+      }
       @if (tab() === "events") {
         <div class="mb-3">
           <app-entity-reference-autocomplete

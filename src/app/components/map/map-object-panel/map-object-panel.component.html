@@ -169,9 +169,23 @@
       photos, ratings, and tags telling you whether a spot is good for Parkour,
       Freerunning, dry training, indoor sessions, and more!
     </p>
-    <a class="about-link mat-label-large" routerLink="/about">
-      <span i18n="@@map.seo.about_link">About Us</span>
-      <mat-icon aria-hidden="true">chevron_right</mat-icon>
-    </a>
+    @if (!isNative) {
+      <p class="mat-body-small" i18n="@@map.seo.about_apps">
+        Use PK Spot in your browser, or get the free parkour app for iPhone,
+        iPad and Android.
+      </p>
+    }
+    <div class="about-links">
+      <a class="about-link mat-label-large" routerLink="/about">
+        <span i18n="@@map.seo.about_link">About Us</span>
+        <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      </a>
+      @if (!isNative) {
+        <a class="about-link mat-label-large" routerLink="/download">
+          <span i18n="@@map.seo.download_link">Get the app</span>
+          <mat-icon aria-hidden="true">chevron_right</mat-icon>
+        </a>
+      }
+    </div>
   </section>
 }

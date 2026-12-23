@@ -140,6 +140,11 @@ export interface SpotSchema {
   bounds_raw?: { lat: number; lng: number }[]; // Raw coords for mobile (Capacitor can't handle GeoPoints)
 
   time_created?: Timestamp;
+  /**
+   * When the Spot's content last changed: set by the server when an edit is
+   * applied and by imports, never by ratings, activity or other background
+   * writes.
+   */
   time_updated?: { seconds: number; nanoseconds: number };
 
   is_reported?: boolean;

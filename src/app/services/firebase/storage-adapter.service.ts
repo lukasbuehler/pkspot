@@ -67,7 +67,11 @@ export class StorageAdapterService {
   private platformService = inject(PlatformService);
   private appCheckService = inject(FirebaseAppCheckService);
 
-  /** Resolved on first web storage call; native uses the Capacitor plugin. */
+  /**
+   * Created on the first web storage call: creating any Firebase service
+   * writes the SDK's heartbeat database, which a frame must not do before
+   * consent, and native builds use the Capacitor plugin instead.
+   */
   private get storage() {
     return this.injector.get(FIREBASE_STORAGE);
   }

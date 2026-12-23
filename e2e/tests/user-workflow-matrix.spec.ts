@@ -369,6 +369,9 @@ test.describe("high-priority user workflow matrix", () => {
 
   for (const mode of objectModes) {
     test(`map object panel switches to ${mode.name}`, async ({ page }) => {
+      // A type with nothing in view has no chip, and live events come and go.
+      // Without search the counts are unknown, so every chip shows.
+      await page.route(/search\.pkspot\.app|typesense\.net/u, (route) => route.abort());
       await gotoWorkflow(page, "/map", workflowViewports[0]);
 
       const objectModeList = page

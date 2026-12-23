@@ -74,6 +74,17 @@ describe("FunctionsAdapterService", () => {
     });
   });
 
+  it("creates no Firebase service until the first web call", async () => {
+    const create = vi.fn(() => functionsInstance);
+    TestBed.overrideProvider(FIREBASE_FUNCTIONS, { useFactory: create, deps: [] });
+    vi.mocked(httpsCallable).mockReturnValue(vi.fn().mockResolvedValue({ data: {} }));
+    const service = TestBed.inject(FunctionsAdapterService);
+    expect(create).not.toHaveBeenCalled();
+
+    await service.call("doThing", {});
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it("delegates web callable requests to Firebase Functions", async () => {
     const callable = vi.fn().mockResolvedValue({ data: { ok: true } });
     vi.mocked(httpsCallable).mockReturnValue(callable);
