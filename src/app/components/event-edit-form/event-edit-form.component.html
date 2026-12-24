@@ -286,6 +286,11 @@
           placeholder="City, Country"
           i18n-placeholder="@@eventEdit.placeholder.cityCountry"
         />
+        @if (form.controls["locality_string"].hasError("required")) {
+          <mat-error i18n="@@event_edit.locality_required">
+            Enter the town.
+          </mat-error>
+        }
       </mat-form-field>
     </div>
 
@@ -294,8 +299,8 @@
         class="mat-body-small location-explanation m-0"
         i18n="@@event_edit.location_explanation"
       >
-        Optionally set the main event location by selecting a spot, Google Place, or by
-        clicking the map. This is the meeting point or center of the event:
+        Set the main event location by selecting a spot, Google Place, or by
+        clicking the map. If the venue is not known yet, choose the town. This is the meeting point or center of the event:
         traceurs who go here should see the event and be able to find things
         like the info desk or other traceurs.
       </p>
@@ -365,6 +370,13 @@
           </button>
         }
       </p>
+      @if (locationRequired() && !location()) {
+        <p
+          class="mat-body-small text-warn m-0"
+          role="alert"
+          i18n="@@event_edit.location_required"
+        >Add the town and a point on the map before you publish the event.</p>
+      }
       @if (timeZoneError()) {
         <p class="mat-body-small text-warn m-0">{{ timeZoneError() }}</p>
       }

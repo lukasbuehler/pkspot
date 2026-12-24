@@ -50,14 +50,14 @@
                 <mat-label i18n="@@event_suggestions.note">Review note (optional)</mat-label>
                 <textarea matInput rows="2" maxlength="2000" [value]="notes()[item.id] ?? ''" (input)="setNote(item.id, note.value)" #note [disabled]="!!savingId()"></textarea>
               </mat-form-field>
-              <p class="mat-body-small" i18n="@@event_suggestions.publish_hint">Approval publishes this as a public event.</p>
+              <p class="mat-body-small" i18n="@@event_suggestions.draft_hint">Approval creates a draft event. Add its map location, then publish it.</p>
               <div class="review-actions">
-                <button mat-flat-button type="button" (click)="review(item, 'approved')" [disabled]="!!savingId() || loadingMore()"><mat-icon>check</mat-icon><span i18n="@@event_suggestions.approve">Approve and publish</span></button>
+                <button mat-flat-button type="button" (click)="review(item, 'approved')" [disabled]="!!savingId() || loadingMore()"><mat-icon>check</mat-icon><span i18n="@@event_suggestions.approve_draft">Approve as draft</span></button>
                 <button mat-stroked-button type="button" (click)="review(item, 'rejected')" [disabled]="!!savingId() || loadingMore()"><mat-icon>close</mat-icon><span i18n="@@event_suggestions.reject">Reject</span></button>
               </div>
             } @else if (item.review; as review) {
               @if (review.note) { <p class="suggestion-description">{{ review.note }}</p> }
-              @if (review.event_id) { <a mat-flat-button [routerLink]="['/events', review.event_id]" i18n="@@event_suggestions.view_event">View published event</a> }
+              @if (review.event_id) { <a mat-flat-button [routerLink]="['/events', review.event_id]" i18n="@@event_suggestions.open_event">Open event</a> }
             }
           </mat-expansion-panel>
         }

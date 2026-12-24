@@ -8860,12 +8860,6 @@
         <target>(aanbevolen)</target>
       </segment>
     </unit>
-    <unit id="95213720452925222">
-      <segment state="initial">
-        <source>Not specified</source>
-        <target>Niet opgegeven</target>
-      </segment>
-    </unit>
     <unit id="962179517602562850">
       <segment state="initial">
         <source>Privacy or doxxing</source>
@@ -12745,6 +12739,12 @@
         <target>Plaats</target>
       </segment>
     </unit>
+    <unit id="event_edit.locality_required">
+      <segment state="initial">
+        <source> Enter the town. </source>
+        <target> Vul de plaats in. </target>
+      </segment>
+    </unit>
     <unit id="event_edit.location_clear">
       <segment state="initial">
         <source> Remove location </source>
@@ -12759,14 +12759,20 @@
     </unit>
     <unit id="event_edit.location_explanation">
       <segment state="initial">
-        <source> Optionally set the main event location by selecting a spot, Google Place, or by clicking the map. This is the meeting point or center of the event: traceurs who go here should see the event and be able to find things like the info desk or other traceurs. </source>
-        <target> Stel optioneel de hoofdlocatie van het evenement in door een Spot of Google-plaats te kiezen of op de kaart te klikken. Dit is het ontmoetingspunt of het centrum van het evenement: traceurs die hierheen gaan, moeten het evenement zien en dingen als de infobalie of andere traceurs kunnen vinden. </target>
+        <source> Set the main event location by selecting a spot, Google Place, or by clicking the map. If the venue is not known yet, choose the town. This is the meeting point or center of the event: traceurs who go here should see the event and be able to find things like the info desk or other traceurs. </source>
+        <target> Stel de hoofdlocatie van het evenement in door een Spot of Google-plaats te kiezen of op de kaart te klikken. Is de locatie nog niet bekend, kies dan de plaats. Dit is het ontmoetingspunt of het centrum van het evenement: traceurs die hierheen gaan, moeten het evenement zien en dingen als de infobalie of andere traceurs kunnen vinden. </target>
       </segment>
     </unit>
     <unit id="event_edit.location_not_set">
       <segment state="initial">
         <source>Not set</source>
         <target>Niet ingesteld</target>
+      </segment>
+    </unit>
+    <unit id="event_edit.location_required">
+      <segment state="initial">
+        <source>Add the town and a point on the map before you publish the event.</source>
+        <target>Voeg de plaats en een punt op de kaart toe voordat je het evenement publiceert.</target>
       </segment>
     </unit>
     <unit id="event_edit.location_search_google_place">
@@ -23396,22 +23402,16 @@
         <target>Bedankt — je suggestie staat klaar voor beoordeling door het team.</target>
       </segment>
     </unit>
-    <unit id="event_suggestions.approve">
-      <segment state="translated">
-        <source>Approve and publish</source>
-        <target>Goedkeuren en publiceren</target>
+    <unit id="event_suggestions.approve_draft">
+      <segment state="initial">
+        <source>Approve as draft</source>
+        <target>Goedkeuren als concept</target>
       </segment>
     </unit>
     <unit id="event_suggestions.approved">
       <segment state="translated">
         <source>Approved</source>
         <target>Goedgekeurd</target>
-      </segment>
-    </unit>
-    <unit id="event_suggestions.approved_notice">
-      <segment state="translated">
-        <source>Suggestion approved and published.</source>
-        <target>Suggestie goedgekeurd en gepubliceerd.</target>
       </segment>
     </unit>
     <unit id="event_suggestions.checking_access">
@@ -23430,6 +23430,18 @@
       <segment state="translated">
         <source>Review community event proposals before publishing.</source>
         <target>Beoordeel evenementvoorstellen uit de community voordat je ze publiceert.</target>
+      </segment>
+    </unit>
+    <unit id="event_suggestions.draft_hint">
+      <segment state="initial">
+        <source>Approval creates a draft event. Add its map location, then publish it.</source>
+        <target>Goedkeuring maakt een conceptevenement aan. Voeg de locatie op de kaart toe en publiceer het daarna.</target>
+      </segment>
+    </unit>
+    <unit id="event_suggestions.draft_notice">
+      <segment state="initial">
+        <source>Suggestion approved. Open the draft under Approved to add its location and publish it.</source>
+        <target>Suggestie goedgekeurd. Open het concept onder ‘Goedgekeurd’ om de locatie toe te voegen en het te publiceren.</target>
       </segment>
     </unit>
     <unit id="event_suggestions.empty">
@@ -23474,6 +23486,12 @@
         <target>Beoordelingsnotitie (optioneel)</target>
       </segment>
     </unit>
+    <unit id="event_suggestions.open_event">
+      <segment state="initial">
+        <source>Open event</source>
+        <target>Evenement openen</target>
+      </segment>
+    </unit>
     <unit id="event_suggestions.open_source">
       <segment state="translated">
         <source>Open source</source>
@@ -23490,12 +23508,6 @@
       <segment state="translated">
         <source>Pending</source>
         <target>In behandeling</target>
-      </segment>
-    </unit>
-    <unit id="event_suggestions.publish_hint">
-      <segment state="translated">
-        <source>Approval publishes this as a public event.</source>
-        <target>Goedkeuring publiceert dit als een openbaar evenement.</target>
       </segment>
     </unit>
     <unit id="event_suggestions.reject">
@@ -23526,12 +23538,6 @@
       <segment state="translated">
         <source>Submitted</source>
         <target>Ingediend</target>
-      </segment>
-    </unit>
-    <unit id="event_suggestions.view_event">
-      <segment state="translated">
-        <source>View published event</source>
-        <target>Gepubliceerd evenement bekijken</target>
       </segment>
     </unit>
     <unit id="event_tickets.availability.coming_soon">

@@ -53,6 +53,9 @@ interface FormalEventInput {
   description?: unknown;
   locality?: unknown;
   countryCode?: unknown;
+  location?: unknown;
+  draft?: unknown;
+  dateOnly?: unknown;
   startsAt: unknown;
   endsAt: unknown;
   timeZone?: unknown;
@@ -403,6 +406,23 @@ const localTime = (date: Date, timeZone: string): string => {
   return `${parts["hour"]}:${parts["minute"]}`;
 };
 
+/** The event's map point. Trigger Functions derive the GeoPoint from it. */
+const cleanLocation = (value: unknown): { lat: number; lng: number } => {
+  const { lat, lng } = record(value);
+  if (
+    typeof lat !== "number" || !(Math.abs(lat) <= 90) ||
+    typeof lng !== "number" || !(Math.abs(lng) <= 180)
+  ) {
+    throw new HttpsError("invalid-argument", "Choose the event location on the map.");
+  }
+  return { lat, lng };
+};
+
+/**
+ * Without a location the event stays a draft: published events are on the map.
+ * Older clients send no location here. They add it and publish the event with
+ * the update that follows.
+ */
 const formalEvent = (
   uid: string,
   input: FormalEventInput,
@@ -417,6 +437,8 @@ const formalEvent = (
   }
   const timeZone = cleanTimeZone(input.timeZone, false);
   const country = cleanCountry(input.countryCode, false);
+  const location = input.location === undefined ? undefined : cleanLocation(input.location);
+  const published = location !== undefined && input.draft !== true;
   const now = Timestamp.now();
   const organizerName = cleanText(input.organizerName, "Organizer", 160, false);
   return {
@@ -432,20 +454,31 @@ const formalEvent = (
     ...(cleanOptionalUrl(input.coverImageUrl, "Cover image")
       ? { banner_src: cleanOptionalUrl(input.coverImageUrl, "Cover image") }
       : {}),
+    ...(location ? { location_raw: location } : {}),
     start: start as unknown as EventSchema["start"],
     end: end as unknown as EventSchema["end"],
-    ...(timeZone
+    // Without timing, updateEventFieldsOnWrite would derive exact times from
+    // the map point and could overwrite the client's date-only timing.
+    ...(input.dateOnly === true
       ? {
           timing: {
-            start_date: localDate(start.toDate(), timeZone),
-            end_date: localDate(end.toDate(), timeZone),
-            start_time: localTime(start.toDate(), timeZone),
-            end_time: localTime(end.toDate(), timeZone),
-            mode: "exact" as const,
+            start_date: start.toDate().toISOString().slice(0, 10),
+            end_date: end.toDate().toISOString().slice(0, 10),
+            mode: "date_only" as const,
           },
-          time_zone: timeZone,
         }
-      : {}),
+      : timeZone
+        ? {
+            timing: {
+              start_date: localDate(start.toDate(), timeZone),
+              end_date: localDate(end.toDate(), timeZone),
+              start_time: localTime(start.toDate(), timeZone),
+              end_time: localTime(end.toDate(), timeZone),
+              mode: "exact" as const,
+            },
+          }
+        : {}),
+    ...(timeZone ? { time_zone: timeZone } : {}),
     owner,
     created_by: { uid },
     ...(organizer ? { organizer: { type: "organization" as const, organization: organizer } } : {}),
@@ -455,8 +488,8 @@ const formalEvent = (
     schedule_mode: "single",
     lifecycle_status: "planned",
     priority: "normal",
-    publication_state: "published",
-    published: true,
+    publication_state: published ? "published" : "draft",
+    published,
     visibility: "public",
     discoverability: { audience: "global" },
     attendance: {

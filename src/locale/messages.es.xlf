@@ -8698,12 +8698,6 @@
         <target>(recomendado)</target>
       </segment>
     </unit>
-    <unit id="95213720452925222">
-      <segment state="initial">
-        <source>Not specified</source>
-        <target>No especificado</target>
-      </segment>
-    </unit>
     <unit id="962179517602562850">
       <segment state="initial">
         <source>Privacy or doxxing</source>
@@ -12583,6 +12577,12 @@
         <target>Localidad</target>
       </segment>
     </unit>
+    <unit id="event_edit.locality_required">
+      <segment state="initial">
+        <source> Enter the town. </source>
+        <target> Indica la localidad. </target>
+      </segment>
+    </unit>
     <unit id="event_edit.location_clear">
       <segment state="initial">
         <source> Remove location </source>
@@ -12597,14 +12597,20 @@
     </unit>
     <unit id="event_edit.location_explanation">
       <segment state="initial">
-        <source> Optionally set the main event location by selecting a spot, Google Place, or by clicking the map. This is the meeting point or center of the event: traceurs who go here should see the event and be able to find things like the info desk or other traceurs. </source>
-        <target> Opcionalmente, define la ubicación principal del evento seleccionando un Spot, un lugar de Google o haciendo clic en el mapa. Es el punto de encuentro o el centro del evento: los traceurs que vayan allí deben ver el evento y poder encontrar cosas como el punto de información u otros traceurs. </target>
+        <source> Set the main event location by selecting a spot, Google Place, or by clicking the map. If the venue is not known yet, choose the town. This is the meeting point or center of the event: traceurs who go here should see the event and be able to find things like the info desk or other traceurs. </source>
+        <target> Define la ubicación principal del evento seleccionando un Spot, un lugar de Google o haciendo clic en el mapa. Si aún no se conoce el recinto, elige la localidad. Es el punto de encuentro o el centro del evento: los traceurs que vayan allí deben ver el evento y poder encontrar cosas como el punto de información u otros traceurs. </target>
       </segment>
     </unit>
     <unit id="event_edit.location_not_set">
       <segment state="initial">
         <source>Not set</source>
         <target>No establecida</target>
+      </segment>
+    </unit>
+    <unit id="event_edit.location_required">
+      <segment state="initial">
+        <source>Add the town and a point on the map before you publish the event.</source>
+        <target>Añade la localidad y un punto en el mapa antes de publicar el evento.</target>
       </segment>
     </unit>
     <unit id="event_edit.location_search_google_place">
@@ -23396,22 +23402,16 @@
         <target>Gracias: tu sugerencia está lista para que el equipo la revise.</target>
       </segment>
     </unit>
-    <unit id="event_suggestions.approve">
-      <segment state="translated">
-        <source>Approve and publish</source>
-        <target>Aprobar y publicar</target>
+    <unit id="event_suggestions.approve_draft">
+      <segment state="initial">
+        <source>Approve as draft</source>
+        <target>Aprobar como borrador</target>
       </segment>
     </unit>
     <unit id="event_suggestions.approved">
       <segment state="translated">
         <source>Approved</source>
         <target>Aprobadas</target>
-      </segment>
-    </unit>
-    <unit id="event_suggestions.approved_notice">
-      <segment state="translated">
-        <source>Suggestion approved and published.</source>
-        <target>Sugerencia aprobada y publicada.</target>
       </segment>
     </unit>
     <unit id="event_suggestions.checking_access">
@@ -23430,6 +23430,18 @@
       <segment state="translated">
         <source>Review community event proposals before publishing.</source>
         <target>Revisa las propuestas de eventos de la comunidad antes de publicarlas.</target>
+      </segment>
+    </unit>
+    <unit id="event_suggestions.draft_hint">
+      <segment state="initial">
+        <source>Approval creates a draft event. Add its map location, then publish it.</source>
+        <target>La aprobación crea un borrador de evento. Añade su ubicación en el mapa y luego publícalo.</target>
+      </segment>
+    </unit>
+    <unit id="event_suggestions.draft_notice">
+      <segment state="initial">
+        <source>Suggestion approved. Open the draft under Approved to add its location and publish it.</source>
+        <target>Sugerencia aprobada. Abre el borrador en «Aprobadas» para añadir la ubicación y publicarlo.</target>
       </segment>
     </unit>
     <unit id="event_suggestions.empty">
@@ -23474,6 +23486,12 @@
         <target>Nota de revisión (opcional)</target>
       </segment>
     </unit>
+    <unit id="event_suggestions.open_event">
+      <segment state="initial">
+        <source>Open event</source>
+        <target>Abrir evento</target>
+      </segment>
+    </unit>
     <unit id="event_suggestions.open_source">
       <segment state="translated">
         <source>Open source</source>
@@ -23490,12 +23508,6 @@
       <segment state="translated">
         <source>Pending</source>
         <target>Pendientes</target>
-      </segment>
-    </unit>
-    <unit id="event_suggestions.publish_hint">
-      <segment state="translated">
-        <source>Approval publishes this as a public event.</source>
-        <target>Al aprobar, se publicará como un evento público.</target>
       </segment>
     </unit>
     <unit id="event_suggestions.reject">
@@ -23526,12 +23538,6 @@
       <segment state="translated">
         <source>Submitted</source>
         <target>Enviada</target>
-      </segment>
-    </unit>
-    <unit id="event_suggestions.view_event">
-      <segment state="translated">
-        <source>View published event</source>
-        <target>Ver evento publicado</target>
       </segment>
     </unit>
     <unit id="event_tickets.availability.coming_soon">

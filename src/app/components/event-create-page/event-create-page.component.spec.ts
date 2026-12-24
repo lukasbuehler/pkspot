@@ -77,6 +77,7 @@ describe("EventCreatePageComponent", () => {
       slug: "club-jam-26",
       description_i18n: { en: "A proper club event." },
       locality_string: "Zurich",
+      location_raw: { lat: 47.37, lng: 8.54 },
       start: Timestamp.fromDate(new Date("2026-10-01T15:00:00.000Z")),
       end: Timestamp.fromDate(new Date("2026-10-01T18:00:00.000Z")),
       time_zone: "Europe/Zurich",
@@ -91,8 +92,26 @@ describe("EventCreatePageComponent", () => {
         name: "Club Jam",
         slug: "club-jam-26",
         organizationId: "club-1",
+        location: { lat: 47.37, lng: 8.54 },
         startsAt: "2026-10-01T15:00:00.000Z",
       }),
+    );
+    expect(authoring.createFormalEvent).toHaveBeenCalledWith(
+      expect.not.objectContaining({ dateOnly: true }),
+    );
+    await component.onSave({
+      name: "Date-only Jam",
+      location_raw: { lat: 47.37, lng: 8.54 },
+      timing: { start_date: "2026-10-01", mode: "date_only" },
+      start: Timestamp.fromDate(new Date("2026-10-01T00:00:00.000Z")),
+      end: Timestamp.fromDate(new Date("2026-10-01T23:59:59.999Z")),
+      organizer: {
+        type: "organization",
+        organization: { id: "club-1", name: "Club", slug: "club" },
+      },
+    } as EventEditPatch);
+    expect(authoring.createFormalEvent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: "Date-only Jam", dateOnly: true }),
     );
     expect(events.updateEvent).toHaveBeenCalledWith(
       "formal-1",

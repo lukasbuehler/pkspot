@@ -43,7 +43,7 @@ describe("event suggestion review", () => {
     expect(fixture.nativeElement.textContent).toContain("Community Jam");
     expect(fixture.nativeElement.querySelector(".suggestion-location").textContent).toContain("Zürich, CH");
     expect(fixture.nativeElement.querySelector('a[href="https://example.test/jam"]')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain("Approve and publish");
+    expect(fixture.nativeElement.textContent).toContain("Approve as draft");
   });
   it("never loads the private queue for a non-admin", async () => {
     isAdmin.set(false); await load();
@@ -75,7 +75,7 @@ describe("event suggestion review", () => {
     fixture.componentInstance.setStatus("approved"); await load();
     expect(list).toHaveBeenCalledWith("approved");
     expect(fixture.nativeElement.querySelector('a[href="/events/new-event"]')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).not.toContain("Approve and publish");
+    expect(fixture.nativeElement.textContent).not.toContain("Approve as draft");
   });
   it("keeps pagination available after every loaded item has been reviewed", async () => {
     list.mockResolvedValueOnce({items: [item], nextCursor: item.id});

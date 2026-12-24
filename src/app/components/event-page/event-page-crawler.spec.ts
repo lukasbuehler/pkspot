@@ -58,7 +58,7 @@ describe("event structured schedule", () => {
     const event = {
       name: "Test event", start: new Date("2026-09-10T16:00:00Z"), end: new Date("2026-09-10T18:00:00Z"),
       timing: { mode: "exact", start_date: "2026-09-10", start_time: "18:00", end_time: "20:00" },
-      lifecycleStatus: "cancelled", location: { lat: 47, lng: 8 }, countryCode: "CH",
+      lifecycleStatus: "cancelled", location: { lat: 47, lng: 8 }, countryCode: "CH", venueString: "Test Hall", spotIds: [], inlineSpots: [],
     };
     const exact = component._buildEventStructuredData(event, "/events/test", "Test");
     expect(exact['startDate']).toBe("2026-09-10T16:00:00.000Z");
@@ -69,6 +69,11 @@ describe("event structured schedule", () => {
     expect(dateOnly['startDate']).toBe("2026-09-10");
     const open = component._buildEventStructuredData({ ...event, timing: { mode: "open_end", start_date: "2026-09-10", start_time: "18:00" } }, "/events/test", "Test");
     expect(open['endDate']).toBeUndefined();
+    const townOnly = component._buildEventStructuredData({ ...event, venueString: "", location: undefined, localityString: "Lublin", countryCode: "PL" }, "/events/test", "Test");
+    expect(townOnly['location']).toMatchObject({ name: "Lublin", address: { addressLocality: "Lublin", addressCountry: "PL" }, geo: undefined });
+    const townCentre = component._buildEventStructuredData({ ...event, venueString: "", spotIds: [], inlineSpots: [], location: { lat: () => 51.2, lng: () => 22.5 }, localityString: "Lublin", countryCode: "PL" }, "/events/test", "Test");
+    expect(townCentre['location']).toMatchObject({ name: "Lublin", geo: undefined });
+    expect(townOnly['eventAttendanceMode']).toBe("https://schema.org/OfflineEventAttendanceMode");
   });
 });
 
