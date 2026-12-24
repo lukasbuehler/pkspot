@@ -147,6 +147,7 @@ export class EventCreatePageComponent implements OnInit {
         ...(patch.locality_string ? { locality: patch.locality_string } : {}),
         ...(location ? { location } : {}),
         ...(draft ? { draft } : {}),
+        ...(patch.timing?.mode === "date_only" ? { dateOnly: true } : {}),
         startsAt: start,
         endsAt: end,
         ...(patch.time_zone ? { timeZone: patch.time_zone } : {}),

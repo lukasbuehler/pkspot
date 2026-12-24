@@ -103,6 +103,11 @@ test('formal events without a map point are drafts and a bad one is rejected', a
     assert.equal(saved.publication_state, 'draft');
   }
 });
+test('a date-only formal event keeps its dates and gets no times', async () => {
+  await db.doc('users/date-admin').set({is_admin:true});
+  const created = await call('createFormalEvent', 'date-admin', {name:'Weekend Jam', startsAt:'2026-11-07T00:00:00.000Z', endsAt:'2026-11-08T23:59:59.999Z', location:{lat:33.75,lng:-118}, dateOnly:true});
+  assert.deepEqual((await db.doc(`events/${created.eventId}`).get()).data().timing, {start_date:'2026-11-07', end_date:'2026-11-08', mode:'date_only'});
+});
 test('unverified user submits a private suggestion and staff can review it', async () => {
   const result = await call('submitEventSuggestion', 'author-user', input);
   assert.equal((await db.doc(`event_suggestions/${result.suggestionId}`).get()).data().status, 'submitted');

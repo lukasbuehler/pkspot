@@ -106,6 +106,8 @@ export function isEventVenuePending(event: PkEvent): boolean {
   return (
     event.listingTier !== "community" &&
     !event.venueString &&
+    // Search results leave out inline Spots and only carry this summary.
+    !event.hasVenueSpot &&
     event.spotIds.length === 0 &&
     event.inlineSpots.length === 0
   );

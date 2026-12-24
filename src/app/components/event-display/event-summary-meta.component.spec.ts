@@ -96,6 +96,7 @@ describe("EventSummaryMetaComponent", () => {
     expect(venueOf({})).toMatch(/Zurich.* · Venue to be announced$/);
     expect(venueOf({ venue_string: "Hall" })).not.toContain("announced");
     expect(venueOf({ spot_ids: ["hall"] })).not.toContain("announced");
+    expect(venueOf({ has_venue_spot: true })).not.toContain("announced");
     expect(venueOf({ listing_tier: "community" })).not.toContain("announced");
     vi.setSystemTime(new Date("2026-07-01T12:00:00.000Z"));
     expect(venueOf({})).not.toContain("announced");

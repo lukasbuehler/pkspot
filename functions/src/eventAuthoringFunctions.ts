@@ -55,6 +55,7 @@ interface FormalEventInput {
   countryCode?: unknown;
   location?: unknown;
   draft?: unknown;
+  dateOnly?: unknown;
   startsAt: unknown;
   endsAt: unknown;
   timeZone?: unknown;
@@ -456,18 +457,28 @@ const formalEvent = (
     ...(location ? { location_raw: location } : {}),
     start: start as unknown as EventSchema["start"],
     end: end as unknown as EventSchema["end"],
-    ...(timeZone
+    // Without timing, updateEventFieldsOnWrite would derive exact times from
+    // the map point and could overwrite the client's date-only timing.
+    ...(input.dateOnly === true
       ? {
           timing: {
-            start_date: localDate(start.toDate(), timeZone),
-            end_date: localDate(end.toDate(), timeZone),
-            start_time: localTime(start.toDate(), timeZone),
-            end_time: localTime(end.toDate(), timeZone),
-            mode: "exact" as const,
+            start_date: start.toDate().toISOString().slice(0, 10),
+            end_date: end.toDate().toISOString().slice(0, 10),
+            mode: "date_only" as const,
           },
-          time_zone: timeZone,
         }
-      : {}),
+      : timeZone
+        ? {
+            timing: {
+              start_date: localDate(start.toDate(), timeZone),
+              end_date: localDate(end.toDate(), timeZone),
+              start_time: localTime(start.toDate(), timeZone),
+              end_time: localTime(end.toDate(), timeZone),
+              mode: "exact" as const,
+            },
+          }
+        : {}),
+    ...(timeZone ? { time_zone: timeZone } : {}),
     owner,
     created_by: { uid },
     ...(organizer ? { organizer: { type: "organization" as const, organization: organizer } } : {}),
