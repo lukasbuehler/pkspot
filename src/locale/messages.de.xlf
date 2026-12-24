@@ -8698,12 +8698,6 @@
         <target>(empfohlen)</target>
       </segment>
     </unit>
-    <unit id="95213720452925222">
-      <segment state="initial">
-        <source>Not specified</source>
-        <target>Nicht angegeben</target>
-      </segment>
-    </unit>
     <unit id="962179517602562850">
       <segment state="initial">
         <source>Privacy or doxxing</source>
@@ -12583,6 +12577,12 @@
         <target>Ort</target>
       </segment>
     </unit>
+    <unit id="event_edit.locality_required">
+      <segment state="initial">
+        <source> Enter the town. </source>
+        <target> Gib den Ort an. </target>
+      </segment>
+    </unit>
     <unit id="event_edit.location_clear">
       <segment state="initial">
         <source> Remove location </source>
@@ -12597,14 +12597,20 @@
     </unit>
     <unit id="event_edit.location_explanation">
       <segment state="initial">
-        <source> Optionally set the main event location by selecting a spot, Google Place, or by clicking the map. This is the meeting point or center of the event: traceurs who go here should see the event and be able to find things like the info desk or other traceurs. </source>
-        <target> Lege optional den Hauptort des Events fest, indem du einen Spot oder einen Google-Ort auswählst oder auf die Karte klickst. Das ist der Treffpunkt oder das Zentrum des Events: Traceure, die hierher kommen, sollen das Event sehen und Dinge wie den Infostand oder andere Traceure finden können. </target>
+        <source> Set the main event location by selecting a spot, Google Place, or by clicking the map. If the venue is not known yet, choose the town. This is the meeting point or center of the event: traceurs who go here should see the event and be able to find things like the info desk or other traceurs. </source>
+        <target> Lege den Hauptort des Events fest, indem du einen Spot oder einen Google-Ort auswählst oder auf die Karte klickst. Wenn der Veranstaltungsort noch nicht bekannt ist, wähle die Stadt. Das ist der Treffpunkt oder das Zentrum des Events: Traceure, die hierher kommen, sollen das Event sehen und Dinge wie den Infostand oder andere Traceure finden können. </target>
       </segment>
     </unit>
     <unit id="event_edit.location_not_set">
       <segment state="initial">
         <source>Not set</source>
         <target>Nicht festgelegt</target>
+      </segment>
+    </unit>
+    <unit id="event_edit.location_required">
+      <segment state="initial">
+        <source>Add the town and a point on the map before you publish the event.</source>
+        <target>Gib den Ort und einen Punkt auf der Karte an, bevor du das Event veröffentlichst.</target>
       </segment>
     </unit>
     <unit id="event_edit.location_search_google_place">
@@ -23396,22 +23402,16 @@
         <target>Danke – dein Vorschlag ist bereit zur Prüfung durch das Team.</target>
       </segment>
     </unit>
-    <unit id="event_suggestions.approve">
-      <segment state="translated">
-        <source>Approve and publish</source>
-        <target>Genehmigen und veröffentlichen</target>
+    <unit id="event_suggestions.approve_draft">
+      <segment state="initial">
+        <source>Approve as draft</source>
+        <target>Als Entwurf genehmigen</target>
       </segment>
     </unit>
     <unit id="event_suggestions.approved">
       <segment state="translated">
         <source>Approved</source>
         <target>Genehmigt</target>
-      </segment>
-    </unit>
-    <unit id="event_suggestions.approved_notice">
-      <segment state="translated">
-        <source>Suggestion approved and published.</source>
-        <target>Vorschlag genehmigt und veröffentlicht.</target>
       </segment>
     </unit>
     <unit id="event_suggestions.checking_access">
@@ -23430,6 +23430,18 @@
       <segment state="translated">
         <source>Review community event proposals before publishing.</source>
         <target>Prüfe Eventvorschläge aus der Community vor der Veröffentlichung.</target>
+      </segment>
+    </unit>
+    <unit id="event_suggestions.draft_hint">
+      <segment state="initial">
+        <source>Approval creates a draft event. Add its map location, then publish it.</source>
+        <target>Mit der Genehmigung wird ein Event-Entwurf erstellt. Ergänze den Ort auf der Karte und veröffentliche ihn dann.</target>
+      </segment>
+    </unit>
+    <unit id="event_suggestions.draft_notice">
+      <segment state="initial">
+        <source>Suggestion approved. Open the draft under Approved to add its location and publish it.</source>
+        <target>Vorschlag genehmigt. Öffne den Entwurf unter „Genehmigt“, um den Ort zu ergänzen und ihn zu veröffentlichen.</target>
       </segment>
     </unit>
     <unit id="event_suggestions.empty">
@@ -23474,6 +23486,12 @@
         <target>Prüfnotiz (optional)</target>
       </segment>
     </unit>
+    <unit id="event_suggestions.open_event">
+      <segment state="initial">
+        <source>Open event</source>
+        <target>Event öffnen</target>
+      </segment>
+    </unit>
     <unit id="event_suggestions.open_source">
       <segment state="translated">
         <source>Open source</source>
@@ -23490,12 +23508,6 @@
       <segment state="translated">
         <source>Pending</source>
         <target>Ausstehend</target>
-      </segment>
-    </unit>
-    <unit id="event_suggestions.publish_hint">
-      <segment state="translated">
-        <source>Approval publishes this as a public event.</source>
-        <target>Mit der Genehmigung wird dies als öffentliches Event veröffentlicht.</target>
       </segment>
     </unit>
     <unit id="event_suggestions.reject">
@@ -23526,12 +23538,6 @@
       <segment state="translated">
         <source>Submitted</source>
         <target>Eingereicht</target>
-      </segment>
-    </unit>
-    <unit id="event_suggestions.view_event">
-      <segment state="translated">
-        <source>View published event</source>
-        <target>Veröffentlichtes Event ansehen</target>
       </segment>
     </unit>
     <unit id="event_tickets.availability.coming_soon">

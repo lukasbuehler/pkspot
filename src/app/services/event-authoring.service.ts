@@ -31,6 +31,9 @@ export interface FormalEventAuthoringInput {
   slug?: string;
   description?: string;
   locality?: string;
+  /** Required unless the event is a draft. */
+  location?: { lat: number; lng: number };
+  draft?: boolean;
   startsAt: string;
   endsAt: string;
   timeZone?: string;

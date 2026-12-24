@@ -607,6 +607,8 @@ export class EventEditFormComponent {
   programPlans = signal<EditableProgramPlan[]>([]);
   activeProgramPlanId = signal<string>("");
   seriesMemberships = signal<EditableSeriesMembership[]>([]);
+  /** Set when the event could not be saved because it has no map point. */
+  readonly locationRequired = signal(false);
   locationSearchResults = signal<EventLocationSearchOption[]>([]);
   locationSearchLoading = signal<boolean>(false);
   communitySearchQuery = signal<string>("");
@@ -2217,9 +2219,26 @@ export class EventEditFormComponent {
       (formLat !== undefined && formLng !== undefined
         ? { lat: formLat, lng: formLng }
         : null);
-    if (this.isSessionPlanner() && !location) {
-      this.form.controls["location_lat"].setErrors({ required: true });
-      this.form.controls["location_lng"].setErrors({ required: true });
+    // Only drafts may miss the place. Without it an event is not on the map,
+    // and search engines reject its structured data.
+    const publishing = this.isSessionPlanner() || v.published === true;
+    const missingTown =
+      !this.isSessionPlanner() && !trimOrUndefined(v.locality_string);
+    if (publishing && (!location || missingTown)) {
+      if (!location) {
+        this.form.controls["location_lat"].setErrors({ required: true });
+        this.form.controls["location_lng"].setErrors({ required: true });
+      }
+      if (missingTown) {
+        this.form.controls["locality_string"].setErrors({ required: true });
+        this.form.controls["locality_string"].markAsTouched();
+      }
+      this.locationRequired.set(true);
+      this.snackbar.open(
+        $localize`:@@event_edit.location_required:Add the town and a point on the map before you publish the event.`,
+        $localize`:@@common.dismiss:Dismiss`,
+        { duration: 5_000 },
+      );
       return;
     }
     if (

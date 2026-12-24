@@ -197,7 +197,7 @@
     <unit id="organization_review.load_failed">
       <segment state="translated">
         <source>Could not load all review requests.</source>
-        <target>Impossible de charger toutes les demandes d'examen.</target>
+        <target>Impossible de charger toutes les demandes d&apos;examen.</target>
       </segment>
     </unit>
     <unit id="open_google_maps_button_label">
@@ -8698,12 +8698,6 @@
         <target>(recommandé)</target>
       </segment>
     </unit>
-    <unit id="95213720452925222">
-      <segment state="initial">
-        <source>Not specified</source>
-        <target>Non précisé</target>
-      </segment>
-    </unit>
     <unit id="962179517602562850">
       <segment state="initial">
         <source>Privacy or doxxing</source>
@@ -12583,6 +12577,12 @@
         <target>Localité</target>
       </segment>
     </unit>
+    <unit id="event_edit.locality_required">
+      <segment state="initial">
+        <source> Enter the town. </source>
+        <target> Indique la ville. </target>
+      </segment>
+    </unit>
     <unit id="event_edit.location_clear">
       <segment state="initial">
         <source> Remove location </source>
@@ -12597,14 +12597,20 @@
     </unit>
     <unit id="event_edit.location_explanation">
       <segment state="initial">
-        <source> Optionally set the main event location by selecting a spot, Google Place, or by clicking the map. This is the meeting point or center of the event: traceurs who go here should see the event and be able to find things like the info desk or other traceurs. </source>
-        <target> Définis éventuellement le lieu principal de l’événement en sélectionnant un Spot, un lieu Google ou en cliquant sur la carte. C’est le point de rendez-vous ou le centre de l’événement : les traceurs qui s’y rendent doivent voir l’événement et pouvoir trouver des choses comme le stand d’info ou d’autres traceurs. </target>
+        <source> Set the main event location by selecting a spot, Google Place, or by clicking the map. If the venue is not known yet, choose the town. This is the meeting point or center of the event: traceurs who go here should see the event and be able to find things like the info desk or other traceurs. </source>
+        <target> Définis le lieu principal de l’événement en sélectionnant un Spot, un lieu Google ou en cliquant sur la carte. Si le lieu exact n’est pas encore connu, choisis la ville. C’est le point de rendez-vous ou le centre de l’événement : les traceurs qui s’y rendent doivent voir l’événement et pouvoir trouver des choses comme le stand d’info ou d’autres traceurs. </target>
       </segment>
     </unit>
     <unit id="event_edit.location_not_set">
       <segment state="initial">
         <source>Not set</source>
         <target>Non défini</target>
+      </segment>
+    </unit>
+    <unit id="event_edit.location_required">
+      <segment state="initial">
+        <source>Add the town and a point on the map before you publish the event.</source>
+        <target>Indique la ville et un point sur la carte avant de publier l’événement.</target>
       </segment>
     </unit>
     <unit id="event_edit.location_search_google_place">
@@ -23396,22 +23402,16 @@
         <target>Merci — ta suggestion est prête à être examinée par l’équipe.</target>
       </segment>
     </unit>
-    <unit id="event_suggestions.approve">
-      <segment state="translated">
-        <source>Approve and publish</source>
-        <target>Approuver et publier</target>
+    <unit id="event_suggestions.approve_draft">
+      <segment state="initial">
+        <source>Approve as draft</source>
+        <target>Approuver comme brouillon</target>
       </segment>
     </unit>
     <unit id="event_suggestions.approved">
       <segment state="translated">
         <source>Approved</source>
         <target>Approuvées</target>
-      </segment>
-    </unit>
-    <unit id="event_suggestions.approved_notice">
-      <segment state="translated">
-        <source>Suggestion approved and published.</source>
-        <target>Suggestion approuvée et publiée.</target>
       </segment>
     </unit>
     <unit id="event_suggestions.checking_access">
@@ -23430,6 +23430,18 @@
       <segment state="translated">
         <source>Review community event proposals before publishing.</source>
         <target>Examinez les propositions d’événements de la communauté avant leur publication.</target>
+      </segment>
+    </unit>
+    <unit id="event_suggestions.draft_hint">
+      <segment state="initial">
+        <source>Approval creates a draft event. Add its map location, then publish it.</source>
+        <target>L’approbation crée un brouillon d’événement. Ajoute son lieu sur la carte, puis publie-le.</target>
+      </segment>
+    </unit>
+    <unit id="event_suggestions.draft_notice">
+      <segment state="initial">
+        <source>Suggestion approved. Open the draft under Approved to add its location and publish it.</source>
+        <target>Suggestion approuvée. Ouvre le brouillon sous « Approuvées » pour ajouter le lieu et le publier.</target>
       </segment>
     </unit>
     <unit id="event_suggestions.empty">
@@ -23474,6 +23486,12 @@
         <target>Note de vérification (facultative)</target>
       </segment>
     </unit>
+    <unit id="event_suggestions.open_event">
+      <segment state="initial">
+        <source>Open event</source>
+        <target>Ouvrir l’événement</target>
+      </segment>
+    </unit>
     <unit id="event_suggestions.open_source">
       <segment state="translated">
         <source>Open source</source>
@@ -23490,12 +23508,6 @@
       <segment state="translated">
         <source>Pending</source>
         <target>En attente</target>
-      </segment>
-    </unit>
-    <unit id="event_suggestions.publish_hint">
-      <segment state="translated">
-        <source>Approval publishes this as a public event.</source>
-        <target>L’approbation publie cette proposition comme événement public.</target>
       </segment>
     </unit>
     <unit id="event_suggestions.reject">
@@ -23526,12 +23538,6 @@
       <segment state="translated">
         <source>Submitted</source>
         <target>Envoyée</target>
-      </segment>
-    </unit>
-    <unit id="event_suggestions.view_event">
-      <segment state="translated">
-        <source>View published event</source>
-        <target>Voir l’événement publié</target>
       </segment>
     </unit>
     <unit id="event_tickets.availability.coming_soon">

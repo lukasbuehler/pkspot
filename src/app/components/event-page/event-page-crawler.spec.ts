@@ -69,6 +69,9 @@ describe("event structured schedule", () => {
     expect(dateOnly['startDate']).toBe("2026-09-10");
     const open = component._buildEventStructuredData({ ...event, timing: { mode: "open_end", start_date: "2026-09-10", start_time: "18:00" } }, "/events/test", "Test");
     expect(open['endDate']).toBeUndefined();
+    const townOnly = component._buildEventStructuredData({ ...event, location: undefined, localityString: "Lublin", countryCode: "PL" }, "/events/test", "Test");
+    expect(townOnly['location']).toMatchObject({ name: "Lublin", address: { addressLocality: "Lublin", addressCountry: "PL" }, geo: undefined });
+    expect(townOnly['eventAttendanceMode']).toBe("https://schema.org/OfflineEventAttendanceMode");
   });
 });
 

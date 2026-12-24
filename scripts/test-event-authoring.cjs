@@ -10,7 +10,7 @@ process.env.MEMBER_EVENT_PUBLISHING_ENABLED = 'true';
 admin.initializeApp({ projectId: 'demo-pkspot' });
 const api = require('../functions/lib/functions/src/eventAuthoringFunctions.js');
 const db = admin.firestore();
-const input = { name: 'Test Jam', startsAt: '2026-11-01T12:00:00Z', endsAt: '2026-11-01T14:00:00Z', timeZone: 'Europe/Zurich' };
+const input = { name: 'Test Jam', startsAt: '2026-11-01T12:00:00Z', endsAt: '2026-11-01T14:00:00Z', timeZone: 'Europe/Zurich', location: { lat: 47.37, lng: 8.54 } };
 const call = (fn, uid, data) => api[fn].run({auth: uid ? {uid} : undefined, data});
 test('editing a community event preserves RSVP aggregates and legacy missing totals', async () => {
   const uid = 'community-organizer';
@@ -83,6 +83,23 @@ test('unverified admin creates formal event; ordinary unverified user cannot', a
   assert.equal((await db.doc(`event_slugs/${result.slug}`).get()).data().event_id, result.eventId);
   await assert.rejects(call('createFormalEvent', 'author-user', input), {code:'permission-denied'});
 });
+test('formal events need a map point unless they are drafts', async () => {
+  await db.doc('users/place-admin').set({is_admin:true});
+  const {location, ...placeless} = input;
+  const before = (await db.collection('events').get()).size;
+  for (const bad of [undefined, null, {}, {lat: 91, lng: 0}, {lat: 0, lng: 181}, {lat: '47', lng: 8}]) {
+    await assert.rejects(call('createFormalEvent', 'place-admin', {...placeless, location: bad}), {code:'invalid-argument'});
+  }
+  assert.equal((await db.collection('events').get()).size, before);
+  const live = await call('createFormalEvent', 'place-admin', input);
+  const event = (await db.doc(`events/${live.eventId}`).get()).data();
+  assert.deepEqual(event.location_raw, location);
+  assert.equal(event.published, true);
+  const draft = await call('createFormalEvent', 'place-admin', {...placeless, draft: true});
+  const saved = (await db.doc(`events/${draft.eventId}`).get()).data();
+  assert.equal(saved.published, false);
+  assert.equal(saved.publication_state, 'draft');
+});
 test('unverified user submits a private suggestion and staff can review it', async () => {
   const result = await call('submitEventSuggestion', 'author-user', input);
   assert.equal((await db.doc(`event_suggestions/${result.suggestionId}`).get()).data().status, 'submitted');
@@ -99,7 +116,9 @@ test('staff approval preserves source links and records one review atomically', 
   assert.equal(event.url,'https://example.test/jam');
   assert.deepEqual(event.event_links,[{label:'Event source',url:'https://example.test/jam',kind:'website'}]);
   assert.equal(event.country_code,'CH');
-  assert.equal(event.published,true);
+  // A suggestion has no map point, so staff add it before publishing.
+  assert.equal(event.published,false);
+  assert.equal(event.publication_state,'draft');
   const suggestion=(await db.doc(`event_suggestions/${result.suggestionId}`).get()).data();
   assert.equal(suggestion.review.event_id,approved.eventId);
   assert.equal(suggestion.review.note,'Source verified');
