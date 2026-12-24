@@ -91,6 +91,7 @@ import { EventPageDataService } from "../../services/event-page/event-page-data.
 import {
   eventMediaFromSchema,
   eventImageDisplaySrc,
+  isEventVenuePending,
   type EventStatus,
 } from "../event-display/event-display.helpers";
 import { EventSummaryMetaComponent } from "../event-display/event-summary-meta.component";
@@ -365,6 +366,13 @@ export class EventMapPageComponent implements OnInit, OnDestroy {
   readonly eventLocationMarker = computed<EventPageMapMarker | null>(() =>
     this._eventPageData.eventLocationMarker(this.event()),
   );
+  /** Directions to the middle of a town would send people to the wrong place. */
+  readonly directionsMarker = computed(() => {
+    const event = this.event();
+    return event && !isEventVenuePending(event)
+      ? this.eventLocationMarker()
+      : null;
+  });
   readonly staticMarkers = computed<EventPageMapMarker[]>(() => {
     return this.customMarkers();
   });

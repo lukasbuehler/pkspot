@@ -245,6 +245,21 @@ describe("EventInfoPageComponent", () => {
     );
   });
 
+  it("offers directions to a venue, not to the middle of the town", () => {
+    const { component } = setupEventComponent();
+    const marker = { name: "Jam", location: { lat: 48.58, lng: 7.75 } };
+    vi.spyOn(component, "eventLocationMarker").mockReturnValue(marker as never);
+
+    component.event.set(buildEvent("open", "Open", { venue_string: "" }));
+    expect(component.directionsMarker()).toBeNull();
+    component.event.set(buildEvent("hall", "Hall", { venue_string: "Training Hall" }));
+    expect(component.directionsMarker()).toBe(marker);
+    component.event.set(
+      buildEvent("session", "Session", { venue_string: "", listing_tier: "community" }),
+    );
+    expect(component.directionsMarker()).toBe(marker);
+  });
+
   it("leaves the empty part out of the map card's place line", () => {
     const { component } = setupEventComponent();
 

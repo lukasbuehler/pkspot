@@ -74,6 +74,33 @@ describe("EventSummaryMetaComponent", () => {
     expect(dateRange.nativeElement.textContent).toContain("Jun");
   });
 
+  it("says that the venue is still open, also when the town is known", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-01T12:00:00.000Z"));
+    const venueOf = (patch: Partial<EventSchema>) => {
+      fixture.componentRef.setInput(
+        "event",
+        buildEvent(
+          "jam",
+          "2026-06-14T10:00:00.000Z",
+          "2026-06-15T10:00:00.000Z",
+          { venue_string: "", ...patch },
+        ),
+      );
+      fixture.detectChanges();
+      return fixture.debugElement
+        .query(By.css(".event-venue"))
+        .nativeElement.textContent.trim();
+    };
+
+    expect(venueOf({})).toMatch(/Zurich.* · Venue to be announced$/);
+    expect(venueOf({ venue_string: "Hall" })).not.toContain("announced");
+    expect(venueOf({ spot_ids: ["hall"] })).not.toContain("announced");
+    expect(venueOf({ listing_tier: "community" })).not.toContain("announced");
+    vi.setSystemTime(new Date("2026-07-01T12:00:00.000Z"));
+    expect(venueOf({})).not.toContain("announced");
+  });
+
   it("shows structured attendance restrictions", () => {
     fixture.componentRef.setInput(
       "event",

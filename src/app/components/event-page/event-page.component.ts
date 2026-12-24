@@ -83,6 +83,7 @@ import {
   eventImageDisplaySrc,
   eventScheduleLabel,
   eventStatusLabel,
+  isEventVenuePending,
   type EventStatus,
 } from "../event-display/event-display.helpers";
 import { isBot } from "../../../scripts/Helpers";
@@ -653,7 +654,7 @@ export class EventInfoPageComponent implements OnInit, OnDestroy {
       : this._eventPageData.spotPreviewMarkers(this.spots()),
   );
   openVenueDirections(): void {
-    const marker = this.eventLocationMarker();
+    const marker = this.directionsMarker();
     if (marker) {
       this.mapsApiService.openDirectionsInMaps(marker.location);
     }
@@ -662,6 +663,13 @@ export class EventInfoPageComponent implements OnInit, OnDestroy {
   readonly eventLocationMarker = computed<MarkerSchema | null>(() =>
     this._eventPageData.eventLocationMarker(this.event()),
   );
+  /** Directions to the middle of a town would send people to the wrong place. */
+  readonly directionsMarker = computed(() => {
+    const event = this.event();
+    return event && !isEventVenuePending(event)
+      ? this.eventLocationMarker()
+      : null;
+  });
   readonly mapPreviewBounds = computed(() => {
     const event = this.event();
     return event
@@ -1296,7 +1304,7 @@ export class EventInfoPageComponent implements OnInit, OnDestroy {
             addressLocality: locality || undefined,
             addressCountry: event.countryCode || undefined,
           },
-          geo: event.location
+          geo: event.location && !isEventVenuePending(event)
             ? {
                 "@type": "GeoCoordinates",
                 latitude: event.location.lat,
