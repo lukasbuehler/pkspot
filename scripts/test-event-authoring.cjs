@@ -83,11 +83,11 @@ test('unverified admin creates formal event; ordinary unverified user cannot', a
   assert.equal((await db.doc(`event_slugs/${result.slug}`).get()).data().event_id, result.eventId);
   await assert.rejects(call('createFormalEvent', 'author-user', input), {code:'permission-denied'});
 });
-test('formal events need a map point unless they are drafts', async () => {
+test('formal events without a map point are drafts and a bad one is rejected', async () => {
   await db.doc('users/place-admin').set({is_admin:true});
   const {location, ...placeless} = input;
   const before = (await db.collection('events').get()).size;
-  for (const bad of [undefined, null, {}, {lat: 91, lng: 0}, {lat: 0, lng: 181}, {lat: '47', lng: 8}]) {
+  for (const bad of [null, {}, {lat: 91, lng: 0}, {lat: 0, lng: 181}, {lat: '47', lng: 8}]) {
     await assert.rejects(call('createFormalEvent', 'place-admin', {...placeless, location: bad}), {code:'invalid-argument'});
   }
   assert.equal((await db.collection('events').get()).size, before);
@@ -95,10 +95,13 @@ test('formal events need a map point unless they are drafts', async () => {
   const event = (await db.doc(`events/${live.eventId}`).get()).data();
   assert.deepEqual(event.location_raw, location);
   assert.equal(event.published, true);
-  const draft = await call('createFormalEvent', 'place-admin', {...placeless, draft: true});
-  const saved = (await db.doc(`events/${draft.eventId}`).get()).data();
-  assert.equal(saved.published, false);
-  assert.equal(saved.publication_state, 'draft');
+  // Older clients send neither a location nor `draft`.
+  for (const data of [placeless, {...placeless, draft: true}, {...input, draft: true}]) {
+    const draft = await call('createFormalEvent', 'place-admin', data);
+    const saved = (await db.doc(`events/${draft.eventId}`).get()).data();
+    assert.equal(saved.published, false);
+    assert.equal(saved.publication_state, 'draft');
+  }
 });
 test('unverified user submits a private suggestion and staff can review it', async () => {
   const result = await call('submitEventSuggestion', 'author-user', input);

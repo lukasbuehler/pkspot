@@ -52,6 +52,7 @@ import { MatInputModule } from "@angular/material/input";
 import { MatSelectModule } from "@angular/material/select";
 import { MatTimepickerModule } from "@angular/material/timepicker";
 import { Timestamp } from "firebase/firestore";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { firstValueFrom } from "rxjs";
 import { Event as PkEvent } from "../../../db/models/Event";
 import {
@@ -784,6 +785,16 @@ export class EventEditFormComponent {
   }
 
   constructor() {
+    // A draft needs no place, so its errors must not keep the save button off.
+    this.form.controls["published"].valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        for (const name of ["location_lat", "location_lng", "locality_string"] as const) {
+          this.form.controls[name].updateValueAndValidity();
+        }
+        this.locationRequired.set(false);
+      });
+
     // Sync the form to the input event whenever it changes (or arrives).
     effect(() => {
       const e = this.event();

@@ -415,8 +415,11 @@ describe("EventEditFormComponent", () => {
     await component.onSubmit();
     expect(saveSpy).not.toHaveBeenCalled();
     expect(component.locationRequired()).toBe(true);
+    expect(component.form.invalid).toBe(true);
 
-    component.form.patchValue({ published: false });
+    component.form.controls["published"].setValue(false);
+    expect(component.form.invalid).toBe(false);
+    expect(component.locationRequired()).toBe(false);
     await component.onSubmit();
     expect(saveSpy).toHaveBeenCalledOnce();
   });

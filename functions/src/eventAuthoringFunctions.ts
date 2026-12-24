@@ -417,7 +417,11 @@ const cleanLocation = (value: unknown): { lat: number; lng: number } => {
   return { lat, lng };
 };
 
-/** Without a location the event stays a draft: published events are on the map. */
+/**
+ * Without a location the event stays a draft: published events are on the map.
+ * Older clients send no location here. They add it and publish the event with
+ * the update that follows.
+ */
 const formalEvent = (
   uid: string,
   input: FormalEventInput,
@@ -606,7 +610,6 @@ export const createFormalEvent = onCall(
         "Choose an organization you manage, or request staff review.",
       );
     }
-    if (input.draft !== true) cleanLocation(input.location);
     const db = admin.firestore();
     const eventRef = db.collection("events").doc();
     const event = formalEvent(
