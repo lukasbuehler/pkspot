@@ -72,6 +72,12 @@ hold the details; read the ones your task touches before you start.
   `npm run test:all` runs everything locally when you need it.
 - Do not report work as done while a test you ran or the build fails. Fix it or
   name the blocker.
+- Before you commit a change that goes into a PR, have the newest GPT Astra
+  review it locally and fix what is valid:
+  `codex review --uncommitted -c model=gpt-6.3-astra -c model_reasoning_effort=high`,
+  or a delegated review with the same model. Review fixes the same way. This
+  saves CodeRabbit's limited free reviews: every push to a PR uses one, so
+  push once with all fixes instead of after each finding.
 - Match review depth to what can go wrong. Changes to privacy, age checks,
   legal texts, payments or native platform APIs get an independent review of
   the code against the plan and the platform docs, at least as thorough as
