@@ -21,7 +21,7 @@
   z-index: 1;
 }
 
-.create-fab-menu {
+.create-fab-position {
   --fab-menu-bottom-offset: var(--map-control-bottom);
   --fab-menu-inline-start-offset: calc(20px + var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
   --fab-menu-inline-end-offset: calc(20px + var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));

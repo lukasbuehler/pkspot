@@ -75,6 +75,10 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
    * the host: a custom property on the host restyles everything below it (the
    * whole map) on every frame. The host receives the value when the sheet
    * comes to rest. Asked for once per gesture or snap.
+   *
+   * A snap lays them out at its end and shifts them back. A target whose size
+   * depends on the lift as well needs `data-sheet-lift-size`: it gets the lift
+   * of every frame instead.
    */
   readonly liftTargets = input<(() => readonly HTMLElement[]) | null>(null);
 
@@ -101,14 +105,9 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   public snapTo(stop: BottomSheetStop) {
     const sheetEl = this.bottomSheet?.nativeElement;
     if (!sheetEl) return;
+    this.catchUpWithSnap();
     this.measureSheet(sheetEl);
-    const alwaysVisible = this.getAlwaysVisible(sheetEl);
-    this.animateToPosition(
-      sheetEl,
-      this.currentOffset,
-      this.offsetForStop(stop, sheetEl),
-      alwaysVisible,
-    );
+    this.animateToPosition(sheetEl, this.currentOffset, this.offsetForStop(stop, sheetEl));
   }
 
   /**
@@ -116,13 +115,9 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
    */
   public maximize() {
     if (!this.bottomSheet?.nativeElement) return;
+    this.catchUpWithSnap();
     this.measureSheet(this.bottomSheet.nativeElement);
-    this.animateToPosition(
-      this.bottomSheet.nativeElement,
-      this.currentOffset,
-      0,
-      this.getAlwaysVisible(this.bottomSheet.nativeElement),
-    );
+    this.animateToPosition(this.bottomSheet.nativeElement, this.currentOffset, 0);
   }
 
   /**
@@ -130,14 +125,10 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
    */
   public minimize() {
     if (!this.bottomSheet?.nativeElement) return;
+    this.catchUpWithSnap();
     this.measureSheet(this.bottomSheet.nativeElement);
     const alwaysVisible = this.getAlwaysVisible(this.bottomSheet.nativeElement);
-    this.animateToPosition(
-      this.bottomSheet.nativeElement,
-      this.currentOffset,
-      alwaysVisible,
-      alwaysVisible,
-    );
+    this.animateToPosition(this.bottomSheet.nativeElement, this.currentOffset, alwaysVisible);
   }
 
   public isOpen(): boolean {
@@ -145,7 +136,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     const sheetEl = this.bottomSheet?.nativeElement;
     if (!sheetEl) return false;
     const alwaysVisible = this.getAlwaysVisible(sheetEl);
-    return this.currentOffset < alwaysVisible / 2;
+    return this.drawnOffset() < alwaysVisible / 2;
   }
 
   /**
@@ -172,6 +163,9 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       const sheetEl = this.bottomSheet?.nativeElement;
       if (!sheetEl || this.lastHalfHeight === undefined) return;
       this.emitHalfHeight(sheetEl);
+      // The controls' own animation still goes by the old stops.
+      this.catchUpWithSnap();
+      this.endCompositedSnap();
       // Progress and lift are measured against the stops: report them anew.
       this.emitSheetState(this.currentOffset, this.getAlwaysVisible(sheetEl));
     });
@@ -307,6 +301,10 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
 
     const oldAlwaysVisible = this.lastRecordedHeight;
     this.lastRecordedHeight = newAlwaysVisible;
+    // The browser's animations go by the old size, also when the snap keeps
+    // its target: the top stays at 0 while the half stop moves or disappears.
+    this.catchUpWithSnap();
+    this.endCompositedSnap();
 
     // A snap under way was aimed at the stop's place in the old size: aim it
     // at the same stop again. A finger on the sheet keeps the sheet.
@@ -317,12 +315,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     ) {
       const target = this.offsetForStop(this.restingStop, sheetEl);
       if (target !== this.animationTarget) {
-        this.animateToPosition(
-          sheetEl,
-          Math.min(this.currentOffset, newAlwaysVisible),
-          target,
-          newAlwaysVisible,
-        );
+        this.animateToPosition(sheetEl, Math.min(this.currentOffset, newAlwaysVisible), target);
         return;
       }
     }
@@ -427,7 +420,6 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     sheetEl: HTMLElement,
     fromOffset: number,
     targetOffset: number,
-    alwaysVisible: number,
     releaseVelocity = 0,
   ): void {
     this.cancelAnimation();
@@ -449,16 +441,26 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     this.animationTarget = targetOffset;
     this.setRestingStop(this.stopForOffset(targetOffset, sheetEl));
 
+    const easedAt = (elapsed: number) =>
+      1 - Math.pow(1 - Math.min(Math.max(elapsed / durationMs, 0), 1), power);
+
     const step = (timestamp: number) => {
-      start ??= timestamp - this.firstFrameMs;
+      if (start === null) {
+        start = timestamp - this.firstFrameMs;
+        this.startCompositedSnap(sheetEl, start, durationMs, {
+          offsetAfter: (elapsed) => fromOffset + distance * easedAt(elapsed),
+          scrollAfter: (elapsed) => (scrollStart > 0 ? scrollStart * (1 - easedAt(elapsed)) : null),
+        });
+      }
       const timeProgress = Math.min(timestamp - start, durationMs);
-      const eased = 1 - Math.pow(1 - timeProgress / durationMs, power);
+      const eased = easedAt(timeProgress);
       const current = fromOffset + distance * eased;
 
       this.currentOffset = current;
       sheetEl.style.transform = `translateY(${current}px)`;
       if (scroller && scrollStart > 0) scroller.scrollTop = scrollStart * (1 - eased);
-      this.emitSheetState(current, alwaysVisible);
+      // Read anew each time: the sheet can get a new height during the snap.
+      this.emitSheetState(current, this.getAlwaysVisible(sheetEl));
 
       if (timeProgress < durationMs) {
         this.animationFrameId = window.requestAnimationFrame(step);
@@ -467,11 +469,121 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         this.animationTarget = null;
         this.currentOffset = targetOffset;
         sheetEl.style.transform = `translateY(${targetOffset}px)`;
+        this.endCompositedSnap();
         this.syncContentOverflow();
-        this.emitSheetState(targetOffset, alwaysVisible);
+        this.emitSheetState(targetOffset, this.getAlwaysVisible(sheetEl));
       }
     };
     this.animationFrameId = window.requestAnimationFrame(step);
+  }
+
+  /** The browser's own animations of the snap under way, and where it is. */
+  private compositedSnap: {
+    animations: Animation[];
+    /** Lift targets with an animation of their own: the loop leaves them alone. */
+    shiftedTargets: ReadonlySet<HTMLElement>;
+    offsetAt: (now: number) => number;
+    /** Where the content is scrolled to, or null when the snap leaves it. */
+    scrollAt: (now: number) => number | null;
+  } | null = null;
+
+  /**
+   * Lets the browser's compositor draw the snap. The frame loop above still
+   * decides everything and writes the same positions, but it stalls while the
+   * page is busy, and a selected Spot renders its details exactly while the
+   * sheet rises. The compositor keeps the sheet moving meanwhile.
+   */
+  private startCompositedSnap(
+    sheetEl: HTMLElement,
+    start: number,
+    durationMs: number,
+    path: {
+      offsetAfter: (elapsed: number) => number;
+      scrollAfter: (elapsed: number) => number | null;
+    },
+  ): void {
+    if (typeof sheetEl.animate !== "function") return;
+    const steps = Math.ceil(durationMs / 12);
+    const offsets = Array.from({ length: steps + 1 }, (_, index) =>
+      path.offsetAfter((durationMs * index) / steps),
+    );
+    const animate = (element: Element, shifts: number[], property: "transform" | "translate") => {
+      const animation = element.animate(
+        shifts.map((shift) =>
+          property === "transform"
+            ? { transform: `translateY(${shift}px)` }
+            : { translate: `0 ${shift}px` },
+        ),
+        // Held at its end until the loop has caught up and removes it.
+        { duration: durationMs, fill: "forwards" },
+      );
+      animation.startTime = start;
+      return animation;
+    };
+    const animations = [animate(sheetEl, offsets, "transform")];
+
+    // What rides on the sheet has to keep up with it, or a busy page would let
+    // the sheet slide over the controls. They are laid out at the end of the
+    // snap once and shifted back to where the sheet is: the compositor can
+    // draw a shift, but not `bottom: calc(... + var(--sheet-lift))`. A control
+    // with its own `animate.leave` needs a wrapper around it: Angular waits for
+    // the longest animation of the element, which would be this one.
+    const alwaysVisible = this.getAlwaysVisible(sheetEl);
+    const lifts = offsets.map((offset) => this.liftAt(offset, alwaysVisible));
+    const finalLift = lifts[lifts.length - 1];
+    const targets = lifts.some((lift) => lift !== finalLift)
+      ? (this.movingLiftTargets() ?? []).filter((target) => !target.hasAttribute("data-sheet-lift-size"))
+      : [];
+    // A target without a box of its own passes the lift to its children. All
+    // styles are read before the first write, which would invalidate them.
+    const boxes = targets.flatMap((target) =>
+      getComputedStyle(target).display === "contents" ? Array.from(target.children) : [target],
+    );
+    for (const target of targets) target.style.setProperty("--sheet-lift", `${finalLift}px`);
+    for (const box of boxes) {
+      animations.push(animate(box, lifts.map((lift) => finalLift - lift), "translate"));
+    }
+
+    this.compositedSnap = {
+      animations,
+      shiftedTargets: new Set(targets),
+      offsetAt: (now) => path.offsetAfter(now - start),
+      scrollAt: (now) => path.scrollAfter(now - start),
+    };
+  }
+
+  private endCompositedSnap(): void {
+    if (!this.compositedSnap) return;
+    const { animations, shiftedTargets } = this.compositedSnap;
+    this.compositedSnap = null;
+    for (const animation of animations) animation.cancel();
+    const sheetEl = this.bottomSheet?.nativeElement;
+    // Without their animation the lift targets would sit at the snap's end.
+    if (shiftedTargets.size > 0 && sheetEl) {
+      this.lastTargetLift = null;
+      this.writeLift(this.liftAt(this.currentOffset, this.getAlwaysVisible(sheetEl)));
+    }
+  }
+
+  /**
+   * Takes over the position the compositor shows, which is ahead of the last
+   * frame of the loop when the page was busy. Before anything stops or
+   * redirects a snap, so the sheet does not jump back.
+   */
+  private catchUpWithSnap(): void {
+    const sheetEl = this.bottomSheet?.nativeElement;
+    if (!sheetEl || !this.compositedSnap) return;
+    const now = performance.now();
+    this.currentOffset = this.compositedSnap.offsetAt(now);
+    sheetEl.style.transform = `translateY(${this.currentOffset}px)`;
+    const scrollTop = this.compositedSnap.scrollAt(now);
+    if (scrollTop !== null && this.contentElement) this.contentElement.scrollTop = scrollTop;
+    this.emitSheetState(this.currentOffset, this.getAlwaysVisible(sheetEl));
+  }
+
+  /** Where the sheet is on the screen, also between two frames of the loop. */
+  private drawnOffset(): number {
+    return this.compositedSnap?.offsetAt(performance.now()) ?? this.currentOffset;
   }
 
   /**
@@ -493,7 +605,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     const target = this.pausedSnapTarget;
     this.pausedSnapTarget = null;
     if (target === null || target === this.currentOffset) return;
-    this.animateToPosition(sheetEl, this.currentOffset, target, this.getAlwaysVisible(sheetEl));
+    this.animateToPosition(sheetEl, this.currentOffset, target);
   }
 
   private cancelAnimation(): void {
@@ -501,6 +613,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       window.cancelAnimationFrame(this.animationFrameId);
       this.animationFrameId = null;
     }
+    this.endCompositedSnap();
     this.animationTarget = null;
   }
 
@@ -625,6 +738,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       this.activePointerId = event.pointerId;
 
       let lastY = event.pageY;
+      this.catchUpWithSnap();
       this.measureSheet(sheetEl);
       const alwaysVisible = this.getAlwaysVisible(sheetEl);
       let hasPointerCapture = false;
@@ -670,6 +784,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
           }
           if (Math.abs(pageY - initialY) <= this.minDragDistance) return;
 
+          this.catchUpWithSnap();
           this.cancelAnimation();
           this.pausedSnapTarget = null;
           shiftY = initialY - this.currentOffset;
@@ -740,7 +855,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
           dragStartOffset,
         );
         this.contentElement!.style.overflowY = overflowY;
-        this.animateToPosition(sheetEl, offset, targetOffset, alwaysVisible, velocity);
+        this.animateToPosition(sheetEl, offset, targetOffset, velocity);
         this.activePointerId = null;
       };
 
@@ -929,6 +1044,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       if (target && this.isDragExcludedTarget(target)) return;
       if (target && !sheetEl.contains(target)) return;
 
+      this.catchUpWithSnap();
       this.finishNearlyOpen(sheetEl);
       this.draggedSincePress = false;
       this.pauseSnap();
@@ -1086,6 +1202,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         }
         if (Math.abs(pageY - dragStartY) <= this.minDragDistance) return;
 
+        this.catchUpWithSnap();
         this.cancelAnimation();
         this.pausedSnapTarget = null;
         shiftY = dragStartY - this.currentOffset;
@@ -1160,7 +1277,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         dragStartOffset,
       );
       this.contentElement!.style.overflowY = overflowY;
-      this.animateToPosition(sheetEl, offset, targetOffset, alwaysVisible, velocity);
+      this.animateToPosition(sheetEl, offset, targetOffset, velocity);
       this.activeTouchId = null;
       originalTarget = null;
       originalTouch = null;
@@ -1419,8 +1536,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     // which lags behind fast flicks on slower web views (notably iOS).
     this.writeOpenProgress(progress);
 
-    const lift = firstStop > 0 ? alwaysVisibleHeight - Math.max(clampedTop, firstStop) : 0;
-    this.writeLift(lift);
+    this.writeLift(this.liftAt(clampedTop, alwaysVisibleHeight));
 
     // Until the sheet is fully open, vertical gestures belong to the sheet.
     // Content links and buttons allow pan-y for scrolling the open sheet;
@@ -1452,6 +1568,15 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       this.lastEmittedCoverBand = coverBand;
       this.coverProgressChange.emit(coverProgress);
     }
+  }
+
+  /** How far the sheet is above its peek, up to the half stop; see `liftHost`. */
+  private liftAt(offset: number, alwaysVisibleHeight: number): number {
+    const sheetEl = this.bottomSheet?.nativeElement;
+    const firstStop = (sheetEl && this.getHalfOffset(sheetEl)) || 0;
+    if (firstStop <= 0) return 0;
+    const top = Math.max(0, Math.min(alwaysVisibleHeight, offset));
+    return alwaysVisibleHeight - Math.max(top, firstStop);
   }
 
   private lastOpenProgress: number | null = null;
@@ -1498,6 +1623,13 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   private liftTargetsInUse: readonly HTMLElement[] | null = null;
   private lastTargetLift: number | null = null;
 
+  /** The lift targets of the gesture or snap under way, looked up once. */
+  private movingLiftTargets(): readonly HTMLElement[] | null {
+    const targetsOf = this.liftTargets();
+    if (!this.liftHost() || !targetsOf || !this.isGestureOrAnimationActive()) return null;
+    return (this.liftTargetsInUse ??= targetsOf());
+  }
+
   /**
    * Writes --sheet-lift: to the lift targets while the sheet moves, to the
    * lift host once it rests (and the targets inherit it again).
@@ -1505,12 +1637,12 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   private writeLift(lift: number): void {
     const liftHost = this.liftHost();
     if (!liftHost) return;
-    const targetsOf = this.liftTargets();
-    if (targetsOf && this.isGestureOrAnimationActive()) {
-      this.liftTargetsInUse ??= targetsOf();
+    const movingTargets = this.movingLiftTargets();
+    if (movingTargets) {
       if (lift === this.lastTargetLift) return;
       this.lastTargetLift = lift;
-      for (const target of this.liftTargetsInUse) {
+      for (const target of movingTargets) {
+        if (this.compositedSnap?.shiftedTargets.has(target)) continue;
         target.style.setProperty("--sheet-lift", `${lift}px`);
       }
       return;

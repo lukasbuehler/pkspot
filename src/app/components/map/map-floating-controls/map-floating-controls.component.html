@@ -51,19 +51,22 @@
     </button>
   </div>
 
-  @if (createActions().length > 0) {
-    <app-fab-menu
-      id="mapCreateFabMenu"
-      class="create-fab-menu"
-      animate.enter="create-fab-menu--enter"
-      animate.leave="create-fab-menu--leave"
-      alignment="start"
-      [actions]="createActions()"
-      [matBadge]="draftCount()"
-      [matBadgeHidden]="!draftCount()"
-      [collapseSingleAction]="false"
-      [launcherLabel]="createMenuLabel"
-      (actionSelected)="onCreateAction($event)"
-    />
-  }
+  <!-- The bottom sheet moves this wrapper; the button in it fades on its own. -->
+  <div class="create-fab-position">
+    @if (createActions().length > 0) {
+      <app-fab-menu
+        id="mapCreateFabMenu"
+        class="create-fab-menu"
+        animate.enter="create-fab-menu--enter"
+        animate.leave="create-fab-menu--leave"
+        alignment="start"
+        [actions]="createActions()"
+        [matBadge]="draftCount()"
+        [matBadgeHidden]="!draftCount()"
+        [collapseSingleAction]="false"
+        [launcherLabel]="createMenuLabel"
+        (actionSelected)="onCreateAction($event)"
+      />
+    }
+  </div>
 }
