@@ -10,6 +10,7 @@ import {
   MatAutocompleteModule,
   MatAutocompleteSelectedEvent,
 } from "@angular/material/autocomplete";
+import { AutocompleteOverlayRepositionDirective } from "../../directives/autocomplete-overlay-reposition.directive";
 import { MatButtonModule } from "@angular/material/button";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatIconModule } from "@angular/material/icon";
@@ -20,6 +21,7 @@ import type { CommunityMergeLocalityOptionSchema } from "../../../db/schemas/Com
   selector: "app-community-locality-picker",
   imports: [
     MatAutocompleteModule,
+    AutocompleteOverlayRepositionDirective,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,

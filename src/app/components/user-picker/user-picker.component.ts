@@ -13,6 +13,7 @@ import {
   MatAutocompleteModule,
   MatAutocompleteSelectedEvent,
 } from "@angular/material/autocomplete";
+import { AutocompleteOverlayRepositionDirective } from "../../directives/autocomplete-overlay-reposition.directive";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatIconModule } from "@angular/material/icon";
 import { MatInputModule } from "@angular/material/input";
@@ -27,6 +28,7 @@ import { SearchService } from "../../services/search.service";
   imports: [
     ReactiveFormsModule,
     MatAutocompleteModule,
+    AutocompleteOverlayRepositionDirective,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,

@@ -31,6 +31,7 @@ import {
   MatAutocompleteModule,
   MatAutocompleteSelectedEvent,
 } from "@angular/material/autocomplete";
+import { AutocompleteOverlayRepositionDirective } from "../../directives/autocomplete-overlay-reposition.directive";
 import { MatSlideToggleModule } from "@angular/material/slide-toggle";
 import { MatCheckboxModule } from "@angular/material/checkbox";
 import { MatChipsModule } from "@angular/material/chips";
@@ -366,6 +367,7 @@ export type EventEditPatch = Omit<
     FormsModule,
     ReactiveFormsModule,
     MatAutocompleteModule,
+    AutocompleteOverlayRepositionDirective,
     MatButtonModule,
     MatCheckboxModule,
     MatSlideToggleModule,
