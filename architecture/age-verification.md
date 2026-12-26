@@ -19,7 +19,7 @@ flowchart LR
     ng_AgeAssuranceInfoDialogComponent["AgeAssuranceInfoDialog"]:::component
     ng_AgeAssuranceService("AgeAssurance service"):::service
     ng_AgeAssuranceStatusCardComponent["AgeAssuranceStatusCard"]:::component
-    group_ui_ng_AgeAssuranceService["16 other app classes<br/><small>AgeBandDialog, AgeDeclarationPrompt, App, CommunityEventCreatePage, ContributionStatusNote, EditProfile, EventCreatePage, EventsPage<br/>… and 8 more</small>"]:::group
+    group_ui_ng_AgeAssuranceService["15 other app classes<br/><small>AgeBandDialog, AgeDeclarationPrompt, CommunityEventCreatePage, ContributionStatusNote, EditProfile, EventCreatePage, EventsPage, MapPage<br/>… and 7 more</small>"]:::group
     group_ui_ng_AgeAssuranceAdminService["1 other app class<br/><small>ModerationDashboardPage</small>"]:::group
   end
   subgraph native["Native code"]

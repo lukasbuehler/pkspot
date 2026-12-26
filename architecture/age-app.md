@@ -26,9 +26,8 @@ flowchart LR
     ng_AgePolicyVisualTestPageComponent["AgePolicyVisualTestPage"]:::component
     ng_AgeRegionSignalsService("AgeRegionSignals service"):::service
     ng_AgeUpcomingNoticeComponent["AgeUpcomingNotice"]:::component
-    group_ui_ng_AgeAssuranceService["14 other app classes<br/><small>App, CommunityEventCreatePage, ContributionStatusNote, EditProfile, EventCreatePage, EventsPage, MapPage, NativePhotoShare<br/>… and 6 more</small>"]:::group
-    group_ui_ng_AgeEligibilityService["10 other app classes<br/><small>App, CommunityEventCreatePage, EventAuthoring, EventCreatePage, LocalLegend, PlannedSessions, ProfilePage, SessionPlannerPage<br/>… and 2 more</small>"]:::group
-    group_ui_ng_AgeDeclarationPromptService["1 other app class<br/><small>App</small>"]:::group
+    group_ui_ng_AgeAssuranceService["13 other app classes<br/><small>CommunityEventCreatePage, ContributionStatusNote, EditProfile, EventCreatePage, EventsPage, MapPage, NativePhotoShare, ProfilePage<br/>… and 5 more</small>"]:::group
+    group_ui_ng_AgeEligibilityService["9 other app classes<br/><small>CommunityEventCreatePage, EventAuthoring, EventCreatePage, LocalLegend, PlannedSessions, ProfilePage, SessionPlannerPage, SettingsPage<br/>… and 1 more</small>"]:::group
     group_ui_ng_AgeAssuranceAdminService["1 other app class<br/><small>ModerationDashboardPage</small>"]:::group
   end
   subgraph native["Native code"]
@@ -148,7 +147,6 @@ flowchart LR
   fn_updateAgePolicyV3 -.-> ext_Google_service_account_auth
   group_ui_ng_AgeAssuranceAdminService -.-> ng_AgeAssuranceAdminService
   group_ui_ng_AgeAssuranceService -.-> ng_AgeAssuranceService
-  group_ui_ng_AgeDeclarationPromptService -.-> ng_AgeDeclarationPromptService
   group_ui_ng_AgeEligibilityService -.-> ng_AgeEligibilityService
   classDef component fill:#e8f0fe,stroke:#4a6fa5,color:#1d1d1b
   classDef service fill:#dfe9f9,stroke:#3c5f96,color:#1d1d1b
