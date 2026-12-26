@@ -18,7 +18,7 @@ describe("BottomSheetComponent touch gestures", () => {
   function touch(
     type: string,
     y: number,
-    options: { target?: HTMLElement; x?: number; cancelable?: boolean } = {},
+    options: { target?: HTMLElement; x?: number; cancelable?: boolean; time?: number } = {},
   ): TouchEvent {
     const target = options.target ?? content;
     const point = {
@@ -31,6 +31,7 @@ describe("BottomSheetComponent touch gestures", () => {
     Object.defineProperties(event, {
       touches: { value: type === "touchend" ? [] : [point] },
       changedTouches: { value: [point] },
+      timeStamp: { value: options.time ?? performance.now() },
     });
     target.dispatchEvent(event);
     return event;
@@ -306,6 +307,135 @@ describe("BottomSheetComponent touch gestures", () => {
     expect(sheet.style.transform).toBe("translateY(510px)");
   });
 
+  it("lets a swipe that starts sideways on a row still move the sheet", () => {
+    const scroller = document.createElement("div");
+    scroller.setAttribute("data-horizontal-scroll", "");
+    content.append(scroller);
+    // A thumb's arc: first sideways, so the browser pans the row and no later
+    // move can be cancelled, then clearly up.
+    touch("touchstart", 550, { target: scroller });
+    expect(touch("touchmove", 542, { target: scroller, x: 114 }).defaultPrevented).toBe(false);
+    touch("touchmove", 530, { target: scroller, x: 124, cancelable: false });
+    expect(sheet.style.transform).toBe("translateY(510px)");
+    touch("touchmove", 520, { target: scroller, x: 124, cancelable: false });
+    touch("touchmove", 420, { target: scroller, x: 126, cancelable: false });
+    // From where the sheet took over (30 px up), plus the drag threshold.
+    expect(sheet.style.transform).toBe("translateY(399px)");
+  });
+
+  it("keeps a photo swipe that drifts a little to the row", () => {
+    const scroller = document.createElement("div");
+    scroller.setAttribute("data-horizontal-scroll", "");
+    content.append(scroller);
+    touch("touchstart", 550, { target: scroller });
+    touch("touchmove", 548, { target: scroller, x: 120 });
+    touch("touchmove", 510, { target: scroller, x: 220, cancelable: false });
+    touch("touchend", 510, { target: scroller, x: 220 });
+    expect(sheet.style.transform).toBe("translateY(510px)");
+  });
+
+  it("does not take a px of sideways jitter on a row for a decision", () => {
+    const scroller = document.createElement("div");
+    scroller.setAttribute("data-horizontal-scroll", "");
+    content.append(scroller);
+    touch("touchstart", 550, { target: scroller });
+    touch("touchmove", 549, { target: scroller, x: 102 });
+    touch("touchmove", 510, { target: scroller, x: 102 });
+    expect(sheet.style.transform).toBe("translateY(470px)");
+  });
+
+  it("settles when the touched element is replaced during the drag", () => {
+    const title = document.createElement("span");
+    content.append(title);
+    touch("touchstart", 550, { target: title });
+    touch("touchmove", 500, { target: title });
+    expect(sheet.style.transform).toBe("translateY(460px)");
+    // The Spot has loaded: its title is another element now.
+    title.replaceWith(document.createElement("span"));
+    touch("touchmove", 400, { target: title });
+    expect(sheet.style.transform).toBe("translateY(360px)");
+    touch("touchcancel", 400, { target: title });
+    frame(1);
+    frame(501);
+    expect(sheet.style.transform).toBe("translateY(510px)");
+  });
+
+  it("follows on when the touched element is replaced before the drag starts", () => {
+    // The sheet cancels the touch on the element itself when a drag starts
+    // (to release a button); that must not end its own gesture. jsdom has no
+    // TouchEvent constructor, so stand in for it.
+    vi.stubGlobal("TouchEvent", class extends Event {
+      constructor(type: string, init: EventInit & { changedTouches?: unknown }) {
+        super(type, init);
+        Object.defineProperty(this, "changedTouches", { value: init.changedTouches });
+      }
+    });
+    const title = document.createElement("span");
+    content.append(title);
+    touch("touchstart", 550, { target: title });
+    title.replaceWith(document.createElement("span"));
+    touch("touchmove", 500, { target: title });
+    touch("touchmove", 400, { target: title });
+    expect(sheet.style.transform).toBe("translateY(360px)");
+    vi.unstubAllGlobals();
+  });
+
+  it("does not turn the drift of a photo swipe into a flick of the sheet", () => {
+    const scroller = document.createElement("div");
+    scroller.setAttribute("data-horizontal-scroll", "");
+    content.append(scroller);
+    touch("touchstart", 550, { target: scroller, time: 1000 });
+    touch("touchmove", 525, { target: scroller, x: 160, time: 1020 });
+    touch("touchmove", 500, { target: scroller, x: 190, time: 1040, cancelable: false });
+    // Back to where the swipe began: now it has moved further up than sideways.
+    touch("touchmove", 500, { target: scroller, x: 120, time: 1060, cancelable: false });
+    touch("touchend", 500, { target: scroller, x: 120, time: 1070 });
+    frame(1);
+    frame(501);
+    expect(sheet.style.transform).toBe("translateY(510px)");
+  });
+
+  it("publishes the resting state when a snap ends under a sideways swipe", () => {
+    const scroller = document.createElement("div");
+    scroller.setAttribute("data-horizontal-scroll", "");
+    content.append(scroller);
+    fixture.componentInstance.maximize();
+    frame(1);
+    frame(51);
+    // Catch the moving sheet on a row and swipe that row: the snap goes on.
+    touch("touchstart", 300, { target: scroller });
+    touch("touchmove", 298, { target: scroller, x: 140 });
+    frame(100);
+    frame(700);
+    expect(sheet.style.transform).toBe("translateY(0px)");
+    touch("touchend", 298, { target: scroller, x: 200 });
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.style.getPropertyValue("--sheet-open-progress")).toBe("1");
+  });
+
+  it("answers the next touch when the end of the last one was never delivered", () => {
+    touch("touchstart", 550);
+    touch("touchmove", 500);
+    // No touchend. A new finger, with the same identifier as in Chromium.
+    touch("touchstart", 520);
+    touch("touchmove", 480);
+    expect(sheet.style.transform).toBe("translateY(420px)");
+  });
+
+  it("measures a flick by when the finger moved, not by when it was handled", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    touch("touchstart", 550, { time: 1000 });
+    touch("touchmove", 532, { time: 1016 });
+    // The page is busy for 100 ms; the finger has long lifted.
+    now.mockReturnValue(1150);
+    touch("touchmove", 500, { time: 1034 });
+    now.mockReturnValue(1240);
+    touch("touchend", 480, { time: 1050 });
+    frame(1);
+    frame(501);
+    expect(sheet.style.transform).toBe("translateY(0px)");
+  });
+
   it("follows a WebKit fast flick whose first move cannot be cancelled", () => {
     // iOS sends the first move of a fast flick as non-cancelable and the rest
     // as cancelable; the sheet must not give up the gesture on that first move.
@@ -335,11 +465,29 @@ describe("BottomSheetComponent touch gestures", () => {
     expect(sheet.style.transform).toBe("translateY(0px)");
   });
 
-  it("does not cancel or take over an already native gesture", () => {
-    touch("touchstart", 550);
+  it("does not cancel or take over a list that scrolls natively in the sheet", () => {
+    const list = document.createElement("div");
+    list.style.overflowY = "auto";
+    content.append(list);
+    touch("touchstart", 550, { target: list });
     const preventDefault = vi.spyOn(Event.prototype, "preventDefault");
-    touch("touchmove", 510, { cancelable: false });
+    touch("touchmove", 510, { target: list, cancelable: false });
     expect(preventDefault).not.toHaveBeenCalled();
+    expect(sheet.style.transform).toBe("translateY(510px)");
+  });
+
+  it("follows a swipe that a busy page could not cancel in time", () => {
+    // Every move is non-cancelable when the first one was answered too late.
+    touch("touchstart", 550);
+    touch("touchmove", 510, { cancelable: false });
+    expect(sheet.style.transform).toBe("translateY(470px)");
+    touch("touchmove", 450, { cancelable: false });
+    expect(sheet.style.transform).toBe("translateY(410px)");
+  });
+
+  it("leaves an uncancellable sideways pan alone below the top", () => {
+    touch("touchstart", 550);
+    touch("touchmove", 535, { x: 160, cancelable: false });
     expect(sheet.style.transform).toBe("translateY(510px)");
   });
 
@@ -374,6 +522,7 @@ describe("BottomSheetComponent touch gestures", () => {
       Object.defineProperties(event, {
         pointerId: { value: 7 }, pointerType: { value: "mouse" }, button: { value: 0 },
         clientX: { value: 100 }, clientY: { value: y }, pageX: { value: 100 }, pageY: { value: y },
+        timeStamp: { value: performance.now() },
       });
       target.dispatchEvent(event);
     };
@@ -467,6 +616,7 @@ describe("BottomSheetComponent half stop", () => {
     Object.defineProperties(event, {
       touches: { value: type === "touchend" ? [] : [point] },
       changedTouches: { value: [point] },
+      timeStamp: { value: performance.now() },
     });
     content.dispatchEvent(event);
   }
@@ -644,6 +794,7 @@ describe("BottomSheetComponent half stop", () => {
       Object.defineProperties(event, {
         pointerId: { value: 7 }, pointerType: { value: "mouse" }, button: { value: 0 },
         clientX: { value: 100 }, clientY: { value: y }, pageX: { value: 100 }, pageY: { value: y },
+        timeStamp: { value: performance.now() },
       });
       target.dispatchEvent(event);
     };

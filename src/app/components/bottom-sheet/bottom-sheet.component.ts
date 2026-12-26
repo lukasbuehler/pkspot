@@ -14,6 +14,7 @@ import {
 } from "@angular/core";
 import {
   ReleaseVelocityTracker,
+  eventTime,
   restingOffsetAfterRelease,
   snapEasing,
 } from "./sheet-release";
@@ -186,6 +187,9 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
   // this distance of the top completes it, so the content scrolls at once.
   private readonly openSnapDistance = 48;
   private readonly minDragDistance = 10;
+  // How far a swipe that began sideways on a row must go up or down, and
+  // further than sideways, before it moves the sheet after all.
+  private readonly sidewaysEscapeDistance = 24;
   // WebKit can report fractional offsets or negative rubber-band overscroll.
   private readonly scrollEdgeTolerance = 1;
 
@@ -636,7 +640,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         event.target instanceof Element &&
         event.target.closest(this.horizontalScrollSelector) !== null;
       const releaseVelocity = new ReleaseVelocityTracker();
-      releaseVelocity.reset(performance.now(), event.pageY);
+      releaseVelocity.reset(eventTime(event), event.pageY);
       let hasDragged = false;
       let dragStartOffset = this.currentOffset;
       // The sheet stays put while a mouse drags over open, scrolled content.
@@ -651,7 +655,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         if (moveEvent.pointerId !== this.activePointerId) return;
 
         const pageY = moveEvent.pageY;
-        releaseVelocity.add(performance.now(), pageY);
+        releaseVelocity.add(eventTime(moveEvent), pageY);
 
         if (!hasDragged) {
           const deltaX = Math.abs(moveEvent.clientX - initialX);
@@ -725,7 +729,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         // Velocity in px/ms (positive = down, negative = up). A cancelled
         // gesture has no momentum.
         const velocity =
-          stopEvent.type === "pointerup" ? releaseVelocity.velocityAt(performance.now()) : 0;
+          stopEvent.type === "pointerup" ? releaseVelocity.velocityAt(eventTime(stopEvent)) : 0;
 
         const offset = this.currentOffset;
         const { targetOffset, overflowY } = this.calculateTargetOffset(
@@ -846,6 +850,8 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     const releaseVelocity = new ReleaseVelocityTracker();
     let hasDragged = false;
     let isHorizontalScrollTarget = false;
+    // The gesture is scrolling a horizontal row, such as photos or chips.
+    let scrollsSideways = false;
     let wasScrolling = false;
     let dragStartY = 0;
     let dragStartOffset = 0;
@@ -853,6 +859,14 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     let removeTouchMove: (() => void) | null = null;
     let removeTouchEnd: (() => void) | null = null;
     let removeTouchCancel: (() => void) | null = null;
+    let removeTargetListeners: (() => void) | null = null;
+    const stopListening = () => {
+      removeTouchMove?.();
+      removeTouchEnd?.();
+      removeTouchCancel?.();
+      removeTargetListeners?.();
+      removeTouchMove = removeTouchEnd = removeTouchCancel = removeTargetListeners = null;
+    };
     // Track original touch target to dispatch touchcancel when drag starts
     let originalTarget: HTMLElement | null = null;
     let originalTouch: Touch | null = null;
@@ -863,6 +877,26 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     // leave real scrolling native, so a pull-down there moves nothing else
     // and the sheet may follow the finger, as it did in 1.1.5.
     let startedInOpenContent = false;
+    // The swipe began sideways on a row and then turned up or down. The row
+    // keeps the browser's sideways pan, so the moves cannot be cancelled, but
+    // that pan moves nothing vertically and the sheet may follow the finger.
+    let tookOverFromRow = false;
+    // Whether vertical movement can only be meant for the sheet; see
+    // sheetOwnsVerticalMoves. Null until a move that cannot be cancelled asks.
+    let ownsVerticalMoves: boolean | null = null;
+    let startedBelowTop = false;
+    /**
+     * Whether the sheet may follow a move that it cannot cancel. A browser
+     * sends such moves when it already pans something, but also simply when
+     * the page was too busy to answer the first one in time. Ignoring them
+     * made whole swipes disappear while a Spot was rendering.
+     */
+    const mayFollowUncancelable = () => {
+      if (startedInOpenContent || tookOverFromRow) return true;
+      ownsVerticalMoves ??=
+        startedBelowTop && !!originalTarget && this.sheetOwnsVerticalMoves(originalTarget);
+      return ownsVerticalMoves;
+    };
     // Cancelling a move also cancels native scrolling for the rest of the
     // gesture. At the top of open content the first move is reserved for the
     // sheet before its direction is clear, and a finger that rests for a
@@ -873,12 +907,23 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     let lastMoveTime = 0;
 
     const handleTouchStart = (event: TouchEvent) => {
-      if (this.activeTouchId !== null) return;
+      // The finger that just landed; another one may be panning the map.
+      const touch = event.changedTouches[0];
+      if (!touch) return;
+      if (this.activeTouchId !== null) {
+        // A second finger does not take over the gesture. But when the first
+        // finger is gone and its end was never delivered, that gesture is
+        // over: without this, the sheet would ignore every later touch.
+        // (Chromium reuses identifiers, so a new touch can carry the old one.)
+        const stillDown =
+          touch.identifier !== this.activeTouchId &&
+          this.findTouch(event.touches, this.activeTouchId) !== null;
+        if (stillDown) return;
+        stopListening();
+        this.activeTouchId = null;
+      }
       if (!this.contentElement) return;
       this.cancelScrollInertia();
-
-      const touch = event.touches[0];
-      if (!touch) return;
 
       const target = event.target as HTMLElement | null;
       if (target && this.isDragExcludedTarget(target)) return;
@@ -895,7 +940,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       lastY = touch.clientY;
       initialX = touch.clientX;
       initialY = touch.clientY;
-      lastMoveTime = performance.now();
+      lastMoveTime = eventTime(event);
       releaseVelocity.reset(lastMoveTime, touch.clientY);
       dragStartY = touch.clientY;
       wasScrolling = false;
@@ -903,6 +948,10 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       manualScrollVelocity = 0;
       shiftY = touch.clientY - this.currentOffset;
       hasDragged = false;
+      scrollsSideways = false;
+      tookOverFromRow = false;
+      ownsVerticalMoves = null;
+      startedBelowTop = this.currentOffset > 0;
       isHorizontalScrollTarget =
         target?.closest(this.horizontalScrollSelector) !== null;
       this.measureSheet(sheetEl);
@@ -910,6 +959,23 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
 
       // Prevent content scrolling during drag if sheet is not fully open.
       this.syncContentOverflow();
+
+      // The browser keeps sending a touch to the element it began on, even
+      // after a re-render has taken that element out of the page (a Spot that
+      // finishes loading, a list that refreshes). Those events no longer
+      // reach the document, so listen on the element itself as well.
+      if (target) {
+        const whenDetached = (handler: (event: TouchEvent) => void) => (event: TouchEvent) => {
+          // Not the cancellation the sheet itself sends to release a button.
+          if (!target.isConnected && !this.dispatchingTouchCancel) handler(event);
+        };
+        const removers = [
+          this.addTouchListener(target, "touchmove", whenDetached(handleTouchMove), { passive: false }),
+          this.addTouchListener(target, "touchend", whenDetached(handleTouchEnd), { passive: false }),
+          this.addTouchListener(target, "touchcancel", whenDetached(handleTouchEnd), { passive: true }),
+        ];
+        removeTargetListeners = () => removers.forEach((remove) => remove());
+      }
 
       // Attach move/end listeners to document so we receive events even if
       // touch started on a button or other interactive element
@@ -943,28 +1009,32 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       const absDeltaY = Math.abs(touch.clientY - initialY);
       const deltaY = pageY - lastY;
       lastY = pageY;
-      const now = performance.now();
+      const now = eventTime(event);
       const moveDuration = Math.max(now - lastMoveTime, 1);
       lastMoveTime = now;
       releaseVelocity.add(now, pageY);
 
       if (!hasDragged) {
-        if (
-          !wasScrolling &&
-          isHorizontalScrollTarget &&
-          absDeltaX > absDeltaY
-        ) {
-          this.cleanupTouchListeners(
-            removeTouchMove,
-            removeTouchEnd,
-            removeTouchCancel,
-          );
-          this.syncContentOverflow();
-          this.activeTouchId = null;
-          originalTarget = null;
-          originalTouch = null;
-          this.resumePausedSnap(sheetEl);
-          return;
+        if (!wasScrolling && isHorizontalScrollTarget) {
+          if (!scrollsSideways && absDeltaX >= absDeltaY) {
+            // A px or two sideways is no decision yet.
+            if (absDeltaX <= this.minDragDistance) return;
+            scrollsSideways = true;
+            this.resumePausedSnap(sheetEl);
+          }
+          if (scrollsSideways) {
+            // The row scrolls natively. A thumb moves in an arc, though: a
+            // swipe that starts sideways and then clearly goes up or down is
+            // meant for the sheet. The movement so far does not count, only
+            // enough of it to be past the drag threshold already.
+            if (absDeltaY <= absDeltaX || absDeltaY < this.sidewaysEscapeDistance) return;
+            scrollsSideways = false;
+            isHorizontalScrollTarget = false;
+            tookOverFromRow = true;
+            dragStartY = pageY - Math.sign(touch.clientY - initialY) * (this.minDragDistance + 1);
+            // Drifting while the row scrolled is no flick of the sheet.
+            releaseVelocity.reset(now, pageY);
+          }
         }
 
         // Keep observing native scrolling: a finger can reach the top during
@@ -1005,7 +1075,11 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         // dispatches the first move of a fast flick as non-cancelable and the
         // rest as cancelable, while Chromium keeps every later move of a
         // natively scrolled gesture non-cancelable, so the sheet never claims it.
-        if (!event.cancelable && !startedInOpenContent) return;
+        if (!event.cancelable) {
+          if (!mayFollowUncancelable()) return;
+          // The browser may be panning a row sideways: leave it to that.
+          if (startedBelowTop && absDeltaX >= absDeltaY) return;
+        }
         if (event.cancelable) {
           event.preventDefault();
           nativeScrollCancelled = true;
@@ -1029,7 +1103,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
 
       // Never move the sheet alongside a gesture the browser may be using to
       // move something else; see startedInOpenContent for the safe exception.
-      if (!event.cancelable && !startedInOpenContent) {
+      if (!event.cancelable && !mayFollowUncancelable()) {
         handleTouchEnd(event);
         return;
       }
@@ -1046,11 +1120,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       const touch = this.findTouch(event.changedTouches, this.activeTouchId);
       if (!touch) return;
 
-      this.cleanupTouchListeners(
-        removeTouchMove,
-        removeTouchEnd,
-        removeTouchCancel,
-      );
+      stopListening();
 
       if (!hasDragged) {
         // The browser clicks whatever lies under the lifting finger. A tap
@@ -1070,13 +1140,16 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         originalTarget = null;
         originalTouch = null;
         this.resumePausedSnap(sheetEl);
+        // A snap that ended while the finger was still down wrote its state
+        // for a moving sheet; see writeOpenProgress.
+        if (this.animationTarget === null) this.emitSheetState(this.currentOffset, alwaysVisible);
         return;
       }
 
       // Velocity in px/ms (positive = down, negative = up). A cancelled
       // gesture has no momentum.
       const velocity =
-        event.type === "touchend" ? releaseVelocity.velocityAt(performance.now()) : 0;
+        event.type === "touchend" ? releaseVelocity.velocityAt(eventTime(event)) : 0;
 
       const offset = this.currentOffset;
       const { targetOffset, overflowY } = this.calculateTargetOffset(
@@ -1094,7 +1167,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     };
 
     this.destroyListeners.push(() => {
-      this.cleanupTouchListeners(removeTouchMove, removeTouchEnd, removeTouchCancel);
+      stopListening();
       this.activeTouchId = null;
     });
 
@@ -1113,6 +1186,26 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
         { passive: true },
       );
     }
+  }
+
+  /**
+   * Below the top, the sheet and its content leave the browser only sideways
+   * panning (see emitSheetState), so vertical movement belongs to the sheet.
+   * The exception is a vertical scroller of its own inside the content: the
+   * browser may be scrolling that one.
+   */
+  private sheetOwnsVerticalMoves(target: HTMLElement): boolean {
+    let el: HTMLElement | null = target;
+    while (el && el !== this.contentElement && el !== this.hostEl.nativeElement) {
+      if (
+        el.scrollHeight > el.clientHeight + 2 &&
+        /^(auto|scroll)$/.test(getComputedStyle(el).overflowY)
+      ) {
+        return false;
+      }
+      el = el.parentElement;
+    }
+    return true;
   }
 
   /** The innermost scroller under the target that can still scroll that way. */
@@ -1174,16 +1267,6 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
     return null;
   }
 
-  private cleanupTouchListeners(
-    removeTouchMove: (() => void) | null,
-    removeTouchEnd: (() => void) | null,
-    removeTouchCancel: (() => void) | null,
-  ): void {
-    removeTouchMove?.();
-    removeTouchEnd?.();
-    removeTouchCancel?.();
-  }
-
   private addTouchListener(
     target: HTMLElement,
     eventName: string,
@@ -1206,6 +1289,7 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
    * capturing the swipe.
    */
   private dispatchTouchCancel(target: HTMLElement, originalTouch: Touch): void {
+    this.dispatchingTouchCancel = true;
     try {
       // Create a synthetic touchcancel event with bubbles: false to prevent
       // it from being caught by our own document-level touchcancel listener
@@ -1226,8 +1310,12 @@ export class BottomSheetComponent implements AfterViewInit, OnDestroy {
       ) {
         target.blur();
       }
+    } finally {
+      this.dispatchingTouchCancel = false;
     }
   }
+
+  private dispatchingTouchCancel = false;
 
   ngOnDestroy(): void {
     this.cancelAnimation();
