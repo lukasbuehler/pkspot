@@ -70,7 +70,7 @@ export class StorageAdapterService {
   /**
    * Created on the first web storage call: creating any Firebase service
    * writes the SDK's heartbeat database, which a frame must not do before
-   * consent.
+   * consent, and native builds use the Capacitor plugin instead.
    */
   private get storage() {
     return this.injector.get(FIREBASE_STORAGE);

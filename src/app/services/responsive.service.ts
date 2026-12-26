@@ -303,8 +303,10 @@ export class ResponsiveService {
     let lastSize = "";
     let stableFrameCount = 0;
     let frameCount = 0;
-    const requiredStableFrames = 6;
-    const maxFrames = 45;
+    // Two consecutive stable frames are enough to catch a cold-launch WebKit
+    // viewport settle without holding back the initial map render for 100+ ms.
+    const requiredStableFrames = 2;
+    const maxFrames = 15;
 
     const check = () => {
       this.refreshViewport();

@@ -46,7 +46,8 @@ export class FunctionsAdapterService {
 
   /**
    * Created on the first web callable: creating any Firebase service writes
-   * the SDK's heartbeat database, which a frame must not do before consent.
+   * the SDK's heartbeat database, which a frame must not do before consent,
+   * and native builds call endpoints through fetch directly.
    */
   private get functions() {
     return this.injector.get(FIREBASE_FUNCTIONS);

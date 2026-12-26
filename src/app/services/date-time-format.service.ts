@@ -9,8 +9,9 @@ interface NativeDateTimePreferences {
   hourCycle: HourCycle;
 }
 
-interface DateTimePreferencesPlugin {
+export interface DateTimePreferencesPlugin {
   getPreferences(): Promise<NativeDateTimePreferences>;
+  setPreferredLocale(options: { locale: string }): Promise<void>;
 }
 
 type LocaleWithTimeZones = Intl.Locale & {
@@ -18,9 +19,8 @@ type LocaleWithTimeZones = Intl.Locale & {
   getTimeZones?: () => readonly string[];
 };
 
-const nativeDateTimePreferences = registerPlugin<DateTimePreferencesPlugin>(
-  "DateTimePreferences",
-);
+export const nativeDateTimePreferences =
+  registerPlugin<DateTimePreferencesPlugin>("DateTimePreferences");
 
 export type SystemDateFormat =
   | "short"
@@ -106,6 +106,11 @@ export class DateTimeFormatService {
     const runtimeLocale =
       typeof navigator === "undefined" ? this.uiLocale : navigator.language;
     const locale = regionalizeLocale(this.uiLocale, runtimeLocale);
+    // On native platforms `initialize()` replaces this immediately with the OS
+    // preference; avoid the synchronous CLDR territory scan during startup.
+    if (Capacitor.isNativePlatform()) {
+      return { locale, hourCycle: resolveLocaleHourCycle(locale) };
+    }
     // A browser's default formatter may expose an OS-level hour-cycle
     // override even when the language tag itself defaults differently.
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;

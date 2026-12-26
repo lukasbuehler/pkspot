@@ -375,8 +375,21 @@ export class MapPageComponent
     "pkspot.eventPromoDismissals.v1";
   private _searchSelectionRequestId = 0;
 
-  @ViewChild("spotMap", { static: false }) spotMap: SpotMapComponent | null =
-    null;
+  private _spotMap: SpotMapComponent | null = null;
+  @ViewChild("spotMap", { static: false })
+  set spotMap(value: SpotMapComponent | null | undefined) {
+    const next = value ?? null;
+    if (this._spotMap === next) return;
+    this._spotMap = next;
+    if (next && isPlatformBrowser(this.platformId) && !this.mapReady()) {
+      this.mapReady.set(true);
+      this._recordMapProfile("spot-map-ready");
+      this._focusCommunityFromQueryParam();
+    }
+  }
+  get spotMap(): SpotMapComponent | null {
+    return this._spotMap;
+  }
   @ViewChild("drawerContainer") drawerContainer?: MatDrawerContainer;
   private readonly _hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   private _panelLayoutSwitchTimer?: ReturnType<typeof setTimeout>;
@@ -3484,21 +3497,10 @@ export class MapPageComponent
   }
 
   ngAfterViewInit() {
-    // The spotMap is inside a @defer block, so it won't be available immediately.
-    // Only poll for spotMap in the browser (not during SSR).
-    if (isPlatformBrowser(this.platformId)) {
-      const checkSpotMapAvailable = () => {
-        if (this.spotMap) {
-          console.debug("spotMap is now available, setting mapReady");
-          this.mapReady.set(true);
-          this._recordMapProfile("spot-map-ready");
-          this._focusCommunityFromQueryParam();
-        } else {
-          // Keep polling every 50ms until spotMap is available
-          setTimeout(checkSpotMapAvailable, 50);
-        }
-      };
-      checkSpotMapAvailable();
+    if (isPlatformBrowser(this.platformId) && this.spotMap && !this.mapReady()) {
+      this.mapReady.set(true);
+      this._recordMapProfile("spot-map-ready");
+      this._focusCommunityFromQueryParam();
     }
 
     if (isPlatformBrowser(this.platformId)) {
