@@ -47,7 +47,9 @@ export class EventCalendarComponent {
   readonly today = output<void>();
   readonly daySelected = output<string>();
 
-  readonly weekdayLabels = calendarWeekdayLabels(this._locale);
+  readonly weekdayLabels = computed(() =>
+    calendarWeekdayLabels(this._locale, this._dateTime.weekStart()),
+  );
   readonly monthLabel = computed(() =>
     this._dateTime.format(
       new Date(`${this.calendar().monthKey}-01T12:00:00.000Z`),

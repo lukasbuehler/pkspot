@@ -842,6 +842,42 @@
         <target>Verificatiemail opnieuw verzonden.</target>
       </segment>
     </unit>
+    <unit id="settings.week_start.aria_label">
+      <segment state="translated">
+        <source>First day of the week</source>
+        <target>Eerste dag van de week</target>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.automatic">
+      <segment state="translated">
+        <source> Automatic </source>
+        <target> Automatisch </target>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.description">
+      <segment state="translated">
+        <source> Used for calendars, date pickers and your weekly training totals. </source>
+        <target> Wordt gebruikt voor kalenders, datumkiezers en je wekelijkse trainingstotalen. </target>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.heading">
+      <segment state="translated">
+        <source> First day of the week </source>
+        <target> Eerste dag van de week </target>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.monday">
+      <segment state="translated">
+        <source> Monday </source>
+        <target> Maandag </target>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.sunday">
+      <segment state="translated">
+        <source> Sunday </source>
+        <target> Zondag </target>
+      </segment>
+    </unit>
     <unit id="settings.profile.header">
       <notes>
         <note category="description">Header for public profile section</note>

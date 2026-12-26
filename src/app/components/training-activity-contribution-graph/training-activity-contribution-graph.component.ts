@@ -13,11 +13,11 @@ import {
 import type { LocaleCode } from "../../../db/models/Interfaces";
 import {
   buildTrainingContributionWeeks,
-  localeFirstWeekday,
   type TrainingActivityDay,
   type TrainingContributionDay,
   type TrainingContributionSelection,
 } from "../../features/training-log-activity";
+import { DateTimeFormatService } from "../../services/date-time-format.service";
 import type { RecoveryPauseDocument } from "../../../db/schemas/RecoveryPauseSchema";
 
 @Component({
@@ -28,7 +28,7 @@ import type { RecoveryPauseDocument } from "../../../db/schemas/RecoveryPauseSch
 })
 export class TrainingActivityContributionGraphComponent {
   private readonly locale = inject(LOCALE_ID) as LocaleCode;
-  private readonly firstWeekday = localeFirstWeekday(this.locale);
+  private readonly dateTime = inject(DateTimeFormatService);
   private readonly scrollContainer = viewChild<ElementRef<HTMLElement>>("scrollContainer");
 
   readonly days = input<readonly TrainingActivityDay[]>([]);
@@ -46,14 +46,14 @@ export class TrainingActivityContributionGraphComponent {
   readonly weekdays = computed(() => {
     const formatter = new Intl.DateTimeFormat(this.locale, { weekday: "narrow" });
     return Array.from({ length: 7 }, (_, index) =>
-      formatter.format(new Date(2024, 0, 7 + this.firstWeekday + index)),
+      formatter.format(new Date(2024, 0, 7 + this.dateTime.weekStart() + index)),
     );
   });
   readonly visibleWeeks = computed(() => {
     const weeks = buildTrainingContributionWeeks(
       this.days(),
       this.recoveryPauses(),
-      this.firstWeekday,
+      this.dateTime.weekStart(),
     );
     const shown = this.weeks();
     return shown && shown > 0 ? weeks.slice(-shown) : weeks;

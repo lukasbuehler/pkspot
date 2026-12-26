@@ -99,6 +99,12 @@ describe("AppSettingsService", () => {
     );
   });
 
+  it("restores the first day of the week and ignores unknown values", () => {
+    expect(createSettingsService({ weekStart: "sunday" }).weekStart()).toBe("sunday");
+    TestBed.resetTestingModule();
+    expect(createSettingsService({ weekStart: "friday" }).weekStart()).toBe("automatic");
+  });
+
   it("ignores invalid stored time format preferences", () => {
     const service = createSettingsService({ timeFormat: "invalid" });
 

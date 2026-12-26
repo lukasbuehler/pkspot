@@ -3,6 +3,7 @@ import { isPlatformBrowser } from "@angular/common";
 import { Capacitor } from "@capacitor/core";
 
 export type TimeFormatPreference = "automatic" | "12-hour" | "24-hour";
+export type WeekStartPreference = "automatic" | "monday" | "sunday";
 /**
  * App used by "Open in Maps" and directions. "automatic" hands off to the
  * default navigation app in the iOS app and uses Google Maps elsewhere.
@@ -42,6 +43,7 @@ type StoredAppSettings = {
   vectorMaps?: unknown;
   enableMapGlassBlur?: unknown;
   timeFormat?: unknown;
+  weekStart?: unknown;
   mapsApp?: unknown;
   useClassicSpotEditor?: unknown;
 };
@@ -59,6 +61,7 @@ export class AppSettingsService {
   enableVectorMaps = signal<boolean>(this.vectorMapsDefault);
   enableMapGlassBlur = signal<boolean>(false);
   timeFormat = signal<TimeFormatPreference>("automatic");
+  weekStart = signal<WeekStartPreference>("automatic");
   mapsApp = signal<MapsAppPreference>("automatic");
   /**
    * New Spots open the classic all-in-one editor instead of the guided
@@ -110,6 +113,13 @@ export class AppSettingsService {
         ) {
           this.timeFormat.set(parsed.timeFormat);
         }
+        if (
+          parsed.weekStart === "automatic" ||
+          parsed.weekStart === "monday" ||
+          parsed.weekStart === "sunday"
+        ) {
+          this.weekStart.set(parsed.weekStart);
+        }
         if (MAPS_APP_PREFERENCES.includes(parsed.mapsApp as MapsAppPreference)) {
           this.mapsApp.set(parsed.mapsApp as MapsAppPreference);
         }
@@ -147,6 +157,7 @@ export class AppSettingsService {
       ...(vectorMaps === this.vectorMapsDefault ? {} : { vectorMaps }),
       enableMapGlassBlur: this.enableMapGlassBlur(),
       timeFormat: this.timeFormat(),
+      weekStart: this.weekStart(),
       mapsApp: this.mapsApp(),
       useClassicSpotEditor: this.useClassicSpotEditor(),
     });

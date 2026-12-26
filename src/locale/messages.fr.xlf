@@ -740,6 +740,42 @@
         <target>E-mail de vérification renvoyé.</target>
       </segment>
     </unit>
+    <unit id="settings.week_start.aria_label">
+      <segment state="translated">
+        <source>First day of the week</source>
+        <target>Premier jour de la semaine</target>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.automatic">
+      <segment state="translated">
+        <source> Automatic </source>
+        <target> Automatique </target>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.description">
+      <segment state="translated">
+        <source> Used for calendars, date pickers and your weekly training totals. </source>
+        <target> Utilisé pour les calendriers, le choix des dates et tes totaux d’entraînement hebdomadaires. </target>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.heading">
+      <segment state="translated">
+        <source> First day of the week </source>
+        <target> Premier jour de la semaine </target>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.monday">
+      <segment state="translated">
+        <source> Monday </source>
+        <target> Lundi </target>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.sunday">
+      <segment state="translated">
+        <source> Sunday </source>
+        <target> Dimanche </target>
+      </segment>
+    </unit>
     <unit id="settings.profile.header">
       <notes>
         <note category="description">Header for public profile section</note>

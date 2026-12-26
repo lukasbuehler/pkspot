@@ -1,3 +1,4 @@
+import type { WeekStart } from "../services/date-time-format.service";
 import type { LogEntryDocument } from "../../db/schemas/LogEntrySchema";
 import type { RecoveryPauseDocument } from "../../db/schemas/RecoveryPauseSchema";
 import type { SessionRecordDocument } from "../../db/schemas/SessionRecordSchema";
@@ -195,7 +196,7 @@ export function filterTrainingEntriesByMonth(
 export function buildTrainingContributionWeeks(
   days: readonly TrainingActivityDay[],
   recoveryPauses: readonly RecoveryPauseDocument[],
-  firstWeekday: 0 | 1,
+  firstWeekday: WeekStart,
   now = new Date(),
 ): TrainingContributionWeek[] {
   const activityByKey = new Map(days.map((day) => [day.key, day]));
@@ -253,7 +254,7 @@ export interface TrainingStreaks {
 export function summarizeTrainingStreaks(
   days: readonly TrainingActivityDay[],
   recoveryPauses: readonly RecoveryPauseDocument[],
-  firstWeekday: 0 | 1,
+  firstWeekday: WeekStart,
   now = new Date(),
 ): TrainingStreaks {
   const activeKeys = new Set(
@@ -296,15 +297,6 @@ export function summarizeTrainingStreaks(
   }
 
   return { currentWeeks, longestDays };
-}
-
-/** Locales whose week starts on Sunday get 0, everyone else Monday (1). */
-export function localeFirstWeekday(locale: string): 0 | 1 {
-  const localeWithWeekInfo = new Intl.Locale(locale) as Intl.Locale & {
-    getWeekInfo?: () => { firstDay: number };
-  };
-  const firstDay = localeWithWeekInfo.getWeekInfo?.().firstDay;
-  return firstDay === 7 || firstDay === 0 ? 0 : 1;
 }
 
 export function summarizeTrainingMonth(
@@ -383,7 +375,7 @@ function addDays(date: Date, amount: number): Date {
   return next;
 }
 
-function startOfWeek(date: Date, firstWeekday: 0 | 1): Date {
+function startOfWeek(date: Date, firstWeekday: WeekStart): Date {
   return addDays(date, -((date.getDay() - firstWeekday + 7) % 7));
 }
 

@@ -1,3 +1,4 @@
+import type { WeekStart } from "../../services/date-time-format.service";
 import type { EventDiscoveryItem } from "../../services/search.service";
 
 const DAY_MS = 86_400_000;
@@ -121,14 +122,13 @@ function dateKeysBetween(startKey: string, endKey: string): string[] {
 
 export function buildEventCalendarMonth(
   monthKey: string,
-  locale: string,
+  weekStart: WeekStart,
   events: readonly EventDiscoveryItem[],
   now: Date = new Date(),
 ): EventCalendarMonth {
   const [year, month] = parseMonthKey(monthKey);
   const monthStart = new Date(Date.UTC(year, month - 1, 1, 12));
   const monthEnd = new Date(Date.UTC(year, month, 0, 12));
-  const weekStart = localeWeekStart(locale);
   const leadingDays = (monthStart.getUTCDay() - weekStart + 7) % 7;
   const firstDay = addDays(monthStart, -leadingDays);
   const trailingDays = (weekStart + 6 - monthEnd.getUTCDay() + 7) % 7;
@@ -215,13 +215,13 @@ export function buildEventCalendarMonth(
 
 export function calendarWeekdayLabels(
   locale: string,
+  weekStart: WeekStart,
   dateStyle: "short" | "narrow" = "short",
 ): string[] {
-  const start = localeWeekStart(locale);
   const sunday = new Date(Date.UTC(2026, 0, 4, 12));
   const formatter = new Intl.DateTimeFormat(locale, { weekday: dateStyle });
   return Array.from({ length: 7 }, (_, index) =>
-    formatter.format(addDays(sunday, (start + index) % 7)),
+    formatter.format(addDays(sunday, (weekStart + index) % 7)),
   );
 }
 
@@ -272,22 +272,6 @@ function buildWeekSegments(
     occupiedUntil[lane] = candidate.startColumn + candidate.span - 1;
     return { ...candidate, lane };
   });
-}
-
-function localeWeekStart(locale: string): number {
-  try {
-    const localeWithWeekInfo = new Intl.Locale(locale) as Intl.Locale & {
-      getWeekInfo?: () => { firstDay: number };
-      weekInfo?: { firstDay: number };
-    };
-    const firstDay =
-      localeWithWeekInfo.getWeekInfo?.().firstDay ??
-      localeWithWeekInfo.weekInfo?.firstDay;
-    if (typeof firstDay === "number") return firstDay % 7;
-  } catch {
-    // Fall through to the common Monday default.
-  }
-  return 1;
 }
 
 function currentLocalDateKey(date: Date): string {

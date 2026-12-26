@@ -38,6 +38,7 @@ describe("ContinuousEventCalendarComponent", () => {
         {
           provide: DateTimeFormatService,
           useValue: {
+            weekStart: () => 1,
             format: (
               value: Date | number | string,
               options: Intl.DateTimeFormatOptions,

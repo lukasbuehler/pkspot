@@ -34,7 +34,7 @@
   @if (wide()) {
     <div class="wide-calendar">
       <div class="weekday-row" aria-hidden="true">
-        @for (label of weekdayLabels; track $index) {
+        @for (label of weekdayLabels(); track $index) {
           <span>{{ label }}</span>
         }
       </div>
@@ -85,7 +85,7 @@
   } @else {
     <div class="compact-calendar">
       <div class="weekday-row" aria-hidden="true">
-        @for (label of weekdayLabels; track $index) {
+        @for (label of weekdayLabels(); track $index) {
           <span>{{ label }}</span>
         }
       </div>

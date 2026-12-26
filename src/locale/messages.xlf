@@ -10260,6 +10260,36 @@
         <source>Verification email sent again.</source>
       </segment>
     </unit>
+    <unit id="settings.week_start.aria_label">
+      <segment>
+        <source>First day of the week</source>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.automatic">
+      <segment>
+        <source> Automatic </source>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.description">
+      <segment>
+        <source> Used for calendars, date pickers and your weekly training totals. </source>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.heading">
+      <segment>
+        <source> First day of the week </source>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.monday">
+      <segment>
+        <source> Monday </source>
+      </segment>
+    </unit>
+    <unit id="settings.week_start.sunday">
+      <segment>
+        <source> Sunday </source>
+      </segment>
+    </unit>
     <unit id="settings.profile.header">
       <notes>
         <note category="description">Header for public profile section</note>

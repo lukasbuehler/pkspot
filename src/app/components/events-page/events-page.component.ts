@@ -83,6 +83,10 @@ import {
   type EventsDiscoveryView,
 } from "./event-discovery-view-toggle.component";
 import { EventNowNextCardComponent } from "../event-now-next-card/event-now-next-card.component";
+import {
+  DateTimeFormatService,
+  type WeekStart,
+} from "../../services/date-time-format.service";
 import { MyEventContextService } from "../../services/my-event-context.service";
 import { environment } from "../../../environments/environment.default";
 import { memberEventPublishing } from "../../shared/member-event-publishing";
@@ -156,6 +160,8 @@ interface DiscoveryRequest {
   period: EventsListPeriod;
   dateRange?: EventDateRange | null;
   month: string;
+  /** Decides which days of the neighbouring months the calendar shows. */
+  weekStart?: WeekStart;
   limit: number;
   rangeStartSeconds?: number;
   rangeEndSeconds?: number;
@@ -195,6 +201,7 @@ export class EventsPageComponent {
   private readonly _route = inject(ActivatedRoute);
   private readonly _router = inject(Router);
   private readonly _locale = inject(LOCALE_ID);
+  private readonly _dateTime = inject(DateTimeFormatService);
   private readonly _notificationMigration = inject(
     EventNotificationMigrationService,
   );
@@ -318,7 +325,7 @@ export class EventsPageComponent {
       this.explicitView() ?? (this.listLinkOpened() ? "list" : "calendar"),
   );
   readonly calendarRange = computed(() =>
-    buildEventCalendarMonth(this.month(), this._locale, []),
+    buildEventCalendarMonth(this.month(), this._dateTime.weekStart(), []),
   );
   readonly selectedDay = computed(() => {
     const requested = this.requestedDay();
@@ -372,6 +379,9 @@ export class EventsPageComponent {
       period: this.period(),
       dateRange: this.dateRange(),
       month: this.month(),
+      // The list does not depend on it, so it is not loaded again.
+      weekStart:
+        this.view() === "calendar" ? this._dateTime.weekStart() : undefined,
       limit: this.resultLimit(),
     }),
     loader: async ({ params, abortSignal }) => {
@@ -391,7 +401,7 @@ export class EventsPageComponent {
       if (params.view === "calendar") {
         const range = buildEventCalendarMonth(
           params.month,
-          this._locale,
+          params.weekStart ?? this._dateTime.weekStart(),
           [],
         );
         return this._search.searchAllEventDiscovery({
@@ -450,7 +460,7 @@ export class EventsPageComponent {
   readonly calendar = computed(() =>
     buildEventCalendarMonth(
       this.month(),
-      this._locale,
+      this._dateTime.weekStart(),
       this.events(),
     ),
   );
@@ -1097,7 +1107,11 @@ export class EventsPageComponent {
     const query = request.query.toLocaleLowerCase();
     const monthRange =
       request.view === "calendar"
-        ? buildEventCalendarMonth(request.month, this._locale, [])
+        ? buildEventCalendarMonth(
+            request.month,
+            request.weekStart ?? this._dateTime.weekStart(),
+            [],
+          )
         : null;
     const range =
       monthRange === null

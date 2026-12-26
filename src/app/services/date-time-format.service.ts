@@ -1,4 +1,11 @@
-import { computed, Injectable, LOCALE_ID, inject, signal } from "@angular/core";
+import {
+  afterNextRender,
+  computed,
+  Injectable,
+  LOCALE_ID,
+  inject,
+  signal,
+} from "@angular/core";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { AppSettingsService } from "./app-settings.service";
 
@@ -18,6 +25,17 @@ type LocaleWithTimeZones = Intl.Locale & {
   readonly timeZones?: readonly string[];
   getTimeZones?: () => readonly string[];
 };
+
+type LocaleWithWeekInfo = Intl.Locale & {
+  readonly weekInfo?: { firstDay: number };
+  getWeekInfo?: () => { firstDay: number };
+};
+
+/** Days as `Date.getDay()` counts them; a few regions start on Saturday. */
+export type WeekStart = 0 | 1 | 6;
+
+/** What the server renders: it does not know the visitor's region. */
+const DEFAULT_WEEK_START: WeekStart = 1;
 
 export const nativeDateTimePreferences =
   registerPlugin<DateTimePreferencesPlugin>("DateTimePreferences");
@@ -58,6 +76,32 @@ export class DateTimeFormatService {
             : detected.hourCycle,
     } satisfies ResolvedDateTimePreferences;
   });
+
+  private readonly rendered = signal(Capacitor.isNativePlatform());
+
+  /**
+   * The first day of the week for every calendar and weekly total. It stays
+   * at the server's default until the first render, so that a calendar rendered
+   * on the server hydrates with the same days.
+   */
+  readonly weekStart = computed<WeekStart>(() => {
+    if (!this.rendered()) return DEFAULT_WEEK_START;
+    switch (this.appSettings.weekStart()) {
+      case "monday":
+        return 1;
+      case "sunday":
+        return 0;
+      default:
+        return resolveWeekStart(
+          this.preferences().locale,
+          Intl.DateTimeFormat().resolvedOptions().timeZone,
+        );
+    }
+  });
+
+  constructor() {
+    afterNextRender(() => this.rendered.set(true));
+  }
 
   async initialize(): Promise<void> {
     if (!Capacitor.isNativePlatform()) return;
@@ -169,6 +213,30 @@ export function resolveHourCycle(
   return regionalHourCycle === "h23" || regionalHourCycle === "h24"
     ? regionalHourCycle
     : systemHourCycle;
+}
+
+/**
+ * Many people outside the USA browse in plain "en-US". As for the hour cycle,
+ * the time zone's region decides when the language alone suggests Sunday.
+ */
+export function resolveWeekStart(locale: string, timeZone?: string): WeekStart {
+  const weekStart = localeWeekStart(locale);
+  if (weekStart === DEFAULT_WEEK_START) return weekStart;
+
+  const region = inferRegionFromTimeZone(timeZone);
+  return region ? localeWeekStart(localeWithRegion(locale, region)) : weekStart;
+}
+
+function localeWeekStart(locale: string): WeekStart {
+  try {
+    const info = new Intl.Locale(locale) as LocaleWithWeekInfo;
+    const firstDay = (info.getWeekInfo?.() ?? info.weekInfo)?.firstDay;
+    if (firstDay === 7) return 0;
+    if (firstDay === 6) return 6;
+  } catch {
+    // Fall through to the common default.
+  }
+  return DEFAULT_WEEK_START;
 }
 
 export function inferRegionFromTimeZone(

@@ -619,6 +619,43 @@
             </mat-button-toggle-group>
           </div>
 
+          <div class="my-4 p-3 settings-box border">
+            <h3 class="mat-title-medium m-0" i18n="@@settings.week_start.heading">
+              First day of the week
+            </h3>
+            <p
+              class="mat-body mt-2 mb-3"
+              i18n="@@settings.week_start.description"
+            >
+              Used for calendars, date pickers and your weekly training totals.
+            </p>
+            <mat-button-toggle-group
+              aria-label="First day of the week"
+              i18n-aria-label="@@settings.week_start.aria_label"
+              [value]="appSettings.weekStart()"
+              (change)="appSettings.weekStart.set($event.value)"
+            >
+              <mat-button-toggle
+                value="automatic"
+                i18n="@@settings.week_start.automatic"
+              >
+                Automatic
+              </mat-button-toggle>
+              <mat-button-toggle
+                value="monday"
+                i18n="@@settings.week_start.monday"
+              >
+                Monday
+              </mat-button-toggle>
+              <mat-button-toggle
+                value="sunday"
+                i18n="@@settings.week_start.sunday"
+              >
+                Sunday
+              </mat-button-toggle>
+            </mat-button-toggle-group>
+          </div>
+
           <h3 class="mat-title-large mt-4" i18n="@@settings.group.privacy">Privacy and permissions</h3>
           <app-local-legend-settings class="my-4" />
           <section class="my-4 p-3 settings-box border">

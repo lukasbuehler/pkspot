@@ -28,7 +28,7 @@
 
   <div class="calendar-shell" [class.is-wide]="wide()">
     <div class="weekday-row" aria-hidden="true">
-      @for (label of weekdayLabels; track $index) {
+      @for (label of weekdayLabels(); track $index) {
         <span>{{ label }}</span>
       }
     </div>

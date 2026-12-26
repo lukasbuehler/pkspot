@@ -36,7 +36,7 @@ describe("continuous event calendar model", () => {
   it("deduplicates weeks shared by adjacent months", () => {
     const calendar = buildContinuousEventCalendar(
       ["2026-07", "2026-08"],
-      "de-CH",
+      1,
       [],
       new Date("2026-07-15T12:00:00.000Z"),
     );

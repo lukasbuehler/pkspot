@@ -112,7 +112,7 @@ export class ContinuousEventCalendarComponent {
   readonly queryCalendar = computed(() =>
     buildContinuousEventCalendar(
       this.monthKeys(),
-      this._locale,
+      this._dateTime.weekStart(),
       [],
       this.now(),
     ),
@@ -158,12 +158,14 @@ export class ContinuousEventCalendarComponent {
   readonly calendar = computed(() =>
     buildContinuousEventCalendar(
       this.monthKeys(),
-      this._locale,
+      this._dateTime.weekStart(),
       this.events(),
       this.now(),
     ),
   );
-  readonly weekdayLabels = calendarWeekdayLabels(this._locale);
+  readonly weekdayLabels = computed(() =>
+    calendarWeekdayLabels(this._locale, this._dateTime.weekStart()),
+  );
   readonly monthLabels = computed(() =>
     Object.fromEntries(
       this.calendar()
