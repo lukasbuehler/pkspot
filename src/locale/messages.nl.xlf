@@ -11143,6 +11143,24 @@
         <target>Boven</target>
       </segment>
     </unit>
+    <unit id="embed.terms.accept">
+      <segment state="translated">
+        <source>I accept the Embedding Terms for my website.</source>
+        <target>Ik accepteer de Voorwaarden voor inbedden voor mijn website.</target>
+      </segment>
+    </unit>
+    <unit id="embed.terms.hint">
+      <segment state="translated">
+        <source> Accept the Embedding Terms to get the code. </source>
+        <target> Accepteer de Voorwaarden voor inbedden om de code te krijgen. </target>
+      </segment>
+    </unit>
+    <unit id="embed.terms.link">
+      <segment state="translated">
+        <source>Read the Embedding Terms</source>
+        <target>Lees de Voorwaarden voor inbedden</target>
+      </segment>
+    </unit>
     <unit id="embedConsent.eyebrow.default">
       <segment state="translated">
         <source>Embedded from PK Spot</source>

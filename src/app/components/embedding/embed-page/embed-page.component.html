@@ -267,12 +267,36 @@
           >PK Spot Privacy Policy</a
         >
       </div>
+      <div class="p-3 border rounded mb-3">
+        <mat-checkbox
+          class="d-block"
+          [checked]="embedTermsAccepted()"
+          (change)="embedTermsAccepted.set($event.checked)"
+          i18n="@@embed.terms.accept"
+          >I accept the Embedding Terms for my website.</mat-checkbox
+        >
+        <!-- Shown in place, so reading them does not reset the settings above. -->
+        <mat-expansion-panel class="mat-elevation-z0 mt-2">
+          <mat-expansion-panel-header>
+            <mat-panel-title i18n="@@embed.terms.link"
+              >Read the Embedding Terms</mat-panel-title
+            >
+          </mat-expansion-panel-header>
+          <app-embedding-terms />
+        </mat-expansion-panel>
+      </div>
       @if (iframeCode()) {
-      <app-code-block
-        [code]="iframeCode()"
-        analyticsEventName="embed_code_copied"
-        [analyticsProperties]="embedAnalyticsProperties()"
-      ></app-code-block>
+        @if (embedTermsAccepted()) {
+        <app-code-block
+          [code]="iframeCode()"
+          analyticsEventName="embed_code_copied"
+          [analyticsProperties]="embedAnalyticsProperties()"
+        ></app-code-block>
+        } @else {
+        <p class="mat-body-medium" role="status" i18n="@@embed.terms.hint">
+          Accept the Embedding Terms to get the code.
+        </p>
+        }
       }
     </div>
   </div>

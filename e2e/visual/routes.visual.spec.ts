@@ -948,10 +948,20 @@ test.describe("Route visual regression @visual", () => {
     await page.goto("/de/embed?embedType=events&country=ch", { waitUntil: "domcontentloaded" });
     const preview = page.locator(".embed-preview iframe");
     await expect(preview).toHaveAttribute("src", /\/embedded\/events\?country=ch$/u);
+    // The code appears only after the website owner accepted the Embedding Terms.
+    await expect(page.locator("app-code-block")).toHaveCount(0);
+    // A tick that lands before the page is interactive is lost, so tick until the code shows.
+    await expect(async () => {
+      await page.locator("app-embed-page mat-checkbox input").check();
+      await expect(page.locator("app-code-block")).toBeVisible({ timeout: 1_000 });
+    }).toPass();
     await expect(page.locator("app-code-block")).toContainText("/embedded/events?country=ch");
+    await expect(page.locator("app-code-block")).toContainText("/terms-of-service#embedding");
     await expect(page.frameLocator(".embed-preview iframe").locator("app-embedded-events-page"))
       .toContainText("Visual Santa Jam");
     await expect(page.locator("#alainMenuButton")).toHaveCount(0);
+    // Ticking the box scrolled down; the picture shows the configurator at the top, as before.
+    await page.evaluate(() => window.scrollTo(0, 0));
     // A full-page capture resizes the viewport, which briefly switches the shell to Alain mode.
     await expect(page).toHaveScreenshot("embed-event-calendar.png", { maxDiffPixels: 2_000 });
   });
@@ -2955,6 +2965,8 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
       "src",
       /visual-city-jam/u,
     );
+    await expect(page.locator("app-embed-page mat-checkbox input")).not.toBeChecked();
+    await expect(page.locator("app-code-block")).toHaveCount(0);
   }
 
   if (route.eventMapLayout) {

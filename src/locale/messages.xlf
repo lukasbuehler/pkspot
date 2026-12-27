@@ -3792,6 +3792,21 @@
         <source>Top</source>
       </segment>
     </unit>
+    <unit id="embed.terms.accept">
+      <segment>
+        <source>I accept the Embedding Terms for my website.</source>
+      </segment>
+    </unit>
+    <unit id="embed.terms.hint">
+      <segment>
+        <source> Accept the Embedding Terms to get the code. </source>
+      </segment>
+    </unit>
+    <unit id="embed.terms.link">
+      <segment>
+        <source>Read the Embedding Terms</source>
+      </segment>
+    </unit>
     <unit id="embedConsent.eyebrow.default">
       <segment>
         <source>Embedded from PK Spot</source>

@@ -16,6 +16,9 @@ import {
 } from "@angular/core";
 import { FormsModule, ReactiveFormsModule } from "@angular/forms";
 import { MatButtonModule } from "@angular/material/button";
+import { MatCheckboxModule } from "@angular/material/checkbox";
+import { MatExpansionModule } from "@angular/material/expansion";
+import { EmbeddingTermsComponent } from "../embedding-terms/embedding-terms.component";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatSlideToggleModule } from "@angular/material/slide-toggle";
 import { MatSlideToggleChange } from "@angular/material/slide-toggle";
@@ -66,6 +69,7 @@ import {
   buildEmbedPageQueryParams,
   clampSafeAreaInset,
   defaultEmbedType as defaultEmbedTypeValue,
+  embedTermsComment,
   embedCreditTextForLanguage,
   eventCommunitiesAfterSelection,
   EmbedLanguage,
@@ -90,6 +94,9 @@ import {
     MatSlideToggleModule,
     FormsModule,
     MatButtonModule,
+    MatCheckboxModule,
+    MatExpansionModule,
+    EmbeddingTermsComponent,
     ReactiveFormsModule,
     CodeBlockComponent,
     ChipSelectorComponent,
@@ -318,12 +325,21 @@ export class EmbedPageComponent {
     return buildUnembeddedUrlFromHref(url, { includeEmbedCtaUtm: false });
   });
 
+  /**
+   * The code is shown only after the website owner accepted the Embedding
+   * Terms (Terms of Service, section 17). Google's Maps Platform terms ask us
+   * to bind websites that embed the map to a notice about Google Maps, so this
+   * starts unticked on every visit and is never remembered.
+   */
+  embedTermsAccepted = signal(false);
+
   iframeCode = computed<string>(() => {
     const url = this.unsafeIframeUrl();
     const publicUrl = this.publicContentUrl();
     if (!url) return "";
     const creditText = this.embedCreditText();
-    return `<div style="width:100%;max-width:100%;height:620px;border-radius:8px;overflow:hidden;">
+    return `${embedTermsComment(url)}
+<div style="width:100%;max-width:100%;height:620px;border-radius:8px;overflow:hidden;">
   <iframe src="${url}" title="${creditText.iframeTitle}" loading="lazy" style="display:block;width:100%;height:calc(100% - 22px);border:0;overflow:hidden;"></iframe>
   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 12px 0;font:11px/1.35 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#6f7378;">
     <span>${creditText.interactiveLabel}</span>

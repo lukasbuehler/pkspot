@@ -10981,6 +10981,24 @@
         <target>Haut</target>
       </segment>
     </unit>
+    <unit id="embed.terms.accept">
+      <segment state="translated">
+        <source>I accept the Embedding Terms for my website.</source>
+        <target>J’accepte les Conditions d’intégration pour mon site web.</target>
+      </segment>
+    </unit>
+    <unit id="embed.terms.hint">
+      <segment state="translated">
+        <source> Accept the Embedding Terms to get the code. </source>
+        <target> Accepte les Conditions d’intégration pour obtenir le code. </target>
+      </segment>
+    </unit>
+    <unit id="embed.terms.link">
+      <segment state="translated">
+        <source>Read the Embedding Terms</source>
+        <target>Lire les Conditions d’intégration</target>
+      </segment>
+    </unit>
     <unit id="embedConsent.eyebrow.default">
       <segment state="translated">
         <source>Embedded from PK Spot</source>

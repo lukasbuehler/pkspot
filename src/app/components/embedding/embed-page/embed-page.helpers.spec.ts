@@ -5,6 +5,7 @@ import {
   buildEmbedPageQueryParams,
   clampSafeAreaInset,
   embedCreditTextForLanguage,
+  embedTermsComment,
   eventCommunitiesAfterSelection,
   NO_SAFE_AREA,
   mapEmbedContentParams,
@@ -98,6 +99,16 @@ describe("embed page helpers", () => {
     expect(normalizeEmbedLanguage("de-CH")).toBe("de");
     expect(embedCreditTextForLanguage("de-CH").dataByLabel).toBe(
       "Eventdaten von",
+    );
+  });
+
+  it("points the snippet to the Embedding Terms on the site the frame comes from", () => {
+    expect(embedTermsComment("https://test.pkspot.app/de/embedded/map?area=1,2,3,4")).toBe(
+      "<!-- PK Spot embed. By using this code you accept the Embedding Terms: https://test.pkspot.app/terms-of-service#embedding -->",
+    );
+    expect(embedTermsComment("/embedded/map")).toContain("https://pkspot.app/terms-of-service#embedding");
+    expect(embedTermsComment("capacitor://pkspot.app/embedded/map")).toContain(
+      " https://pkspot.app/terms-of-service#embedding",
     );
   });
 

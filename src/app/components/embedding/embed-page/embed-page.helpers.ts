@@ -119,6 +119,25 @@ export function embedCreditTextForLanguage(
   return embedCreditTextByLanguage[normalizeEmbedLanguage(value)];
 }
 
+/**
+ * First line of every embed snippet. It keeps a pointer to the Embedding
+ * Terms (Terms of Service, section 17) in the source of the website that
+ * uses the code, on the same site the frame comes from.
+ */
+export function embedTermsComment(iframeUrl: string): string {
+  let origin = "https://pkspot.app";
+  try {
+    const url = new URL(iframeUrl);
+    // The apps run on capacitor://, whose origin is not a public address.
+    if (url.protocol === "https:" || url.protocol === "http:") {
+      origin = url.origin;
+    }
+  } catch {
+    // A relative or broken address keeps the production link.
+  }
+  return `<!-- PK Spot embed. By using this code you accept the Embedding Terms: ${origin}/terms-of-service#embedding -->`;
+}
+
 export function readEmbedPageEventId(paramMap: ParamMap): string | null {
   const eventId = paramMap.get("eventId")?.trim();
   return eventId || null;
