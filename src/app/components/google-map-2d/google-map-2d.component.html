@@ -410,12 +410,13 @@
     }
     <!-- Additional Markers (amenities, custom markers, etc.) -->
     @if (zoom >= 16) {
-      @for (marker of markers(); track trackMarker($index, marker)) {
+      @for (item of getVisibleMarkers(); track trackMarker(item.index, item.marker)) {
         <app-advanced-map-marker
-          [marker]="marker"
-          [index]="$index"
+          [marker]="item.marker"
+          [index]="item.index"
           [zoom]="zoom"
           [forceFullMarker]="true"
+          [collisionsResolved]="true"
           (markerClick)="markerClick($event)"
         ></app-advanced-map-marker>
       }

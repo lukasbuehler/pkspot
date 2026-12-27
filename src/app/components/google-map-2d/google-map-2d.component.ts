@@ -138,6 +138,12 @@ const POINT_MARKER_FULL_COLLISION_SIZE_PX = 48;
 // so pills under them collapse into presence dots instead of hiding behind.
 const FOCUS_PIN_COLLISION_WIDTH_PX = 48;
 const FOCUS_PIN_COLLISION_HEIGHT_PX = 56;
+// An amenity marker with one icon, and the room each further icon takes; see
+// `.amenity-marker` in marker.component.scss.
+const AMENITY_MARKER_COLLISION_SIZE_PX = 36;
+const AMENITY_MARKER_EXTRA_ICON_PX = 22;
+// A Spot's pill with a rating and an icon.
+const SPOT_MARKER_DRAWN_WIDTH_PX = 72;
 const MAP_PROFILE_FULL_SNAPSHOT_INTERVAL_MS = 1_000;
 
 interface MarkerCollisionLayoutCache {
@@ -147,6 +153,22 @@ interface MarkerCollisionLayoutCache {
   zoom: number;
   focusPinsKey: string;
   layout: MapMarkerCollisionLayout;
+  candidates: readonly MapMarkerCollisionCandidate[];
+}
+
+/** An additional marker with its place in the `markers` input. */
+interface IndexedMarker {
+  marker: MarkerSchema;
+  index: number;
+}
+
+interface VisibleMarkersCache {
+  markers: MarkerSchema[];
+  priorityMarkers: MarkerSchema[];
+  layout: MapMarkerCollisionLayout;
+  showAllPins: boolean;
+  zoom: number;
+  visibleMarkers: IndexedMarker[];
 }
 
 interface VisibleRegularSpotMarkersCache {
@@ -1044,6 +1066,95 @@ export class GoogleMap2dComponent
       .collapsedCommunityMarkers;
   }
 
+  /**
+   * The additional markers, such as amenities, that have room on the map.
+   *
+   * Everything else on the map comes first, then their own priority decides,
+   * then their id. They are laid out for whole zoom levels, so the choice stays
+   * the same while the map is panned or zoomed within a level.
+   */
+  getVisibleMarkers(): IndexedMarker[] {
+    const markers = this.markers();
+    const priorityMarkers = this.priorityMarkers();
+    const showAllPins = this.showAllHighlightedSpotPins();
+    const zoom = Math.floor(this.zoom);
+    const layout = this._getMarkerCollisionLayout();
+    const cached = this._visibleMarkersCache;
+    if (
+      cached?.markers === markers &&
+      cached.priorityMarkers === priorityMarkers &&
+      cached.layout === layout &&
+      cached.showAllPins === showAllPins &&
+      cached.zoom === zoom
+    ) {
+      return cached.visibleMarkers;
+    }
+
+    const alwaysShown = (marker: MarkerSchema) =>
+      marker.priority === "required" || marker.ignoreCollisions === true;
+    const candidateOf = (marker: MarkerSchema, id: string): MapMarkerCollisionCandidate => {
+      const isAmenity = marker.presentation === "amenity";
+      const extraIcons = Math.max((marker.icons?.length ?? 1) - 1, 0);
+      return {
+        id,
+        kind: "point",
+        location: marker.location,
+        priority: getMapMarkerPriority(marker),
+        widthPx: isAmenity
+          ? AMENITY_MARKER_COLLISION_SIZE_PX + extraIcons * AMENITY_MARKER_EXTRA_ICON_PX
+          : FOCUS_PIN_COLLISION_WIDTH_PX,
+        heightPx: isAmenity ? AMENITY_MARKER_COLLISION_SIZE_PX : FOCUS_PIN_COLLISION_HEIGHT_PX,
+        // The amenity marker has no pointer and sits centred on its place.
+        anchor: isAmenity ? "center" : "bottom-center",
+      };
+    };
+
+    const indexed = markers.map((marker, index) => ({
+      marker,
+      index,
+      id: marker.id ?? this.trackMarker(index, marker),
+    }));
+    const hiddenIds = [layout.hiddenEventIds, layout.hiddenCommunityIds, layout.hiddenPointIds];
+    if (!showAllPins) hiddenIds.push(layout.hiddenSpotIds);
+    const fixed = [
+      ...(this._markerCollisionLayoutCache?.candidates ?? [])
+        .filter((candidate) => !hiddenIds.some((ids) => ids.has(candidate.id)))
+        // The layout of Spots keeps generous space between them; an amenity
+        // only has to stay clear of what is drawn.
+        .map((candidate) => ({
+          ...candidate,
+          widthPx: Math.min(candidate.widthPx, SPOT_MARKER_DRAWN_WIDTH_PX),
+        })),
+      ...[...priorityMarkers, ...this.pointMarkers().filter(alwaysShown)].map((marker, index) =>
+        candidateOf(marker, `fixed:${index}`),
+      ),
+      ...indexed
+        .filter(({ marker }) => alwaysShown(marker))
+        .map(({ marker, id }) => candidateOf(marker, id)),
+    ];
+    const { hiddenPointIds } = filterEventSpotCollisions(
+      indexed
+        .filter(({ marker }) => !alwaysShown(marker))
+        .map(({ marker, id }) => candidateOf(marker, id)),
+      zoom,
+      fixed,
+    );
+    const visibleMarkers = indexed
+      .filter(({ id }) => !hiddenPointIds.has(id))
+      .map(({ marker, index }) => ({ marker, index }));
+    this._visibleMarkersCache = {
+      markers,
+      priorityMarkers,
+      layout,
+      showAllPins,
+      zoom,
+      visibleMarkers,
+    };
+    return visibleMarkers;
+  }
+
+  private _visibleMarkersCache: VisibleMarkersCache | null = null;
+
   private _getHighlightedSpotCollisionPartition(
     spots: SpotPreviewData[],
     layout: MapMarkerCollisionLayout,
@@ -1296,6 +1407,7 @@ export class GoogleMap2dComponent
       zoom,
       focusPinsKey,
       layout,
+      candidates,
     };
     this._recordCollisionProfile({
       durationMs,
@@ -4094,9 +4206,8 @@ export class GoogleMap2dComponent
    * Track function for custom markers
    */
   trackMarker(index: number, marker: MarkerSchema): string {
-    // If marker has a unique ID (e.g. spot ID), use it
-    // For now fall back to index if no unique ID is apparent, or combine properties
-    // Using name and location as unique key
+    if (marker.id) return marker.id;
+    // Without an id, the name and location identify the marker.
     if (marker.name)
       return `${marker.name}_${marker.location.lat}_${marker.location.lng}`;
     return `${index}_${marker.location.lat}_${marker.location.lng}`;

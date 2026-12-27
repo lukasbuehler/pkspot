@@ -35,6 +35,12 @@ export class AdvancedMapMarkerComponent {
   forceFullMarker = input<boolean>(false);
   emitDotClick = input<boolean>(false);
   hoverPreviewEnabled = input<boolean>(false);
+  /**
+   * The map has already decided which overlapping markers to show. Google's own
+   * collision handling stays off then: it takes markers off the map and puts
+   * them back while zooming, which flickers.
+   */
+  collisionsResolved = input<boolean>(false);
   markerClick = output<number>();
   readonly previewVisible = signal(false);
 
@@ -51,6 +57,9 @@ export class AdvancedMapMarkerComponent {
         this.hoverPreviewEnabled() && this.previewVisible() ? 1_000_000 : 0;
       return {
         ...options,
+        ...(this.collisionsResolved()
+          ? { collisionBehavior: google.maps.CollisionBehavior.REQUIRED }
+          : {}),
         zIndex: (options.zIndex ?? 0) + hoverBoost,
       };
     });
