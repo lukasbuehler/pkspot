@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "../fixtures/test-base";
 import { MapPage } from "../pages/map.page";
 
 /**
@@ -14,6 +15,16 @@ async function hideLiveEventSection(page: Page): Promise<void> {
   await page.addStyleTag({
     content:
       ".object-panel-section:has(app-map-event-list) { display: none !important; }",
+  });
+}
+
+/**
+ * The map lies behind the whole mobile layout, so a mask would cover the UI.
+ * Its Spots are live data, and tests draw no tiles (fixtures/google-maps.ts).
+ */
+async function hideMapSurface(page: Page): Promise<void> {
+  await page.addStyleTag({
+    content: "app-google-map-2d, app-google-map-2d * { visibility: hidden !important; }",
   });
 }
 
@@ -63,15 +74,13 @@ test.describe("Map Page Visual Regression @visual", () => {
       page.locator("app-bottom-sheet app-spot-preview-card").first(),
     ).toBeInViewport({ ratio: 0.05 });
 
-    await page.addStyleTag({
-      content: "gmp-advanced-marker { visibility: hidden !important; }",
-    });
+    await hideMapSurface(page);
 
     await expect(page).toHaveScreenshot("map-page-mobile.png", {
       maxDiffPixels: 3_000,
       fullPage: false,
       animations: "disabled",
-      // Live pins, counts and photos change independently of the sheet geometry.
+      // Live counts and photos change independently of the sheet geometry.
       mask: [
         page.locator("app-map-object-panel app-filter-chips-bar, app-map-object-panel app-spot-list"),
       ],
@@ -103,9 +112,7 @@ test.describe("Map Page Visual Regression @visual", () => {
     const panel = page.locator("app-map-object-panel[data-visual-panel]");
     // Live pins, counts and photos change independently of the layout.
     await hideLiveEventSection(page);
-    await page.addStyleTag({
-      content: "gmp-advanced-marker { visibility: hidden !important; }",
-    });
+    await hideMapSurface(page);
     const dynamicPanelContent = page.locator(
       [
         "app-map-object-panel app-filter-chips-bar",
