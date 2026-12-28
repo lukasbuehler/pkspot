@@ -3,13 +3,13 @@
 
 @mixin color($theme) {
   mat-toolbar {
-    background-color: mat.get-theme-color($theme, surface-container) !important;
+    background-color: var(--mat-sys-surface-container) !important;
   }
 
   .check-in-chip {
-    background-color: mat.get-theme-color($theme, surface-container-highest);
-    color: mat.get-theme-color($theme, on-surface);
-    border: 1px solid mat.get-theme-color($theme, outline-variant);
+    background-color: var(--mat-sys-surface-container-highest);
+    color: var(--mat-sys-on-surface);
+    border: 1px solid var(--mat-sys-outline-variant);
   }
 }
 

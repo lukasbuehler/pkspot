@@ -2,13 +2,13 @@
 
 @mixin color($theme) {
   app-bottom-sheet > div.sheet {
-    background: mat.get-theme-color($theme, surface-container-low);
+    background: var(--mat-sys-surface-container-low);
   }
 
   html.map-glass-blur-enabled app-bottom-sheet > div.sheet {
     background: color-mix(
       in srgb,
-      #{mat.get-theme-color($theme, surface-container-low)} 88%,
+      var(--mat-sys-surface-container-low) 88%,
       transparent
     );
     backdrop-filter: blur(10px);

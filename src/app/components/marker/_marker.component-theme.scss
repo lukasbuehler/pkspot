@@ -23,12 +23,12 @@
   }
   .pin-tertiary {
     > div {
-      border-color: mat.get-theme-color($theme, on-tertiary-container);
-      background-color: mat.get-theme-color($theme, tertiary-container);
-      color: mat.get-theme-color($theme, on-tertiary-container);
+      border-color: var(--mat-sys-on-tertiary-container);
+      background-color: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
     }
     > svg {
-      fill: mat.get-theme-color($theme, on-tertiary-container);
+      fill: var(--mat-sys-on-tertiary-container);
     }
   }
   .pin-gray {
@@ -43,8 +43,8 @@
   }
   .pin-reported {
     > div {
-      background-color: light-dark(var(--mat-sys-inverse-surface), var(--mat-sys-surface-container-highest));
-      color: light-dark(var(--mat-sys-inverse-on-surface), var(--mat-sys-on-surface));
+      background-color: var(--app-reported-pin-container);
+      color: var(--app-reported-pin-on-container);
     }
   }
   .pin-iconic {
@@ -60,7 +60,7 @@
 
   .marker-primary-dark {
     @extend .marker !optional;
-    background-color: mat.get-theme-color($theme, primary);
+    background-color: var(--mat-sys-primary);
     border-color: var(--mat-sys-primary-container);
   }
 
@@ -70,7 +70,7 @@
   }
   .marker-tertiary-dark {
     @extend .marker !optional;
-    background-color: mat.get-theme-color($theme, on-tertiary-container);
+    background-color: var(--mat-sys-on-tertiary-container);
   }
 }
 

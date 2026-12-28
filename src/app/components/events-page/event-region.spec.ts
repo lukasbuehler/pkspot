@@ -16,7 +16,7 @@ describe("event region", () => {
   });
 
   it("has a theme colour for every region and the primary colour for none", () => {
-    const styles = readFileSync("src/styles.scss", "utf8");
+    const styles = readFileSync("src/theming/_app-colors.scss", "utf8");
     for (const region of Object.keys(EVENT_REGION_LABELS) as EventRegionKey[]) {
       expect(eventRegionColor(region)).toBe(`var(--event-region-${region})`);
       expect(styles).toContain(`--event-region-${region}: #`);

@@ -2,37 +2,23 @@
 @use "@angular/material" as mat;
 
 @mixin color($theme) {
-  div.info-panel,
-  div.drawer-container {
-    // background-color: mat.get-theme-color($theme, surface-container-low);
-  }
-
   :root,
   body,
   html {
+    // Known fault, kept for the light-mode work: a custom property takes its
+    // value as written, so this holds the text "mat.get-theme-color(...)",
+    // not a colour, and Swiper parts that read it get no colour at all.
+    // Fixing it changes the image carousel, so it waits for that review.
     --swiper-theme-color: mat.get-theme-color($theme, primary) !important;
-    // --mat-app-background-color: mat.get-theme-color(
-    //   $theme,
-    //   surface-container-lowest
-    // );
-    background-color: #0e0e11; // background-color: mat.get-theme-color($theme, surface-container-lowest);
+    background-color: var(--app-page-background);
   }
 
-  // body,
-  // html {
-  //   // background-color: mat.get-theme-color($theme, surface-container-low);
-  //   body {
-  //     // background: mat.get-theme-color($theme, surface-container-lowest);
-  //     // color: var(--mat-sys-on-surface);
-  //   }
-  // }
-
   .mat-mdc-dialog-surface {
-    background-color: mat.get-theme-color($theme, surface-container-high);
+    background-color: var(--mat-sys-surface-container-high);
   }
 
   .mat-mdc-menu-panel {
-    background-color: mat.get-theme-color($theme, surface-container-highest);
+    background-color: var(--mat-sys-surface-container-highest);
   }
 }
 

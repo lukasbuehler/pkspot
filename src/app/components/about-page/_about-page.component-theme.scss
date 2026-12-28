@@ -3,7 +3,7 @@
 
 @mixin color($theme) {
   .sph-background {
-    background-color: mat.get-theme-color($theme, secondary);
+    background-color: var(--mat-sys-secondary);
   }
 
   .spka-background {
@@ -12,19 +12,19 @@
   }
 
   .font-primary {
-    color: mat.get-theme-color($theme, primary);
+    color: var(--mat-sys-primary);
   }
 
   .font-secondary {
-    color: mat.get-theme-color($theme, secondary);
+    color: var(--mat-sys-secondary);
   }
 
   .feature-title::after {
-    background: mat.get-theme-color($theme, primary);
+    background: var(--mat-sys-primary);
   }
 
   .value-row a {
-    color: mat.get-theme-color($theme, primary);
+    color: var(--mat-sys-primary);
   }
 
   .about-page-background {
@@ -32,7 +32,7 @@
         circle at top right,
         color-mix(
           in srgb,
-          mat.get-theme-color($theme, primary),
+          var(--mat-sys-primary),
           transparent 90%
         ),
         transparent 60%
@@ -41,7 +41,7 @@
         circle at bottom left,
         color-mix(
           in srgb,
-          mat.get-theme-color($theme, secondary),
+          var(--mat-sys-secondary),
           transparent 90%
         ),
         transparent 60%

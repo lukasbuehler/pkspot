@@ -154,24 +154,20 @@ $_rest: (
 $_primary: map.merge(map.get($_palettes, primary), $_rest);
 $_tertiary: map.merge(map.get($_palettes, tertiary), $_rest);
 
-$light-theme: mat.define-theme(
-  (
-    color: (
-      theme-type: light,
-      primary: $_primary,
-      tertiary: $_tertiary,
-    ),
-    density: (
-      scale: -1,
-    ),
-  )
-);
+// The Sass theme object feeds the component mixins below
+// (`all-component-themes`, the colour variants, `chips-color` in styles.scss).
+// With `use-system-variables` they emit `var(--mat-sys-primary)` and so on
+// instead of fixed hex values, so every component colour follows the
+// `--mat-sys-*` tokens that `mat.theme()` sets on `html`. Changing those
+// tokens is then enough to recolour the whole app, as a light theme needs.
+// Typography keeps fixed values, as before.
 $dark-theme: mat.define-theme(
   (
     color: (
       theme-type: dark,
       primary: $_primary,
       tertiary: $_tertiary,
+      use-system-variables: true,
     ),
     density: (
       scale: -1,
@@ -253,14 +249,4 @@ html {
   @include styles.theme($dark-theme);
   @include map-component.theme($dark-theme);
   @include marker.theme($dark-theme);
-  //   @media (prefers-color-scheme: light) {
-  //     @include mat.all-component-colors($light-theme);
-  //     @include mat3-nav-button.theme($light-theme);
-  //     @include bottom-sheet.theme($light-theme);
-  //     @include about-page.theme($light-theme);
-  //     @include nav-rail.theme($light-theme);
-  //     @include map-page.theme($light-theme);
-  //     @include app.theme($light-theme);
-  //     @include styles.theme($light-theme);
-  //   }
 }
