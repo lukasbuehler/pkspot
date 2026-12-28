@@ -25,7 +25,9 @@
   [attr.aria-label]="accessibleLabel()"
   (click)="trackClick()"
 >
-  <app-event-calendar-thumbnail [event]="event()" [muted]="isPast()" />
+  @if (hasLogo()) {
+    <app-event-calendar-thumbnail [event]="event()" [muted]="isPast()" />
+  }
   <span class="event-copy">
     @if (flag()) {
       <span class="event-flag" aria-hidden="true">{{ flag() }}</span>

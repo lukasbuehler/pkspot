@@ -46,6 +46,11 @@ describe("EventCalendarItemComponent", () => {
     expect(element.querySelector("a")?.getAttribute("aria-label")).toContain("Hall, Gdańsk, Poland");
   });
 
+  it("shows a logo only when the event has one", () => {
+    expect(render().querySelector("app-event-calendar-thumbnail")).toBeNull();
+    expect(render({ logoSrc: "assets/logo.png" }).querySelector("app-event-calendar-thumbnail img")).not.toBeNull();
+  });
+
   it("opens the event outside a frame only when asked to", () => {
     expect(render().querySelector("a")?.hasAttribute("target")).toBe(false);
     fixture.componentRef.setInput("linkTarget", "_blank");

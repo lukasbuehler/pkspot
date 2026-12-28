@@ -17,7 +17,10 @@ import {
 } from "../../shared/event-calendar-filters";
 import { eventCountry, eventRegion, eventRegionColor } from "./event-region";
 import { eventDiscoveryAccessibleLabel } from "./event-discovery-accessibility";
-import { EventCalendarThumbnailComponent } from "./event-calendar-thumbnail.component";
+import {
+  eventCalendarLogoSrc,
+  EventCalendarThumbnailComponent,
+} from "./event-calendar-thumbnail.component";
 import { EventHostLineComponent } from "../event-host-line/event-host-line.component";
 
 @Component({
@@ -69,6 +72,7 @@ export class EventCalendarItemComponent {
   );
   private readonly _country = computed(() => eventCountry(this.event()));
   readonly flag = computed(() => eventCountryFlag(this._country() ?? ""));
+  readonly hasLogo = computed(() => !!eventCalendarLogoSrc(this.event()));
   readonly route = computed(() => [
     "/events",
     this.event().slug ?? this.event().id,

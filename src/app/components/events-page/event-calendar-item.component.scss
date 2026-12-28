@@ -1,4 +1,12 @@
 :host {
+  // One solid tonal colour per event, strong enough to tell regions apart while
+  // the text on it keeps a contrast of about 7:1.
+  --event-container: color-mix(
+    in srgb,
+    var(--event-region-color) 40%,
+    var(--mat-sys-surface)
+  );
+
   z-index: 2;
   min-width: 0;
   padding: 2px 3px;
@@ -11,16 +19,10 @@
   align-items: center;
   gap: 0.35rem;
   min-width: 0;
-  padding: 0.25rem 0.4rem;
+  padding: 0.3rem 0.45rem;
   overflow: hidden;
-  border: 1px solid transparent;
-  border-inline-start: 3px solid var(--event-region-color);
   border-radius: 8px;
-  background: color-mix(
-    in srgb,
-    var(--event-region-color) 26%,
-    var(--mat-sys-surface)
-  );
+  background: var(--event-container);
   color: var(--mat-sys-on-surface);
   text-decoration: none;
 }
@@ -36,19 +38,16 @@
 }
 
 .calendar-event.is-live {
-  border-color: var(--mat-sys-secondary);
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
 }
 
 .calendar-event.is-past {
-  border-color: var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface-variant);
 }
 
 .calendar-event.is-cancelled {
-  border-color: var(--mat-sys-error);
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
   text-decoration: line-through;
@@ -84,6 +83,8 @@
   // Not struck through or bold with the event name.
   display: inline-block;
   font-weight: 400;
+  // Flag emoji are drawn a little above the middle of the line.
+  translate: 0 0.04em;
 }
 
 .event-rsvp {
@@ -123,15 +124,12 @@
   height: 16px;
   align-items: center;
   min-width: 0;
-  padding: 0 4px;
+  // Capitals sit above the middle of their line; 1px at the top centres them.
+  padding: 1px 4px 0;
+  box-sizing: border-box;
   overflow: hidden;
-  border-inline-start: 3px solid var(--event-region-color);
   border-radius: 4px;
-  background: color-mix(
-    in srgb,
-    var(--event-region-color) 26%,
-    var(--mat-sys-surface)
-  );
+  background: var(--event-container);
   color: var(--mat-sys-on-surface);
 }
 
@@ -154,23 +152,19 @@
 
 // Green only while an event is happening.
 .calendar-bar.is-live {
-  border-color: var(--mat-sys-secondary);
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
 }
 
 .calendar-bar.is-past {
-  border-color: var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-highest);
   color: var(--mat-sys-on-surface-variant);
 }
 
 .calendar-bar.is-cancelled {
-  border-color: var(--mat-sys-error);
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
   text-decoration: line-through;
-  opacity: 0.7;
 }
 
 .calendar-bar.continues-before {
