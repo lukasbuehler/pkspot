@@ -67,9 +67,13 @@ hold the details; read the ones your task touches before you start.
   - `npm run architecture` when you change Cloud Functions, callable calls,
     Firestore or Storage paths, secrets or native plugins. It redraws the
     diagrams in `architecture/`; CI fails when they are out of date.
-- GitHub CI runs the full suite on every PR from a branch in this repository
-  and on every push to `development` and `main`. Merge only when it is green.
-  `npm run test:all` runs everything locally when you need it.
+- GitHub CI runs the full suite on every push to `development` and `main` and
+  on every PR into `main`. PRs into `development` skip the Firebase emulator
+  suites that their changes cannot affect; the rules are in
+  `scripts/ci/emulator-plan.mjs`, and `node scripts/ci/emulator-plan.mjs --base
+  origin/development` shows the plan for a branch. PRs from forks run no CI.
+  Merge only when it is green. `npm run test:all` runs everything locally when
+  you need it.
 - Do not report work as done while a test you ran or the build fails. Fix it or
   name the blocker.
 - Before you commit a change that goes into a PR, have the newest GPT Astra
