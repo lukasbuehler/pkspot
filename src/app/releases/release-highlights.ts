@@ -5,6 +5,7 @@ import { ReleaseIconTone } from "./release-notes";
  * matches `name` in `release-notes.ts`; the README uses that one.
  */
 export const RELEASE_NAMES: Readonly<Record<string, string>> = {
+  "1.3.2": $localize`:@@release.1_3_2.name:Embedded Map Fixes`,
   "1.3.1": $localize`:@@release.1_3_1.name:Download Page & Fixes`,
   "1.3": $localize`:@@release.1_3.name:December Update`,
   "1.2.3": $localize`:@@release.1_2_3.name:Event Hosts & Communities`,
@@ -39,6 +40,24 @@ export interface ReleaseHighlight {
  * translations carry over.
  */
 export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly ReleaseHighlight[]>> = {
+  "1.3.2": [
+    {
+      icon: "map",
+      tone: "primary",
+      title: $localize`:@@release.1_3_2.map.title:Embedded maps load`,
+      body: $localize`:@@release.1_3_2.map.body:Maps on other websites load and fill their frame.`,
+    },
+    {
+      icon: "open_in_new",
+      title: $localize`:@@release.1_3_2.websites.title:Smoother on other websites`,
+      body: $localize`:@@release.1_3_2.websites.body:You can scroll past an embedded event map, and PK Spot opens in a new tab.`,
+    },
+    {
+      icon: "refresh",
+      title: $localize`:@@release.1_3_2.reload.title:Pages that recover`,
+      body: $localize`:@@release.1_3_2.reload.body:A page that could not start during an update reloads itself once.`,
+    },
+  ],
   "1.3.1": [
     {
       icon: "download",

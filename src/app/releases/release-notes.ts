@@ -72,6 +72,27 @@ export interface Release {
 /** Newest first. */
 export const RELEASES: readonly Release[] = [
   {
+    version: "1.3.2",
+    name: "Embedded Map Fixes",
+    date: "2026-12-28",
+    platforms: ["web"],
+    hero: {
+      icons: [
+        { icon: "open_in_new" },
+        { icon: "refresh" },
+        { icon: "event" },
+      ],
+      centerpiece: { icon: "map" },
+    },
+    notes: [
+      "Maps embedded on other websites load and fill their frame",
+      "Scrolling over an embedded event map scrolls the website around it",
+      "“Open this on PK Spot” in an embed opens a new tab, so visitors keep the website they are on",
+      "A page that could not start during an update of PK Spot reloads itself once",
+      "The Privacy dialog in embeds is no longer too wide, and the embed page drops two map options that had no effect",
+    ],
+  },
+  {
     version: "1.3.1",
     name: "Download Page & Fixes",
     date: "2026-12-22",
