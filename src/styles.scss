@@ -112,6 +112,8 @@ body {
   // Links outside Material components take Bootstrap's link colour.
   --bs-link-color-rgb: 43, 81, 213; // primary
   --bs-link-hover-color-rgb: 24, 68, 201;
+  // Bootstrap's pink is slightly too light for small text.
+  --bs-code-color: var(--mat-sys-tertiary);
 }
 
 // One-colour brand icons are white files; they turn black on light surfaces.

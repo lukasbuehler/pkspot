@@ -212,6 +212,12 @@ a {
   color: inherit;
 }
 
+// The rule above would give a link button the page's text colour, which is
+// unreadable on its dark blue fill in the light theme.
+a.mat-mdc-mini-fab {
+  color: var(--mat-fab-small-foreground-color);
+}
+
 // DEV MODE warning banner - visible but non-intrusive
 .dev-mode-banner {
   position: fixed;

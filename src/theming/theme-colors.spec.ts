@@ -118,6 +118,7 @@ describe("global theme colours", () => {
     expect([...light.keys()].filter((name) => !dark.has(name))).toEqual([
       "--bs-link-color-rgb",
       "--bs-link-hover-color-rgb",
+      "--bs-code-color",
     ]);
     // Roles that Material keeps the same in both themes.
     const shared = /fixed|scrim|shadow|neutral/u;
