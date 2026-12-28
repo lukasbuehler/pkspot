@@ -254,24 +254,62 @@ describe("SpotMapComponent picking a Spot on the map", () => {
 });
 
 describe("SpotMapComponent fitting an area", () => {
+  const bounds = {
+    getCenter: () => ({ toJSON: () => ({ lat: 47.4, lng: 8.5 }) }),
+    getNorthEast: () => ({ lat: () => 47.5, lng: () => 8.6 }),
+    getSouthWest: () => ({ lat: () => 47.3, lng: () => 8.4 }),
+    toJSON: () => ({ north: 47.5, south: 47.3, east: 8.6, west: 8.4 }),
+  } as unknown as google.maps.LatLngBounds;
+
   it("keeps the area clear of what the parent says covers the map", () => {
     const fitBounds = vi.fn();
     const component = createLifecycleHarness();
     const padding = { top: 128, bottom: 235, left: 16, right: 16 };
     Object.assign(component, {
+      isInitiated: true,
       map: { fitBounds },
       fitPadding: () => () => padding,
       _debugMapEvent: vi.fn(),
     });
-    const bounds = {
-      getCenter: () => ({ toJSON: () => ({ lat: 47.4, lng: 8.5 }) }),
-      getNorthEast: () => ({ lat: () => 47.5, lng: () => 8.6 }),
-      getSouthWest: () => ({ lat: () => 47.3, lng: () => 8.4 }),
-      toJSON: () => ({ north: 47.5, south: 47.3, east: 8.6, west: 8.4 }),
-    } as unknown as google.maps.LatLngBounds;
 
     component.focusBounds(bounds);
 
     expect(fitBounds).toHaveBeenCalledExactlyOnceWith(bounds, padding);
+  });
+
+  it("shows an area asked for early after the first camera position, not before", async () => {
+    const moves: string[] = [];
+    const component = createLifecycleHarness();
+    Object.assign(component, {
+      isInitiated: false,
+      _boundsToFocusOnStart: null,
+      map: {
+        fitBounds: () => moves.push("area"),
+        setCamera: () => moves.push("start"),
+      },
+      mapStyle: () => "roadmap",
+      mapZoom: signal(4),
+      mapsAPIService: { loadLastLocationAndZoom: async () => null },
+      startRegionService: {
+        resolveInitialPreset: () => ({ center: { lat: 47, lng: 8 }, zoom: 7 }),
+      },
+      selectedSpot: () => null,
+      centerStart: () => null,
+      boundRestriction: () => null,
+      startBounds: () => null,
+      startZoom: () => 4,
+      focusZoom: () => 17,
+      fitPadding: () => null,
+      markers: () => [],
+      visibleMarkers: signal([]),
+      _mapProfiler: { record: vi.fn() },
+      _debugMapEvent: vi.fn(),
+    });
+
+    component.focusBounds(bounds);
+    expect(moves).toEqual([]);
+
+    await component["_initializeMap"]();
+    expect(moves).toEqual(["start", "area"]);
   });
 });
