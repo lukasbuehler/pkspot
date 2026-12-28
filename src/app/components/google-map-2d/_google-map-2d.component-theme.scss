@@ -4,7 +4,7 @@
   .marker-primary-light {
     @extend .small-dot-marker !optional;
     background-color: var(--mat-sys-primary-container);
-    border-color: mat.get-theme-color($theme, primary);
+    border-color: var(--mat-sys-primary);
   }
 }
 

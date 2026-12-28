@@ -4,7 +4,7 @@
 @mixin color($theme) {
   .spot-search-field,
   .glass {
-    background-color: mat.get-theme-color($theme, surface-container-high);
+    background-color: var(--mat-sys-surface-container-high);
   }
 
   html.map-glass-blur-enabled {
@@ -12,7 +12,7 @@
     .glass {
       background-color: color-mix(
         in srgb,
-        #{mat.get-theme-color($theme, surface-container-high)} 90%,
+        var(--mat-sys-surface-container-high) 90%,
         transparent
       );
       backdrop-filter: blur(10px);
@@ -31,7 +31,7 @@
     mat-drawer,
     .mat-drawer,
     .mat-drawer-inner-container {
-      background-color: mat.get-theme-color($theme, surface-container-low);
+      background-color: var(--mat-sys-surface-container-low);
     }
   }
 }

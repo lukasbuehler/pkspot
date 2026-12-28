@@ -1,5 +1,6 @@
 @use "@angular/material" as mat;
 @use "./theming/m3-theme" as theme;
+@use "./theming/app-colors";
 
 // Bootstrap is now imported via angular.json to allow for better optimization
 // @import "../node_modules/bootstrap/dist/css/bootstrap.min.css";
@@ -68,7 +69,7 @@ html {
 body {
   margin: 0;
   min-height: 100%;
-  color: white;
+  color: var(--app-page-text);
 
   width: 100%;
   overflow-x: clip;
@@ -86,22 +87,11 @@ body {
   --keyboard-offset: 0px;
   --keyboard-scroll-space: 0px;
 
-  --map-glass-surface-base: var(--mat-sys-surface-container-highest);
-  --map-glass-surface: var(--map-glass-surface-base);
+  // Colours: src/theming/_app-colors.scss.
+  @include app-colors.dark;
+
   --map-glass-blur: none;
-  --app-access-off-limits: var(--mat-sys-error);
-  --app-access-private: rgb(250, 238, 79);
-  // World regions of events, in the calendar and its location menu. Kept apart
-  // from green (live) and red (cancelled). Always paired with a flag or name.
-  // For a light theme: #257de0, #f47230, #ee7fac, #6a4ce2, #f2a600, #00a3b5.
-  --event-region-europe: #338ced;
-  --event-region-north-america: #e76624;
-  --event-region-south-america: #e24d8b;
-  --event-region-asia: #9887ef;
-  --event-region-africa: #d28e05;
-  --event-region-oceania: #00a2b3;
   --app-card-outline-width: 1px;
-  --app-card-outline-color: var(--mat-sys-outline-variant);
   --app-card-radius: 18px;
   // Minimum column width for card grids. Two columns on every phone in
   // portrait (a 393 pt iPhone with 16 px gutters has 361 px, too little for
@@ -109,13 +99,6 @@ body {
   // column only below about 280 px. The 50% is resolved against the grid that
   // uses it; `- 8px` leaves room for a gap of up to 16 px.
   --app-card-column-min: clamp(min(100%, 136px), calc(50% - 8px), 180px);
-  --app-card-background: var(--mat-sys-surface-container-low);
-  // Status notices (load errors, blocked permissions) sit on the neutral card
-  // surface. Their role colour is limited to the icon tile so a failure stays
-  // noticeable without a filled red or blue box dominating the page.
-  --app-notice-background: var(--mat-sys-surface-container-low);
-  --app-notice-outline: var(--mat-sys-outline-variant);
-  --app-notice-text: var(--mat-sys-on-surface);
 }
 
 // Shared treatment for card-like surfaces that are not Angular Material cards.
@@ -813,7 +796,7 @@ app-root.event-map-route .embedded-content {
 // dims anything, so floating buttons and navigation still look usable behind
 // a dialog. A stronger scrim makes the dialog the only thing in play.
 .cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing {
-  background: rgb(0 0 0 / 60%);
+  background: var(--app-dialog-scrim);
 }
 
 // Destructive entries in a menu (delete) use the error colour, text and icon.

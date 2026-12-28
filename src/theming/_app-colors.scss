@@ -1,0 +1,46 @@
+// App colours that Material has no system role for. They are set on `body`
+// (see styles.scss), next to the layout variables, and read as
+// `var(--app-…)` and `var(--event-region-…)` across the app.
+//
+// Prefer a Material token (`var(--mat-sys-primary)` and so on) and add a
+// variable here only when no role fits. Every variable is a colour, so a
+// second theme can redefine this one list.
+@mixin dark {
+  // The page behind everything and the text that sits on it directly.
+  --app-page-background: #0e0e11;
+  --app-page-text: white;
+  // Behind modal dialogs; see the backdrop rule in styles.scss.
+  --app-dialog-scrim: rgb(0 0 0 / 60%);
+  // Square tiles while a challenge photo loads or when it has none.
+  --app-media-placeholder: #2c2d31;
+
+  --map-glass-surface-base: var(--mat-sys-surface-container-highest);
+  --map-glass-surface: var(--map-glass-surface-base);
+
+  // Reported Spots on the map: a neutral pin that stands apart from the
+  // coloured ones. For a light theme: inverse-surface and inverse-on-surface.
+  --app-reported-pin-container: var(--mat-sys-surface-container-highest);
+  --app-reported-pin-on-container: var(--mat-sys-on-surface);
+
+  --app-access-off-limits: var(--mat-sys-error);
+  --app-access-private: rgb(250, 238, 79);
+
+  // World regions of events, in the calendar and its location menu. Kept apart
+  // from green (live) and red (cancelled). Always paired with a flag or name.
+  // For a light theme: #257de0, #f47230, #ee7fac, #6a4ce2, #f2a600, #00a3b5.
+  --event-region-europe: #338ced;
+  --event-region-north-america: #e76624;
+  --event-region-south-america: #e24d8b;
+  --event-region-asia: #9887ef;
+  --event-region-africa: #d28e05;
+  --event-region-oceania: #00a2b3;
+
+  --app-card-outline-color: var(--mat-sys-outline-variant);
+  --app-card-background: var(--mat-sys-surface-container-low);
+  // Status notices (load errors, blocked permissions) sit on the neutral card
+  // surface. Their role colour is limited to the icon tile so a failure stays
+  // noticeable without a filled red or blue box dominating the page.
+  --app-notice-background: var(--mat-sys-surface-container-low);
+  --app-notice-outline: var(--mat-sys-outline-variant);
+  --app-notice-text: var(--mat-sys-on-surface);
+}

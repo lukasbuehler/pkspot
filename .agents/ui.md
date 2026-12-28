@@ -16,9 +16,15 @@ only as fallbacks.
 - **Red (`--mat-sys-error`) is destructive, past or wrong:** past-event banners,
   validation errors, delete confirmations.
 - **Event regions** have their own colours, `--event-region-europe` and so on
-  in `src/styles.scss`. Use them only for the place of an event, always next to
-  a flag or the region's name. Live, past and cancelled win over them.
+  in `src/theming/_app-colors.scss`. Use them only for the place of an event,
+  always next to a flag or the region's name. Live, past and cancelled win over
+  them.
 - Tertiary, surface variants and outline tokens are free for structure.
+- A colour no Material role fits becomes a variable in
+  `src/theming/_app-colors.scss`, never a hex value in a component, so a
+  second theme can redefine it. Global theme partials use `var(--mat-sys-…)`,
+  not `mat.get-theme-color()`. `src/theming/theme-colors.spec.ts` fails when
+  Material tokens get fixed colours again.
 
 ## Tonal cards
 
