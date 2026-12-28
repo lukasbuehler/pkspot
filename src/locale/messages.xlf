@@ -14323,6 +14323,41 @@
         <source>Download Page &amp; Fixes</source>
       </segment>
     </unit>
+    <unit id="release.1_3_2.map.body">
+      <segment>
+        <source>Maps on other websites load and fill their frame.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.map.title">
+      <segment>
+        <source>Embedded maps load</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.name">
+      <segment>
+        <source>Embedded Map Fixes</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.reload.body">
+      <segment>
+        <source>A page that could not start during an update reloads itself once.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.reload.title">
+      <segment>
+        <source>Pages that recover</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.websites.body">
+      <segment>
+        <source>You can scroll past an embedded event map, and PK Spot opens in a new tab.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.websites.title">
+      <segment>
+        <source>Smoother on other websites</source>
+      </segment>
+    </unit>
     <unit id="release.allChanges">
       <segment>
         <source>All changes</source>

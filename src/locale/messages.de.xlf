@@ -8127,6 +8127,48 @@
         <target>Download-Seite &amp; Fehlerbehebungen</target>
       </segment>
     </unit>
+    <unit id="release.1_3_2.map.body">
+      <segment state="translated">
+        <source>Maps on other websites load and fill their frame.</source>
+        <target>Karten auf anderen Websites laden und füllen ihren Rahmen aus.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.map.title">
+      <segment state="translated">
+        <source>Embedded maps load</source>
+        <target>Eingebettete Karten laden</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.name">
+      <segment state="translated">
+        <source>Embedded Map Fixes</source>
+        <target>Korrekturen für eingebettete Karten</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.reload.body">
+      <segment state="translated">
+        <source>A page that could not start during an update reloads itself once.</source>
+        <target>Eine Seite, die während eines Updates nicht starten konnte, lädt sich einmal neu.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.reload.title">
+      <segment state="translated">
+        <source>Pages that recover</source>
+        <target>Seiten, die sich erholen</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.websites.body">
+      <segment state="translated">
+        <source>You can scroll past an embedded event map, and PK Spot opens in a new tab.</source>
+        <target>Du kannst an einer eingebetteten Eventkarte vorbeiscrollen, und PK Spot öffnet sich in einem neuen Tab.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.websites.title">
+      <segment state="translated">
+        <source>Smoother on other websites</source>
+        <target>Reibungsloser auf anderen Websites</target>
+      </segment>
+    </unit>
     <unit id="release.allChanges">
       <segment state="translated">
         <source>All changes</source>
