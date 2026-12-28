@@ -141,9 +141,6 @@ export class EmbedPageComponent {
     languageCodes;
   embedLanguage = signal<EmbedLanguage>("auto");
 
-  showSatelliteToggle = signal<boolean>(true);
-  showGeolocation = signal<boolean>(false);
-
   /** All events the user can pick from. Loaded on init. */
   events = signal<PkEvent[]>([]);
   eventsLoading = signal<boolean>(true);
@@ -288,7 +285,8 @@ export class EmbedPageComponent {
         const content = mapEmbedContentParams(this.mapSettings());
         if (!content) return "";
         // Commas are allowed in a query and keep the copied area readable.
-        url += "map?" + new URLSearchParams({ ...content, showSatelliteToggle: String(this.showSatelliteToggle()), showGeolocation: String(this.showGeolocation()) }).toString().replaceAll("%2C", ",");
+        const query = new URLSearchParams(content).toString().replaceAll("%2C", ",");
+        url += "map" + (query ? `?${query}` : "");
         break;
       }
       case "event":
@@ -353,8 +351,6 @@ export class EmbedPageComponent {
     event_id: this.eventId() || null,
     embed_language: this.embedLanguage(),
     show_event_header: this.showEventHeader(),
-    show_satellite_toggle: this.showSatelliteToggle(),
-    show_geolocation: this.showGeolocation(),
     map_content: this.mapContent(),
   }));
 
@@ -530,24 +526,6 @@ export class EmbedPageComponent {
     this._analytics.trackEvent("embed_option_changed", {
       ...this.embedAnalyticsProperties(),
       option: "show_event_header",
-      value: event.checked,
-    });
-  }
-
-  onShowSatelliteToggleChange(event: MatSlideToggleChange): void {
-    this.showSatelliteToggle.set(event.checked);
-    this._analytics.trackEvent("embed_option_changed", {
-      ...this.embedAnalyticsProperties(),
-      option: "show_satellite_toggle",
-      value: event.checked,
-    });
-  }
-
-  onShowGeolocationChange(event: MatSlideToggleChange): void {
-    this.showGeolocation.set(event.checked);
-    this._analytics.trackEvent("embed_option_changed", {
-      ...this.embedAnalyticsProperties(),
-      option: "show_geolocation",
       value: event.checked,
     });
   }

@@ -4057,16 +4057,6 @@
         <source>Open Google Play</source>
       </segment>
     </unit>
-    <unit id="7049904563073707059">
-      <segment>
-        <source>Show satellite toggle</source>
-      </segment>
-    </unit>
-    <unit id="7344847855829755220">
-      <segment>
-        <source>Show geolocation</source>
-      </segment>
-    </unit>
     <unit id="7855274718891325217">
       <segment>
         <source>Show Event header</source>

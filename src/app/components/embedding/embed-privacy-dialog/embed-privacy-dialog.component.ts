@@ -50,8 +50,8 @@ export class EmbedPrivacyDialogComponent {
 /** Opens the Privacy dialog of an embedded or framed page. */
 export function openEmbedPrivacyDialog(dialog: MatDialog): void {
   dialog.open(EmbedPrivacyDialogComponent, {
-    maxWidth: "440px",
-    width: "calc(100vw - 32px)",
+    // The global dialog rule in styles.scss overrides the maxWidth option.
+    width: "min(440px, calc(100vw - 32px))",
     autoFocus: "dialog",
   });
 }

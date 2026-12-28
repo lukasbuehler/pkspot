@@ -134,3 +134,38 @@ test("the server renders only the dialog for embedded pages", async ({ request }
   expect(html).not.toContain("<app-embedded-map-page");
   expect(html).not.toContain("firebasestorage.googleapis.com\" />");
 });
+
+test("a framed event map lets the embedding page scroll", async ({ page, baseURL }) => {
+  const overscroll = (target: Page | Frame) =>
+    target.evaluate(() =>
+      [document.documentElement, document.body].map((element) => getComputedStyle(element).overscrollBehaviorY));
+  const { frame } = await openFramed(page, "/de/embedded/events/swissjam25/map", baseURL!);
+  await frame.locator("app-embed-consent-gate button").first().click();
+  await expect(frame.locator("html")).toHaveClass(/map-route-active/u);
+
+  // Google Maps rejects the test server's address, so no real map can be scrolled
+  // here. "none" on the document is what kept a swipe over the map from the page.
+  await expect.poll(() => overscroll(frame)).toEqual(["auto", "auto"]);
+
+  // On PK Spot itself the map still keeps the page from bouncing.
+  await page.goto("/de/events/swissjam25/map");
+  await expect(page.locator("html")).toHaveClass(/map-route-active/u);
+  await expect.poll(() => overscroll(page)).toEqual(["none", "none"]);
+});
+
+test("the frame bar opens PK Spot in a new tab and its Privacy dialog stays narrow", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  const { frame } = await openFramed(page, "/de/embedded/map", baseURL!);
+  await page.locator("iframe").evaluate((iframe) => (iframe.style.width = "980px"));
+
+  await expect(frame.locator('.embedded-promo a[href*="utm_content=bottom_banner"]')).toHaveAttribute("target", "_blank");
+  await frame.getByRole("button", { name: "Datenschutz" }).click();
+  await expect.poll(async () =>
+    Math.round((await frame.locator("mat-dialog-container").boundingBox())?.width ?? 0)).toBe(440);
+});
+
+test("the embed page offers a map without options that have no effect", async ({ page }) => {
+  await page.goto("/de/embed?embedType=map");
+  await expect(page.locator(".embed-preview iframe")).toHaveAttribute("src", /\/embedded\/map$/u);
+  await expect(page.locator("app-embed-page mat-slide-toggle")).toHaveCount(0);
+});

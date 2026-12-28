@@ -1319,6 +1319,11 @@ html.pkspot-roboto-loaded body {
       "map-route-active",
       this.isImmersiveMapRoute() || this.isEventMapRoute(),
     );
+    // On another website a swipe or wheel over the event map scrolls that page.
+    document.documentElement.classList.toggle(
+      "embedded-map-route",
+      this.isEventMapRoute() && this.currentNavUrl().startsWith("/embedded/"),
+    );
   });
 
   private _scheduleAfterFirstPaint(task: () => void): void {

@@ -9390,18 +9390,6 @@
         <target>PK Spot n’a pas pu vérifier en toute sécurité le signal d’âge de la plateforme mobile. Réessaie.</target>
       </segment>
     </unit>
-    <unit id="7049904563073707059">
-      <segment state="initial">
-        <source>Show satellite toggle</source>
-        <target>Afficher le bouton satellite</target>
-      </segment>
-    </unit>
-    <unit id="7344847855829755220">
-      <segment state="initial">
-        <source>Show geolocation</source>
-        <target>Afficher la géolocalisation</target>
-      </segment>
-    </unit>
     <unit id="7353924840712072086">
       <segment state="initial">
         <source>Current password (for confirmation)</source>

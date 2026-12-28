@@ -173,6 +173,11 @@ html.map-route-active body {
   overscroll-behavior: none;
 }
 
+html.embedded-map-route,
+html.embedded-map-route body {
+  overscroll-behavior: auto;
+}
+
 html.native-platform body {
   --bottom-nav-safe-area: var(
     --safe-area-inset-bottom,
