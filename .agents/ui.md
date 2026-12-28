@@ -112,4 +112,6 @@ The app ships subsets of Material Symbols Rounded.
 
 A new user-facing route or first-level page gets route-level coverage in
 `e2e/visual/routes.visual.spec.ts`, with stable fixture data for dynamic pages
-and the screenshot auth fixture for signed-in states.
+and the screenshot auth fixture for signed-in states. The tests' device is
+dark. Add the route to `lightRouteVisualCases` when it shows colours that no
+light screenshot has yet.

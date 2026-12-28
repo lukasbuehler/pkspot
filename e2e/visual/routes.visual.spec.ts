@@ -64,6 +64,8 @@ interface RouteVisualCase {
   };
   ticketLayout?: "desktop" | "mobile";
   youtubeFixture?: boolean;
+  /** The device's theme; dark unless set, see playwright.config.ts. */
+  colorScheme?: "light";
 }
 
 const desktopViewport = { width: 1280, height: 900 };
@@ -783,6 +785,27 @@ const routeVisualCases: RouteVisualCase[] = [
   },
 ];
 
+/**
+ * Screens that together show most colours, repeated on a light device. Their
+ * dark twins already cover the layout.
+ */
+const lightRouteVisualCases = [
+  "events-compact-calendar",
+  "event-detail",
+  "train",
+  "training-log-mobile",
+  "profile-own-mobile",
+  "notifications-mobile",
+  "settings-general",
+  "account-mobile",
+  "about",
+  "embed",
+].map((name): RouteVisualCase => {
+  const route = routeVisualCases.find((candidate) => candidate.name === name);
+  if (!route) throw new Error(`No visual route named ${name}`);
+  return { ...route, name: `${name}-light`, colorScheme: "light" };
+});
+
 test.describe("Route visual regression @visual", () => {
   test("manages past Local Legend ranks while participation is off", async ({page}) => {
     await page.addInitScript(() => {
@@ -927,6 +950,12 @@ test.describe("Route visual regression @visual", () => {
     await expect(embed.locator("a.event-card-action").first()).toHaveAttribute("target", "_blank");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(page).toHaveScreenshot("embedded-events-mobile.png", { fullPage: true, maxDiffPixels: 2_000 });
+    // An embed follows the visitor's device, also when it changes.
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("html")).toHaveAttribute("data-bs-theme", "light");
+    await expect(page).toHaveScreenshot("embedded-events-mobile-light.png", { fullPage: true, maxDiffPixels: 2_000 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page.locator("html")).toHaveAttribute("data-bs-theme", "dark");
 
     await expect(page.locator("[ngh]")).toHaveCount(0);
     await embed.locator(".embedded-events__actions button").click();
@@ -1000,7 +1029,7 @@ test.describe("Route visual regression @visual", () => {
     await expect(page).not.toHaveURL(/area=/u);
   });
 
-  for (const route of routeVisualCases) {
+  for (const route of [...routeVisualCases, ...lightRouteVisualCases]) {
     test(`matches ${route.name} route`, async ({ page }) => {
       test.skip(route.path === "/finances" && !financesFeatureEnabled, "Finance view is disabled in every environment.");
       await prepareRoute(page, route);
@@ -1746,6 +1775,7 @@ async function hideFloatingUi(page: Page): Promise<() => Promise<void>> {
 
 async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
   await page.setViewportSize(route.viewport ?? desktopViewport);
+  if (route.colorScheme) await page.emulateMedia({ colorScheme: route.colorScheme });
   blockedProductionRequests.set(page, await guardProductionWrites(page));
   await page.route("https://api.github.com/repos/lukasbuehler/pkspot/issues?**", (request) =>
     request.fulfill({ contentType: "application/json", body: JSON.stringify(githubIssuesFixture) }));
