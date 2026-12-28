@@ -2328,11 +2328,6 @@ export class GoogleMap2dComponent
     null;
 
   ngAfterViewInit() {
-    if (!this.mapsApiService.isApiLoaded()) {
-      console.error("Google Maps API is not loaded!");
-      return;
-    }
-
     // Initial config update - this will trigger optionsInitialized
     // which eventually renders the map
     this._updateMapConfig();
@@ -2419,6 +2414,11 @@ export class GoogleMap2dComponent
   }
 
   private async _updateMapConfig() {
+    // Pages can show this component before Google's script is there. Creating
+    // the map then fails for good, so wait: the effect that calls this reads
+    // the signal here and runs again once the script has loaded.
+    if (!this.mapsApiService.isApiLoaded()) return;
+
     const desiredMapTypeId = this.mapTypeId();
     const nextOptions: google.maps.MapOptions = {
       ...this.mapOptions,

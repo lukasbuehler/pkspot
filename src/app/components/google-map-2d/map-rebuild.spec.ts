@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { signal } from "@angular/core";
+import { computed, signal } from "@angular/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GoogleMap2dComponent, usesLightMapId } from "./google-map-2d.component";
 
@@ -67,6 +67,7 @@ function mapComponent(): Rebuildable {
     fitToBounds: () => null,
     fitBoundsPadding: () => 40,
     optionsInitialized: signal(true),
+    mapsApiService: { isApiLoaded: () => true },
     cdr: { detectChanges: vi.fn(), markForCheck: vi.fn() },
   };
   for (const [name, value] of Object.entries(values)) {
@@ -193,6 +194,50 @@ describe("a change while Google still creates the map", () => {
     const component = mapComponent();
     component._forceRecreateNativeMap("webgl-context-lost", { center: {}, zoom: 9 });
     expect(component._shownFor()).toBeNull();
+  });
+});
+
+describe("a map shown before Google's script has loaded", () => {
+  it("is created only once the script is there", async () => {
+    const isApiLoaded = signal(false);
+    const component = mapComponent();
+    Object.assign(component, {
+      mapsApiService: { isApiLoaded },
+      optionsInitialized: signal(false),
+      googleMap: undefined,
+      theme: { theme: () => "light", colorAsHex: () => "#ffffff" },
+      mapStyle: () => "hybrid",
+      mapTypeId: () => "hybrid",
+      gestureHandling: () => "greedy",
+      _appSettings: { enableVectorMaps: () => true },
+      _getVectorRenderingType: () => "VECTOR",
+      _getRasterRenderingType: () => "RASTER",
+      _loadColorScheme: async () => "LIGHT",
+      _shouldPreferRasterRendering: () => false,
+      _shouldDisableFractionalZoom: () => false,
+    });
+    const { _updateMapConfig } = GoogleMap2dComponent.prototype as unknown as {
+      _updateMapConfig(): Promise<void>;
+    };
+    const shown = (component as unknown as { optionsInitialized: () => boolean }).optionsInitialized;
+    let update: Promise<void> = Promise.resolve();
+    // Stands in for the component's effect: it runs again when a signal that
+    // it read has changed.
+    const runs = computed(() => {
+      update = _updateMapConfig.call(component);
+      return {};
+    });
+
+    const first = runs();
+    await update;
+    expect(shown()).toBe(false);
+    expect(component.mapOptions).toEqual({ mapId: "dark" });
+
+    isApiLoaded.set(true);
+    expect(runs()).not.toBe(first);
+    await update;
+    expect(shown()).toBe(true);
+    expect(component.mapOptions).toMatchObject({ mapTypeId: "hybrid", colorScheme: "LIGHT" });
   });
 });
 
