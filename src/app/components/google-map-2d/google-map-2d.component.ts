@@ -71,6 +71,7 @@ import {
 } from "../../../db/models/SpotChallenge";
 import { AnyMedia } from "../../../db/models/Media";
 import { ThemeService } from "../../services/theme.service";
+import type { Theme } from "../../shared/theme";
 import { HighlightMarkerComponent } from "../highlight-marker/highlight-marker.component";
 import { AdvancedMapMarkerComponent } from "../map/advanced-map-marker/advanced-map-marker.component";
 import { EventDotMarkerComponent } from "../map/event-dot-marker/event-dot-marker.component";
@@ -290,6 +291,24 @@ export interface PickedSpotMarker {
   isIconic: boolean;
 }
 
+/**
+ * The map ID of the light road map, apart from `environment.mapId` on purpose:
+ * Google draws the satellite view with the light style of a map ID, also in
+ * dark mode, so a light style on the shared ID would change the satellite view
+ * of every released version. Google draws its default light style for an ID it
+ * does not know, and advanced markers work. Such a map has no country boundary
+ * layer; see `activeAreaCircleOverlays` in SpotMapComponent.
+ */
+const LIGHT_MAP_ID = "PKSPOT_LIGHT";
+
+/** Whether a map takes `LIGHT_MAP_ID`. Satellite looks the same in both themes. */
+export function usesLightMapId(
+  theme: Theme,
+  mapStyle: "roadmap" | "satellite" | "hybrid" | "terrain" | null,
+): boolean {
+  return theme === "light" && mapStyle !== "satellite" && mapStyle !== "hybrid";
+}
+
 @Component({
   selector: "app-google-map-2d",
   templateUrl: "./google-map-2d.component.html",
@@ -339,6 +358,23 @@ export class GoogleMap2dComponent
   private _isInternalZoomChange = false;
   private _isRecoveringInvalidCamera = false;
   private _hasInitializedNativeMap = false;
+  private _isDestroyed = false;
+  private _recreateTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * What Google fixes when it creates a map: the renderer, the colour scheme
+   * and the map ID. Changing one of them needs a new map at the same camera.
+   */
+  private readonly _fixedAtCreation = computed(() => {
+    const theme = this.theme.theme();
+    return [
+      this._appSettings.enableVectorMaps() ? "vector" : "raster",
+      theme,
+      usesLightMapId(theme, this.mapStyle()) ? "light-id" : "shared-id",
+    ].join(" ");
+  });
+  /** `_fixedAtCreation` as it was for the latest options, and for the map on screen. */
+  private _optionsFor: string | null = null;
+  private readonly _shownFor = signal<string | null>(null);
   private _hasStartedPassiveLocationWatch = false;
   private _invalidCameraRecoveryCount = 0;
   private _invalidCameraRecoveryTimeoutId: ReturnType<typeof setTimeout> | null =
@@ -408,8 +444,6 @@ export class GoogleMap2dComponent
 
   headingIsNotNorth = signal<boolean>(false);
 
-  // Deprecated: use global theme via ThemeService instead. Kept for backward-compat; if bound, it overrides global.
-  isDarkMode = input<boolean | null | undefined>(null);
   markers: InputSignal<MarkerSchema[]> = input<MarkerSchema[]>([]);
   priorityMarkers: InputSignal<MarkerSchema[]> = input<MarkerSchema[]>([]);
   // Optional parallel spot IDs for markers to allow opening a spot on marker click.
@@ -443,6 +477,9 @@ export class GoogleMap2dComponent
   }
 
   _zoom = signal<number>(4);
+  /** Exact zoom for a map that is being rebuilt; `_zoom` only holds its floor. */
+  private _recreatedMapZoom: number | null = null;
+  private _fittedBounds: google.maps.LatLngBoundsLiteral | null = null;
   private readonly _communityVisualZoom = signal<number>(4);
   private _communityVisualZoomAnimationFrameId: number | null = null;
   private _lastObservedNativeIntegerZoom: number | null = null;
@@ -467,6 +504,7 @@ export class GoogleMap2dComponent
     }
 
     this._zoom.set(newZoom);
+    this._recreatedMapZoom = null;
     if (this.googleMap?.googleMap) {
       const currentZoom = this.googleMap.googleMap.getZoom();
       if (
@@ -513,6 +551,7 @@ export class GoogleMap2dComponent
 
     this._center = center;
     this._zoom.set(Math.floor(camera.zoom));
+    this._recreatedMapZoom = null;
     this._lastObservedNativeIntegerZoom = Math.floor(camera.zoom);
     this._setCommunityVisualZoom(camera.zoom, { animate: true });
 
@@ -830,8 +869,8 @@ export class GoogleMap2dComponent
       return;
     }
     this._presenceDotSource = { spotDots, communityDots, darkMode };
-    const light = this._getCssColorAsHex("--mat-sys-primary-fixed", "#dbe1ff");
-    const dark = this._getCssColorAsHex("--mat-sys-on-primary-fixed-variant", "#001a67");
+    const light = this.theme.colorAsHex("--mat-sys-primary-fixed", "#dbe1ff");
+    const dark = this.theme.colorAsHex("--mat-sys-on-primary-fixed-variant", "#001a67");
     // Spots invert the community colours: dark fill, light border. Community
     // dots are drawn last, above the Spot dots, as their markers were.
     const spotStyle = { fill: dark, border: light, size: 7 };
@@ -1855,11 +1894,11 @@ export class GoogleMap2dComponent
 
     const diameterPx = this._circleDiameterPx(circle);
     const fade = this._smoothstep(8, 320, diameterPx);
-    const lightBlue = this._getCssColorAsHex(
+    const lightBlue = this.theme.colorAsHex(
       "--mat-sys-primary-fixed",
       "#dbe1ff",
     );
-    const darkBlueBorder = this._getCssColorAsHex(
+    const darkBlueBorder = this.theme.colorAsHex(
       "--mat-sys-on-primary-fixed-variant",
       "#001a67",
     );
@@ -2193,32 +2232,19 @@ export class GoogleMap2dComponent
       }
     });
 
-    // Effect to update map color scheme when dark mode changes or map type changes
+    // Effect to update the map options when the map type changes
     effect(() => {
-      // Create dependency on resolvedDarkMode and mapTypeId
-      const _ = this.resolvedDarkMode();
-      const __ = this.mapTypeId(); // Ensure we react to map type changes too
+      this.mapTypeId();
 
       this._updateMapConfig();
     });
 
-    // Native recreation reads camera signals. Keep those incidental reads out
-    // of this subscription, or zoom animation frames can recreate the map.
-    bindSignalToImperativeApi(this._appSettings.enableVectorMaps, (enableVectorMaps) => {
-      if (!this._hasInitializedNativeMap) {
-        void this._updateMapConfig();
-        return;
-      }
-
-      const fallback = this._getCameraRecoveryFallback(
-        "map-rendering-setting-changed",
-      );
-      this._mapProfiler.record("google-map-2d:rendering-setting-changed", {
-        enableVectorMaps,
-        fallback,
-      });
-      this._forceRecreateNativeMap("map-rendering-setting-changed", fallback);
-    });
+    // Rebuilding reads camera signals. Keep those incidental reads out of this
+    // subscription, or zoom animation frames can recreate the map.
+    const rebuildInputs = computed(
+      () => [this._fixedAtCreation(), this._shownFor(), this.isEditing()],
+    );
+    bindSignalToImperativeApi(rebuildInputs, () => this._rebuildIfOutdated());
 
     // if (this.selectedSpot) {
     //   this.selectedSpotMarkerNode = this.buildAdvancedMarkerContent(
@@ -2284,13 +2310,13 @@ export class GoogleMap2dComponent
     // });
   }
 
-  // Resolve dark mode: prefer explicit input when provided, else use global ThemeService with mapStyle
-  resolvedDarkMode = computed<boolean>(() => {
-    const explicit = this.isDarkMode();
-    if (typeof explicit === "boolean") return explicit;
-    const mapStyle = this.mapStyle();
-    return this.theme.isDark(mapStyle);
-  });
+  /**
+   * Whether the map itself is dark: the road map follows the theme, satellite
+   * imagery looks the same in both and takes the light markers.
+   */
+  resolvedDarkMode = computed<boolean>(
+    () => this.theme.isDark() && this.mapStyle() === "roadmap",
+  );
 
   isApiLoadedSubscription: Subscription | null = null;
   consentSubscription: Subscription | null = null;
@@ -2347,6 +2373,10 @@ export class GoogleMap2dComponent
         });
       }
       this._hasInitializedNativeMap = true;
+      this._recreatedMapZoom = null;
+      this._shownFor.set(this._optionsFor);
+      // Brings in what changed while Google created the map, such as its type.
+      void this._updateMapConfig();
     }
 
     this.attachLongPress();
@@ -2368,7 +2398,7 @@ export class GoogleMap2dComponent
       // Also apply minZoom dynamically
       this.googleMap.googleMap?.setOptions({ minZoom: minZoom });
     }
-    this._applyFitBounds();
+    this._fitNewMap();
 
     this.positionGoogleMapsLogo();
     this._enforceTwoDimensionalCamera("map-ready");
@@ -2397,16 +2427,26 @@ export class GoogleMap2dComponent
     };
     const vectorRenderingType = this._getVectorRenderingType();
     const rasterRenderingType = this._getRasterRenderingType();
-    const colorScheme = await this._loadDarkColorScheme();
+    const colorScheme = await this._loadColorScheme();
+    // A rebuild that is about to start sets the options itself.
+    if (this._isDestroyed || this._recreateTimeoutId !== null) return;
 
     const shouldPreferRaster = this._shouldPreferRasterRendering();
     const shouldUseFractionalZoom = !this._shouldDisableFractionalZoom();
     nextOptions.isFractionalZoomEnabled = shouldUseFractionalZoom;
     const isMapInitialized = !!this.googleMap?.googleMap;
+    // Google is creating the map with the options it already has. Changing them
+    // now would only hide that they are out of date; see `onMapReady`.
+    if (this.googleMap && !isMapInitialized) return;
 
     if (!isMapInitialized) {
+      if (environment.mapId) {
+        nextOptions.mapId = usesLightMapId(this.theme.theme(), this.mapStyle())
+          ? LIGHT_MAP_ID
+          : environment.mapId;
+      }
       nextOptions.center = this.center;
-      nextOptions.zoom = this.zoom;
+      nextOptions.zoom = this._recreatedMapZoom ?? this.zoom;
 
       if (shouldPreferRaster && rasterRenderingType) {
         nextOptions.renderingType = rasterRenderingType;
@@ -2428,6 +2468,9 @@ export class GoogleMap2dComponent
       delete (nextOptions as Partial<google.maps.MapOptions>).zoom;
     }
 
+    // Read after the first `await`, so the effects that call this do not
+    // depend on the theme; a new theme arrives through `_fixedAtCreation`.
+    nextOptions.backgroundColor = this.theme.colorAsHex("--app-map-background", "#000000");
     if (colorScheme) {
       (
         nextOptions as google.maps.MapOptions & { colorScheme: string }
@@ -2465,6 +2508,7 @@ export class GoogleMap2dComponent
     // Otherwise update mapOptions before initialization
     try {
       this.mapOptions = nextOptions;
+      this._optionsFor = this._fixedAtCreation();
       this.optionsInitialized.set(true);
       this._mapProfiler.record("google-map-2d:config-initialized", {
         mapIdPresent: !!environment.mapId,
@@ -2506,11 +2550,12 @@ export class GoogleMap2dComponent
     return mapsApi?.RenderingType?.RASTER ?? null;
   }
 
-  private async _loadDarkColorScheme(): Promise<string | null> {
+  /** Google's own light and dark styles; the map ID can carry custom ones. */
+  private async _loadColorScheme(): Promise<string | null> {
     const mapsApi = this._getGoogleMapsApi() as
       | ((typeof google)["maps"] & {
           importLibrary?: (libraryName: string) => Promise<{
-            ColorScheme?: { DARK?: unknown };
+            ColorScheme?: { DARK?: unknown; LIGHT?: unknown };
           }>;
         })
       | null;
@@ -2521,9 +2566,10 @@ export class GoogleMap2dComponent
 
     try {
       const coreLibrary = (await mapsApi.importLibrary("core")) as {
-        ColorScheme?: { DARK?: string };
+        ColorScheme?: { DARK?: string; LIGHT?: string };
       };
-      return coreLibrary.ColorScheme?.DARK ?? null;
+      const { DARK, LIGHT } = coreLibrary.ColorScheme ?? {};
+      return (this.theme.isDark() ? DARK : LIGHT) ?? null;
     } catch (error) {
       console.warn("Failed to load Google Maps core library:", error);
       return null;
@@ -2546,6 +2592,11 @@ export class GoogleMap2dComponent
     });
   }
 
+  /** A rebuilt map keeps its camera, so it is not fitted to the same bounds again. */
+  private _fitNewMap(): void {
+    if (this._fittedBounds !== this.fitToBounds()) this._applyFitBounds();
+  }
+
   private _applyFitBounds(): void {
     const fitToBounds = this.fitToBounds();
     if (!this.googleMap?.googleMap || !fitToBounds) return;
@@ -2559,7 +2610,10 @@ export class GoogleMap2dComponent
 
     this._allowProgrammaticCameraJump("fit-to-bounds-input");
     this._runWhenMapViewportReady("fit-to-bounds-input", () => {
-      this.googleMap?.fitBounds(this.fitToBounds()!, this.fitBoundsPadding());
+      const bounds = this.fitToBounds();
+      if (!this.googleMap || !bounds) return;
+      this.googleMap.fitBounds(bounds, this.fitBoundsPadding());
+      this._fittedBounds = bounds;
     });
   }
 
@@ -2599,6 +2653,8 @@ export class GoogleMap2dComponent
   private _removeMapDiagnostics?: () => void;
 
   ngOnDestroy() {
+    this._isDestroyed = true;
+    this._clearRecreateTimeout();
     this._presenceDotLayer?.setMap(null);
     this._presenceDotLayer = null;
     this._removeMapDiagnostics?.();
@@ -2606,14 +2662,7 @@ export class GoogleMap2dComponent
     if (this.isApiLoadedSubscription)
       this.isApiLoadedSubscription.unsubscribe();
     if (this.consentSubscription) this.consentSubscription.unsubscribe();
-    if (this._headingChangedSubscription)
-      this._headingChangedSubscription.unsubscribe();
-    if (this._tiltChangedSubscription)
-      this._tiltChangedSubscription.unsubscribe();
-    this._clearCameraEventListeners();
-    this._mapCapabilitiesChangedListener?.remove();
-    this._mapCapabilitiesChangedListener = null;
-    this._clearMapCanvasContextListeners();
+    this._releaseNativeMapListeners();
     this._featureBoundaryRequestVersion++;
     this._clearFeatureBoundaryStyle();
     this._clearInvalidCameraRecoveryTimeout();
@@ -2766,7 +2815,7 @@ export class GoogleMap2dComponent
   }
 
   private _getFeatureBoundaryStyle(): google.maps.FeatureStyleOptions {
-    const color = this._getCssColorAsHex("--mat-sys-primary", "#0036ba");
+    const color = this.theme.colorAsHex("--mat-sys-primary", "#0036ba");
     return {
       fillColor: color,
       strokeColor: color,
@@ -2774,47 +2823,6 @@ export class GoogleMap2dComponent
       strokeOpacity: 0.72,
       strokeWeight: 2,
     };
-  }
-
-  // Theme colours change only with the colour scheme. Reading them is a
-  // getComputedStyle call, which forces a style update in the middle of a
-  // frame; circle options are rebuilt on every frame of a zoom animation.
-  private readonly _cssColorCache = new Map<string, string>();
-
-  private _getCssColorAsHex(cssVarName: string, fallback: string): string {
-    if (typeof window === "undefined") {
-      return fallback;
-    }
-    const key = `${this.resolvedDarkMode()}|${cssVarName}|${fallback}`;
-    const cached = this._cssColorCache.get(key);
-    if (cached !== undefined) return cached;
-    const color = this._readCssColorAsHex(cssVarName, fallback);
-    this._cssColorCache.set(key, color);
-    return color;
-  }
-
-  private _readCssColorAsHex(cssVarName: string, fallback: string): string {
-    const value = getComputedStyle(document.documentElement)
-      .getPropertyValue(cssVarName)
-      .trim();
-
-    if (/^#[0-9a-f]{6}$/iu.test(value)) {
-      return value;
-    }
-
-    const rgbMatch = value.match(
-      /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/iu,
-    );
-    if (!rgbMatch) {
-      return fallback;
-    }
-
-    const [red, green, blue] = rgbMatch
-      .slice(1, 4)
-      .map((part) => Math.max(0, Math.min(255, Number(part))));
-    return `#${[red, green, blue]
-      .map((channel) => channel.toString(16).padStart(2, "0"))
-      .join("")}`;
   }
 
   private _subscribeToCameraEvents(): void {
@@ -2835,6 +2843,22 @@ export class GoogleMap2dComponent
         this._handleNativeZoomChangedOutsideAngular();
       });
     });
+  }
+
+  /**
+   * Lets go of everything bound to the current native map. Each subscription
+   * method returns early while its handle exists, and a rebuilt map is ready
+   * before the view query changes, so a rebuild has to call this first.
+   */
+  private _releaseNativeMapListeners(): void {
+    this._clearCameraEventListeners();
+    this._headingChangedSubscription?.unsubscribe();
+    this._headingChangedSubscription = null;
+    this._tiltChangedSubscription?.unsubscribe();
+    this._tiltChangedSubscription = null;
+    this._mapCapabilitiesChangedListener?.remove();
+    this._mapCapabilitiesChangedListener = null;
+    this._clearMapCanvasContextListeners();
   }
 
   private _clearCameraEventListeners(): void {
@@ -3143,7 +3167,6 @@ export class GoogleMap2dComponent
 
   mapOptions: google.maps.MapOptions = {
     mapId: environment.mapId,
-    backgroundColor: "#000000",
     clickableIcons: false,
     gestureHandling: "greedy",
     disableDefaultUI: true,
@@ -3160,15 +3183,6 @@ export class GoogleMap2dComponent
     strokeColor: "#0036ba",
     strokeOpacity: 0.8,
     fillOpacity: 0.6,
-    strokeWeight: 3,
-    draggable: false,
-    clickable: true,
-  };
-  spotCircleLightOptions: google.maps.CircleOptions = {
-    fillColor: "#0036ba",
-    strokeColor: "#b8c4ff",
-    fillOpacity: 0.6,
-    strokeOpacity: 0.8,
     strokeWeight: 3,
     draggable: false,
     clickable: true,
@@ -3215,22 +3229,6 @@ export class GoogleMap2dComponent
     clickable: false,
     strokeWeight: 0,
   };
-
-  // convert options to computed signals
-  // setLightMode() {
-  //   this.isDarkMode = false;
-  //   //     this.heatmapOptions = this.heatmapLightOptions;
-  //   this.spotCircleOptions = this.spotCircleLightOptions;
-  //   this.spotPolygonOptions = this.spotPolygonLightOptions;
-  //   //     this.selectedSpotMarkerOptions = this.selectedSpotMarkerLightOptions;
-  // }
-  // setDarkMode() {
-  //   this.isDarkMode = true;
-  //   //     this.heatmapOptions = this.heatmapDarkOptions;
-  //   this.spotCircleOptions = this.spotCircleDarkOptions;
-  //   this.spotPolygonOptions = this.spotPolygonDarkOptions;
-
-  // }
 
   // FPS Counter
   fps = signal<number>(0);
@@ -3571,28 +3569,65 @@ export class GoogleMap2dComponent
     this._cameraRecoveryVerificationTimeoutId = null;
   }
 
+  private _rebuildIfOutdated(): void {
+    if (!this._hasInitializedNativeMap) {
+      // Google may not have created the map yet. If it has, `_shownFor` brings
+      // us back here as soon as that map is ready.
+      void this._updateMapConfig();
+      return;
+    }
+    // While a Spot is edited, the old map stays: the moved corners of the
+    // boundary exist only in its polygon until the Spot is saved.
+    if (this.isEditing() || this._shownFor() === this._fixedAtCreation()) return;
+
+    const reason = "map-rendering-setting-changed";
+    const fallback =
+      this._readCurrentCameraSnapshot(reason) ?? this._getCameraRecoveryFallback(reason);
+    this._mapProfiler.record("google-map-2d:rendering-setting-changed", {
+      wanted: this._fixedAtCreation(),
+      fallback,
+    });
+    this._clearCameraRecoveryVerificationTimeout();
+    this._forceRecreateNativeMap(reason, fallback);
+  }
+
+  private _clearRecreateTimeout(): void {
+    if (this._recreateTimeoutId === null) return;
+
+    clearTimeout(this._recreateTimeoutId);
+    this._recreateTimeoutId = null;
+  }
+
   private _forceRecreateNativeMap(
     reason: string,
     fallback: MapCameraSnapshot,
   ): void {
-    this._clearMapCanvasContextListeners();
+    this._releaseNativeMapListeners();
     this._clearWebGlContextRecoveryTimeout();
+    // Both belong to the old map and would act on the new one.
+    this._clearCameraIdleWatchdog();
+    this._featureBoundaryRequestVersion++;
     this._mapProfiler.record("google-map-2d:recreate-native-map", {
       fallback,
       reason,
     });
     this._center = fallback.center;
     this._zoom.set(Math.floor(fallback.zoom));
+    this._recreatedMapZoom = fallback.zoom;
     this._lastObservedNativeIntegerZoom = Math.floor(fallback.zoom);
     this._setCommunityVisualZoom(fallback.zoom);
     this._hasInitializedNativeMap = false;
+    // So that the new map reports what it shows, even if that is the same.
+    this._shownFor.set(null);
     this._removeMapDiagnostics?.();
     this._removeMapDiagnostics = undefined;
     this.googleMap = undefined;
     this.optionsInitialized.set(false);
     this.cdr.detectChanges();
 
-    setTimeout(() => {
+    this._clearRecreateTimeout();
+    this._recreateTimeoutId = setTimeout(() => {
+      this._recreateTimeoutId = null;
       this.mapOptions = {
         ...this.mapOptions,
         center: fallback.center,

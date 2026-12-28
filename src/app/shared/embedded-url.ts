@@ -47,8 +47,9 @@ export function buildUnembeddedUrlFromHref(
     url.pathname = url.pathname.slice(0, -1);
   }
 
+  // Settings that only mean something inside a frame.
   for (const key of [...url.searchParams.keys()]) {
-    if (key.toLowerCase() === "showheader") {
+    if (["showheader", "theme", "safe-area"].includes(key.toLowerCase())) {
       url.searchParams.delete(key);
     }
   }

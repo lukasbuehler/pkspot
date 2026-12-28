@@ -12,7 +12,10 @@
         <span
           class="my-event-icon"
           aria-hidden="true"
-          [style.background-color]="row.logoBackgroundColor ?? null"
+          [style.background-color]="
+            row.logoBackgroundColor ??
+            (row.logoSrc ? 'var(--app-logo-backing)' : null)
+          "
         >
           @if (row.logoSrc; as logoSrc) {
             <img [src]="logoSrc" [style.object-fit]="row.logoFit" alt="" />

@@ -41,10 +41,11 @@
       fill: var(--mat-sys-on-surface-variant);
     }
   }
+  // A neutral pin that stands apart from the coloured ones.
   .pin-reported {
     > div {
-      background-color: var(--app-reported-pin-container);
-      color: var(--app-reported-pin-on-container);
+      background-color: var(--mat-sys-surface-container-highest);
+      color: var(--mat-sys-on-surface);
     }
   }
   .pin-iconic {

@@ -603,7 +603,7 @@ export class EventsPageComponent {
         logoSrc: eventImageDisplaySrc(this.seriesById()[id]?.logo_src),
         logoBackground:
           this.seriesById()[id]?.logo_background_color ??
-          "var(--mat-sys-surface-container-high)",
+          "var(--app-logo-backing)",
       }))
       .sort((left, right) => left.label.localeCompare(right.label));
   });

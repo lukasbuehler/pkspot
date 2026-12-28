@@ -501,6 +501,31 @@
           </p>
 
           <!-- Everyday preferences first; privacy choices follow. -->
+          <div class="my-4 p-3 settings-box border">
+            <h3 class="mat-title-medium m-0" i18n="@@settings.theme.heading">
+              Appearance
+            </h3>
+            <p class="mat-body mt-2 mb-3" i18n="@@settings.theme.description">
+              Follow your device, or always use the light or dark look.
+            </p>
+            <mat-button-toggle-group
+              aria-label="Appearance"
+              i18n-aria-label="@@settings.theme.aria_label"
+              [value]="appSettings.theme()"
+              (change)="appSettings.theme.set($event.value)"
+            >
+              <mat-button-toggle value="system" i18n="@@settings.theme.system">
+                System
+              </mat-button-toggle>
+              <mat-button-toggle value="light" i18n="@@settings.theme.light">
+                Light
+              </mat-button-toggle>
+              <mat-button-toggle value="dark" i18n="@@settings.theme.dark">
+                Dark
+              </mat-button-toggle>
+            </mat-button-toggle-group>
+          </div>
+
           <h3 class="mat-title-large mt-4" i18n="@@settings.group.regional">Language and regional preferences</h3>
           <div class="my-4 p-3 settings-box border">
             <h3 class="mat-title-medium m-0" i18n>Language</h3>

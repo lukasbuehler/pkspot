@@ -9,21 +9,71 @@
     <button type="button" mat-button routerLink="/support"><mat-icon>help</mat-icon><span i18n>Support</span></button>
     <div class="flex-grow-1"></div>
 
-    <button
-      mat-stroked-button
-      color="primary"
-      class="language-button"
-      (click)="uiLanguage.changeLanguage()"
-    >
-      <mat-icon>language</mat-icon>
-      <span>
-        {{
-          languageCodes[uiLanguage.currentUiLocale]?.name_native ??
-            uiLanguage.currentUiLocale
-        }}
-      </span>
-    </button>
+    <!-- One group, so that both wrap to the next row together on a phone. -->
+    <div class="display-buttons">
+      <button
+        type="button"
+        mat-stroked-button
+        color="primary"
+        class="appearance-button"
+        [matMenuTriggerFor]="appearanceMenu"
+      >
+        <mat-icon>{{ appearanceIcon() }}</mat-icon>
+        <span i18n="@@settings.theme.heading">
+          Appearance
+        </span>
+      </button>
+      <button
+        type="button"
+        mat-stroked-button
+        color="primary"
+        class="language-button"
+        (click)="uiLanguage.changeLanguage()"
+      >
+        <mat-icon>language</mat-icon>
+        <span>
+          {{
+            languageCodes[uiLanguage.currentUiLocale]?.name_native ??
+              uiLanguage.currentUiLocale
+          }}
+        </span>
+      </button>
+    </div>
   </div>
+
+  <mat-menu #appearanceMenu="matMenu">
+    @for (preference of themePreferences; track preference) {
+      <button
+        type="button"
+        mat-menu-item
+        role="menuitemradio"
+        [attr.aria-checked]="appSettings.theme() === preference"
+        (click)="appSettings.theme.set(preference)"
+      >
+        <mat-icon>{{ APPEARANCE_ICONS[preference] }}</mat-icon>
+        @switch (preference) {
+          @case ("system") {
+            <span i18n="@@settings.theme.system">
+              System
+            </span>
+          }
+          @case ("light") {
+            <span i18n="@@settings.theme.light">
+              Light
+            </span>
+          }
+          @case ("dark") {
+            <span i18n="@@settings.theme.dark">
+              Dark
+            </span>
+          }
+        }
+        @if (appSettings.theme() === preference) {
+          <span class="menu-check material-symbols-rounded" aria-hidden="true">check</span>
+        }
+      </button>
+    }
+  </mat-menu>
 
   <div class="account-grid">
     <section class="auth-card auth-panel">

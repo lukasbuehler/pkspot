@@ -8,6 +8,7 @@ import {
   NATIVE_TAB_BAR_PLUGIN,
   NativeTabBarService,
 } from "./native-tab-bar.service";
+import { AppSettingsService } from "./app-settings.service";
 import type { NativeTabBarState, NativeTabDestination } from "../features/native-tab-bar";
 
 function setup(platform: string, available = true) {
@@ -38,6 +39,7 @@ const state: NativeTabBarState = {
   selectedId: "map",
   hidden: false,
   colors: { selected: "#b4c5ff", unselected: "#c4c6d0", background: "#1d2024" },
+  appearance: "system",
 };
 
 describe("NativeTabBarService", () => {
@@ -128,6 +130,28 @@ describe("NativeTabBarService", () => {
     dialogs.afterAllClosed.next();
     TestBed.tick();
     expect(last()).toMatchObject({ selectedId: "events", hidden: false });
+  });
+
+  it("sends the setting and the colours of the theme when it changes", async () => {
+    document.body.style.cssText =
+      "--mat-sys-primary: #b4c5ff; --mat-sys-on-surface-variant: #c4c6d0; --mat-sys-surface-container: #1d2024";
+    const { service, plugin } = setup("ios");
+    await vi.waitFor(() => expect(service.available()).toBe(true));
+    const settings = TestBed.inject(AppSettingsService);
+    settings.theme.set("dark");
+    TestBed.runInInjectionContext(() =>
+      service.bind({ destinations: () => [], ownsNavigation: () => true, moreTitle: () => "More" }),
+    );
+    const last = () => plugin.configure.mock.lastCall?.[0] as NativeTabBarState | undefined;
+
+    TestBed.tick();
+    expect(last()).toMatchObject({ appearance: "dark", colors: { selected: "#b4c5ff" } });
+
+    document.body.style.setProperty("--mat-sys-primary", "#2b51d5");
+    settings.theme.set("light");
+    TestBed.tick();
+    expect(last()).toMatchObject({ appearance: "light", colors: { selected: "#2b51d5" } });
+    document.body.removeAttribute("style");
   });
 
   it("never exposes the Capacitor proxy to DI lifecycle hooks", () => {

@@ -38,6 +38,8 @@
   flex-shrink: 0;
   overflow: hidden;
   border-radius: 50%;
+  // Also keeps a transparent logo from showing the one behind it.
+  background: var(--app-logo-backing);
 
   img {
     box-sizing: border-box;
@@ -49,10 +51,8 @@
   }
 }
 
-// The first logo lies on top, the next ones follow to the right behind it. A
-// disc under every logo keeps transparent ones from showing the logo behind.
+// The first logo lies on top, the next ones follow to the right behind it.
 .is-stacked .logo {
-  background: var(--mat-sys-surface-container-highest);
   box-shadow: 0 0 0 2px var(--badge-surface);
 
   & + .logo {

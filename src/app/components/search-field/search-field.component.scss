@@ -1,4 +1,9 @@
 .spot-search-field {
+  // The app's denser form fields lay out their text for 52px. At this height
+  // it would sit above the middle.
+  --mat-form-field-container-height: 56px;
+  --mat-form-field-container-vertical-padding: 16px;
+
   border-radius: 16px;
   height: 56px;
   overflow: hidden;

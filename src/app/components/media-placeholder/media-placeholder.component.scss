@@ -9,7 +9,7 @@
 
 :host(.media-placeholder--event) {
   container-type: inline-size;
-  background: color-mix(in srgb, var(--mat-sys-scrim) 88%, var(--mat-sys-primary-fixed-dim));
+  background: var(--app-event-cover-background);
 }
 
 // Spot without an image: a concrete-joint pattern behind a photo prompt.
@@ -219,7 +219,7 @@
 }
 
 :host(.media-placeholder--event) .placeholder-label {
-  color: var(--mat-sys-primary-fixed-dim);
+  color: var(--app-event-cover-text);
   font-family: "Roboto", sans-serif;
   font-size: clamp(1.1rem, 8cqi, 1.8rem);
   font-weight: 600;

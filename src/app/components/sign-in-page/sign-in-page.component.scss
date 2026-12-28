@@ -39,6 +39,14 @@
   opacity: 0.8;
 }
 
+.display-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem 0.5rem;
+}
+
+.appearance-button,
 .language-button {
   flex-shrink: 0;
   justify-content: center;

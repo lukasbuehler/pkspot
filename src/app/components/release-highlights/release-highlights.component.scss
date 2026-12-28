@@ -27,7 +27,7 @@
     color: var(--mat-sys-on-surface-variant);
     background: var(--mat-sys-surface-container-highest);
 
-    &.is-gold { color: var(--app-rank-gold, #e9b82c); }
+    &.is-gold { color: var(--app-rank-gold); }
 
     &.is-primary {
       color: var(--mat-sys-on-primary-container);

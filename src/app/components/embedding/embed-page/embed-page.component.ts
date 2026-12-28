@@ -85,7 +85,9 @@ import {
   SupportedEmbedLanguage,
   supportedEmbedLanguageCodes,
   withSafeAreaQuery,
+  withThemeQuery,
 } from "./embed-page.helpers";
+import { isThemePreference, type ThemePreference } from "../../../shared/theme";
 
 @Component({
   selector: "app-embed-page",
@@ -140,6 +142,8 @@ export class EmbedPageComponent {
   languages: Record<string, { name_english: string; name_native?: string }> =
     languageCodes;
   embedLanguage = signal<EmbedLanguage>("auto");
+  /** The look of the embed; "system" follows each visitor's device. */
+  embedTheme = signal<ThemePreference>("system");
 
   showSatelliteToggle = signal<boolean>(true);
   showGeolocation = signal<boolean>(false);
@@ -253,9 +257,9 @@ export class EmbedPageComponent {
     return { iframeTitle: $localize`PK Spot embedded content`, interactiveLabel: this.embedTypeName[this.tab()], dataByLabel: $localize`Data by` };
   });
 
-  /** The embed URL with the device insets, as the iframe and the code load it. */
+  /** The embed URL with its look and the device insets, as the iframe and the code load it. */
   unsafeIframeUrl = computed<string>(() =>
-    withSafeAreaQuery(this._contentUrl(), this.safeArea()),
+    withSafeAreaQuery(withThemeQuery(this._contentUrl(), this.embedTheme()), this.safeArea()),
   );
 
   private readonly _contentUrl = computed<string>(() => {
@@ -319,7 +323,7 @@ export class EmbedPageComponent {
   });
 
   publicContentUrl = computed<string>(() => {
-    // The insets only matter inside a frame, so the public link leaves them out.
+    // The look and the insets only matter inside a frame, so the public link leaves them out.
     const url = this._contentUrl();
     if (!url) return "";
     return buildUnembeddedUrlFromHref(url, { includeEmbedCtaUtm: false });
@@ -352,6 +356,7 @@ export class EmbedPageComponent {
     embed_type: this.tab(),
     event_id: this.eventId() || null,
     embed_language: this.embedLanguage(),
+    embed_theme: this.embedTheme(),
     show_event_header: this.showEventHeader(),
     show_satellite_toggle: this.showSatelliteToggle(),
     show_geolocation: this.showGeolocation(),
@@ -386,6 +391,7 @@ export class EmbedPageComponent {
         eventFilters: this.eventFilters(),
         showSubscribe: this.showSubscribeButton(),
         safeArea: this.safeArea(),
+        theme: this.embedTheme(),
       });
 
       if (this._queryParamsMatch(queryParams)) {
@@ -525,6 +531,15 @@ export class EmbedPageComponent {
     });
   }
 
+  onThemeChange(value: ThemePreference): void {
+    this.embedTheme.set(value);
+    this._analytics.trackEvent("embed_option_changed", {
+      ...this.embedAnalyticsProperties(),
+      option: "theme",
+      value,
+    });
+  }
+
   onShowEventHeaderChange(event: MatSlideToggleChange): void {
     this.showEventHeader.set(event.checked);
     this._analytics.trackEvent("embed_option_changed", {
@@ -595,6 +610,8 @@ export class EmbedPageComponent {
     this.safeArea.set(parseSafeAreaInsets(paramMap.get("safeArea")));
     const language = readEmbedPageLanguage(paramMap);
     this.embedLanguage.set(language ?? "auto");
+    const theme = paramMap.get("theme");
+    this.embedTheme.set(isThemePreference(theme) ? theme : "system");
 
     this._queryParamsReady.set(true);
   }

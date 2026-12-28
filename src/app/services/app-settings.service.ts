@@ -1,6 +1,7 @@
 import { Injectable, signal, effect, PLATFORM_ID, Inject } from "@angular/core";
 import { isPlatformBrowser } from "@angular/common";
 import { Capacitor } from "@capacitor/core";
+import { isThemePreference, type ThemePreference } from "../shared/theme";
 
 export type TimeFormatPreference = "automatic" | "12-hour" | "24-hour";
 export type WeekStartPreference = "automatic" | "monday" | "sunday";
@@ -42,6 +43,7 @@ type StoredAppSettings = {
   /** The person's own choice; absent while they follow the default. */
   vectorMaps?: unknown;
   enableMapGlassBlur?: unknown;
+  theme?: unknown;
   timeFormat?: unknown;
   weekStart?: unknown;
   mapsApp?: unknown;
@@ -60,6 +62,8 @@ export class AppSettingsService {
   debugMode = signal<boolean>(false);
   enableVectorMaps = signal<boolean>(this.vectorMapsDefault);
   enableMapGlassBlur = signal<boolean>(false);
+  /** Read through ThemeService. index.html reads the stored value too. */
+  theme = signal<ThemePreference>("system");
   timeFormat = signal<TimeFormatPreference>("automatic");
   weekStart = signal<WeekStartPreference>("automatic");
   mapsApp = signal<MapsAppPreference>("automatic");
@@ -105,6 +109,9 @@ export class AppSettingsService {
         }
         if (typeof parsed.enableMapGlassBlur === "boolean") {
           this.enableMapGlassBlur.set(parsed.enableMapGlassBlur);
+        }
+        if (isThemePreference(parsed.theme)) {
+          this.theme.set(parsed.theme);
         }
         if (
           parsed.timeFormat === "automatic" ||
@@ -156,6 +163,7 @@ export class AppSettingsService {
       // of the default still reaches everyone who never chose.
       ...(vectorMaps === this.vectorMapsDefault ? {} : { vectorMaps }),
       enableMapGlassBlur: this.enableMapGlassBlur(),
+      theme: this.theme(),
       timeFormat: this.timeFormat(),
       weekStart: this.weekStart(),
       mapsApp: this.mapsApp(),

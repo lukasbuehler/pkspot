@@ -6,6 +6,7 @@ import {
   inject,
   ViewChild,
   AfterViewInit,
+  computed,
   signal,
 } from "@angular/core";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
@@ -23,10 +24,13 @@ import { MatButton, MatIconButton } from "@angular/material/button";
 import { MatInput } from "@angular/material/input";
 import { MatFormField, MatLabel, MatError, MatSuffix } from "@angular/material/form-field";
 import { MatIconModule } from "@angular/material/icon";
+import { MatMenu, MatMenuItem, MatMenuTrigger } from "@angular/material/menu";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { MatTooltipModule } from "@angular/material/tooltip";
 import { OAuthSignInButtonsComponent } from "../oauth-sign-in-buttons/oauth-sign-in-buttons.component";
+import { AppSettingsService } from "../../services/app-settings.service";
 import { UiLanguageService } from "../../services/ui-language.service";
+import { THEME_PREFERENCES, type ThemePreference } from "../../shared/theme";
 import { languageCodes } from "../../../scripts/Languages";
 import { MetaTagService } from "../../services/meta-tag.service";
 import { AutoScrollOnFocusDirective } from "../../directives/auto-scroll-on-focus.directive";
@@ -35,6 +39,12 @@ import {
   FirebaseAppCheckService,
   FirebaseAppCheckStatus,
 } from "../../services/firebase/app-check.service";
+
+const APPEARANCE_ICONS: Readonly<Record<ThemePreference, string>> = {
+  system: "brightness_auto",
+  light: "light_mode",
+  dark: "dark_mode",
+};
 
 @Component({
   selector: "app-sign-in-page",
@@ -54,6 +64,9 @@ import {
     RouterLink,
     MatDivider,
     MatIconModule,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
     MatProgressSpinner,
     MatTooltipModule,
     OAuthSignInButtonsComponent,
@@ -65,6 +78,11 @@ export class SignInPageComponent implements OnInit, OnDestroy, AfterViewInit {
   readonly showPasswordLabel = $localize`:@@auth.password.show:Show password`;
   readonly hidePasswordLabel = $localize`:@@auth.password.hide:Hide password`;
   readonly uiLanguage = inject(UiLanguageService);
+  // Settings need an account, so signed-out visitors choose the look here.
+  readonly appSettings = inject(AppSettingsService);
+  readonly themePreferences = THEME_PREFERENCES;
+  readonly APPEARANCE_ICONS = APPEARANCE_ICONS;
+  readonly appearanceIcon = computed(() => APPEARANCE_ICONS[this.appSettings.theme()]);
   private readonly _metaTagService = inject(MetaTagService);
   private readonly _analytics = inject(AnalyticsService);
   private readonly _appCheckService = inject(FirebaseAppCheckService);

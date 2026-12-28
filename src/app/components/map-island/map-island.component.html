@@ -17,7 +17,8 @@
   @case ("event") {
   @if (eventLogoSrc(island.event); as logoSrc) {
   <div class="island-logo flex-shrink-0" [style.background-color]="
-              island.event.effectiveBadgeLogoBackgroundColor() ?? null
+              island.event.effectiveBadgeLogoBackgroundColor() ??
+              'var(--app-logo-backing)'
             ">
     <img [src]="logoSrc" alt="" />
   </div>

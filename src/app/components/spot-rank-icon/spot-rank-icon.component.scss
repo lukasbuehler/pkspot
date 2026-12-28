@@ -10,7 +10,7 @@ mat-icon {
   height: var(--spot-rank-icon-size, 20px);
   font-size: var(--spot-rank-icon-size, 20px);
 
-  &.is-gold { color: var(--app-rank-gold, #e9b82c); }
-  &.is-silver { color: var(--app-rank-silver, #b8c0cc); }
-  &.is-bronze { color: var(--app-rank-bronze, #c98a53); }
+  &.is-gold { color: var(--app-rank-gold); }
+  &.is-silver { color: var(--app-rank-silver); }
+  &.is-bronze { color: var(--app-rank-bronze); }
 }

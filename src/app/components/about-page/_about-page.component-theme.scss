@@ -2,8 +2,9 @@
 @use "@angular/material" as mat;
 
 @mixin color($theme) {
+  // Behind a white and black logo, so the light green stays in both themes.
   .sph-background {
-    background-color: var(--mat-sys-secondary);
+    background-color: var(--mat-sys-secondary-fixed-dim);
   }
 
   .spka-background {

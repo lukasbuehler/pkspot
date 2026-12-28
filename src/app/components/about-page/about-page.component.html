@@ -7,8 +7,13 @@
           ngSrc="assets/logos/pkspot/pkspot_logo_oneline_dark.png"
           alt="PK Spot"
           fill
-          class="object-fit-contain"
-          priority
+          class="object-fit-contain dark-theme-only"
+        />
+        <img
+          ngSrc="assets/logos/pkspot/pkspot_logo_oneline_light.png"
+          alt="PK Spot"
+          fill
+          class="object-fit-contain light-theme-only"
         />
       </div>
 
@@ -87,7 +92,7 @@
             src="assets/logos/instagram.svg"
             alt=""
             style="height: 18px"
-            class="me-1"
+            class="me-1 white-glyph"
           />
           Follow &#64;pkspot.app
         </a>
@@ -133,7 +138,7 @@
             src="assets/logos/apple_icon_dark.png"
             alt=""
             style="height: 20px"
-            class="me-2"
+            class="me-2 white-glyph"
           />
           App Store
         </a>
@@ -337,9 +342,9 @@
                     "
                   >
                     @if (social.type === "instagram") {
-                      <img src="assets/logos/instagram.svg" alt="" />
+                      <img src="assets/logos/instagram.svg" alt="" class="white-glyph" />
                     } @else if (social.type === "github") {
-                      <img src="assets/logos/github.svg" alt="" />
+                      <img src="assets/logos/github.svg" alt="" class="white-glyph" />
                     } @else if (social.type === "website") {
                       <mat-icon>language</mat-icon>
                     }
@@ -403,7 +408,7 @@
             trackContactChannelClick('instagram', 'about_footer_instagram')
           "
         >
-          <img src="assets/logos/instagram.svg" alt="" />
+          <img src="assets/logos/instagram.svg" alt="" class="white-glyph" />
         </a>
         <a
           href="https://tiktok.com/@pkspot.app"
@@ -416,14 +421,14 @@
             )
           "
         >
-          <img src="assets/logos/tiktok.svg" alt="" />
+          <img src="assets/logos/tiktok.svg" alt="" class="white-glyph" />
         </a>
         <a
           matIconButton
           href="https://discord.gg/Th5vx4KnQb"
           (click)="trackContactChannelClick('discord', 'about_footer_discord')"
         >
-          <img src="assets/logos/discord_white.svg" alt="" />
+          <img src="assets/logos/discord_white.svg" alt="" class="white-glyph" />
         </a>
         <a
           href="https://github.com/lukasbuehler/pkspot"
@@ -436,7 +441,7 @@
             )
           "
         >
-          <img src="assets/logos/github.svg" alt="" />
+          <img src="assets/logos/github.svg" alt="" class="white-glyph" />
         </a>
       </div>
     </section>

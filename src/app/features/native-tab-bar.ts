@@ -1,3 +1,5 @@
+import type { ThemePreference } from "../shared/theme";
+
 /** A navigation destination as the app shell describes it. */
 export interface NativeTabDestination {
   id: string;
@@ -43,6 +45,11 @@ export interface NativeTabBarState {
   selectedId: string | null;
   hidden: boolean;
   colors?: NativeTabBarColors;
+  /**
+   * The Appearance setting. iOS applies it to the bar and to the web view
+   * inside it, so with "system" the page sees the device's own scheme.
+   */
+  appearance?: ThemePreference;
 }
 
 export const NATIVE_TAB_BAR_MORE_ID = "more";

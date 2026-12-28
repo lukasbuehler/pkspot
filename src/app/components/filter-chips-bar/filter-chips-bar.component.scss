@@ -8,10 +8,13 @@
 .filter-chips-container {
   --filter-chip-selected-container: var(--mat-sys-primary-container);
   --filter-chip-selected-label: var(--mat-sys-on-primary-container);
+  --filter-chip-gap: 8px;
+  // As tall as the chips, so an arrow reads as one more chip of the row.
+  --filter-chip-arrow-size: 28px;
 
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--filter-chip-gap);
   width: 100%;
   min-width: 0;
   position: relative;
@@ -23,19 +26,25 @@
   flex: 0 1 auto;
   min-width: 0;
   position: relative;
-
-  // Removed mask-image rules because they break backdrop-filter on child chips
 }
 
+// Chips fade out before they reach an arrow. The mask makes them transparent
+// instead of covering them, so it works above the map and in both themes.
+// (Inside a mask, chips keep their translucent fill but lose the optional map
+// blur, which cannot look through it.)
 .chips-scroll-area {
+  --filter-chip-arrow-space: calc(var(--filter-chip-arrow-size) + 6px);
+  --filter-chip-fade: calc(var(--filter-chip-arrow-space) + 32px);
+
   width: 100%;
   box-sizing: border-box;
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
-  border-radius: 100px;
   overscroll-behavior-x: contain;
+  // A chip that is scrolled into view stops beside the fade, not under it.
+  scroll-padding-inline: var(--filter-chip-fade);
   scrollbar-width: none; // Firefox
   touch-action: pan-x;
   -ms-overflow-style: none; // IE/Edge
@@ -44,10 +53,34 @@
     display: none; // Chrome/Safari
   }
 
+  .can-scroll-left > & {
+    --filter-chip-mask-start: transparent var(--filter-chip-arrow-space),
+      black var(--filter-chip-fade);
+  }
+
+  .can-scroll-right > & {
+    --filter-chip-mask-end: black calc(100% - var(--filter-chip-fade)),
+      transparent calc(100% - var(--filter-chip-arrow-space));
+  }
+
+  .can-scroll-left > &,
+  .can-scroll-right > & {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      var(--filter-chip-mask-start, black 0),
+      var(--filter-chip-mask-end, black 100%)
+    );
+    mask-image: linear-gradient(
+      to right,
+      var(--filter-chip-mask-start, black 0),
+      var(--filter-chip-mask-end, black 100%)
+    );
+  }
+
   &:has(> [leadingChip]) {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--filter-chip-gap);
     padding-inline-start: 1px;
 
     mat-chip-listbox {
@@ -58,7 +91,7 @@
   mat-chip-listbox {
     display: flex;
     flex-wrap: nowrap;
-    gap: 8px;
+    gap: var(--filter-chip-gap);
     // The scroll area clips at its edges; a pixel of room keeps the first and
     // last chip borders whole when the row width lands on a fraction.
     padding-inline: 1px;
@@ -70,46 +103,39 @@
   }
 }
 
-// The scroll buttons get their own gutter, so chip text ends cleanly beside
-// them instead of running underneath. (A fade mask would break the chips'
-// backdrop blur on the map.)
-.chips-scroll-shell.can-scroll-left .chips-scroll-area {
-  margin-inline-start: 38px;
-  width: calc(100% - 38px);
-}
-
-.chips-scroll-shell.can-scroll-right .chips-scroll-area {
-  margin-inline-end: 38px;
-  width: calc(100% - 38px);
-}
-
-.chips-scroll-shell.can-scroll-left.can-scroll-right .chips-scroll-area {
-  width: calc(100% - 76px);
-}
-
 .scroll-button {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
   z-index: 2;
-  width: 32px;
-  height: 32px;
+  width: var(--filter-chip-arrow-size);
+  height: var(--filter-chip-arrow-size);
   padding: 0;
-  background: var(--map-glass-surface-base);
+  background: var(--map-glass-surface);
   color: var(--mat-sys-on-surface);
-  border: 1px solid var(--mat-chip-outline-color, var(--mat-sys-outline));
+  border: 0;
   border-radius: 50%;
   appearance: none;
   cursor: pointer;
   box-shadow: var(--mat-sys-level3);
-  overflow: hidden;
-  clip-path: circle(50% at 50% 50%);
-  isolation: isolate;
+
+  // A larger touch area around the small button.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -8px -6px;
+  }
 
   mat-icon {
-    position: relative;
-    z-index: 1;
+    width: 20px;
+    height: 20px;
     margin: 0;
+    font-size: 20px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
   }
 
   &.left {
@@ -125,42 +151,28 @@
 :host-context(html.map-glass-blur-enabled)
   .filter-chips-container:not(.solid-appearance)
   .scroll-button {
-  background: transparent;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    background: color-mix(
-      in srgb,
-      var(--map-glass-surface-base) 25%,
-      transparent
-    );
-    backdrop-filter: var(--map-glass-blur);
-    -webkit-backdrop-filter: var(--map-glass-blur);
-    pointer-events: none;
-  }
+  backdrop-filter: var(--map-glass-blur);
+  -webkit-backdrop-filter: var(--map-glass-blur);
 }
 
-.solid-appearance {
-  .chips-scroll-area {
-    border-radius: 8px;
-    clip-path: inset(0 round 8px);
-  }
+// Room for the shadow of chips above the map, which the scroll area would
+// otherwise cut off in a straight line.
+.filter-chips-container:not(.solid-appearance) .chips-scroll-area {
+  margin-block-end: -8px;
+  padding-block-end: 8px;
+}
 
-  .scroll-button {
-    background: var(--mat-sys-surface-container-high);
-    border-color: var(--mat-chip-outline-color, var(--mat-sys-outline));
-    border-radius: 8px;
-    clip-path: none;
-  }
+.solid-appearance .scroll-button {
+  background: var(--mat-sys-surface-container-high);
+  border: 1px solid var(--mat-chip-outline-color, var(--mat-sys-outline));
+  border-radius: 8px;
+  box-shadow: none;
 }
 
 .action-chips {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--filter-chip-gap);
   flex-shrink: 0;
 }
 

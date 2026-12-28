@@ -54,6 +54,27 @@ describe("ContinuousEventCalendarComponent", () => {
     fixture.componentRef.setInput("loadEvents", loader);
   });
 
+  it("shows the date field when the calendar cannot open or the person types", () => {
+    const component = fixture.componentInstance;
+    const showPicker = vi.fn(() => {
+      throw new DOMException("cross-origin frame", "SecurityError");
+    });
+    vi.stubGlobal("CSS", { supports: () => false });
+    try {
+      component.openDatePicker({ currentTarget: { showPicker } } as unknown as Event);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(showPicker).toHaveBeenCalledOnce();
+    expect(component.typingDate()).toBe(true);
+
+    component.typingDate.set(false);
+    component.onDateKey(new KeyboardEvent("keyup", { key: "Escape" }));
+    expect(component.typingDate()).toBe(false);
+    component.onDateKey(new KeyboardEvent("keyup", { key: "Tab" }));
+    expect(component.typingDate()).toBe(true);
+  });
+
   it("renders fixed weekdays and month markers in one scrolling grid", async () => {
     const loadedResults: EventDiscoverySearchResult[] = [];
     fixture.componentInstance.resultLoaded.subscribe((result) =>
@@ -126,6 +147,10 @@ describe("ContinuousEventCalendarComponent", () => {
     const dateInput = fixture.nativeElement.querySelector(
       'input[type="date"]',
     ) as HTMLInputElement;
+
+    // The button shows the day itself, because the native field is invisible.
+    const label = fixture.nativeElement.querySelector(".date-jump-button span");
+    expect(label.textContent).toContain("2026");
 
     dateInput.value = "2027-02-10";
     dateInput.dispatchEvent(new Event("change"));

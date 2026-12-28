@@ -1,5 +1,6 @@
 :host {
-  display: block;
+  // Not `block`: a line box is taller than the chip and lifts it above the row.
+  display: flex;
   flex: none;
 }
 

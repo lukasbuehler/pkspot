@@ -219,7 +219,7 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
       id: "general",
       name: $localize`General`,
       icon: "settings",
-      description: $localize`:@@settings.menu.general_summary:Language, units, location and media`,
+      description: $localize`:@@settings.menu.general_summary:Appearance, language, units, location and media`,
       hasChanges: false,
     },
     {

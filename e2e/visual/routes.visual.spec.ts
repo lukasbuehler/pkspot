@@ -1237,9 +1237,13 @@ test.describe("Route visual regression @visual", () => {
       if (route.name === 'events-mobile-filters') {
         const row = page.locator('.detail-filters');
         await expect(row).toBeVisible();
-        const tops = await row.locator('mat-chip-option').evaluateAll(chips => chips.map(chip => Math.round(chip.getBoundingClientRect().top)));
-        expect(new Set(tops).size).toBe(1);
         await expect(row.locator('.scroll-button.right')).toBeVisible();
+        // The place menu, the filter chips, the arrow and the Filter chip share one line.
+        const lines = await row.locator('.place-chip, mat-chip-option, .scroll-button, .filters-chip').evaluateAll(items => items.map(item => {
+          const { top, height } = item.getBoundingClientRect();
+          return `${top.toFixed(1)} ${height.toFixed(1)}`;
+        }));
+        expect(new Set(lines).size).toBe(1);
         await row.locator('.scroll-button.right').click();
         await expect.poll(() => row.locator('.chips-scroll-area').evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
         await row.locator('.chips-scroll-area').evaluate(element => element.scrollTo({ left: 0, behavior: 'instant' }));
@@ -1610,7 +1614,7 @@ test.describe("Route visual regression @visual", () => {
   test("scrolls the chip row horizontally without dragging the bottom sheet", async ({ page }) => {
     // The type chips fit a phone (types with nothing in view are hidden), so a
     // very narrow screen makes the row scroll.
-    await prepareRoute(page, { name: "sheet-chip-gesture", path: "/map", viewport: { width: 240, height: 650 } });
+    await prepareRoute(page, { name: "sheet-chip-gesture", path: "/map", viewport: { width: 200, height: 650 } });
     const sheet = page.locator(".map-bottom-sheet .sheet");
     const transform = () => sheet.evaluate(el => getComputedStyle(el).transform);
     // The first tap raises the sheet to its half stop, the second opens it fully.
@@ -3225,6 +3229,33 @@ test.describe("Account top navigation @visual", () => {
       }
     });
   }
+});
+
+test("signed-out visitors choose the appearance on the Account page @visual", async ({ page }) => {
+  await prepareRoute(page, { name: "account-appearance", path: "/account", viewport: mobileViewport });
+  const root = page.locator("html");
+  const button = page.locator(".appearance-button");
+  // The tests' device is dark, and System is the default.
+  await expect(root).toHaveAttribute("data-bs-theme", "dark");
+  await expect(button.locator("mat-icon")).toHaveText("brightness_auto");
+
+  await button.click();
+  const choices = page.getByRole("menuitemradio");
+  await expect(choices).toHaveCount(3);
+  await expect(choices.nth(0)).toBeChecked();
+  await choices.filter({ hasText: "Hell" }).click();
+  await expect(root).toHaveAttribute("data-bs-theme", "light");
+  await expect(button.locator("mat-icon")).toHaveText("light_mode");
+
+  // The choice is kept on this device. The server sends the System icon, so the
+  // sun also shows that the app has started and the button works.
+  await page.reload();
+  await expect(root).toHaveAttribute("data-bs-theme", "light");
+  await expect(button.locator("mat-icon")).toHaveText("light_mode");
+  await button.click();
+  await expect(choices.nth(1)).toBeChecked();
+  await choices.filter({ hasText: "System" }).click();
+  await expect(root).toHaveAttribute("data-bs-theme", "dark");
 });
 
 test("Spot cards without media stay short unless a neighbour has a photo @visual", async ({ page }) => {

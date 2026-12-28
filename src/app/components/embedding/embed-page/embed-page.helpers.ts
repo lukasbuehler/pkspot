@@ -1,3 +1,4 @@
+import type { ThemePreference } from "../../../shared/theme";
 import { ParamMap } from "@angular/router";
 import { isCommunityKey } from "../../../../db/schemas/EventCommunities";
 import type { MapEmbedContent } from "../../../shared/map-embed";
@@ -189,6 +190,7 @@ export function buildEmbedPageQueryParams(input: {
   eventFilters?: EventCalendarFilters;
   showSubscribe?: boolean;
   safeArea?: SafeAreaInsets;
+  theme?: ThemePreference;
 }): Record<string, string | null> {
   const eventId = input.eventId.trim();
 
@@ -218,7 +220,18 @@ export function buildEmbedPageQueryParams(input: {
     ...(input.safeArea && formatSafeAreaInsets(input.safeArea)
       ? { safeArea: formatSafeAreaInsets(input.safeArea) }
       : {}),
+    ...(input.theme && input.theme !== "system" ? { theme: input.theme } : {}),
   };
+}
+
+/**
+ * Adds `theme=light` or `theme=dark` to an embed URL, for a website that has
+ * only one look. Without it the embed follows the visitor's device; ThemeService
+ * and the script in index.html read it.
+ */
+export function withThemeQuery(url: string, theme: ThemePreference): string {
+  if (!url || theme === "system") return url;
+  return `${url}${url.includes("?") ? "&" : "?"}theme=${theme}`;
 }
 
 /**

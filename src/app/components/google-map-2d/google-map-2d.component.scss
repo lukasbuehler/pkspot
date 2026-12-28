@@ -30,11 +30,15 @@
   @include attribution-insets;
 }
 
+.map-loading-background {
+  background: var(--app-map-background);
+}
+
 .osm-attribution {
   align-items: center;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--app-map-attribution-background);
   bottom: calc(var(--map-attribution-bottom) + 14px);
-  color: #fff;
+  color: var(--app-map-attribution-text);
   display: inline-flex;
   font-size: 10px;
   line-height: 16px;

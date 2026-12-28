@@ -14,15 +14,21 @@
   >
     <a
       routerLink="/"
-      class="text-decoration-none text-center text-light text-wrap p-2 logo"
+      class="text-decoration-none text-center text-wrap p-2 logo"
     >
       <img
         ngSrc="assets/logos/pkspot/pkspot_logo_stacked_dark.webp"
         alt="PK Spot"
-        class="mw-100"
+        class="mw-100 dark-theme-only"
         width="74"
         height="48.02"
-        priority
+      />
+      <img
+        ngSrc="assets/logos/pkspot/pkspot_logo_stacked_light.webp"
+        alt="PK Spot"
+        class="mw-100 light-theme-only"
+        width="74"
+        height="48.02"
       />
     </a>
     @for (button of desktopLeadingNavbarButtons(); track button.id) { @if(button.link) {
@@ -414,10 +420,16 @@
       <img
         ngSrc="assets/logos/pkspot/pkspot_logo_oneline_dark.png"
         alt="PK Spot"
-        class="embedded-promo__logo"
+        class="embedded-promo__logo dark-theme-only"
         width="200"
         height="33.78"
-        priority
+      />
+      <img
+        ngSrc="assets/logos/pkspot/pkspot_logo_oneline_light.png"
+        alt="PK Spot"
+        class="embedded-promo__logo light-theme-only"
+        width="200"
+        height="35.23"
       />
     </a>
     <button

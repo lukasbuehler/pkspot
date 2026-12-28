@@ -1157,7 +1157,7 @@ interface SwiperDialogResult {
       </div>
       @if (getActiveAttributionText(); as attributionText) {
         <div
-          style="position: absolute; right: 10px; bottom: 10px; z-index: 1; background-color: #000000b0; border-radius: 12px; padding: 6px 10px; max-width: 70%;"
+          style="position: absolute; right: 10px; bottom: 10px; z-index: 1; color: white; background-color: #000000b0; border-radius: 12px; padding: 6px 10px; max-width: 70%;"
           class="mat-body-small"
         >
           {{ attributionText }}
@@ -1165,7 +1165,7 @@ interface SwiperDialogResult {
       }
       <button
         mat-icon-button
-        style="display: flex; position: absolute; top: 10px; right: 10px; z-index: 1; background-color: #00000080;"
+        style="display: flex; position: absolute; top: 10px; right: 10px; z-index: 1; color: white; background-color: #00000080;"
         aria-label="Close"
         i18n-aria-label="@@img_carousel.close_viewer"
         (click)="onNoClick()"
@@ -1189,6 +1189,12 @@ interface SwiperDialogResult {
         aspect-ratio: 1;
         width: 100%;
         height: 100%;
+      }
+
+      /* On the photo in both themes. */
+      .swiper-button-prev,
+      .swiper-button-next {
+        color: white;
       }
 
       .swiper-zoom-container {
@@ -1240,10 +1246,11 @@ interface SwiperDialogResult {
       .swiper-external-source {
         min-width: 0;
         max-width: min(320px, 100%);
-        color: var(--mat-sys-primary);
+        /* Dark backing on a photo in both themes, so the text stays light. */
+        color: var(--mat-sys-primary-fixed-dim);
         border-color: color-mix(
           in srgb,
-          var(--mat-sys-primary) 42%,
+          var(--mat-sys-primary-fixed-dim) 42%,
           transparent
         );
         background: color-mix(in srgb, var(--mat-sys-shadow) 70%, transparent);
@@ -1263,7 +1270,7 @@ interface SwiperDialogResult {
         --mat-icon-button-pressed-state-layer-opacity: 0;
 
         flex: 0 0 auto;
-        color: var(--mat-sys-on-surface);
+        color: white;
         background: color-mix(in srgb, var(--mat-sys-shadow) 58%, transparent);
         backdrop-filter: blur(12px) saturate(1.3);
         -webkit-backdrop-filter: blur(12px) saturate(1.3);

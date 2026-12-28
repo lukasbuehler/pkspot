@@ -248,8 +248,7 @@ section {
   width: 100%;
   padding-top: 0.5rem;
   text-align: center;
-  color: white;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  color: var(--app-page-text);
   opacity: 0;
   font-weight: 500;
   transform: translateY(-8px);

@@ -280,3 +280,6 @@ send
 account_circle
 delete_sweep
 home_and_garden
+brightness_auto
+light_mode
+dark_mode

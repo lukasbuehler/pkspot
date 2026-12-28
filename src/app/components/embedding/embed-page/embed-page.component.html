@@ -165,6 +165,26 @@
           </mat-select>
         </mat-form-field>
 
+        <mat-form-field class="w-100 mb-3" appearance="outline">
+          <mat-label i18n="@@settings.theme.heading">
+            Appearance
+          </mat-label>
+          <mat-select
+            [value]="embedTheme()"
+            (valueChange)="onThemeChange($event)"
+          >
+            <mat-option value="system" i18n="@@embed.theme.system"
+              >Same as the visitor's device</mat-option
+            >
+            <mat-option value="light" i18n="@@settings.theme.light">
+              Light
+            </mat-option>
+            <mat-option value="dark" i18n="@@settings.theme.dark">
+              Dark
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+
         <fieldset class="embed-safe-area mb-3">
           <legend class="mat-title-small" i18n="@@embed.safe_area.title">Device safe area</legend>
           <p class="mat-body-small embed-safe-area__hint" i18n="@@embed.safe_area.hint">
@@ -229,7 +249,7 @@
       <div class="embed-preview shadow-lg border">
         @if (unsafeIframeUrl()) {
         <iframe
-          class="bg-black overflow-hidden d-block"
+          class="overflow-hidden d-block"
           [src]="safeIframeUrl()"
           [title]="embedCreditText().iframeTitle"
         ></iframe>

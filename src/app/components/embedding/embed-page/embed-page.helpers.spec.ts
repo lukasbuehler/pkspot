@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { framedThemePreference, THEME_PREFERENCES, type ThemePreference } from "../../../shared/theme";
 import { convertToParamMap } from "@angular/router";
 import { describe, expect, it } from "vitest";
 import {
@@ -15,6 +16,7 @@ import {
   readEmbedPageLanguage,
   readEmbedPageType,
   withSafeAreaQuery,
+  withThemeQuery,
 } from "./embed-page.helpers";
 
 describe("embed page helpers", () => {
@@ -153,6 +155,35 @@ describe("safe-area embed parameter", () => {
     expect(
       buildEmbedPageQueryParams({ eventId: "", embedType: "map", language: "auto", safeArea: NO_SAFE_AREA })["safeArea"],
     ).toBeUndefined();
+  });
+});
+
+describe("theme embed parameter", () => {
+  it("names a fixed look only, so other embeds follow the visitor's device", () => {
+    expect(withThemeQuery("https://pkspot.app/embedded/events", "dark")).toBe(
+      "https://pkspot.app/embedded/events?theme=dark",
+    );
+    expect(withThemeQuery("https://pkspot.app/embedded/map?showGeolocation=true", "light")).toBe(
+      "https://pkspot.app/embedded/map?showGeolocation=true&theme=light",
+    );
+    expect(withThemeQuery("https://pkspot.app/embedded/events", "system")).toBe(
+      "https://pkspot.app/embedded/events",
+    );
+    expect(withThemeQuery("", "dark")).toBe("");
+  });
+
+  it("is what a frame reads back", () => {
+    for (const theme of THEME_PREFERENCES) {
+      const { search } = new URL(withThemeQuery("https://pkspot.app/embedded/map?area=1,2,3,4", theme));
+      expect(framedThemePreference(search)).toBe(theme);
+    }
+  });
+
+  it("stays in the address of the embed page", () => {
+    const params = (theme: ThemePreference) =>
+      buildEmbedPageQueryParams({ eventId: "", embedType: "map", language: "auto", theme });
+    expect(params("dark")["theme"]).toBe("dark");
+    expect(params("system")).not.toHaveProperty("theme");
   });
 });
 

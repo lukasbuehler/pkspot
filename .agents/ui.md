@@ -26,6 +26,36 @@ only as fallbacks.
   not `mat.get-theme-color()`. `src/theming/theme-colors.spec.ts` fails when
   Material tokens get fixed colours again.
 
+## Light and dark theme
+
+`<html data-bs-theme="light|dark">` selects the theme. A script in
+`src/index.html` sets it before first paint and `ThemeService` keeps it current;
+pages without scripts stay dark. Check every visual change in both themes.
+
+- Material tokens and `--app-…` variables change by themselves. `dark` in
+  `_app-colors.scss` holds every variable, `light` only the ones that differ.
+  `theme-colors.spec.ts` also checks the contrast of common pairs in both.
+- `--mat-sys-shadow` and `--mat-sys-scrim` are black in both themes. Use them for
+  shadows and behind controls on photos, not to blend content into the page.
+  Text on such a backing is `white` or a `--mat-sys-…-fixed` token, never
+  `on-surface` or `primary`, which turn dark in light.
+- Map markers and floating action buttons keep the dark theme's key colours in
+  light as well. `m3-theme.scss` lists their classes; add a new marker there.
+- White one-colour brand icons get the class `white-glyph`, which turns them
+  black in light. Leave it out on the brand's own colour.
+- Images with a version per theme go into the template twice, with
+  `dark-theme-only` and `light-theme-only`, and load lazily.
+- Publishing a map style in the Google Cloud Console changes every released app
+  at once. The satellite view has no dark version: it always uses the light
+  style of the map ID, also in dark mode. The dark style takes its Country
+  layer, the outlines of country pages, from the light one too. So never
+  restyle the light slot of `environment.mapId`; the light theme has its own
+  map ID. Check roadmap and satellite in both themes before publishing.
+- Code that needs a colour value (map features, canvas) reads it with
+  `ThemeService.colorAsHex()` inside an effect or computed. A Google map takes
+  its style only when it is created, so `google-map-2d` rebuilds the map on a
+  theme change.
+
 ## Tonal cards
 
 Coloured information and status cards all share one structure: the role's

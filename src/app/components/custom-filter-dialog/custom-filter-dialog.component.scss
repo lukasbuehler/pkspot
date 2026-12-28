@@ -19,10 +19,8 @@ mat-dialog-content {
   margin-bottom: 12px;
   padding: 14px;
   border-radius: 16px;
-  background:
-    linear-gradient(135deg, rgba(220, 242, 230, 0.7), rgba(255, 255, 255, 0.9)),
-    var(--mat-sys-surface-container-low);
-  border: 1px solid rgba(49, 94, 72, 0.18);
+  background: var(--mat-sys-surface-container-highest);
+  border: 1px solid var(--mat-sys-outline-variant);
 
   mat-icon {
     color: var(--mat-sys-primary);

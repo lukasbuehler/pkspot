@@ -304,9 +304,7 @@
             <div
               #selectedSpotChallengeMarkerNode
               id="selectedSpotChallengeMarkerNode"
-              class="small-dot-marker"
-              [class.marker-primary-dark]="resolvedDarkMode()"
-              [class.marker-primary-light]="!resolvedDarkMode()"
+              class="small-dot-marker marker-primary-dark"
             ></div>
           }
         }
@@ -479,6 +477,6 @@
   }
 } @else {
   <div
-    class="w-100 h-100 d-flex justify-content-center align-items-center bg-black"
+    class="map-loading-background w-100 h-100"
   ></div>
 }

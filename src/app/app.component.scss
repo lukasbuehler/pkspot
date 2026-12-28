@@ -83,8 +83,7 @@ mat-toolbar {
     var(--mat-sys-surface-container-high) 94%,
     transparent
   );
-  box-shadow: 0px 50px 40px 40px
-    color-mix(in srgb, var(--mat-sys-shadow) 88%, transparent);
+  box-shadow: 0px 50px 40px 40px var(--app-navigation-fade);
 
   &.native-platform {
     // Fit the icon and label plus 4px above/below, without flex overflow.

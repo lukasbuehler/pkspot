@@ -11,14 +11,22 @@
     </div>
     <div class="jump-actions">
       <label class="date-jump mat-label-medium">
-        <span i18n="@@events.calendar_jump_to">Jump to</span>
-        <input
-          type="date"
-          aria-label="Jump to date"
-          i18n-aria-label="@@events.calendar_jump_to_date"
-          [value]="dateJumpValue()"
-          (change)="jumpFromInput($event)"
-        />
+        <span class="date-jump-label" i18n="@@events.calendar_jump_to">Jump to</span>
+        <span class="date-jump-button">
+          <span aria-hidden="true">{{ dateJumpLabel() }}</span>
+          <mat-icon aria-hidden="true">calendar_month</mat-icon>
+          <input
+            type="date"
+            [class.is-typing]="typingDate()"
+            aria-label="Jump to date"
+            i18n-aria-label="@@events.calendar_jump_to_date"
+            [value]="dateJumpValue()"
+            (click)="openDatePicker($event)"
+            (keyup)="onDateKey($event)"
+            (blur)="typingDate.set(false)"
+            (change)="jumpFromInput($event)"
+          />
+        </span>
       </label>
       <button mat-stroked-button type="button" (click)="jumpToToday()" i18n>
         Today
