@@ -63,12 +63,18 @@ $light-theme: '*:is(html[data-bs-theme="light"])';
   --event-region-africa: #d28e05;
   --event-region-oceania: #00a2b3;
 
+  // The weaker of two blues in a chart or graph, next to `primary`: the chance
+  // of rain, an active week. It has no text on it.
+  --app-chart-secondary: var(--mat-sys-primary-container);
+
   // Medal colours for ranks and Local Legends.
   --app-rank-gold: #e9b82c;
   --app-rank-silver: #b8c0cc;
   --app-rank-bronze: #c98a53;
 
   --app-card-outline-color: var(--mat-sys-outline-variant);
+  // Edge of partner logo tiles, which can be as white as the light page.
+  --app-logo-tile-outline: transparent;
   --app-card-background: var(--mat-sys-surface-container-low);
   // Status notices (load errors, blocked permissions) sit on the neutral card
   // surface. Their role colour is limited to the icon tile so a failure stays
@@ -109,6 +115,10 @@ $light-theme: '*:is(html[data-bs-theme="light"])';
   --event-region-asia: #6a4ce2;
   --event-region-africa: #f2a600;
   --event-region-oceania: #00a3b5;
+
+  // The light primary container almost matches the surfaces behind charts.
+  --app-chart-secondary: var(--mat-sys-primary-fixed-dim);
+  --app-logo-tile-outline: var(--mat-sys-outline-variant);
 
   // Dark enough to read as text and icons on white.
   --app-rank-gold: #8f6a00;

@@ -284,6 +284,11 @@ html {
     )
   );
 
+  // The empty part of sliders and progress bars. Material's `surface-variant`
+  // cannot be told apart from the light dialog and card surfaces.
+  --mat-slider-inactive-track-color: var(--mat-sys-outline-variant);
+  --mat-progress-bar-track-color: var(--mat-sys-outline-variant);
+
   // Map markers and floating buttons keep the dark theme's look in both
   // themes: a dark blue (or green, or pink) fill with light content.
   .pin-marker,
