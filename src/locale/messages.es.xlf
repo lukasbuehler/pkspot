@@ -8211,6 +8211,48 @@
         <target>Página de descarga y correcciones</target>
       </segment>
     </unit>
+    <unit id="release.1_3_2.map.body">
+      <segment state="translated">
+        <source>Maps on other websites load and fill their frame.</source>
+        <target>Los mapas en otros sitios web se cargan y ocupan todo su marco.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.map.title">
+      <segment state="translated">
+        <source>Embedded maps load</source>
+        <target>Los mapas incrustados se cargan</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.name">
+      <segment state="translated">
+        <source>Embedded Map Fixes</source>
+        <target>Correcciones de mapas incrustados</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.reload.body">
+      <segment state="translated">
+        <source>A page that could not start during an update reloads itself once.</source>
+        <target>Una página que no pudo iniciarse durante una actualización se recarga una vez.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.reload.title">
+      <segment state="translated">
+        <source>Pages that recover</source>
+        <target>Páginas que se recuperan</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.websites.body">
+      <segment state="translated">
+        <source>You can scroll past an embedded event map, and PK Spot opens in a new tab.</source>
+        <target>Puedes desplazarte más allá de un mapa de evento incrustado, y PK Spot se abre en una pestaña nueva.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.websites.title">
+      <segment state="translated">
+        <source>Smoother on other websites</source>
+        <target>Más fluido en otros sitios web</target>
+      </segment>
+    </unit>
     <unit id="release.allChanges">
       <segment state="translated">
         <source>All changes</source>
@@ -9424,18 +9466,6 @@
       <segment state="initial">
         <source>PK Spot could not securely check the mobile platform age signal. Please try again.</source>
         <target>PK Spot no ha podido comprobar de forma segura la señal de edad de la plataforma móvil. Vuelve a intentarlo.</target>
-      </segment>
-    </unit>
-    <unit id="7049904563073707059">
-      <segment state="initial">
-        <source>Show satellite toggle</source>
-        <target>Mostrar opción de vista satélite</target>
-      </segment>
-    </unit>
-    <unit id="7344847855829755220">
-      <segment state="initial">
-        <source>Show geolocation</source>
-        <target>Mostrar geolocalización</target>
       </segment>
     </unit>
     <unit id="7353924840712072086">
@@ -13997,6 +14027,24 @@
       <segment state="initial">
         <source>Search for a city, region, or country</source>
         <target>Buscar una ciudad, región o país</target>
+      </segment>
+    </unit>
+    <unit id="events.calendar.state_cancelled">
+      <segment state="translated">
+        <source>Cancelled:</source>
+        <target>Cancelado:</target>
+      </segment>
+    </unit>
+    <unit id="events.calendar.state_live">
+      <segment state="translated">
+        <source>Live:</source>
+        <target>En vivo:</target>
+      </segment>
+    </unit>
+    <unit id="events.calendar.state_past">
+      <segment state="translated">
+        <source>Past:</source>
+        <target>Pasado:</target>
       </segment>
     </unit>
     <unit id="events.calendar_jump_to">

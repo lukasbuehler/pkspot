@@ -4062,16 +4062,6 @@
         <source>Open Google Play</source>
       </segment>
     </unit>
-    <unit id="7049904563073707059">
-      <segment>
-        <source>Show satellite toggle</source>
-      </segment>
-    </unit>
-    <unit id="7344847855829755220">
-      <segment>
-        <source>Show geolocation</source>
-      </segment>
-    </unit>
     <unit id="7855274718891325217">
       <segment>
         <source>Show Event header</source>
@@ -7701,6 +7691,21 @@
     <unit id="events.area_search_placeholder">
       <segment>
         <source>Search for a city, region, or country</source>
+      </segment>
+    </unit>
+    <unit id="events.calendar.state_cancelled">
+      <segment>
+        <source>Cancelled:</source>
+      </segment>
+    </unit>
+    <unit id="events.calendar.state_live">
+      <segment>
+        <source>Live:</source>
+      </segment>
+    </unit>
+    <unit id="events.calendar.state_past">
+      <segment>
+        <source>Past:</source>
       </segment>
     </unit>
     <unit id="events.calendar_jump_to">
@@ -14491,6 +14496,41 @@
     <unit id="release.1_3_1.name">
       <segment>
         <source>Download Page &amp; Fixes</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.map.body">
+      <segment>
+        <source>Maps on other websites load and fill their frame.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.map.title">
+      <segment>
+        <source>Embedded maps load</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.name">
+      <segment>
+        <source>Embedded Map Fixes</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.reload.body">
+      <segment>
+        <source>A page that could not start during an update reloads itself once.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.reload.title">
+      <segment>
+        <source>Pages that recover</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.websites.body">
+      <segment>
+        <source>You can scroll past an embedded event map, and PK Spot opens in a new tab.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.websites.title">
+      <segment>
+        <source>Smoother on other websites</source>
       </segment>
     </unit>
     <unit id="release.allChanges">

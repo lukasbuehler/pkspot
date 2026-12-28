@@ -8373,6 +8373,48 @@
         <target>Downloadpagina en verbeteringen</target>
       </segment>
     </unit>
+    <unit id="release.1_3_2.map.body">
+      <segment state="translated">
+        <source>Maps on other websites load and fill their frame.</source>
+        <target>Kaarten op andere websites laden en vullen hun kader.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.map.title">
+      <segment state="translated">
+        <source>Embedded maps load</source>
+        <target>Ingesloten kaarten laden</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.name">
+      <segment state="translated">
+        <source>Embedded Map Fixes</source>
+        <target>Verbeteringen voor ingesloten kaarten</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.reload.body">
+      <segment state="translated">
+        <source>A page that could not start during an update reloads itself once.</source>
+        <target>Een pagina die tijdens een update niet kon starten, laadt zichzelf één keer opnieuw.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.reload.title">
+      <segment state="translated">
+        <source>Pages that recover</source>
+        <target>Pagina’s die zich herstellen</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.websites.body">
+      <segment state="translated">
+        <source>You can scroll past an embedded event map, and PK Spot opens in a new tab.</source>
+        <target>Je kunt voorbij een ingesloten evenementkaart scrollen, en PK Spot opent in een nieuw tabblad.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_2.websites.title">
+      <segment state="translated">
+        <source>Smoother on other websites</source>
+        <target>Soepeler op andere websites</target>
+      </segment>
+    </unit>
     <unit id="release.allChanges">
       <segment state="translated">
         <source>All changes</source>
@@ -9586,18 +9628,6 @@
       <segment state="initial">
         <source>PK Spot could not securely check the mobile platform age signal. Please try again.</source>
         <target>PK Spot kon het leeftijdssignaal van het mobiele platform niet veilig controleren. Probeer het opnieuw.</target>
-      </segment>
-    </unit>
-    <unit id="7049904563073707059">
-      <segment state="initial">
-        <source>Show satellite toggle</source>
-        <target>Satellietoptie weergeven</target>
-      </segment>
-    </unit>
-    <unit id="7344847855829755220">
-      <segment state="initial">
-        <source>Show geolocation</source>
-        <target>Geolocatie weergeven</target>
       </segment>
     </unit>
     <unit id="7353924840712072086">
@@ -14159,6 +14189,24 @@
       <segment state="initial">
         <source>Search for a city, region, or country</source>
         <target>Zoek naar een stad, regio of land</target>
+      </segment>
+    </unit>
+    <unit id="events.calendar.state_cancelled">
+      <segment state="translated">
+        <source>Cancelled:</source>
+        <target>Geannuleerd:</target>
+      </segment>
+    </unit>
+    <unit id="events.calendar.state_live">
+      <segment state="translated">
+        <source>Live:</source>
+        <target>Live:</target>
+      </segment>
+    </unit>
+    <unit id="events.calendar.state_past">
+      <segment state="translated">
+        <source>Past:</source>
+        <target>Afgelopen:</target>
       </segment>
     </unit>
     <unit id="events.calendar_jump_to">

@@ -41,6 +41,9 @@ export class EventCalendarComponent {
   readonly selectedDay = input.required<string>();
   readonly wide = input(false);
   readonly seriesById = input<Record<string, SeriesDocument>>({});
+  /** The month's events are still on their way, so days without any say nothing yet. */
+  readonly loading = input(false);
+  readonly linkTarget = input<"_blank" | null>(null);
 
   readonly previousMonth = output<void>();
   readonly nextMonth = output<void>();
@@ -81,6 +84,7 @@ export class EventCalendarComponent {
       dateStyle: "full",
       timeZone: "UTC",
     });
+    if (this.loading()) return date;
     return `${date}, ${this.eventCountLabel(day.events.length)}`;
   }
 

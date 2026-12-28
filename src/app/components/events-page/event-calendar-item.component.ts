@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,12 +18,16 @@ import {
 } from "../../shared/event-calendar-filters";
 import { eventCountry, eventRegion, eventRegionColor } from "./event-region";
 import { eventDiscoveryAccessibleLabel } from "./event-discovery-accessibility";
-import { EventCalendarThumbnailComponent } from "./event-calendar-thumbnail.component";
+import {
+  eventCalendarLogoSrc,
+  EventCalendarThumbnailComponent,
+} from "./event-calendar-thumbnail.component";
 import { EventHostLineComponent } from "../event-host-line/event-host-line.component";
 
 @Component({
   selector: "app-event-calendar-item",
   imports: [
+    NgTemplateOutlet,
     MatIconModule,
     RouterLink,
     EventCalendarThumbnailComponent,
@@ -57,6 +62,8 @@ export class EventCalendarItemComponent {
    * the events with full names, and the day cell carries the spoken summary.
    */
   readonly compact = input(false);
+  /** "_blank" inside a frame, so an event does not open in the frame itself. */
+  readonly linkTarget = input<"_blank" | null>(null);
 
   readonly gridColumn = computed(
     () => `${this.startColumn()} / span ${this.span()}`,
@@ -67,6 +74,7 @@ export class EventCalendarItemComponent {
   );
   private readonly _country = computed(() => eventCountry(this.event()));
   readonly flag = computed(() => eventCountryFlag(this._country() ?? ""));
+  readonly hasLogo = computed(() => !!eventCalendarLogoSrc(this.event()));
   readonly route = computed(() => [
     "/events",
     this.event().slug ?? this.event().id,
@@ -78,6 +86,15 @@ export class EventCalendarItemComponent {
   readonly isPast = computed(
     () => this.event().endSeconds < this.nowSeconds(),
   );
+  /** Says in words what the bar's colour shows; nothing for upcoming events. */
+  readonly stateLabel = computed(() => {
+    if (this.event().lifecycleStatus === "cancelled") {
+      return $localize`:@@events.calendar.state_cancelled:Cancelled:`;
+    }
+    if (this.isLive()) return $localize`:@@events.calendar.state_live:Live:`;
+    if (this.isPast()) return $localize`:@@events.calendar.state_past:Past:`;
+    return "";
+  });
   readonly accessibleLabel = computed(() => {
     const event = this.event();
     const date =
@@ -91,11 +108,12 @@ export class EventCalendarItemComponent {
             timeZone: event.timeZone,
           });
     const country = this._country();
-    return eventDiscoveryAccessibleLabel(
+    const label = eventDiscoveryAccessibleLabel(
       event,
       date,
       country && eventCountryName(country, this._locale),
     );
+    return [this.stateLabel(), label].filter(Boolean).join(" ");
   });
 
   trackClick(): void {

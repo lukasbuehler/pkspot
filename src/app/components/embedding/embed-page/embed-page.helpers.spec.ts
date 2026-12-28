@@ -95,6 +95,14 @@ describe("embed page helpers", () => {
     expect(readEmbedPageType(convertToParamMap({ embedType: "events" }))).toBe("events");
   });
 
+  it("keeps the calendar view of the event calendar embed, and leaves the default list out", () => {
+    const params = (embedType: "events" | "event", eventView: "list" | "calendar") =>
+      buildEmbedPageQueryParams({ eventId: "", embedType, language: "auto", eventView })["view"];
+    expect(params("events", "calendar")).toBe("calendar");
+    expect(params("events", "list")).toBeUndefined();
+    expect(params("event", "calendar")).toBeUndefined();
+  });
+
   it("normalizes locale variants for embed credit text", () => {
     expect(normalizeEmbedLanguage("fr-CH")).toBe("fr");
     expect(normalizeEmbedLanguage("pt-BR")).toBe("en");

@@ -83,6 +83,11 @@
         }
       }
       @if (tab() === "events") {
+        <app-event-discovery-view-toggle
+          class="mb-3"
+          [view]="eventView()"
+          (viewChange)="onEventViewChange($event)"
+        />
         <div class="mb-3">
           <app-entity-reference-autocomplete
             kind="community"
@@ -208,20 +213,7 @@
           </div>
         </fieldset>
 
-        @switch (tab()) { @case ("map") {
-        <mat-slide-toggle
-          [ngModel]="showSatelliteToggle()"
-          (change)="onShowSatelliteToggleChange($event)"
-          i18n
-          >Show satellite toggle</mat-slide-toggle
-        >
-        <mat-slide-toggle
-          [ngModel]="showGeolocation()"
-          (change)="onShowGeolocationChange($event)"
-          i18n
-          >Show geolocation</mat-slide-toggle
-        >
-        } @case ("events") {
+        @switch (tab()) { @case ("events") {
         <mat-slide-toggle
           [checked]="showSubscribeButton()"
           (change)="onShowSubscribeChange($event)"

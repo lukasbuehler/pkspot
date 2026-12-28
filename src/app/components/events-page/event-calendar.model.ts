@@ -133,7 +133,7 @@ export function buildEventCalendarMonth(
   const firstDay = addDays(monthStart, -leadingDays);
   const trailingDays = (weekStart + 6 - monthEnd.getUTCDay() + 7) % 7;
   const lastDay = addDays(monthEnd, trailingDays);
-  const todayKey = currentLocalDateKey(now);
+  const todayKey = localDateKey(now);
   const nowSeconds = now.getTime() / 1000;
   const eventDays = new Map<string, EventDiscoveryItem[]>();
 
@@ -274,7 +274,8 @@ function buildWeekSegments(
   });
 }
 
-function currentLocalDateKey(date: Date): string {
+/** The day of `date` on this device. */
+export function localDateKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");

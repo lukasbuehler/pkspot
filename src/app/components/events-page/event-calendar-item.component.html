@@ -1,3 +1,9 @@
+<ng-template #title
+  >@if (stateLabel()) {<span class="event-state">{{ stateLabel() }}&ngsp;</span>}<span
+    class="event-title"
+    >{{ event().name }}</span
+  ></ng-template
+>
 @if (compact()) {
   <span
     class="calendar-bar"
@@ -8,12 +14,14 @@
     [class.continues-after]="continuesAfter()"
     >@if (flag()) {<span class="event-flag">{{ flag() }}</span>}<span
       class="calendar-bar__name"
-      >{{ event().name }}</span
+      ><ng-container [ngTemplateOutlet]="title" /></span
     ></span
   >
 } @else {
 <a
   [routerLink]="route()"
+  [target]="linkTarget() ?? undefined"
+  [attr.rel]="linkTarget() ? 'noopener' : null"
   class="calendar-event"
   [class.is-live]="isLive()"
   [class.is-past]="isPast()"
@@ -23,12 +31,14 @@
   [attr.aria-label]="accessibleLabel()"
   (click)="trackClick()"
 >
-  <app-event-calendar-thumbnail [event]="event()" [muted]="isPast()" />
+  @if (hasLogo()) {
+    <app-event-calendar-thumbnail [event]="event()" [muted]="isPast()" />
+  }
   <span class="event-copy">
     @if (flag()) {
       <span class="event-flag" aria-hidden="true">{{ flag() }}</span>
     }
-    <span class="event-name">{{ event().name }}</span>
+    <span class="event-name"><ng-container [ngTemplateOutlet]="title" /></span>
     <app-event-host-line [event]="event()" [compact]="true" />
     @if (
       event().rsvpCounts.going > 0 || event().rsvpCounts.interested > 0

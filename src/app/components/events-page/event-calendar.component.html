@@ -63,6 +63,7 @@
               [nowSeconds]="calendar().nowSeconds"
               [continuesBefore]="segment.continuesBefore"
               [continuesAfter]="segment.continuesAfter"
+              [linkTarget]="linkTarget()"
             />
           }
           @for (day of week.days; track day.key; let column = $index) {
@@ -133,7 +134,10 @@
           [events]="day.events"
           [found]="day.events.length"
           [seriesById]="seriesById()"
+          [linkTarget]="linkTarget()"
         />
+      } @else if (loading()) {
+        <p class="empty-day mat-body-medium" role="status" i18n>Loading events…</p>
       } @else {
         <p class="empty-day mat-body-medium" i18n>
           No events on this day.

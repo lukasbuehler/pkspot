@@ -4,7 +4,7 @@ import {
   Directive,
   ElementRef,
   NgZone,
-  effect,
+  afterRenderEffect,
   inject,
   input,
 } from "@angular/core";
@@ -41,8 +41,9 @@ export class AutocompleteOverlayRepositionDirective {
 
   constructor() {
     // The Android app opens its keyboard without any resize event, so a dialog
-    // that moves up would otherwise leave the open panel behind.
-    effect(() => {
+    // that moves up would otherwise leave the open panel behind. Only in the
+    // browser: the server has no animation frames.
+    afterRenderEffect(() => {
       this._keyboard.keyboardHeight();
       this.queuePositionUpdate();
     });

@@ -42,6 +42,10 @@ import {
   noMapPadding,
   parseMapEmbedArea,
 } from "../../../shared/map-embed";
+import {
+  EventDiscoveryViewToggleComponent,
+  type EventsDiscoveryView,
+} from "../../events-page/event-discovery-view-toggle.component";
 import { debounceTime, Subject } from "rxjs";
 import {
   ChipSelectorComponent,
@@ -102,6 +106,7 @@ import { isThemePreference, type ThemePreference } from "../../../shared/theme";
     ReactiveFormsModule,
     CodeBlockComponent,
     ChipSelectorComponent,
+    EventDiscoveryViewToggleComponent,
     MatTooltipModule,
     MatFormFieldModule,
     MatAutocompleteModule,
@@ -144,9 +149,6 @@ export class EmbedPageComponent {
   embedLanguage = signal<EmbedLanguage>("auto");
   /** The look of the embed; "system" follows each visitor's device. */
   embedTheme = signal<ThemePreference>("system");
-
-  showSatelliteToggle = signal<boolean>(true);
-  showGeolocation = signal<boolean>(false);
 
   /** All events the user can pick from. Loaded on init. */
   events = signal<PkEvent[]>([]);
@@ -230,6 +232,7 @@ export class EmbedPageComponent {
   /** Filters for the event calendar embed, shared with the iCal feed. */
   eventFilters = signal<EventCalendarFilters>(EMPTY_EVENT_CALENDAR_FILTERS);
   showSubscribeButton = signal(true);
+  readonly eventView = signal<EventsDiscoveryView>("list");
   readonly eventCommunityKey = computed(() => this.eventFilters().communities[0] ?? "");
   readonly maxEventCountries = EVENT_CALENDAR_MAX_VALUES_PER_FILTER;
   /** The feed and the embed read at most this many countries. */
@@ -284,6 +287,7 @@ export class EmbedPageComponent {
         const params = new URLSearchParams(
           eventCalendarFilterParams(this.eventFilters()),
         );
+        if (this.eventView() === "calendar") params.set("view", "calendar");
         if (!this.showSubscribeButton()) params.set("showSubscribe", "false");
         url += "events" + (params.size ? `?${params}` : "");
         break;
@@ -292,7 +296,8 @@ export class EmbedPageComponent {
         const content = mapEmbedContentParams(this.mapSettings());
         if (!content) return "";
         // Commas are allowed in a query and keep the copied area readable.
-        url += "map?" + new URLSearchParams({ ...content, showSatelliteToggle: String(this.showSatelliteToggle()), showGeolocation: String(this.showGeolocation()) }).toString().replaceAll("%2C", ",");
+        const query = new URLSearchParams(content).toString().replaceAll("%2C", ",");
+        url += "map" + (query ? `?${query}` : "");
         break;
       }
       case "event":
@@ -358,8 +363,6 @@ export class EmbedPageComponent {
     embed_language: this.embedLanguage(),
     embed_theme: this.embedTheme(),
     show_event_header: this.showEventHeader(),
-    show_satellite_toggle: this.showSatelliteToggle(),
-    show_geolocation: this.showGeolocation(),
     map_content: this.mapContent(),
   }));
 
@@ -390,6 +393,7 @@ export class EmbedPageComponent {
         spotIds: this.spotIds(), communityId: this.communityId(), communitySlug: this.communitySlug(), showMap: this.showSelectionMap(),
         eventFilters: this.eventFilters(),
         showSubscribe: this.showSubscribeButton(),
+        eventView: this.eventView(),
         safeArea: this.safeArea(),
         theme: this.embedTheme(),
       });
@@ -482,6 +486,15 @@ export class EmbedPageComponent {
     });
   }
 
+  onEventViewChange(view: EventsDiscoveryView): void {
+    this.eventView.set(view);
+    this._analytics.trackEvent("embed_option_changed", {
+      ...this.embedAnalyticsProperties(),
+      option: "event_view",
+      value: view,
+    });
+  }
+
   onShowSubscribeChange(event: MatSlideToggleChange): void {
     this.showSubscribeButton.set(event.checked);
     this._analytics.trackEvent("embed_option_changed", {
@@ -549,24 +562,6 @@ export class EmbedPageComponent {
     });
   }
 
-  onShowSatelliteToggleChange(event: MatSlideToggleChange): void {
-    this.showSatelliteToggle.set(event.checked);
-    this._analytics.trackEvent("embed_option_changed", {
-      ...this.embedAnalyticsProperties(),
-      option: "show_satellite_toggle",
-      value: event.checked,
-    });
-  }
-
-  onShowGeolocationChange(event: MatSlideToggleChange): void {
-    this.showGeolocation.set(event.checked);
-    this._analytics.trackEvent("embed_option_changed", {
-      ...this.embedAnalyticsProperties(),
-      option: "show_geolocation",
-      value: event.checked,
-    });
-  }
-
   trackPublicContentClick(): void {
     this._analytics.trackOutboundLinkClick(
       "embed_page",
@@ -606,6 +601,7 @@ export class EmbedPageComponent {
     if (area) this.mapArea.set(formatMapEmbedArea(area));
     this.mapOrganization.set(paramMap.get("organization") ?? "");
     this.eventFilters.set(readEventCalendarFilters((key) => paramMap.getAll(key)));
+    this.eventView.set(paramMap.get("view") === "calendar" ? "calendar" : "list");
     this.showSubscribeButton.set(paramMap.get("showSubscribe") !== "false");
     this.safeArea.set(parseSafeAreaInsets(paramMap.get("safeArea")));
     const language = readEmbedPageLanguage(paramMap);

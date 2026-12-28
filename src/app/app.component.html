@@ -444,7 +444,8 @@
     @if(responsive.isNotMobile()) {
     <a
       mat-flat-button
-      target="_top"
+      target="_blank"
+      rel="noopener"
       [href]="getUnembeddedUrl()"
       class="embedded-promo__cta"
     >
@@ -456,7 +457,8 @@
     } @else {
     <a
       [href]="getUnembeddedUrl()"
-      target="_top"
+      target="_blank"
+      rel="noopener"
       mat-mini-fab
       color="primary"
       aria-label="Open this on PK Spot"

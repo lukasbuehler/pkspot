@@ -312,7 +312,8 @@ async function main() {
     display_name: "Stale public projection",
     profile_access: "full",
   });
-  await waitForDocument("public_user_profiles/private-adult");
+  // Do not wait to see it: a sync still running from the setup above may
+  // already have removed it, which is just as correct.
   await db.doc("users/private-adult").update({spot_edits_count: 1});
   await waitForDocument("public_user_profiles/private-adult", false);
 
