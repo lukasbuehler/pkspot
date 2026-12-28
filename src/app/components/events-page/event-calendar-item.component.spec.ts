@@ -51,6 +51,16 @@ describe("EventCalendarItemComponent", () => {
     expect(render({ logoSrc: "assets/logo.png" }).querySelector("app-event-calendar-thumbnail img")).not.toBeNull();
   });
 
+  it("names the state of live, past and cancelled events", () => {
+    const title = (event: Partial<EventDiscoveryItem>, now: number) =>
+      render(event, now).querySelector(".event-name")?.textContent?.trim();
+    expect(title({}, 1_000)).toBe("Winter Jam");
+    expect(title({}, 2_500)).toBe("Live: Winter Jam");
+    expect(title({}, 4_000)).toBe("Past: Winter Jam");
+    expect(title({ lifecycleStatus: "cancelled" }, 4_000)).toBe("Cancelled: Winter Jam");
+    expect(fixture.nativeElement.querySelector("a").getAttribute("aria-label")).toMatch(/^Cancelled: Winter Jam/u);
+  });
+
   it("opens the event outside a frame only when asked to", () => {
     expect(render().querySelector("a")?.hasAttribute("target")).toBe(false);
     fixture.componentRef.setInput("linkTarget", "_blank");

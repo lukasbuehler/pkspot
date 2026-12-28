@@ -13945,6 +13945,24 @@
         <target>Buscar una ciudad, región o país</target>
       </segment>
     </unit>
+    <unit id="events.calendar.state_cancelled">
+      <segment state="translated">
+        <source>Cancelled:</source>
+        <target>Cancelado:</target>
+      </segment>
+    </unit>
+    <unit id="events.calendar.state_live">
+      <segment state="translated">
+        <source>Live:</source>
+        <target>En vivo:</target>
+      </segment>
+    </unit>
+    <unit id="events.calendar.state_past">
+      <segment state="translated">
+        <source>Past:</source>
+        <target>Pasado:</target>
+      </segment>
+    </unit>
     <unit id="events.calendar_jump_to">
       <segment state="final">
         <source>Jump to</source>

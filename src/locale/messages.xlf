@@ -7688,6 +7688,21 @@
         <source>Search for a city, region, or country</source>
       </segment>
     </unit>
+    <unit id="events.calendar.state_cancelled">
+      <segment>
+        <source>Cancelled:</source>
+      </segment>
+    </unit>
+    <unit id="events.calendar.state_live">
+      <segment>
+        <source>Live:</source>
+      </segment>
+    </unit>
+    <unit id="events.calendar.state_past">
+      <segment>
+        <source>Past:</source>
+      </segment>
+    </unit>
     <unit id="events.calendar_jump_to">
       <segment>
         <source>Jump to</source>

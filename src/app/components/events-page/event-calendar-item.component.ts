@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -26,6 +27,7 @@ import { EventHostLineComponent } from "../event-host-line/event-host-line.compo
 @Component({
   selector: "app-event-calendar-item",
   imports: [
+    NgTemplateOutlet,
     MatIconModule,
     RouterLink,
     EventCalendarThumbnailComponent,
@@ -84,6 +86,15 @@ export class EventCalendarItemComponent {
   readonly isPast = computed(
     () => this.event().endSeconds < this.nowSeconds(),
   );
+  /** Says in words what the bar's colour shows; nothing for upcoming events. */
+  readonly stateLabel = computed(() => {
+    if (this.event().lifecycleStatus === "cancelled") {
+      return $localize`:@@events.calendar.state_cancelled:Cancelled:`;
+    }
+    if (this.isLive()) return $localize`:@@events.calendar.state_live:Live:`;
+    if (this.isPast()) return $localize`:@@events.calendar.state_past:Past:`;
+    return "";
+  });
   readonly accessibleLabel = computed(() => {
     const event = this.event();
     const date =
@@ -97,11 +108,12 @@ export class EventCalendarItemComponent {
             timeZone: event.timeZone,
           });
     const country = this._country();
-    return eventDiscoveryAccessibleLabel(
+    const label = eventDiscoveryAccessibleLabel(
       event,
       date,
       country && eventCountryName(country, this._locale),
     );
+    return [this.stateLabel(), label].filter(Boolean).join(" ");
   });
 
   trackClick(): void {

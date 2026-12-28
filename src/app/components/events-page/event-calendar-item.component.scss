@@ -50,7 +50,6 @@
 .calendar-event.is-cancelled {
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
-  text-decoration: line-through;
 }
 
 .continues-before {
@@ -74,13 +73,38 @@
   overflow: hidden;
   font: var(--mat-sys-label-medium);
   font-weight: 650;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.is-cancelled .event-title {
+  text-decoration: line-through;
+}
+
+// The state shows only when the whole name fits next to it. Otherwise the two
+// wrap: the name moves to the top line and the state to a second one, which is
+// cut off. The bar's colour still shows the state then.
+.event-name,
+.calendar-bar__name {
+  display: flex;
+  height: 1lh;
+  flex-wrap: wrap-reverse;
+  align-content: flex-end;
+  min-width: 0;
+}
+
+.event-state {
+  margin-inline-end: 0.3em;
+}
+
+.event-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .event-flag {
   flex: 0 0 auto;
-  // Not struck through or bold with the event name.
+  // Not bold with the event name.
   display: inline-block;
   font-weight: 400;
   // Flag emoji are drawn a little above the middle of the line.
@@ -140,7 +164,6 @@
   line-height: 16px;
   font-weight: 600;
   letter-spacing: 0;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -164,7 +187,6 @@
 .calendar-bar.is-cancelled {
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
-  text-decoration: line-through;
 }
 
 .calendar-bar.continues-before {
