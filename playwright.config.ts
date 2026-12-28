@@ -47,6 +47,14 @@ export default defineConfig({
     /* Base URL for navigation - the SSR test server */
     baseURL: testServerUrl,
 
+    /*
+     * Playwright emulates a light colour scheme unless told otherwise. The
+     * visual baselines show the dark theme, so pin it; a test that checks the
+     * light theme emulates it itself (see the `emulate` step in
+     * routes.visual.spec.ts).
+     */
+    colorScheme: "dark",
+
     /* Collect trace when retrying the failed test */
     trace: "on-first-retry",
 

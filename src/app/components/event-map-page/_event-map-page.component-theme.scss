@@ -2,7 +2,7 @@
 
 @mixin color($theme) {
   .drawer-container {
-    background-color: mat.get-theme-color($theme, surface-container-low);
+    background-color: var(--mat-sys-surface-container-low);
   }
 }
 

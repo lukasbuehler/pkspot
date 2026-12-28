@@ -4,11 +4,11 @@
 @mixin color($theme) {
   app-mat3-nav-button {
     .button-container {
-      color: mat.get-theme-color($theme, on-surface);
+      color: var(--mat-sys-on-surface);
     }
 
     .button-container:enabled {
-      color: mat.get-theme-color($theme, on-surface-variant);
+      color: var(--mat-sys-on-surface-variant);
     }
 
     .button-container {
@@ -17,17 +17,14 @@
       &:focus {
         > mat-icon,
         > .image {
-          color: mat.get-theme-color($theme, on-surface-variant);
-          background-color: mat.get-theme-color(
-            $theme,
-            surface-container-highest
-          );
+          color: var(--mat-sys-on-surface-variant);
+          background-color: var(--mat-sys-surface-container-highest);
 
           // Hover/focus combined with active/selected state
           .button-container.active &,
           .button-container:active & {
-            color: mat.get-theme-color($theme, on-secondary-container);
-            background-color: mat.get-theme-color($theme, secondary-container);
+            color: var(--mat-sys-on-secondary-container);
+            background-color: var(--mat-sys-secondary-container);
           }
         }
       }
@@ -36,11 +33,11 @@
       &:active {
         > mat-icon,
         > .image {
-          color: mat.get-theme-color($theme, on-secondary-container);
-          background-color: mat.get-theme-color($theme, secondary-container);
+          color: var(--mat-sys-on-secondary-container);
+          background-color: var(--mat-sys-secondary-container);
 
           img {
-            border-color: mat.get-theme-color($theme, on-secondary-container);
+            border-color: var(--mat-sys-on-secondary-container);
             border-style: solid;
             border-width: 2px;
           }
@@ -53,11 +50,11 @@
   app-mat3-nav-button.active > .button-container {
     > mat-icon,
     > .image {
-      color: mat.get-theme-color($theme, on-secondary-container);
-      background-color: mat.get-theme-color($theme, secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+      background-color: var(--mat-sys-secondary-container);
 
       img {
-        border-color: mat.get-theme-color($theme, on-secondary-container);
+        border-color: var(--mat-sys-on-secondary-container);
         border-style: solid;
         border-width: 2px;
       }
