@@ -1,4 +1,5 @@
 import { expect, test, type Frame, type Page } from "@playwright/test";
+import { CURRENT_TERMS_VERSION } from "../../src/app/services/consent-version";
 
 // A framed PK Spot page asks before it loads anything (src/app/shared/embed-consent.ts).
 // The embedding site is faked with a routed origin, so its storage is its own.
@@ -185,6 +186,44 @@ test("a page whose bundles were missing during a deploy recovers by itself", asy
   // It reloaded without storing anything or contacting anyone else.
   expect(await storedInFrame(frame)).toEqual([]);
   expect(external).toEqual([]);
+});
+
+test("the event calendar embed shows a month when the snippet asks for it", async ({ page, baseURL }) => {
+  await page.addInitScript((version) => {
+    // Only for PK Spot itself: in the frame below, the visitor still decides.
+    if (window.self === window.top) localStorage.setItem("acceptedVersion", version);
+  }, CURRENT_TERMS_VERSION);
+  await page.goto("/de/embed?embedType=events&view=calendar");
+  await expect(page.locator(".embed-preview iframe")).toHaveAttribute("src", /\/embedded\/events\?view=calendar$/u);
+  await expect(async () => {
+    await page.locator("app-embed-page app-event-discovery-view-toggle").getByRole("radio", { name: "Listenansicht" }).click();
+    await expect(page.locator(".embed-preview iframe")).toHaveAttribute("src", /\/embedded\/events$/u, { timeout: 1_000 });
+  }).toPass();
+
+  const start = Date.UTC(2031, 2, 8, 12) / 1000;
+  await page.route("https://search.pkspot.app/collections/events_v1/documents/search?**", (route) =>
+    route.fulfill({
+      json: {
+        found: 1, page: 1, facet_counts: [],
+        hits: [{
+          document: {
+            id: "fixture-jam", slug: "fixture-jam", name: "Fixture Jam", published: true,
+            venue_string: "Park", locality_string: "Basel, CH", community_keys: ["country:ch"],
+            start_seconds: start, end_seconds: start + 3600, time_zone: "Europe/Zurich",
+            listing_tier: "formal", event_categories: ["jam"], lifecycle_status: "planned",
+          },
+        }],
+      },
+    }));
+  const { frame } = await openFramed(page, "/de/embedded/events?view=calendar", baseURL!);
+  await frame.locator("app-embed-consent-gate button").first().click();
+  const calendar = frame.locator("app-event-calendar");
+  await expect(calendar).toBeVisible({ timeout: 20_000 });
+  const month = calendar.locator(".calendar-toolbar h2");
+  await expect(month).toHaveText("März 2031");
+  await expect(calendar.locator('a[href$="/events/fixture-jam"]')).toHaveAttribute("target", "_blank");
+  await calendar.getByRole("button", { name: "Nächster Monat" }).click();
+  await expect(month).toHaveText("April 2031");
 });
 
 test("the frame bar opens PK Spot in a new tab and its Privacy dialog stays narrow", async ({ page, baseURL }) => {

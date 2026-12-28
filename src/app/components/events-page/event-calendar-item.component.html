@@ -14,6 +14,8 @@
 } @else {
 <a
   [routerLink]="route()"
+  [target]="linkTarget() ?? undefined"
+  [attr.rel]="linkTarget() ? 'noopener' : null"
   class="calendar-event"
   [class.is-live]="isLive()"
   [class.is-past]="isPast()"

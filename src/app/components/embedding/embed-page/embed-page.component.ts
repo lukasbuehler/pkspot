@@ -42,6 +42,10 @@ import {
   noMapPadding,
   parseMapEmbedArea,
 } from "../../../shared/map-embed";
+import {
+  EventDiscoveryViewToggleComponent,
+  type EventsDiscoveryView,
+} from "../../events-page/event-discovery-view-toggle.component";
 import { debounceTime, Subject } from "rxjs";
 import {
   ChipSelectorComponent,
@@ -100,6 +104,7 @@ import {
     ReactiveFormsModule,
     CodeBlockComponent,
     ChipSelectorComponent,
+    EventDiscoveryViewToggleComponent,
     MatTooltipModule,
     MatFormFieldModule,
     MatAutocompleteModule,
@@ -223,6 +228,7 @@ export class EmbedPageComponent {
   /** Filters for the event calendar embed, shared with the iCal feed. */
   eventFilters = signal<EventCalendarFilters>(EMPTY_EVENT_CALENDAR_FILTERS);
   showSubscribeButton = signal(true);
+  readonly eventView = signal<EventsDiscoveryView>("list");
   readonly eventCommunityKey = computed(() => this.eventFilters().communities[0] ?? "");
   readonly maxEventCountries = EVENT_CALENDAR_MAX_VALUES_PER_FILTER;
   /** The feed and the embed read at most this many countries. */
@@ -277,6 +283,7 @@ export class EmbedPageComponent {
         const params = new URLSearchParams(
           eventCalendarFilterParams(this.eventFilters()),
         );
+        if (this.eventView() === "calendar") params.set("view", "calendar");
         if (!this.showSubscribeButton()) params.set("showSubscribe", "false");
         url += "events" + (params.size ? `?${params}` : "");
         break;
@@ -381,6 +388,7 @@ export class EmbedPageComponent {
         spotIds: this.spotIds(), communityId: this.communityId(), communitySlug: this.communitySlug(), showMap: this.showSelectionMap(),
         eventFilters: this.eventFilters(),
         showSubscribe: this.showSubscribeButton(),
+        eventView: this.eventView(),
         safeArea: this.safeArea(),
       });
 
@@ -469,6 +477,15 @@ export class EmbedPageComponent {
       ...this.embedAnalyticsProperties(),
       option: "event_regions",
       value: regions.join(","),
+    });
+  }
+
+  onEventViewChange(view: EventsDiscoveryView): void {
+    this.eventView.set(view);
+    this._analytics.trackEvent("embed_option_changed", {
+      ...this.embedAnalyticsProperties(),
+      option: "event_view",
+      value: view,
     });
   }
 
@@ -569,6 +586,7 @@ export class EmbedPageComponent {
     if (area) this.mapArea.set(formatMapEmbedArea(area));
     this.mapOrganization.set(paramMap.get("organization") ?? "");
     this.eventFilters.set(readEventCalendarFilters((key) => paramMap.getAll(key)));
+    this.eventView.set(paramMap.get("view") === "calendar" ? "calendar" : "list");
     this.showSubscribeButton.set(paramMap.get("showSubscribe") !== "false");
     this.safeArea.set(parseSafeAreaInsets(paramMap.get("safeArea")));
     const language = readEmbedPageLanguage(paramMap);

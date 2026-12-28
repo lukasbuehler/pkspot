@@ -57,6 +57,8 @@ export class EventCalendarItemComponent {
    * the events with full names, and the day cell carries the spoken summary.
    */
   readonly compact = input(false);
+  /** "_blank" inside a frame, so an event does not open in the frame itself. */
+  readonly linkTarget = input<"_blank" | null>(null);
 
   readonly gridColumn = computed(
     () => `${this.startColumn()} / span ${this.span()}`,

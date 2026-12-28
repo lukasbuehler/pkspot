@@ -1,5 +1,6 @@
 import { ParamMap } from "@angular/router";
 import { isCommunityKey } from "../../../../db/schemas/EventCommunities";
+import type { EventsDiscoveryView } from "../../events-page/event-discovery-view-toggle.component";
 import type { MapEmbedContent } from "../../../shared/map-embed";
 import {
   type EventCalendarFilters,
@@ -188,6 +189,8 @@ export function buildEmbedPageQueryParams(input: {
   /** Event calendar filters; only used by the `events` embed type. */
   eventFilters?: EventCalendarFilters;
   showSubscribe?: boolean;
+  /** How the `events` embed shows the events; the list is the default. */
+  eventView?: EventsDiscoveryView;
   safeArea?: SafeAreaInsets;
 }): Record<string, string | null> {
   const eventId = input.eventId.trim();
@@ -198,6 +201,9 @@ export function buildEmbedPageQueryParams(input: {
       : {}),
     ...(input.embedType === "events" && input.showSubscribe === false
       ? { showSubscribe: "false" }
+      : {}),
+    ...(input.embedType === "events" && input.eventView === "calendar"
+      ? { view: "calendar" }
       : {}),
     eventId: eventId || null,
     ...(input.spotIds?.length ? { spotIds: input.spotIds.join(",") } : {}),

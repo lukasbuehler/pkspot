@@ -83,6 +83,11 @@
         }
       }
       @if (tab() === "events") {
+        <app-event-discovery-view-toggle
+          class="mb-3"
+          [view]="eventView()"
+          (viewChange)="onEventViewChange($event)"
+        />
         <div class="mb-3">
           <app-entity-reference-autocomplete
             kind="community"

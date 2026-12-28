@@ -46,6 +46,15 @@ describe("EventCalendarItemComponent", () => {
     expect(element.querySelector("a")?.getAttribute("aria-label")).toContain("Hall, Gdańsk, Poland");
   });
 
+  it("opens the event outside a frame only when asked to", () => {
+    expect(render().querySelector("a")?.hasAttribute("target")).toBe(false);
+    fixture.componentRef.setInput("linkTarget", "_blank");
+    fixture.detectChanges();
+    const link = fixture.nativeElement.querySelector("a");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener");
+  });
+
   it("does not repeat a country the place already names", () => {
     const label = render({ localityString: "Gdańsk, Poland" }).querySelector("a")?.getAttribute("aria-label");
     expect(label?.match(/Poland/gu)).toHaveLength(1);
