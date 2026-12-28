@@ -782,6 +782,9 @@ async function main() {
   }
 
   console.log("Testing configurable community merge patching...");
+  const zurichBeforeMerge = (
+    await db.collection("community_pages").doc("locality:ch:zh:zurich").get()
+  ).data();
   await db
     .collection("community_pages")
     .doc("locality:ch:zh:pfaffikon")
@@ -836,6 +839,18 @@ async function main() {
     mergedSourcePage?.merge_into?.status !== "active"
   ) {
     throw new Error("Expected merged source community to redirect to Zurich.");
+  }
+
+  // The border on the map is drawn from these, so it follows the merge.
+  const townIds = (page) =>
+    (page?.towns ?? []).map((town) => town.geonames_id).sort().join();
+  if (
+    townIds(zurichBeforeMerge) !== "2657896" ||
+    townIds(mergedTargetPage) !== "2657896,2659219"
+  ) {
+    throw new Error(
+      `Expected the merge to add Pfaffikon to the towns of Zurich, got ${JSON.stringify([zurichBeforeMerge?.towns, mergedTargetPage?.towns])}.`
+    );
   }
 
   if (mergedTargetPage?.counts?.totalSpots !== 10) {

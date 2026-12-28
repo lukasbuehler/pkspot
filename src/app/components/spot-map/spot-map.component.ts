@@ -1,3 +1,4 @@
+import type { CommunityOutline } from "../../services/community-outline.service";
 import { inject as injectFeatureTelemetry } from "@angular/core";
 import { AppSettingsService } from "../../services/app-settings.service";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
@@ -120,6 +121,8 @@ export interface CommunityAreaOverlay {
     query?: string;
     region?: string;
   };
+  /** The border of the community's towns. Drawn in place of the circle. */
+  outline?: CommunityOutline | null;
 }
 
 interface MarkerClickPayload {
@@ -432,6 +435,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     // Raster maps, the Android app's default, show the circle instead.
     if (
       !communityArea ||
+      communityArea.outline ||
       (communityArea.googleBoundary && this._appSettings.enableVectorMaps())
     ) {
       return [];
@@ -442,25 +446,45 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
         id: "active-area-circle",
         center: communityArea.center,
         radiusM: communityArea.radiusM,
-        options: {
-          fillColor: this._getCssColorAsHex(
-            "--mat-sys-primary-fixed",
-            "#dbe1ff",
-          ),
-          strokeColor: this._getCssColorAsHex(
-            "--mat-sys-on-primary-fixed-variant",
-            "#001a67",
-          ),
-          fillOpacity: 0.04,
-          strokeOpacity: 0.8,
-          strokeWeight: 2,
-          clickable: false,
-          draggable: false,
-          zIndex: 1,
-        },
+        options: this._activeAreaStyle(),
       },
     ];
   });
+
+  readonly areaPolygonOverlays = computed<MapPolygonOverlay[]>(() => {
+    const paths = this.communityArea()?.outline?.paths;
+    return paths
+      ? [
+          ...this.polygonOverlays(),
+          {
+            id: "active-area-outline",
+            paths,
+            options: this._activeAreaStyle(),
+          },
+        ]
+      : this.polygonOverlays();
+  });
+
+  /** Sources to credit on the map while a border is drawn. */
+  readonly borderSources = computed(
+    () => this.communityArea()?.outline?.sources ?? [],
+  );
+
+  private _activeAreaStyle() {
+    return {
+      fillColor: this._getCssColorAsHex("--mat-sys-primary-fixed", "#dbe1ff"),
+      strokeColor: this._getCssColorAsHex(
+        "--mat-sys-on-primary-fixed-variant",
+        "#001a67",
+      ),
+      fillOpacity: 0.04,
+      strokeOpacity: 0.8,
+      strokeWeight: 2,
+      clickable: false,
+      draggable: false,
+      zIndex: 1,
+    };
+  }
 
   private _getCssColorAsHex(cssVarName: string, fallback: string): string {
     if (typeof window === "undefined") {
@@ -729,6 +753,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   isInitiated: boolean = false;
   /** An area asked for before the map's first camera position is set. */
   private _boundsToFocusOnStart: google.maps.LatLngBounds | null = null;
+  /** Counts what the camera was asked to show, to notice newer requests. */
+  private _focusRequest = 0;
 
   ngAfterViewInit(): void {
     console.log("SpotMap: ngAfterViewInit");
@@ -1328,6 +1354,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this._mapPickPan = { ...location, at: now };
+    this._focusRequest++;
     this._debugMapEvent("panToSpot", { location });
     this.map.setCenter(this._spotFocusCenter(location, this.map.exactZoom()));
   }
@@ -1374,6 +1401,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     }
 
     const targetZoom = Math.max(this.mapZoom(), zoom);
+    this._focusRequest++;
     this._boundsToFocusOnStart = null;
 
     this._debugMapEvent("focusPoint", {
@@ -1398,6 +1426,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    this._focusRequest++;
     if (!this.isInitiated) {
       // The first camera position would replace it.
       this._boundsToFocusOnStart = bounds;
@@ -1409,6 +1438,17 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       bounds: bounds.toJSON(),
     });
     this.map?.fitBounds(bounds, this.fitPadding()?.());
+  }
+
+  /** Shows an area that is still loading, unless the camera is asked for something else until then. */
+  async focusBoundsWhenLoaded(
+    loading: Promise<google.maps.LatLngBounds>,
+  ): Promise<void> {
+    const request = ++this._focusRequest;
+    const bounds = await loading;
+    if (request === this._focusRequest && !this._isDestroyed) {
+      this.focusBounds(bounds);
+    }
   }
 
   toggleMapStyle() {

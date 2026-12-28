@@ -23,7 +23,8 @@ export interface MapBoundsOverlay {
 
 export interface MapPolygonOverlay {
   id: string;
-  paths: google.maps.LatLngLiteral[];
+  /** One ring, or several rings of one polygon. */
+  paths: google.maps.LatLngLiteral[] | google.maps.LatLngLiteral[][];
   options?: google.maps.PolygonOptions;
 }
 

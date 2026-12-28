@@ -1,3 +1,5 @@
+import type { BorderSource } from "../../services/community-outline.service";
+import { mapDataCredits } from "./map-data-credits";
 import { isMarkerHitTargetEvent } from "../../directives/native-marker-click.directive";
 import { NativeMarkerClickDirective } from "../../directives/native-marker-click.directive";
 import { MatButtonModule } from "@angular/material/button";
@@ -1796,6 +1798,11 @@ export class GoogleMap2dComponent
    * Google Maps' own required attribution.
    */
   readonly showOsmAttribution = input(false);
+  /** Sources of the community border that is drawn. */
+  readonly borderSources = input<readonly BorderSource[]>([]);
+  readonly dataCredits = computed(() =>
+    mapDataCredits(this.borderSources(), this.showOsmAttribution()),
+  );
 
   readonly pointMarkers = input<MapPointMarker[]>([]);
   readonly eventSeriesById = input<Record<string, SeriesDocument>>({});

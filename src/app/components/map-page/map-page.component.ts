@@ -1,3 +1,9 @@
+import { boundsAroundCircle } from "../../shared/map-embed";
+import {
+  CommunityOutlineService,
+  communityViewBounds,
+  type CommunityOutline,
+} from "../../services/community-outline.service";
 import { CheckInFlowService } from "../../services/check-in-flow.service";
 import { mapCentre, relevantMapCommunities, type CountryEvidence } from "./visible-communities";
 import {NativeMapShareService} from "../../services/native-map-share.service";
@@ -33,6 +39,7 @@ import {
   effect,
   computed,
   linkedSignal,
+  resource,
   NgZone,
   Injector,
   ChangeDetectionStrategy,
@@ -270,6 +277,9 @@ type DenseMapPerformanceVariant =
   | "full"
   | "no-communities";
 
+/** How long the camera waits for the border of a community that opens. */
+const COMMUNITY_BORDER_PATIENCE_MS = 1000;
+
 const DENSE_MAP_PERFORMANCE_CENTER: google.maps.LatLngLiteral = {
   lat: 47.3769,
   lng: 8.5417,
@@ -419,6 +429,7 @@ export class MapPageComponent
   pendingTasks = inject(PendingTasks);
   private readonly serverResponse = inject(RESPONSE_INIT, { optional: true });
   responsiveService = inject(ResponsiveService);
+  private readonly _communityOutlines = inject(CommunityOutlineService);
   private ngZone = inject(NgZone);
   private readonly injector = inject(Injector);
   private _structuredDataService = inject(StructuredDataService);
@@ -796,7 +807,7 @@ export class MapPageComponent
     const host = this._hostElement.nativeElement as HTMLElement;
     const targets = [
       ...host.querySelectorAll<HTMLElement>(
-        "app-map-floating-controls, .osm-attribution, div.gm-logo, .dropped-location-actions",
+        "app-map-floating-controls, .data-attribution, div.gm-logo, .dropped-location-actions",
       ),
     ];
     // Google's credit rows, as matched in google-map-2d.component.scss.
@@ -1268,10 +1279,18 @@ export class MapPageComponent
     google.maps.LatLngBounds | null
   >();
 
+  /** The border of the open community. Until it arrives, and where there is none, the circle is drawn. */
+  private readonly _communityOutline = resource({
+    params: () =>
+      this._communityOutlines.query(this.selectedCommunityLanding()?.towns) ??
+      undefined,
+    loader: ({ params }) => this._communityOutlines.load(params),
+  });
+
   /**
    * Geographic extent of the community currently surfaced in the map-island
-   * (either route-driven or viewport-detected). Drawn as a low-opacity
-   * circle on the map so the user can see what area the chip refers to.
+   * (either route-driven or viewport-detected). Drawn as its border or as a
+   * low-opacity circle so the user can see what area the chip refers to.
    * Null when no community variant is active.
    */
   activeCommunityArea = computed<{
@@ -1283,6 +1302,7 @@ export class MapPageComponent
       query?: string;
       region?: string;
     };
+    outline?: CommunityOutline | null;
   } | null>(() => {
     const data =
       this.selectedCommunityLanding() ?? this.pendingCommunityLanding();
@@ -1300,6 +1320,7 @@ export class MapPageComponent
     return {
       center: { lat, lng },
       radiusM: data.boundsRadiusM,
+      outline: this._communityOutline.value(),
       googleBoundary:
         data.scope === "country"
           ? {
@@ -5614,16 +5635,10 @@ export class MapPageComponent
     ) {
       const [lat, lng] = communityLanding.boundsCenter;
       if (Number.isFinite(lat) && Number.isFinite(lng)) {
-        const latRadius = communityLanding.boundsRadiusM / 111_320;
-        // A degree of longitude is shorter away from the equator, so the
-        // same distance spans more of them.
-        const lngRadius =
-          latRadius / Math.max(Math.cos((lat * Math.PI) / 180), 0.01);
-        this.spotMap.focusBounds(
-          new google.maps.LatLngBounds(
-            { lat: lat - latRadius, lng: lng - lngRadius },
-            { lat: lat + latRadius, lng: lng + lngRadius },
-          ),
+        this._focusCommunityArea(
+          communityLanding,
+          { lat, lng },
+          communityLanding.boundsRadiusM,
         );
         return true;
       }
@@ -5670,6 +5685,29 @@ export class MapPageComponent
     return true;
   }
 
+  /** Moves the map once: to the border if it arrives soon, otherwise to the circle. */
+  private _focusCommunityArea(
+    community: CommunityLandingPageData,
+    center: google.maps.LatLngLiteral,
+    radiusM: number,
+  ): void {
+    const area = (outline: CommunityOutline | null) =>
+      new google.maps.LatLngBounds(
+        communityViewBounds(center, radiusM, outline),
+      );
+    const query = this._communityOutlines.query(community.towns);
+    if (!query) {
+      this.spotMap?.focusBounds(area(null));
+      return;
+    }
+    const patience = new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), COMMUNITY_BORDER_PATIENCE_MS),
+    );
+    void this.spotMap?.focusBoundsWhenLoaded(
+      Promise.race([this._communityOutlines.load(query), patience]).then(area),
+    );
+  }
+
   private _focusCommunityPreviewOnMap(
     community: Pick<
       CommunitySearchPreview,
@@ -5706,11 +5744,9 @@ export class MapPageComponent
       return;
     }
 
-    const radiusDegrees = community.boundsRadiusM / 111_320;
     this.spotMap.focusBounds(
       new google.maps.LatLngBounds(
-        { lat: lat - radiusDegrees, lng: lng - radiusDegrees },
-        { lat: lat + radiusDegrees, lng: lng + radiusDegrees },
+        boundsAroundCircle({ lat, lng }, community.boundsRadiusM),
       ),
     );
   }
@@ -5731,17 +5767,9 @@ export class MapPageComponent
       Number.isFinite(radiusM) &&
       radiusM > 0;
     if (focusedBoundsFromRadius) {
-      const radiusDegrees = radiusM / 111_320;
       this.spotMap.focusBounds(
         new google.maps.LatLngBounds(
-          {
-            lat: Number(lat) - radiusDegrees,
-            lng: Number(lng) - radiusDegrees,
-          },
-          {
-            lat: Number(lat) + radiusDegrees,
-            lng: Number(lng) + radiusDegrees,
-          },
+          boundsAroundCircle({ lat: Number(lat), lng: Number(lng) }, radiusM),
         ),
       );
     }

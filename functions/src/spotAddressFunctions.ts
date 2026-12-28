@@ -19,6 +19,7 @@ type AddressType = {
   sublocalityLocal?: string;
   locality?: string;
   localityLocal?: string;
+  geonames_id?: number;
   region?: {
     code?: string;
     name: string;
@@ -162,6 +163,7 @@ const EMULATOR_MOCK_ADDRESS_DATA: Array<{
     english: {
       formatted: "Zurich, Zurich, Switzerland",
       locality: "Zurich",
+      geonames_id: 2657896,
       region: { code: "ZH", name: "Zurich" },
       country: { code: "CH", name: "Switzerland" },
     },
@@ -178,6 +180,7 @@ const EMULATOR_MOCK_ADDRESS_DATA: Array<{
     english: {
       formatted: "Pfaffikon, Zurich, Switzerland",
       locality: "Pfaffikon",
+      geonames_id: 2659219,
       region: { code: "ZH", name: "Zurich" },
       country: { code: "CH", name: "Switzerland" },
     },

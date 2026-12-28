@@ -24,12 +24,9 @@ describe("OSM attribution and privacy disclosure", () => {
     expect(spotMapTemplate).toContain(
       '[showOsmAttribution]="showAmenities() && mapZoom() >= 16"',
     );
-    expect(mapTemplate).toContain("© OpenStreetMap contributors");
-    expect(mapTemplate).toContain(
-      'href="https://www.openstreetmap.org/copyright"',
-    );
+    expect(mapTemplate).toContain('[href]="credit.href"');
     expect(mapStyles).toMatch(
-      /\.osm-attribution\s*\{[\s\S]*bottom:\s*calc\(var\(--map-attribution-bottom\) \+ 14px\)[\s\S]*right:\s*var\(--map-attribution-right/u,
+      /\.data-attribution\s*\{[\s\S]*bottom:\s*calc\(var\(--map-attribution-bottom\) \+ 14px\)[\s\S]*right:\s*var\(--map-attribution-right/u,
     );
     expect(mapStyles).toContain("bottom: var(--map-attribution-bottom) !important;");
     // The page holds the sheet's resting height; the credits add the lift the

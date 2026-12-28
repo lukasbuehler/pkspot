@@ -26,6 +26,13 @@ export interface CommunityPlaceLocalization {
   updatedAtMs: number;
 }
 
+/** A town whose border belongs to the area of a community. */
+export interface CommunityTownSchema {
+  geonames_id: number;
+  /** `[lat, lng]`, accurate to about 10 km. Only tells the geo Worker where to look for the border. */
+  near: [number, number];
+}
+
 export interface CommunityGeographySchema {
   countryCode?: string;
   countryName?: string;
@@ -227,6 +234,12 @@ export interface CommunityPageSchema {
   bounds_center?: [number, number];
   /** Radius in meters from `bounds_center` covering the community area. */
   bounds_radius_m?: number;
+  /**
+   * Server-owned: the towns that the community's Spots lie in, the one with the
+   * most Spots first. A merged community has several. Empty until its Spots
+   * have a `geonames_id`.
+   */
+  towns?: CommunityTownSchema[];
   /** Web Mercator tile buckets derived from `bounds_center` for map search grouping. */
   tile_coordinates?: {
     z2: { x: number; y: number };

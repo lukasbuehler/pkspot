@@ -51,6 +51,7 @@ import {
 } from "../../src/scripts/CommunityHelpers";
 import {
   computeCommunityBounds,
+  computeCommunityTowns,
   getDistanceMeters,
   getSpotPoint,
 } from "../../src/scripts/CommunityBoundsHelpers";
@@ -1323,6 +1324,11 @@ const buildCommunityPageDoc = async (
     sourceMaxUpdatedAt: sourceMaxUpdatedAt ?? undefined,
     bounds_center: communityBounds?.bounds_center,
     bounds_radius_m: communityBounds?.bounds_radius_m,
+    // Always a list, so that no town of an earlier rebuild stays behind.
+    towns:
+      candidate.scope === "locality"
+        ? computeCommunityTowns(sourceSpots)
+        : undefined,
     tile_coordinates: communityBounds?.bounds_center
       ? computeTileCoordinates(
           communityBounds.bounds_center[0],

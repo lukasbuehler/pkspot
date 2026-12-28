@@ -1,3 +1,5 @@
+import type { CommunityTownSchema } from "../db/schemas/CommunityPageSchema";
+
 type CommunityBoundsSpot = {
   location_raw?: { lat: number; lng: number };
   location?:
@@ -21,6 +23,9 @@ type CommunityBoundsSpot = {
 export const MIN_COMMUNITY_RADIUS_M = 250;
 /** Fixed margin added beyond the furthest counted Spot footprint point. */
 export const COMMUNITY_RADIUS_EDGE_MARGIN_M = 100;
+
+/** As many as the geo Worker joins to one border. */
+export const MAX_COMMUNITY_TOWNS = 25;
 
 export interface CommunityBounds {
   bounds_center: [number, number];
@@ -211,4 +216,52 @@ export function computeCommunityBounds(
       Math.round(percentileDistance * 1.05 + COMMUNITY_RADIUS_EDGE_MARGIN_M),
     ),
   };
+}
+
+/**
+ * The towns that the Spots of a community lie in, the one with the most Spots
+ * first. Merging communities brings their Spots together, so this list, and
+ * with it the border on the map, follows every merge and its undo. Empty while
+ * no Spot of one of its localities has a number yet: a border around only a part
+ * of the community would be wrong.
+ */
+export function computeCommunityTowns(
+  spots: (CommunityBoundsSpot & {
+    address?: { locality?: string; geonames_id?: number } | null;
+  })[],
+): CommunityTownSchema[] {
+  const withNumber = new Set(
+    spots
+      .filter((spot) => spot.address?.geonames_id)
+      .map((spot) => spot.address?.locality),
+  );
+  if (
+    spots.some(
+      ({ address }) => address?.locality && !withNumber.has(address.locality),
+    )
+  ) {
+    return [];
+  }
+
+  const pointsByTown = new Map<number, CommunityPoint[]>();
+  for (const spot of spots) {
+    const townId = spot.address?.geonames_id;
+    const point = getSpotPoint(spot);
+    if (!townId || !point) continue;
+    const points = pointsByTown.get(townId);
+    if (points) points.push(point);
+    else pointsByTown.set(townId, [point]);
+  }
+
+  const roughly = (values: number[]) => Math.round(median(values) * 10) / 10;
+  return [...pointsByTown]
+    .sort(([idA, a], [idB, b]) => b.length - a.length || idA - idB)
+    .slice(0, MAX_COMMUNITY_TOWNS)
+    .map(([geonames_id, points]) => ({
+      geonames_id,
+      near: [
+        roughly(points.map((point) => point.lat)),
+        roughly(points.map((point) => point.lng)),
+      ],
+    }));
 }
