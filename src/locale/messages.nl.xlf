@@ -9504,18 +9504,6 @@
         <target>PK Spot kon het leeftijdssignaal van het mobiele platform niet veilig controleren. Probeer het opnieuw.</target>
       </segment>
     </unit>
-    <unit id="7049904563073707059">
-      <segment state="initial">
-        <source>Show satellite toggle</source>
-        <target>Satellietoptie weergeven</target>
-      </segment>
-    </unit>
-    <unit id="7344847855829755220">
-      <segment state="initial">
-        <source>Show geolocation</source>
-        <target>Geolocatie weergeven</target>
-      </segment>
-    </unit>
     <unit id="7353924840712072086">
       <segment state="initial">
         <source>Current password (for confirmation)</source>

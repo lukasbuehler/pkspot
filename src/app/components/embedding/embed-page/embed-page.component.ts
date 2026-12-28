@@ -120,9 +120,6 @@ export class EmbedPageComponent {
     languageCodes;
   embedLanguage = signal<EmbedLanguage>("auto");
 
-  showSatelliteToggle = signal<boolean>(true);
-  showGeolocation = signal<boolean>(false);
-
   /** All events the user can pick from. Loaded on init. */
   events = signal<PkEvent[]>([]);
   eventsLoading = signal<boolean>(true);
@@ -233,7 +230,7 @@ export class EmbedPageComponent {
         break;
       }
       case "map":
-        url += "map?" + new URLSearchParams({ showSatelliteToggle: String(this.showSatelliteToggle()), showGeolocation: String(this.showGeolocation()) });
+        url += "map";
         break;
       case "event":
         if (!eventId) return "";
@@ -288,8 +285,6 @@ export class EmbedPageComponent {
     event_id: this.eventId() || null,
     embed_language: this.embedLanguage(),
     show_event_header: this.showEventHeader(),
-    show_satellite_toggle: this.showSatelliteToggle(),
-    show_geolocation: this.showGeolocation(),
   }));
 
   constructor() {
@@ -434,24 +429,6 @@ export class EmbedPageComponent {
     this._analytics.trackEvent("embed_option_changed", {
       ...this.embedAnalyticsProperties(),
       option: "show_event_header",
-      value: event.checked,
-    });
-  }
-
-  onShowSatelliteToggleChange(event: MatSlideToggleChange): void {
-    this.showSatelliteToggle.set(event.checked);
-    this._analytics.trackEvent("embed_option_changed", {
-      ...this.embedAnalyticsProperties(),
-      option: "show_satellite_toggle",
-      value: event.checked,
-    });
-  }
-
-  onShowGeolocationChange(event: MatSlideToggleChange): void {
-    this.showGeolocation.set(event.checked);
-    this._analytics.trackEvent("embed_option_changed", {
-      ...this.embedAnalyticsProperties(),
-      option: "show_geolocation",
       value: event.checked,
     });
   }
