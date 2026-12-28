@@ -2,6 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import { isBot } from "./scripts/BrowserAgents";
 import { shouldShowEarlyWelcome } from "./app/startup/welcome-policy";
 import { loadApplication } from "./app/startup/application-loader";
+import { recoverFromFailedStart } from "./app/startup/recover-failed-start";
 import { capturePreHydrationInput } from "./app/startup/pre-hydration-input";
 import { clearFrameWithoutConsent } from "./app/shared/embed-consent";
 
@@ -34,8 +35,8 @@ export function startBrowserApplication(): void {
   if (earlyWelcome) {
     void import("./app/startup/bootstrap-welcome")
       .then(({ bootstrapWelcome }) => bootstrapWelcome())
-      .catch(() => loadApplication().then(({ bootstrap }) => bootstrap()).catch(console.error));
+      .catch(() => loadApplication().then(({ bootstrap }) => bootstrap()).catch(recoverFromFailedStart));
   } else {
-    void loadApplication().then(({ bootstrap }) => bootstrap()).catch(console.error);
+    void loadApplication().then(({ bootstrap }) => bootstrap()).catch(recoverFromFailedStart);
   }
 }

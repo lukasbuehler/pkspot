@@ -38,6 +38,17 @@ async function openFramed(page: Page, path: string, baseURL: string): Promise<{ 
   return { frame, external };
 }
 
+/** main.js and everything it imports statically. */
+async function entryBundles(page: Page, url: string): Promise<Set<string>> {
+  const html = await (await page.request.get(url)).text();
+  const found = new Set([/src="(main[\w-]*\.js)"/u.exec(html)![1]]);
+  for (const name of found) {
+    const code = await (await page.request.get(new URL(`/de/${name}`, url).href)).text();
+    for (const [, imported] of code.matchAll(/(?:from|import)\s*"\.\/([\w-]+\.js)"/gu)) found.add(imported);
+  }
+  return found;
+}
+
 /** Names of everything the frame keeps on the device, without the values. */
 function storedInFrame(frame: Frame): Promise<string[]> {
   return frame.evaluate(async () => [
@@ -154,6 +165,29 @@ test("a framed event map lets the embedding page scroll", async ({ page, baseURL
   await page.goto("/de/events/swissjam25/map");
   await expect(page.locator("html")).toHaveClass(/map-route-active/u);
   await expect.poll(() => overscroll(page)).toEqual(["none", "none"]);
+});
+
+test("a page whose bundles were missing during a deploy recovers by itself", async ({ page, baseURL }) => {
+  // The first visit gets the new page, but the app's bundles are not there yet.
+  // What main.js itself is made of has to load, or no code could recover.
+  const entry = await entryBundles(page, `${baseURL}/de/embedded/events/swissjam25/map`);
+  let missing = 0;
+  const bundles = (url: URL) =>
+    /\/de\/chunk-[\w-]+\.js$/u.test(url.pathname) && !entry.has(url.pathname.split("/").at(-1)!);
+  await page.route(bundles, (route) => {
+    missing++;
+    return route.fulfill({ status: 404, body: "" });
+  });
+  const { frame, external } = await openFramed(page, "/de/embedded/events/swissjam25/map", baseURL!);
+  const load = frame.locator("app-embed-consent-gate button").first();
+  await expect(load).toBeDisabled();
+  await expect.poll(() => missing).toBeGreaterThan(0);
+
+  await page.unroute(bundles);
+  await expect(load).toBeEnabled({ timeout: 20_000 });
+  // It reloaded without storing anything or contacting anyone else.
+  expect(await storedInFrame(frame)).toEqual([]);
+  expect(external).toEqual([]);
 });
 
 test("the frame bar opens PK Spot in a new tab and its Privacy dialog stays narrow", async ({ page, baseURL }) => {
