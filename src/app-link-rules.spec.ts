@@ -111,7 +111,7 @@ function findBlankTargetInternalLinks(file: string): string[] {
       getAttributeValue(anchor, "[href]") ??
       getAttributeValue(anchor, "[attr.href]");
 
-    if (isEmbeddedPromoBrandLink(anchor, href)) {
+    if (isEmbeddedPromoLink(anchor, href, boundHref)) {
       continue;
     }
 
@@ -129,7 +129,16 @@ function findBlankTargetInternalLinks(file: string): string[] {
   return violations;
 }
 
-function isEmbeddedPromoBrandLink(anchor: string, href: string | null): boolean {
+/**
+ * The links in the bar of an embed. They leave another website, so they open a
+ * new tab instead of replacing that website.
+ */
+function isEmbeddedPromoLink(
+  anchor: string,
+  href: string | null,
+  boundHref: string | null,
+): boolean {
+  if (boundHref === "getUnembeddedUrl()") return true;
   return (
     href === "https://pkspot.app" &&
     /\bclass\s*=\s*(['"])[^'"]*\bembedded-promo__brand\b[^'"]*\1/iu.test(

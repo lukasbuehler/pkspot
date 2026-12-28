@@ -181,6 +181,11 @@ html.map-route-active body {
   overscroll-behavior: none;
 }
 
+html.embedded-map-route,
+html.embedded-map-route body {
+  overscroll-behavior: auto;
+}
+
 html.native-platform body {
   --bottom-nav-safe-area: var(
     --safe-area-inset-bottom,
@@ -863,6 +868,16 @@ app-root.event-map-route .embedded-content {
 .embedded-content:has(> app-embed-consent-gate) {
   display: flex;
   flex-direction: column;
+}
+
+// A map has no height of its own, so it takes the frame above the bar.
+.embedded-shell:has(> .embedded-content > app-embedded-map-page) {
+  height: 100dvh;
+}
+
+.embedded-content:has(> app-embedded-map-page) {
+  flex-basis: 0;
+  overflow: hidden;
 }
 
 // A regular page that another site framed (for example /map): the
