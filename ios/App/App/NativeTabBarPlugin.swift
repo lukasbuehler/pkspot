@@ -31,6 +31,7 @@ public class NativeTabBarPlugin: CAPPlugin, CAPBridgedPlugin {
         let overflow = Self.items(call.getArray("overflow", JSObject.self) ?? [])
         let selectedId = call.getString("selectedId")
         let hidden = call.getBool("hidden") ?? true
+        let appearance = Self.interfaceStyle(call.getString("appearance"))
         let colorValues = call.getObject("colors")
         let colors = NativeTabBarController.Colors(
             selected: (colorValues?["selected"] as? String).flatMap(Self.color(hex:)),
@@ -47,7 +48,8 @@ public class NativeTabBarPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             controller.apply(.init(
                 items: items, overflow: overflow,
-                selectedId: selectedId, hidden: hidden, colors: colors))
+                selectedId: selectedId, hidden: hidden, colors: colors,
+                appearance: appearance))
             call.resolve()
         }
     }
@@ -59,6 +61,15 @@ public class NativeTabBarPlugin: CAPPlugin, CAPBridgedPlugin {
                 id: id, title: title,
                 symbol: object["symbol"] as? String ?? "circle",
                 badge: object["badge"] as? Bool ?? false)
+        }
+    }
+
+    /// "light" and "dark" are fixed choices; "system" follows the device.
+    private static func interfaceStyle(_ appearance: String?) -> UIUserInterfaceStyle {
+        switch appearance {
+        case "light": return .light
+        case "dark": return .dark
+        default: return .unspecified
         }
     }
 

@@ -32,6 +32,8 @@ final class NativeTabBarController: UITabBarController, UITabBarControllerDelega
         var selectedId: String?
         var hidden = true
         var colors = Colors()
+        /// The Appearance setting of the app; unspecified follows the device.
+        var appearance = UIUserInterfaceStyle.unspecified
     }
 
     static let moreId = "more"
@@ -51,10 +53,6 @@ final class NativeTabBarController: UITabBarController, UITabBarControllerDelega
         setViewControllers([navigation], animated: false)
         host(of: navigation).adopt(bridgeController)
         setBarHidden(true)
-        // The web app is dark-only. Applying it to the whole controller also
-        // reaches the bar where iOS moves it (the iPhone Duo vertical bar),
-        // the More sheet and the Duo navigation bar.
-        overrideUserInterfaceStyle = .dark
         applyColors()
     }
 
@@ -74,6 +72,11 @@ final class NativeTabBarController: UITabBarController, UITabBarControllerDelega
         if itemsChanged {
             rebuildTabs()
         }
+        // On the whole controller, so it also reaches the bar where iOS moves it
+        // (the iPhone Duo vertical bar), the Duo navigation bar and the web
+        // view's `prefers-color-scheme`. "System" has to stay unspecified, or
+        // the page would no longer notice when the device changes.
+        overrideUserInterfaceStyle = newState.appearance
         applyColors()
         select(id: newState.selectedId)
         setBarHidden(newState.hidden)
@@ -99,7 +102,7 @@ final class NativeTabBarController: UITabBarController, UITabBarControllerDelega
     /// Matches the web navigation: primary for the selected item and
     /// on-surface-variant for the others. From iOS 26 the system draws the bar
     /// as Liquid Glass, so only item colours change there; earlier versions
-    /// get the app's dark surface.
+    /// get the app's surface colour.
     private func applyColors() {
         let colors = state.colors
         let appearance = UITabBarAppearance()
@@ -107,7 +110,7 @@ final class NativeTabBarController: UITabBarController, UITabBarControllerDelega
             appearance.configureWithDefaultBackground()
         } else {
             appearance.configureWithOpaqueBackground()
-            appearance.backgroundColor = colors.background ?? .black
+            appearance.backgroundColor = colors.background ?? .systemBackground
         }
         for layout in [appearance.stackedLayoutAppearance,
                        appearance.inlineLayoutAppearance,
@@ -207,7 +210,7 @@ final class NativeTabBarController: UITabBarController, UITabBarControllerDelega
     private func presentOverflow(from navigation: UINavigationController) {
         guard presentedViewController == nil, !state.overflow.isEmpty else { return }
         let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
-        sheet.overrideUserInterfaceStyle = .dark
+        sheet.overrideUserInterfaceStyle = state.appearance
         for item in state.overflow {
             let action = UIAlertAction(title: item.title, style: .default) { [weak self] _ in
                 self?.onSelect?(item.id)
@@ -250,7 +253,7 @@ final class TabHostViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .black
+        view.backgroundColor = .systemBackground
     }
 
     /// Moves `child` (the bridge) here without reloading its web view.

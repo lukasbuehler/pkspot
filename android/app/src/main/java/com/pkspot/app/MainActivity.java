@@ -21,7 +21,6 @@ import androidx.core.view.OnApplyWindowInsetsListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.CapConfig;
@@ -89,18 +88,6 @@ public class MainActivity extends BridgeActivity {
     if (threadKey != null && !threadKey.isEmpty()) {
       NotificationManagerCompat.from(this).cancel(threadKey, 0);
     }
-  }
-
-  @Override
-  public void onResume() {
-    super.onResume();
-    // Force white status bar icons after activity is fully ready
-    // (isAppearanceLightStatusBars = false means light/white icons on dark
-    // background)
-    WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(),
-        getWindow().getDecorView());
-    insetsController.setAppearanceLightStatusBars(false);
-    insetsController.setAppearanceLightNavigationBars(false);
   }
 
   @Override

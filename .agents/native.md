@@ -28,6 +28,14 @@ routes that the apps open.
 - `ios/App/CapApp-SPM/Package.swift` belongs to the Capacitor CLI and is
   rewritten by `cap sync`. Avoid durable manual edits.
 
+## Launch screen
+
+- iOS refuses launch pictures over 25 MB in memory (width x height x 4 bytes)
+  and shows black instead. Keep the `Splash.imageset` files at 2400 x 2400 px
+  or smaller. The reason stands in the device log of `splashboardd`.
+- The pictures come in a light and a dark version on both platforms. They follow
+  the device, because the app's Appearance setting is not known yet.
+
 ## Store-only flows and platform values
 
 - Some flows work only in builds installed from a store: the App Store app
