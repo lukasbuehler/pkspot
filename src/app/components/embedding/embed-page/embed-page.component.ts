@@ -55,7 +55,7 @@ import {
 } from "../../chip-selector/chip-selector.component";
 import { buildUnembeddedUrlFromHref } from "../../../shared/embedded-url";
 import { AnalyticsService } from "../../../services/analytics.service";
-import { ActivatedRoute, ParamMap, Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, ParamMap, Router } from "@angular/router";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   EMPTY_EVENT_CALENDAR_FILTERS,
@@ -113,7 +113,6 @@ import {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    RouterLink,
   ],
   templateUrl: "./embed-page.component.html",
   styleUrls: ["./embed-page.component.scss"],
