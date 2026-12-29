@@ -697,12 +697,20 @@
       if (title) this.title = title;
       for (const [key, value] of Object.entries(rest)) if (value !== undefined) this[key] = value;
       this.#updatePointerEvents();
-      this.addEventListener("click", (click) => {
-        if (!this.#clickable) return;
-        this.dispatchEvent(new Event("gmp-click"));
-        this.#events.emitStubEvent("click", { domEvent: click, latLng: this.#position && LatLng.from(this.#position) });
+      this.addEventListener("click", (click) => this.#activate(click));
+      this.addEventListener("keydown", (keydown) => {
+        if (!this.#clickable || keydown.target !== this) return;
+        if (keydown.key !== "Enter" && keydown.key !== " ") return;
+        // Space would scroll the page.
+        keydown.preventDefault();
+        this.#activate(keydown);
       });
       this.map = map ?? null;
+    }
+    #activate(domEvent) {
+      if (!this.#clickable) return;
+      this.dispatchEvent(new Event("gmp-click"));
+      this.#events.emitStubEvent("click", { domEvent, latLng: this.#position && LatLng.from(this.#position) });
     }
     addListener(name, handler) {
       return this.#events.addListener(name, handler);
@@ -755,8 +763,20 @@
     get gmpClickable() {
       return this.#clickable;
     }
+    /**
+     * A clickable marker is a button. Google makes all markers one tab stop
+     * with arrow keys between them; here each one is a tab stop.
+     */
     set gmpClickable(clickable) {
+      if (this.#clickable === !!clickable) return;
       this.#clickable = !!clickable;
+      if (this.#clickable) {
+        this.setAttribute("role", "button");
+        this.tabIndex = 0;
+      } else {
+        this.removeAttribute("role");
+        this.removeAttribute("tabindex");
+      }
       this.#updatePointerEvents();
     }
     get gmpDraggable() {
@@ -992,5 +1012,7 @@
   };
 
   const callback = new URL(document.currentScript.src).searchParams.get("callback");
-  if (callback) window[callback]();
+  // Google calls back in a later task, after the script's own load event. The
+  // app reports its loading progress from both, in that order.
+  if (callback) setTimeout(() => window[callback](), 0);
 })();

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { acceptCurrentTerms } from "../fixtures/consent";
 import { GOOGLE_MAPS_HOSTS, isGoogleMapsUrl, liveGoogleMaps } from "../fixtures/google-maps";
 import { expect, test } from "../fixtures/test-base";
+import { unsharedTestSources } from "../fixtures/unshared-test";
 
 // Google bills every map load, so these keep the other tests away from it
 // (see ../fixtures/google-maps.ts).
@@ -38,7 +39,9 @@ test("the map runs on the stub: it shows, pans, zooms and remembers its place", 
     await page.mouse.down();
     await page.mouse.move(x - 150, y - 100, { steps: 5 });
     await page.mouse.up();
-    await expect.poll(async () => (await saved()).location.lng, { timeout: 2_000 }).toBeGreaterThan(before.location.lng);
+    // Wait for the whole way: a slow drag also saves places in between.
+    const dragged = 150 * 360 / (256 * 2 ** before.zoom);
+    await expect.poll(async () => (await saved()).location.lng - before.location.lng, { timeout: 2_000 }).toBeCloseTo(dragged, 5);
     expect((await saved()).location.lat).toBeLessThan(before.location.lat);
   }).toPass({ timeout: 20_000 });
 
@@ -81,6 +84,82 @@ test("the stub's markers sit where their anchor puts them", async ({ page }) => 
     return { byDefault, centered };
   });
   expect(offsets).toEqual({ byDefault: [200, 190], centered: [200, 200] });
+});
+
+test("the stub's clickable markers work from the keyboard", async ({ page }) => {
+  await acceptCurrentTerms(page);
+  await page.goto("/de/map");
+  await expect(page.locator("app-spot-map .gm-style")).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.id = "marker-host";
+    host.style.cssText = "position:fixed;left:0;top:0;width:400px;height:400px;z-index:10000";
+    document.body.append(host);
+    const center = { lat: 47, lng: 8 };
+    const map = new google.maps.Map(host, { center, zoom: 10 });
+    const content = document.createElement("div");
+    content.innerHTML = "<button>inner</button>";
+    const marker = new google.maps.marker.AdvancedMarkerElement({ map, position: center, content, gmpClickable: true });
+    const log: string[] = [];
+    marker.addEventListener("gmp-click", () => log.push("gmp-click"));
+    marker.addListener("click", () => log.push("click"));
+    // Runs after the marker's own handler, so it sees whether Space would scroll.
+    marker.addEventListener("keydown", (event) => log.push(`${(event as KeyboardEvent).key} ${event.defaultPrevented}`));
+    Object.assign(window, { stubMarker: marker, stubMarkerLog: log });
+  });
+  const marker = page.locator("#marker-host gmp-advanced-marker");
+  const log = () => page.evaluate(() =>
+    (window as unknown as { stubMarkerLog: string[] }).stubMarkerLog.splice(0));
+  const setClickable = (clickable: boolean) => page.evaluate((value) => {
+    (window as unknown as { stubMarker: { gmpClickable: boolean } }).stubMarker.gmpClickable = value;
+  }, clickable);
+
+  await expect(marker).toHaveAttribute("role", "button");
+  await expect(marker).toHaveAttribute("tabindex", "0");
+  await marker.focus();
+  await page.keyboard.press("Enter");
+  expect(await log()).toEqual(["gmp-click", "click", "Enter true"]);
+  await page.keyboard.press("Space");
+  expect(await log()).toEqual(["gmp-click", "click", "  true"]);
+  await page.keyboard.press("a");
+  expect(await log()).toEqual(["a false"]);
+  await marker.click({ position: { x: 1, y: 1 } });
+  expect(await log()).toEqual(["gmp-click", "click"]);
+
+  // A key on a button inside the marker is that button's: its own click bubbles
+  // up, as a pointer's does, and the marker must not add a second one.
+  await marker.getByRole("button", { name: "inner" }).press("Enter");
+  expect(await log()).toEqual(["Enter false", "gmp-click", "click"]);
+
+  await setClickable(false);
+  await expect(marker).not.toHaveAttribute("role");
+  await expect(marker).not.toHaveAttribute("tabindex");
+  await marker.evaluate((element) => {
+    element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
+    (element as HTMLElement).click();
+  });
+  expect(await log()).toEqual(["Enter false"]);
+  await setClickable(true);
+  await expect(marker).toHaveAttribute("role", "button");
+  await expect(marker).toHaveAttribute("tabindex", "0");
+});
+
+test("loading the map after the terms are accepted finishes at 100 percent", async ({ page }) => {
+  await page.goto("/de/map");
+  // Accepted only now, so the app adds the Maps script itself and reports its
+  // progress from the script's load event as well as from the callback.
+  // The button to accept replaces "read on" once the legal note is in view.
+  const welcome = page.getByRole("dialog", { name: "Willkommen bei PK Spot" });
+  await welcome.getByText("Mit „Zustimmen und Weiter“").scrollIntoViewIfNeeded({ timeout: 20_000 });
+  await welcome.getByRole("button", { name: "Zustimmen und Weiter" }).click();
+  await expect(page.locator("app-spot-map .gm-style")).toBeVisible({ timeout: 20_000 });
+  const progress = await page.evaluate(() => {
+    const { ng } = window as unknown as {
+      ng: { getComponent(element: Element): { mapsService: { loadingProgress$: { value: number } } } };
+    };
+    return ng.getComponent(document.querySelector("app-map-page")!).mapsService.loadingProgress$.value;
+  });
+  expect(progress).toBe(100);
 });
 
 test("the stub's shapes keep the geometry they are created with", async ({ page }) => {
@@ -126,9 +205,47 @@ test("no request reaches Google's Maps hosts, even without the stub's routes", a
 
 test("every spec takes its test function from the shared fixture", () => {
   const e2e = join(__dirname, "..");
-  const specs = readdirSync(e2e, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".spec.ts"));
-  expect(specs.length).toBeGreaterThan(10);
-  const bypassing = specs.filter((file) =>
-    /import\s*\{[^}]*\btest\b[^}]*\}\s*from\s*["']@playwright\/test["']/u.test(readFileSync(join(e2e, file), "utf8")));
+  // Helpers count as well: a spec could take Playwright's `test` through one.
+  // The extensions are the ones Playwright loads.
+  const files = readdirSync(e2e, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.[cm]?[jt]sx?$/u.test(file) && file !== join("fixtures", "test-base.ts"));
+  expect(files.filter((file) => file.includes(".spec.")).length).toBeGreaterThan(10);
+  const bypassing = files.flatMap((file) =>
+    unsharedTestSources(file, readFileSync(join(e2e, file), "utf8")).map((source) => `${file}: ${source}`));
   expect(bypassing).toEqual([]);
+});
+
+test("the shared fixture check sees every way to import Playwright's test", () => {
+  const caught = [
+    `import { test } from "@playwright/test";`,
+    `import { expect, test as base } from "@playwright/test";`,
+    `import {\n  type Page,\n  test,\n} from '@playwright/test';`,
+    `import { test } /* comment */ from "@playwright/test";`,
+    `import /* { expect } */ { test } from /* here */ "@playwright/test";`,
+    `import * as pw from "@playwright/test";`,
+    `import pw from "@playwright/test";`,
+    `import pw, { expect } from "@playwright/test";`,
+    `import { default as pw } from "@playwright/test";`,
+    `import { test } from "playwright/test";`,
+    `import pw = require("@playwright/test");`,
+    `const { test } = require("@playwright/test");`,
+    `const { test } = await import("@playwright/test");`,
+    `export { test } from "@playwright/test";`,
+    `export * from "@playwright/test";`,
+  ];
+  const allowed = [
+    `import { expect, type Page } from "@playwright/test";`,
+    `import type { test } from "@playwright/test";`,
+    `import type * as pw from "@playwright/test";`,
+    `import { type test, expect } from "@playwright/test";`,
+    `import { expect as test } from "@playwright/test";`,
+    `import { expect, test } from "../fixtures/test-base";`,
+    `// import { test } from "@playwright/test";`,
+    `const text = 'import { test } from "@playwright/test";';`,
+  ];
+  expect(caught.filter((source) => unsharedTestSources("a.spec.ts", source).length !== 1)).toEqual([]);
+  for (const file of ["helper.js", "helper.mjs", "helper.cts", "a.spec.tsx", "a.spec.jsx"]) {
+    expect(unsharedTestSources(file, `export { test } from "@playwright/test";`)).toHaveLength(1);
+  }
+  expect(allowed.filter((source) => unsharedTestSources("a.spec.ts", source).length !== 0)).toEqual([]);
 });
