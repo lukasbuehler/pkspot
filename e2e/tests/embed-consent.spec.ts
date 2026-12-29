@@ -1,4 +1,6 @@
-import { expect, test, type Frame, type Page } from "@playwright/test";
+import type { Frame, Page } from "@playwright/test";
+import { googleMapsLaunchArgs } from "../fixtures/google-maps";
+import { expect, test } from "../fixtures/test-base";
 import { CURRENT_TERMS_VERSION } from "../../src/app/services/consent-version";
 
 // A framed PK Spot page asks before it loads anything (src/app/shared/embed-consent.ts).
@@ -11,7 +13,7 @@ test.use({
   // The fake site is served by Playwright, so Chromium would treat it as a
   // public page and block its frame from loading the local server.
   launchOptions: {
-    args: ["--disable-features=BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessForNavigations,PrivateNetworkAccessForIframes,LocalNetworkAccessChecks"],
+    args: [...googleMapsLaunchArgs, "--disable-features=BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessForNavigations,PrivateNetworkAccessForIframes,LocalNetworkAccessChecks"],
   },
 });
 test.skip(({ browserName }) => browserName !== "chromium", "Uses Chromium flags for the local frame.");
@@ -101,13 +103,19 @@ test("the choice is kept for that site and can be withdrawn under Privacy", asyn
   await expect(reloaded.locator("app-embed-consent-gate")).toHaveCount(0);
 
   await reloaded.getByRole("button", { name: "Datenschutz" }).click();
+  // The dialog can show before the frame reloads, and until then the loaded page
+  // may still send requests. The reloaded page starts none, so count from the
+  // navigation event itself: a later line could miss its first requests.
+  let requestsBeforeReload: number | undefined;
+  page.on("framenavigated", (navigated) => {
+    if (navigated === reloaded) requestsBeforeReload ??= external.length;
+  });
   await reloaded.getByRole("button", { name: "Externe Inhalte nicht mehr laden" }).click();
+  await expect.poll(() => requestsBeforeReload).toBeDefined();
   await expect(reloaded.locator("app-embed-consent-gate")).toBeVisible();
   await expect(reloaded.locator("app-embedded-events-page")).toHaveCount(0);
-  // Requests the loaded page had in flight may still finish; the dialog page starts none.
-  const requestsAtDialog = external.length;
   await page.waitForTimeout(3000);
-  expect(external.slice(requestsAtDialog)).toEqual([]);
+  expect(external.slice(requestsBeforeReload)).toEqual([]);
 });
 
 test("another site framing a regular page sees the dialog over it first", async ({ page, baseURL }) => {
@@ -155,8 +163,9 @@ test("a framed event map lets the embedding page scroll", async ({ page, baseURL
   await frame.locator("app-embed-consent-gate button").first().click();
   await expect(frame.locator("html")).toHaveClass(/map-route-active/u);
 
-  // Google Maps rejects the test server's address, so no real map can be scrolled
-  // here. "none" on the document is what kept a swipe over the map from the page.
+  // Tests use a Google Maps stub (fixtures/google-maps.ts), which cannot show how
+  // Google's map shares a swipe with the page. "none" on the document is what kept
+  // a swipe over the map from the page.
   await expect.poll(() => overscroll(frame)).toEqual(["auto", "auto"]);
 
   // On PK Spot itself the map still keeps the page from bouncing.

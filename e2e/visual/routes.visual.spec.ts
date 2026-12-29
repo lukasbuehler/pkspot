@@ -1,5 +1,7 @@
 import { financesFeatureEnabled } from "../../src/app/features/finances-feature";
-import { expect, test, type CDPSession, type Locator, type Page } from "@playwright/test";
+import type { CDPSession, Locator, Page } from "@playwright/test";
+import { alwaysStubGoogleMaps, googleMapsMode, liveGoogleMaps } from "../fixtures/google-maps";
+import { expect, test } from "../fixtures/test-base";
 import { CURRENT_TERMS_VERSION } from "../../src/app/services/consent-version";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -1747,15 +1749,7 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
     request.fulfill({ contentType: "application/json", body: JSON.stringify(githubIssuesFixture) }));
   if (route.trainFixture) {
     // Keep locality labels deterministic and never geocode real locations in visual tests.
-    await page.route("https://maps.googleapis.com/maps/api/js?**", route => route.fulfill({
-      contentType: "application/javascript",
-      body: `window.google = { maps: { importLibrary: async () => ({
-        Settings: { getInstance: () => ({}) },
-        Geocoder: class { async geocode() { return { results: [{ address_components: [
-          { long_name: "Zürich", types: ["locality"] }
-        ] }] }; } }
-      }) } }; window.mapsCallback();`,
-    }));
+    await alwaysStubGoogleMaps(page);
     await page.context().grantPermissions(["geolocation"]);
     await page.context().setGeolocation({
       latitude: 47.3769,
@@ -3731,8 +3725,12 @@ function uiReviewExtraSections(): UiReviewSection[] {
   ];
 }
 
+const needsLiveMaps = "Captures with a map need the real one: set PKSPOT_E2E_LIVE_MAPS=1 (billed).";
+
 /** Waits until a Google map under `scope` shows loaded raster tiles. */
 async function mapTilesLoaded(page: Page, scope: string, timeout = 30_000): Promise<boolean> {
+  // The stub draws no tiles, and a review of an empty map is worthless.
+  if (!liveGoogleMaps) throw new Error(needsLiveMaps);
   try {
     await expect.poll(() => page.evaluate((selector) => {
       const images = [...document.querySelectorAll<HTMLImageElement>(`${selector} .gm-style img`)];
@@ -3817,6 +3815,8 @@ test.describe("UI review capture", () => {
           // Late content can grow the document; measure once more.
           await fitToDocument();
         }
+        // The steps may have opened a map on a page that started without one.
+        if (!liveGoogleMaps) expect(await page.locator(".gm-style").count(), needsLiveMaps).toBe(0);
         const restoreFloatingUi = isScreen ? null : await hideFloatingUi(page);
         await page.screenshot({
           path: `${uiReviewDir}/${section}--${label}.png`,
@@ -3866,6 +3866,8 @@ test.describe("UI review session", () => {
       JSON.stringify({
         fixture: session.fixture,
         viewport: session.viewport ?? "desktop",
+        // The stub map has no tiles; a reviewer must not report that as a fault.
+        googleMaps: googleMapsMode,
         steps: log,
         consoleErrors,
         // Writes to the live backend are blocked so a review never files real

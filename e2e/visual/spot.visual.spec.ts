@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "../fixtures/test-base";
 import { acceptCurrentTerms } from "../fixtures/consent";
 import { guardProductionWrites } from "../fixtures/production-write-guard";
 

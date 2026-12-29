@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "../fixtures/test-base";
 
 test.describe("Age policy visual states @visual", () => {
   test.beforeEach(async ({ page }) => {

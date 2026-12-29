@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../fixtures/test-base";
 import { acceptCurrentTerms } from "../fixtures/consent";
 
 test.describe("Map Overlay Visual Regression @visual", () => {
