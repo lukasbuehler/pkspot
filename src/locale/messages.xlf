@@ -4468,11 +4468,6 @@
         <source>Event tags</source>
       </segment>
     </unit>
-    <unit id="event.timing.date_only_label">
-      <segment>
-        <source><ph id="0" equiv="PH" disp="range"/> · Time to be announced</source>
-      </segment>
-    </unit>
     <unit id="event.timing.open_end_label">
       <segment>
         <source><ph id="0" equiv="PH" disp="start"/> · Open end</source>

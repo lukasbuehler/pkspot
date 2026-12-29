@@ -11533,12 +11533,6 @@
         <target>Evenementlabels</target>
       </segment>
     </unit>
-    <unit id="event.timing.date_only_label">
-      <segment state="initial">
-        <source><ph id="0" equiv="PH" disp="range"/> · Time to be announced</source>
-        <target><ph id="0" equiv="PH" disp="range"/> · Tijd volgt nog</target>
-      </segment>
-    </unit>
     <unit id="event.timing.open_end_label">
       <segment state="initial">
         <source><ph id="0" equiv="PH" disp="start"/> · Open end</source>

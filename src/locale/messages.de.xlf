@@ -11371,12 +11371,6 @@
         <target>Event-Tags</target>
       </segment>
     </unit>
-    <unit id="event.timing.date_only_label">
-      <segment state="initial">
-        <source><ph id="0" equiv="PH" disp="range"/> · Time to be announced</source>
-        <target><ph id="0" equiv="PH" disp="range"/> · Uhrzeit wird noch bekannt gegeben</target>
-      </segment>
-    </unit>
     <unit id="event.timing.open_end_label">
       <segment state="initial">
         <source><ph id="0" equiv="PH" disp="start"/> · Open end</source>
