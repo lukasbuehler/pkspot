@@ -54,6 +54,8 @@ describe("EmbeddedEventsPageComponent", () => {
     const element = await open({ view: "calendar", country: "ch" });
     expect(fixture.componentInstance.selectedDay()).toBe("2027-03-13");
     expect(element.querySelector(".day-agenda")?.textContent).toContain("Spring Jam");
+    // Named bars in the days, as in the narrow calendar of the Events page.
+    expect(element.querySelector("app-event-calendar .calendar-bar")?.textContent).toContain("Spring Jam");
     expect(element.querySelector('a[href="/events/spring-jam"]')?.getAttribute("target")).toBe("_blank");
     expect(month).toHaveBeenCalledWith(expect.objectContaining({ countryCodes: ["CH"], sort: "calendar" }));
   });
