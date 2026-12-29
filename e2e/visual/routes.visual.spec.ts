@@ -751,14 +751,14 @@ const routeVisualCases: RouteVisualCase[] = [
   { name: "impressum", path: "/impressum", fullPage: true, maxDiffPixels: 1_000 },
   {
     name: "embed",
-    path: "/embed?event=visual-city-jam",
+    path: "/embed?embedType=event&eventId=visual-city-jam",
     fullPage: true,
     maxDiffPixels: 1_500,
     eventIndexFixture: true,
     fixedTime: "2026-07-20T12:00:00.000Z",
   },
   { name: "embed-spot-picker", path: "/embed?embedType=spot", viewport: mobileViewport, eventIndexFixture: true },
-  { name: "embed-community-picker", path: "/embed?embedType=community", viewport: mobileViewport, eventIndexFixture: true },
+  { name: "embed-community-picker", path: "/embed?embedType=map&mapContent=community", viewport: mobileViewport, eventIndexFixture: true },
   { name: "embed-alain", path: "/embed?embedType=spot", viewport: alainMobileViewport, eventIndexFixture: true,
     assertAlainClearance: { axis: "block", target: "app-embed-page h2" } },
   { name: "embedded-selection-event", path: "/embedded/results?refs=" + encodeURIComponent(JSON.stringify([{ kind: "event", id: "visual-city-jam" }])), viewport: mobileViewport, eventIndexFixture: true, fixedTime: "2026-07-20T12:00:00.000Z" },
@@ -949,16 +949,16 @@ test.describe("Route visual regression @visual", () => {
     await page.setViewportSize(desktopViewport);
     await page.goto("/de/embed?embedType=events&country=ch", { waitUntil: "domcontentloaded" });
     const preview = page.locator(".embed-preview iframe");
-    await expect(preview).toHaveAttribute("src", /\/embedded\/events\?country=ch$/u);
+    await expect(preview).toHaveAttribute("src", /\/embedded\/events\?country=ch&view=calendar$/u);
     // The code appears only after the website owner accepted the Embedding Terms.
-    await expect(page.locator("app-code-block")).toHaveCount(0);
+    await expect(page.locator(".embed-code")).toHaveCount(0);
     // A tick that lands before the page is interactive is lost, so tick until the code shows.
     await expect(async () => {
       await page.locator("app-embed-page mat-checkbox input").check();
-      await expect(page.locator("app-code-block")).toBeVisible({ timeout: 1_000 });
+      await expect(page.locator(".embed-code")).toBeVisible({ timeout: 1_000 });
     }).toPass();
-    await expect(page.locator("app-code-block")).toContainText("/embedded/events?country=ch");
-    await expect(page.locator("app-code-block")).toContainText("/terms-of-service#embedding");
+    await expect(page.locator(".embed-code")).toContainText("/embedded/events?country=ch");
+    await expect(page.locator(".embed-code")).toContainText("/terms-of-service#embedding");
     await expect(page.frameLocator(".embed-preview iframe").locator("app-embedded-events-page"))
       .toContainText("Visual Santa Jam");
     await expect(page.locator("#alainMenuButton")).toHaveCount(0);
@@ -1756,6 +1756,21 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
       longitude: 8.5417,
       accuracy: 20,
     });
+  }
+  if (route.name === "embed") {
+    // The event field reads the chosen event from search.
+    const start = Date.UTC(2026, 7, 1, 10) / 1000;
+    await page.route("https://search.pkspot.app/collections/events_v1/documents/search?**", (request) =>
+      request.fulfill({
+        json: {
+          found: 1, page: 1, facet_counts: [],
+          hits: [{ document: {
+            id: "visual-city-jam", slug: "visual-city-jam", name: "City Parkour Jam", published: true,
+            venue_string: "Riverside Park", locality_string: "Basel, CH", time_zone: "Europe/Zurich",
+            start_seconds: start, end_seconds: start + 86_400, lifecycle_status: "planned",
+          } }],
+        },
+      }));
   }
   if (route.eventIndexFixture || route.communityFixture) {
     // Community names and Spot counts come from search; keep them off the network.
@@ -2960,7 +2975,7 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
       /visual-city-jam/u,
     );
     await expect(page.locator("app-embed-page mat-checkbox input")).not.toBeChecked();
-    await expect(page.locator("app-code-block")).toHaveCount(0);
+    await expect(page.locator(".embed-code")).toHaveCount(0);
   }
 
   if (route.eventMapLayout) {

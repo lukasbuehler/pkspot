@@ -988,12 +988,6 @@
         <target>Rechtsom draaien</target>
       </segment>
     </unit>
-    <unit id="5557620594634616784">
-      <segment state="initial">
-        <source>No events available to embed.</source>
-        <target>Geen evenementen beschikbaar om in te sluiten.</target>
-      </segment>
-    </unit>
     <unit id="5574644924997298566">
       <segment state="initial">
         <source>Could not load organizations</source>
@@ -9204,12 +9198,6 @@
         <target>Ja: <ph id="0" equiv="INTERPOLATION" disp="{{ yesVotes() }}"/></target>
       </segment>
     </unit>
-    <unit id="5837993987248997726">
-      <segment state="initial">
-        <source>Embedding Preferences</source>
-        <target>Voorkeuren voor inbedden</target>
-      </segment>
-    </unit>
     <unit id="5840654029885029666">
       <segment state="initial">
         <source>Loading updates…</source>
@@ -11059,16 +11047,16 @@
         <target>@jouwgebruikersnaam, kanaal/ID of volledige profiel-URL</target>
       </segment>
     </unit>
-    <unit id="embed.consent.note">
+    <unit id="embed.choose_title">
       <segment state="translated">
-        <source> PK Spot asks your visitors before it loads maps or any third-party service, so you don&apos;t need extra consent for what happens inside the frame. Loading the frame still sends your visitors&apos; IP address to PK Spot. Mention the embedded PK Spot content in your privacy policy and link to the PK Spot Privacy Policy. </source>
-        <target>PK Spot vraagt je bezoekers om toestemming voordat het kaarten of diensten van derden laadt. Voor wat er in het frame gebeurt heb je dus geen extra toestemming nodig. Bij het laden van het frame ontvangt PK Spot wel het IP-adres van je bezoekers. Vermeld de ingesloten PK Spot-inhoud in je privacybeleid en link naar het privacybeleid van PK Spot.</target>
+        <source>Choose what to show</source>
+        <target>Kies wat je wilt tonen</target>
       </segment>
     </unit>
-    <unit id="embed.consent.policyLink">
+    <unit id="embed.consent.note">
       <segment state="translated">
-        <source>PK Spot Privacy Policy</source>
-        <target>Privacybeleid van PK Spot</target>
+        <source> PK Spot asks your visitors before it loads maps or any third-party service, so you don&apos;t need extra consent for what happens inside the frame. </source>
+        <target>PK Spot vraagt je bezoekers om toestemming voordat het kaarten of diensten van derden laadt. Voor wat er in het frame gebeurt heb je dus geen extra toestemming nodig.</target>
       </segment>
     </unit>
     <unit id="embed.event_community_label">
@@ -11083,28 +11071,82 @@
         <target>Je kunt maximaal <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> landen kiezen.</target>
       </segment>
     </unit>
+    <unit id="embed.events.filter_hint">
+      <segment state="translated">
+        <source> Leave everything empty to show all events. </source>
+        <target>Laat alles leeg om alle evenementen te tonen.</target>
+      </segment>
+    </unit>
+    <unit id="embed.events.filter_label">
+      <segment state="translated">
+        <source>Which events</source>
+        <target>Welke evenementen</target>
+      </segment>
+    </unit>
+    <unit id="embed.events.view_label">
+      <segment state="translated">
+        <source>Show the events as</source>
+        <target>Evenementen tonen als</target>
+      </segment>
+    </unit>
+    <unit id="embed.intro">
+      <segment state="translated">
+        <source> Show parkour Spots and events on your own website, free of charge. Choose what to show, check the preview and copy the code. </source>
+        <target>Toon parkour-Spots en evenementen op je eigen website, gratis. Kies wat je wilt tonen, bekijk het voorbeeld en kopieer de code.</target>
+      </segment>
+    </unit>
+    <unit id="embed.language.auto">
+      <segment state="translated">
+        <source>Automatic</source>
+        <target>Automatisch</target>
+      </segment>
+    </unit>
+    <unit id="embed.language.auto_hint">
+      <segment state="translated">
+        <source>Follows the language of each visitor&apos;s browser.</source>
+        <target>Volgt de browsertaal van elke bezoeker.</target>
+      </segment>
+    </unit>
     <unit id="embed.map.all">
       <segment state="translated">
         <source>All Spots</source>
         <target>Alle Spots</target>
       </segment>
     </unit>
+    <unit id="embed.map.all_hint">
+      <segment state="translated">
+        <source> Every Spot on PK Spot. Visitors can move the map anywhere. </source>
+        <target>Alle Spots op PK Spot. Bezoekers kunnen de kaart overal naartoe bewegen.</target>
+      </segment>
+    </unit>
     <unit id="embed.map.area">
       <segment state="translated">
-        <source>An area you choose</source>
-        <target>Een gebied naar keuze</target>
+        <source>Custom area</source>
+        <target>Eigen gebied</target>
       </segment>
     </unit>
     <unit id="embed.map.area_hint">
       <segment state="translated">
-        <source> Move this map until it shows the area you want. </source>
-        <target>Verplaats deze kaart tot het gewenste gebied in beeld is.</target>
+        <source> Move and zoom the map in the preview. Your visitors start with the same view and can look around it, but not far beyond it. </source>
+        <target>Verplaats en zoom de kaart in het voorbeeld. Je bezoekers beginnen met dezelfde weergave en kunnen er rondkijken, maar niet ver daarbuiten.</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.area_jump">
+      <segment state="translated">
+        <source>Jump to a place</source>
+        <target>Ga naar een plaats</target>
       </segment>
     </unit>
     <unit id="embed.map.community">
       <segment state="translated">
-        <source>The area of a community</source>
-        <target>Het gebied van een community</target>
+        <source>Community</source>
+        <target>Community</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.community_hint">
+      <segment state="translated">
+        <source> The Spots in one city, region or country. Visitors can look around it, but not far beyond it. </source>
+        <target>De Spots in één stad, regio of land. Bezoekers kunnen er rondkijken, maar niet ver daarbuiten.</target>
       </segment>
     </unit>
     <unit id="embed.map.content_label">
@@ -11113,28 +11155,46 @@
         <target>Wat de kaart toont</target>
       </segment>
     </unit>
-    <unit id="embed.map.limit_hint">
-      <segment state="translated">
-        <source> Visitors can look around the area, but not far beyond it. </source>
-        <target>Bezoekers kunnen rond het gebied kijken, maar niet ver daarbuiten.</target>
-      </segment>
-    </unit>
     <unit id="embed.map.organization">
       <segment state="translated">
-        <source>Spots an organization verified</source>
-        <target>Door een organisatie geverifieerde Spots</target>
+        <source>Verified by an organization</source>
+        <target>Geverifieerd door een organisatie</target>
       </segment>
     </unit>
     <unit id="embed.map.organization_hint">
       <segment state="translated">
-        <source>The map always shows the Spots the organization verifies at that moment.</source>
-        <target>De kaart toont altijd de Spots die de organisatie op dat moment verifieert.</target>
+        <source> Only the Spots this organization verifies. New ones appear on your website by themselves. </source>
+        <target>Alleen de Spots die deze organisatie verifieert. Nieuwe verschijnen vanzelf op je website.</target>
       </segment>
     </unit>
     <unit id="embed.map.organization_label">
       <segment state="translated">
         <source>Organization</source>
         <target>Organisatie</target>
+      </segment>
+    </unit>
+    <unit id="embed.preview.empty">
+      <segment state="translated">
+        <source>Choose what to show and the preview appears here.</source>
+        <target>Kies wat je wilt tonen en het voorbeeld verschijnt hier.</target>
+      </segment>
+    </unit>
+    <unit id="embed.preview.empty_event">
+      <segment state="translated">
+        <source>Choose an event and the preview appears here.</source>
+        <target>Kies een evenement en het voorbeeld verschijnt hier.</target>
+      </segment>
+    </unit>
+    <unit id="embed.preview.empty_spots">
+      <segment state="translated">
+        <source>Choose a Spot and the preview appears here.</source>
+        <target>Kies een Spot en het voorbeeld verschijnt hier.</target>
+      </segment>
+    </unit>
+    <unit id="embed.preview_label">
+      <segment state="translated">
+        <source>Preview</source>
+        <target>Voorbeeld</target>
       </segment>
     </unit>
     <unit id="embed.safe_area.bottom">
@@ -11145,8 +11205,8 @@
     </unit>
     <unit id="embed.safe_area.hint">
       <segment state="translated">
-        <source> Only for a page that shows the embed inside a drawn phone: the space in pixels that its notch and home indicator cover. </source>
-        <target>Alleen voor een pagina die de insluiting in een getekende telefoon toont: de ruimte in pixels die de notch en de thuisindicator bedekken.</target>
+        <source> Only needed when your page shows the embed inside a drawn phone. Enter how many pixels its notch and home indicator cover on each side. </source>
+        <target>Alleen nodig als je pagina de embed in een getekende telefoon toont. Vul in hoeveel pixels de notch en de thuisbalk aan elke kant bedekken.</target>
       </segment>
     </unit>
     <unit id="embed.safe_area.left">
@@ -11163,14 +11223,98 @@
     </unit>
     <unit id="embed.safe_area.title">
       <segment state="translated">
-        <source>Device safe area</source>
-        <target>Veilige zone van het apparaat</target>
+        <source>For a phone mockup</source>
+        <target>Voor een telefoonmockup</target>
       </segment>
     </unit>
     <unit id="embed.safe_area.top">
       <segment state="translated">
         <source>Top</source>
         <target>Boven</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.accept_summary">
+      <segment state="translated">
+        <source> The main points: add the texts above. Don&apos;t charge for the embed or present it as your own. Don&apos;t change or cover it, its credits or the question to your visitors. Don&apos;t use it on a website for children under 13. We may switch off an embed at any time. </source>
+        <target>De belangrijkste punten: voeg de teksten hierboven toe. Vraag geen geld voor de embed en doe niet alsof hij van jou is. Wijzig of bedek de embed, de bronvermelding en de vraag aan je bezoekers niet. Gebruik hem niet op een website voor kinderen onder de 13. We kunnen een embed op elk moment uitschakelen.</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.accept_title">
+      <segment state="translated">
+        <source>Accept the Embedding Terms</source>
+        <target>Accepteer de Voorwaarden voor inbedden</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.code_hint">
+      <segment state="translated">
+        <source> Put it into the HTML of your page where the embed should appear. Website builders have a block for HTML or embed code. </source>
+        <target>Zet hem in de HTML van je pagina op de plek waar de embed moet verschijnen. Websitebouwers hebben een blok voor HTML of embedcode.</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.code_needs_content">
+      <segment state="translated">
+        <source> Choose what to show at the top of this page first. </source>
+        <target>Kies eerst bovenaan deze pagina wat je wilt tonen.</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.code_title">
+      <segment state="translated">
+        <source>Paste the code</source>
+        <target>Plak de code</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.privacy_hint">
+      <segment state="translated">
+        <source> Keep the link to the PK Spot Privacy Policy. </source>
+        <target>Behoud de link naar het privacybeleid van PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.privacy_label">
+      <segment state="translated">
+        <source>For your privacy policy</source>
+        <target>Voor je privacybeleid</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.privacy_text">
+      <segment state="translated">
+        <source>This website shows content from PK Spot in a frame. When the frame loads, your IP address is sent to PK Spot and its hosting provider Cloudflare. Nothing else loads until you agree to it inside the frame. Your browser then also connects to Google (Google Maps, Firebase and reCAPTCHA) and to the search service of PK Spot. More information is in the PK Spot Privacy Policy (https://pkspot.app/privacy-policy).</source>
+        <target>Deze website toont content van PK Spot in een frame. Bij het laden van het frame wordt je IP-adres naar PK Spot en zijn hostingprovider Cloudflare gestuurd. Verder laadt er niets totdat je daar in het frame mee akkoord gaat. Je browser maakt dan ook verbinding met Google (Google Maps, Firebase en reCAPTCHA) en met de zoekdienst van PK Spot. Meer informatie staat in het privacybeleid van PK Spot (https://pkspot.app/privacy-policy).</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.terms_hint">
+      <segment state="translated">
+        <source> No terms of service? Put it in the legal text that governs the use of your website. </source>
+        <target>Geen gebruiksvoorwaarden? Zet de tekst in de juridische tekst die het gebruik van je website regelt.</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.terms_label">
+      <segment state="translated">
+        <source>For your terms of service</source>
+        <target>Voor je gebruiksvoorwaarden</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.terms_text">
+      <segment state="translated">
+        <source>This website includes Google Maps features and content. Your use of Google Maps features and content is subject to the current versions of the Google Maps/Google Earth Additional Terms of Service (https://maps.google.com/help/terms_maps/) and the Google Privacy Policy (https://policies.google.com/privacy).</source>
+        <target>Deze website bevat functies en content van Google Maps. Op het gebruik daarvan zijn de actuele versies van de Aanvullende servicevoorwaarden van Google Maps/Google Earth (https://maps.google.com/help/terms_maps/) en het Privacybeleid van Google (https://policies.google.com/privacy) van toepassing.</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.texts_intro">
+      <segment state="translated">
+        <source> Your visitors need to know that the embed uses Google Maps and comes from PK Spot. You can copy both texts and adapt them. </source>
+        <target>Je bezoekers moeten weten dat de embed Google Maps gebruikt en van PK Spot komt. Je kunt beide teksten kopiëren en aanpassen.</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.texts_title">
+      <segment state="translated">
+        <source>Add two short texts to your website</source>
+        <target>Voeg twee korte teksten toe aan je website</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.title">
+      <segment state="translated">
+        <source>Add it to your website</source>
+        <target>Zet het op je website</target>
       </segment>
     </unit>
     <unit id="embed.terms.accept">
@@ -11189,6 +11333,18 @@
       <segment state="translated">
         <source>Read the Embedding Terms</source>
         <target>Lees de Voorwaarden voor inbedden</target>
+      </segment>
+    </unit>
+    <unit id="embed.title">
+      <segment state="translated">
+        <source>Embed PK Spot</source>
+        <target>PK Spot inbedden</target>
+      </segment>
+    </unit>
+    <unit id="embed.type_label">
+      <segment state="translated">
+        <source>What to show on your website</source>
+        <target>Wat je website toont</target>
       </segment>
     </unit>
     <unit id="embedConsent.eyebrow.default">
@@ -14816,12 +14972,6 @@
         <target>Een openbare identiteit vereist sterker bewijs</target>
       </segment>
     </unit>
-    <unit id="4323470180912194028">
-      <segment state="initial">
-        <source>Copy</source>
-        <target>Kopiëren</target>
-      </segment>
-    </unit>
     <unit id="4344855956830123370">
       <segment state="initial">
         <source>Apply crop</source>
@@ -14862,12 +15012,6 @@
       <segment state="initial">
         <source> Eligible attendees and update subscribers will be notified according to their choices. </source>
         <target> In aanmerking komende deelnemers en abonnees op updates krijgen bericht volgens hun voorkeuren. </target>
-      </segment>
-    </unit>
-    <unit id="4973187879197257053">
-      <segment state="initial">
-        <source>Embed Type</source>
-        <target>Type inbedding</target>
       </segment>
     </unit>
     <unit id="4977581904635287208">
@@ -15222,12 +15366,6 @@
       <segment state="initial">
         <source>Failed to update community card suggestion</source>
         <target>Kon het voorstel voor de communitykaart niet bijwerken</target>
-      </segment>
-    </unit>
-    <unit id="822217384326702238">
-      <segment state="initial">
-        <source>HTML Embed Code</source>
-        <target>HTML-inbedcode</target>
       </segment>
     </unit>
     <unit id="8228088429714277489">
@@ -15630,6 +15768,30 @@
       <segment state="initial">
         <source>Account</source>
         <target>Account</target>
+      </segment>
+    </unit>
+    <unit id="code_block.copied">
+      <segment state="translated">
+        <source>Copied</source>
+        <target>Gekopieerd</target>
+      </segment>
+    </unit>
+    <unit id="code_block.copy_code">
+      <segment state="translated">
+        <source>Copy code</source>
+        <target>Code kopiëren</target>
+      </segment>
+    </unit>
+    <unit id="code_block.copy_failed">
+      <segment state="translated">
+        <source>Could not copy. Select the text and copy it yourself.</source>
+        <target>Kopiëren is niet gelukt. Selecteer de tekst en kopieer die zelf.</target>
+      </segment>
+    </unit>
+    <unit id="code_block.copy_text">
+      <segment state="translated">
+        <source>Copy text</source>
+        <target>Tekst kopiëren</target>
       </segment>
     </unit>
     <unit id="common.cancel">
@@ -16913,12 +17075,6 @@
       <segment state="initial">
         <source>Approved</source>
         <target>Goedgekeurd</target>
-      </segment>
-    </unit>
-    <unit id="5911489025294875166">
-      <segment state="initial">
-        <source>Select content to preview your embed.</source>
-        <target>Selecteer inhoud om een voorbeeld van je insluiting te bekijken.</target>
       </segment>
     </unit>
     <unit id="5911495341996816625">
@@ -25830,12 +25986,6 @@
       <segment state="translated">
         <source>Continents</source>
         <target>Continenten</target>
-      </segment>
-    </unit>
-    <unit id="8894682062042872593">
-      <segment state="translated">
-        <source>Leave empty to show events from every country.</source>
-        <target>Laat leeg om evenementen uit alle landen te tonen.</target>
       </segment>
     </unit>
     <unit id="8396242606501636340">

@@ -202,7 +202,7 @@ test("the event calendar embed shows a month when the snippet asks for it", asyn
     // Only for PK Spot itself: in the frame below, the visitor still decides.
     if (window.self === window.top) localStorage.setItem("acceptedVersion", version);
   }, CURRENT_TERMS_VERSION);
-  await page.goto("/de/embed?embedType=events&view=calendar");
+  await page.goto("/de/embed?embedType=events");
   await expect(page.locator(".embed-preview iframe")).toHaveAttribute("src", /\/embedded\/events\?view=calendar$/u);
   await expect(async () => {
     await page.locator("app-embed-page app-event-discovery-view-toggle").getByRole("radio", { name: "Listenansicht" }).click();
@@ -246,8 +246,8 @@ test("the frame bar opens PK Spot in a new tab and its Privacy dialog stays narr
     Math.round((await frame.locator("mat-dialog-container").boundingBox())?.width ?? 0)).toBe(440);
 });
 
-test("the embed page offers a map without options that have no effect", async ({ page }) => {
-  await page.goto("/de/embed?embedType=map");
+test("the embed page starts with the map and offers no options that have no effect", async ({ page }) => {
+  await page.goto("/de/embed");
   await expect(page.locator(".embed-preview iframe")).toHaveAttribute("src", /\/embedded\/map$/u);
   await expect(page.locator("app-embed-page mat-slide-toggle")).toHaveCount(0);
 });
