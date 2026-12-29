@@ -7,6 +7,8 @@ export const environment = {
   // Keep canonical and social URLs on the production domain during the trial.
   baseUrl: "https://pkspot.app",
   mapId: "e2926e5bfb22860c",
+  // Town borders and town lookups, see geo/.
+  geo: { url: "https://geo.pkspot.app" },
   features: {
     finances: false,
     ageVerification: { ...ageVerificationProviders },

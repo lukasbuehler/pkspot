@@ -25,6 +25,7 @@ const STATIC_PAGES = [
   { path: "/terms-of-service", priority: "0.3", changefreq: "yearly" },
   { path: "/privacy-policy", priority: "0.3", changefreq: "yearly" },
   { path: "/impressum", priority: "0.3", changefreq: "yearly" },
+  { path: "/data-sources", priority: "0.3", changefreq: "yearly" },
   { path: "/embed", priority: "0.4", changefreq: "monthly" },
 ] as const;
 

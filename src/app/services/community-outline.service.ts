@@ -1,8 +1,9 @@
 import { isPlatformBrowser } from "@angular/common";
 import { inject, Injectable, PLATFORM_ID } from "@angular/core";
-import { environment } from "../../environments/environment.default";
 import type { CommunityTownSchema } from "../../db/schemas/CommunityPageSchema";
 import { boundsAroundCircle } from "../shared/map-embed";
+import { ConsentService } from "./consent.service";
+import { GEO_URL } from "./geo-worker";
 
 /** Where a border comes from. The map has to credit it. */
 export type BorderSource = "osm" | "os" | "census" | "abs";
@@ -22,13 +23,6 @@ interface OutlineResponse {
     sources: BorderSource[];
   } | null;
 }
-
-// Not every environment has the town borders yet, and local environment files
-// may lack the setting. Without an address, communities keep their circle.
-const GEO_URL = (environment as { geo?: { url: string } }).geo?.url ?? "";
-
-/** Lists the sources and licences of the borders. */
-export const BORDER_NOTICE_URL = `${GEO_URL}/v1/notice.txt`;
 
 /** The map shows at most this many times the width of the area with Spots. */
 const MAX_WIDTHS_OF_CIRCLE = 3;
@@ -54,15 +48,23 @@ export function communityViewBounds(
   return view.north > view.south && view.east > view.west ? view : circle;
 }
 
-/** Loads the joined border of the towns in a community from our own geo Worker. */
+/**
+ * Loads the joined border of the towns in a community from our own geo Worker.
+ * Where that has no address, communities keep their circle.
+ */
 @Injectable({ providedIn: "root" })
 export class CommunityOutlineService {
   private readonly _enabled = !!GEO_URL && isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly _hasConsent = inject(ConsentService).hasConsent;
   private readonly _loaded = new Map<string, Promise<CommunityOutline | null>>();
 
-  /** The same towns always give the same text, so it also works as a key. Null without a border to load. */
+  /**
+   * The same towns always give the same text, so it also works as a key. Null
+   * without a border to load, and until the visitor agrees: framed pages and the
+   * page behind the welcome dialog contact nobody before that.
+   */
   query(towns: readonly CommunityTownSchema[] | undefined): string | null {
-    if (!this._enabled || !towns?.length) return null;
+    if (!this._enabled || !this._hasConsent() || !towns?.length) return null;
     return towns
       .map(({ geonames_id, near }) => `town=${geonames_id},${near[0]},${near[1]}`)
       .sort()

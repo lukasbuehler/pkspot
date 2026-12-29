@@ -1,11 +1,9 @@
-import {
-  BORDER_NOTICE_URL,
-  type BorderSource,
-} from "../../services/community-outline.service";
+import type { BorderSource } from "../../services/community-outline.service";
 
 export interface MapDataCredit {
   text: string;
-  href: string;
+  /** Address of the source. Without one the credit opens our Data sources page. */
+  href?: string;
 }
 
 /** Credits that the licences of the border data ask for. Fixed wording, not translated. */
@@ -20,12 +18,11 @@ export function mapDataCredits(
   borderSources: readonly BorderSource[],
   showsAmenities: boolean,
 ): MapDataCredit[] {
-  const credits = borderSources
+  const credits: MapDataCredit[] = borderSources
     .filter((source) => source !== "osm")
     .map((source) => ({
       // An installed app can be older than the border data.
       text: BORDER_CREDITS[source] ?? "Border: see data sources",
-      href: BORDER_NOTICE_URL,
     }));
   // One line for everything from OpenStreetMap leaves more of a phone's map free.
   const border = borderSources.includes("osm");

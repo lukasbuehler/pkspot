@@ -1,3 +1,4 @@
+import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -5,6 +6,7 @@ import {
   communityViewBounds,
   type CommunityOutline,
 } from "./community-outline.service";
+import { ConsentService } from "./consent.service";
 
 vi.mock("../../environments/environment.default", () => ({
   environment: { geo: { url: "https://geo.test" } },
@@ -17,13 +19,20 @@ const towns = [
 
 describe("CommunityOutlineService", () => {
   const request = vi.fn();
+  const hasConsent = signal(true);
   const answer = (outline: unknown, ok = true) => ({
     ok,
     status: ok ? 200 : 503,
     json: async () => ({ outline }),
   });
 
-  beforeEach(() => vi.stubGlobal("fetch", request));
+  beforeEach(() => {
+    vi.stubGlobal("fetch", request);
+    hasConsent.set(true);
+    TestBed.configureTestingModule({
+      providers: [{ provide: ConsentService, useValue: { hasConsent } }],
+    });
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
     request.mockReset();
@@ -37,6 +46,14 @@ describe("CommunityOutlineService", () => {
     expect(service.query([...towns].reverse())).toBe(query);
     expect(service.query([])).toBeNull();
     expect(service.query(undefined)).toBeNull();
+  });
+
+  it("has nothing to load until the visitor agrees", () => {
+    hasConsent.set(false);
+    const service = TestBed.inject(CommunityOutlineService);
+    expect(service.query(towns)).toBeNull();
+    hasConsent.set(true);
+    expect(service.query(towns)).not.toBeNull();
   });
 
   it("turns the answer into rings for the map and asks only once", async () => {

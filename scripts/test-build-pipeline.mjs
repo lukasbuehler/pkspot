@@ -970,7 +970,7 @@ async function main() {
     for (const [route, heading] of [
       ["about", /about|PK Spot|parkour/i], ["contact", /contact/i], ["support", /support/i],
       ["terms-of-service", /terms/i], ["privacy-policy", /privacy/i],
-      ["impressum", /impressum|legal/i],
+      ["impressum", /impressum|legal/i], ["data-sources", /data sources/i],
     ]) {
       const response = await fetchWithTimeout(`${baseUrl}/en/${route}`, {
         redirect: "manual", headers: { "user-agent": "Googlebot/2.1" },

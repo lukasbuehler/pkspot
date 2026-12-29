@@ -461,7 +461,11 @@
   @if (dataCredits().length) {
     <div class="data-attribution">
       @for (credit of dataCredits(); track credit.text) {
-        <a [href]="credit.href" target="_blank" rel="noopener noreferrer">{{ credit.text }}</a>
+        @if (credit.href) {
+          <a [href]="credit.href" target="_blank" rel="noopener noreferrer">{{ credit.text }}</a>
+        } @else {
+          <a routerLink="/data-sources">{{ credit.text }}</a>
+        }
       }
     </div>
   }

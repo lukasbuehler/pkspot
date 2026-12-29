@@ -56,7 +56,7 @@ import { DateTimeFormatService } from "../../services/date-time-format.service";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import { GeolocationService } from "../../services/geolocation.service";
 import { LocationAccessService } from "../../services/location-access.service";
-import { MapsApiService } from "../../services/maps-api.service";
+import { TownLookupService } from "../../services/town-lookup.service";
 import { MyEventsService } from "../../services/my-events.service";
 import { PlannedSessionsService } from "../../services/planned-sessions.service";
 import {
@@ -196,7 +196,7 @@ export class TrainPageComponent {
   private readonly auth = inject(AuthenticationService);
   private readonly follows = inject(CommunityFollowsService);
   private readonly geolocation = inject(GeolocationService);
-  private readonly mapsApi = inject(MapsApiService);
+  private readonly townLookup = inject(TownLookupService);
   private readonly locationAccess = inject(LocationAccessService);
   private readonly dialog = inject(MatDialog);
   readonly localLegend = inject(LocalLegendService);
@@ -272,12 +272,13 @@ export class TrainPageComponent {
     params: () => {
       const location = this.geolocation.currentLocation()?.location;
       if (!this.isBrowser || this.area() || !location) return undefined;
-      // Avoid another lookup for every small GPS correction.
+      // About 100 m: enough for a town's name, no more precise than needed when
+      // it leaves the device, and no new lookup for every small GPS correction.
       return `${location.lat.toFixed(3)},${location.lng.toFixed(3)}`;
     },
     loader: ({ params }) => {
       const [lat, lng] = params.split(",").map(Number);
-      return this.mapsApi.getLocalityName({ lat, lng });
+      return this.townLookup.getTownName({ lat, lng });
     },
   });
 

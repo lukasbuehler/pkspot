@@ -10606,6 +10606,11 @@
         <source>About</source>
       </segment>
     </unit>
+    <unit id="seo.dataSources.description">
+      <segment>
+        <source>The open data behind the map, place names and town borders on PK Spot, with licences and downloads.</source>
+      </segment>
+    </unit>
     <unit id="seo.event.title">
       <segment>
         <source>Event</source>
@@ -13587,6 +13592,11 @@
     <unit id="discard_changes.title">
       <segment>
         <source>Discard changes?</source>
+      </segment>
+    </unit>
+    <unit id="dataSources.title">
+      <segment>
+        <source>Data sources</source>
       </segment>
     </unit>
     <unit id="datepicker.calendar">

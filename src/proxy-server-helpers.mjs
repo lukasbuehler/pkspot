@@ -32,6 +32,7 @@ const STATIC_SSR_PATHS = new Set([
   "/privacy-policy",
   "/pp",
   "/impressum",
+  "/data-sources",
   "/releases",
   "/contribute",
 ]);

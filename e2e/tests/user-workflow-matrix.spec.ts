@@ -54,6 +54,7 @@ const routeSmokeCases: RouteCase[] = [
     expectedPath: /\/de\/privacy-policy$/u,
   },
   { name: "impressum", path: "/impressum", expectedPath: /\/de\/impressum$/u },
+  { name: "data sources", path: "/data-sources", expectedPath: /\/de\/data-sources$/u },
   { name: "account", path: "/account", expectedPath: /\/de\/account$/u },
   { name: "sign up", path: "/sign-up", expectedPath: /\/de\/sign-up$/u },
   {
@@ -315,6 +316,7 @@ test.describe("high-priority user workflow matrix", () => {
     await expect(page.locator('app-nav-rail a[href$="/terms-of-service"]')).toBeVisible();
     await expect(page.locator('app-nav-rail a[href$="/privacy-policy"]')).toBeVisible();
     await expect(page.locator('app-nav-rail a[href$="/impressum"]')).toBeVisible();
+    await expect(page.locator('app-nav-rail a[href$="/data-sources"]')).toBeVisible();
   });
 
   test("mobile unauthenticated footer exposes legal and support links", async ({
@@ -326,6 +328,7 @@ test.describe("high-priority user workflow matrix", () => {
     await expect(page.locator('.terms-footer a[href$="/privacy-policy"]')).toBeVisible();
     await expect(page.locator('.terms-footer a[href$="/support"]')).toBeVisible();
     await expect(page.locator('.terms-footer a[href$="/impressum"]')).toBeVisible();
+    await expect(page.locator('.terms-footer a[href$="/data-sources"]')).toBeVisible();
   });
 
   for (const query of mapSearchQueries) {

@@ -151,8 +151,14 @@ export function determineContentType(route: ActivatedRouteSnapshot): ContentType
   if (first === "post" || first === "p") return "post";
   if (first === "" || first === "home") return "home";
   if (
-    ["about", "support", "privacy-policy", "terms-of-service", "impressum"]
-      .includes(first)
+    [
+      "about",
+      "support",
+      "privacy-policy",
+      "terms-of-service",
+      "impressum",
+      "data-sources",
+    ].includes(first)
   ) {
     return "static";
   }
@@ -483,6 +489,13 @@ function resolveStaticContent(
       $localize`:@@seo.impressum.description:Legal information and contact details for PK Spot.`,
       undefined,
       "/impressum"
+    );
+  } else if (fullPath.includes("data-sources")) {
+    metaTagService.setStaticPageMetaTags(
+      $localize`:@@dataSources.title:Data sources`,
+      $localize`:@@seo.dataSources.description:The open data behind the map, place names and town borders on PK Spot, with licences and downloads.`,
+      undefined,
+      "/data-sources"
     );
   } else {
     metaTagService.setHomeMetaTags("/");

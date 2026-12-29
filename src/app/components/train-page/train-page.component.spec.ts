@@ -13,7 +13,7 @@ import { LogEntriesService } from "../../services/firebase/firestore/log-entries
 import { RecoveryPausesService } from "../../services/firebase/firestore/recovery-pauses.service";
 import { SeriesService } from "../../services/firebase/firestore/series.service";
 import { GeolocationService } from "../../services/geolocation.service";
-import { MapsApiService } from "../../services/maps-api.service";
+import { TownLookupService } from "../../services/town-lookup.service";
 import { LocationAccessService } from "../../services/location-access.service";
 import {
   EventDiscoverySearchResult,
@@ -492,7 +492,7 @@ function createComponent({
       { provide: MatSnackBar, useValue: snackbar },
       { provide: RecoveryPausesService, useValue: recoveryPauses },
       { provide: GeolocationService, useValue: geolocation },
-      { provide: MapsApiService, useValue: { getLocalityName: vi.fn().mockResolvedValue("Zürich") } },
+      { provide: TownLookupService, useValue: { getTownName: vi.fn().mockResolvedValue("Zürich") } },
       { provide: LocationAccessService, useValue: locationAccess },
       { provide: SearchService, useValue: search },
       { provide: SeriesService, useValue: series },

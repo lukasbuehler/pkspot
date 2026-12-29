@@ -141,7 +141,12 @@
       <strong>When you choose to use device location or check in:</strong> We
       process your precise device location only while the optional location
       setting is enabled, to show your map position and find nearby Spots. A
-      nearby-Spot search processes the location transiently. An explicit
+      nearby-Spot search processes the location transiently. To name the town
+      you are in on the Train page, the app sends your position, rounded to
+      about 100 m, to our own town lookup, which our hosting provider
+      Cloudflare runs for us; it answers with the town and does not store the
+      position. Older app versions send the rounded position to Google Maps
+      instead. An explicit
       check-in sends it transiently to our server to verify proximity to the
       selected Spot; we do not store or share those coordinates. A confirmed
       check-in privately stores the Spot and server time in your training
@@ -400,12 +405,16 @@
           <strong>Optional device location and check-ins</strong>
         </td>
         <td style="border: 1px solid #ddd; padding: 8px">
-          PK Spot, Firebase, and Typesense Cloud
+          PK Spot (with our town lookup at Cloudflare), Firebase, and Typesense
+          Cloud
         </td>
         <td style="border: 1px solid #ddd; padding: 8px">
           Device location is off by default and may be enabled persistently or
           for five minutes. While enabled, we use it transiently to show your
-          position and search nearby Spots. When you explicitly check in, the
+          position and search nearby Spots. To name the town you are in on the
+          Train page, your position rounded to about 100 m goes to our own town
+          lookup at Cloudflare, which does not store it; older app versions send
+          it to Google Maps instead. When you explicitly check in, the
           server processes the location transiently to verify that you are near
           the selected Spot. We do not store or share the precise coordinates.
           Instead, your private history stores only the Spot, server time and
@@ -443,6 +452,26 @@
           Overpass. Overpass receives only the requested tile area and PK Spot's
           server details. Cached records contain public OpenStreetMap content
           and cache timestamps, not visitor records.
+        </td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          <strong>Town borders and town lookup</strong>
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          PK Spot (us), run by our hosting provider Cloudflare
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          When you open a community on the map, your device asks our own server
+          for the border of its towns. The request names the towns and says
+          nothing about you. Every request from your device to this server, also
+          for the town on the Train page, carries your IP address, which is
+          counted for about a minute to limit misuse; we keep no log of these
+          requests. When a Spot is added or moved, our server sends its position,
+          without your account, to Google Maps to find its address and to our
+          town lookup to find its town. This includes private and unlisted Spots.
+          Where the border data comes from is listed under
+          <a routerLink="/data-sources">Data sources</a>.
         </td>
       </tr>
       <tr>

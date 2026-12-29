@@ -26,6 +26,13 @@ describe("mapDataCredits", () => {
     expect(texts(["os", "osm"])).toHaveLength(2);
   });
 
+  it("links OpenStreetMap to its own page and the others to our Data sources", () => {
+    expect(mapDataCredits(["os", "osm"], false).map(({ href }) => href)).toEqual([
+      undefined,
+      "https://www.openstreetmap.org/copyright",
+    ]);
+  });
+
   it("still points to the sources when the app does not know one yet", () => {
     expect(texts(["new"])).toEqual(["Border: see data sources"]);
   });

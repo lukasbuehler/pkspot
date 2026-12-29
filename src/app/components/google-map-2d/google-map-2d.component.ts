@@ -46,6 +46,7 @@ import {
   MapRectangle,
 } from "@angular/google-maps";
 import { Subscription } from "rxjs";
+import { RouterLink } from "@angular/router";
 import { environment } from "../../../environments/environment.default";
 import { MapsApiService } from "../../services/maps-api.service";
 import { MapPerformanceProfilerService } from "../../services/map-performance-profiler.service";
@@ -297,6 +298,7 @@ export interface PickedSpotMarker {
   templateUrl: "./google-map-2d.component.html",
   styleUrls: ["./google-map-2d.component.scss"],
   imports: [NativeMarkerClickDirective,
+    RouterLink,
     GoogleMap,
     MapCircle,
     MapPolygon,
