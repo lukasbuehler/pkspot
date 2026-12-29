@@ -19,7 +19,8 @@
   overflow: hidden;
 }
 
-// The outer card rounds the corners; the photo inside must not have its own.
+// The outer card has the corners and the shadow; the one inside is only a row of it.
 app-spot-preview-card {
   --mat-card-elevated-container-shape: 0;
+  --mat-card-elevated-container-elevation: none;
 }
