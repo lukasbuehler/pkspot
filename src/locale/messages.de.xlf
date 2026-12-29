@@ -3093,8 +3093,8 @@
     </unit>
     <unit id="signup.analytics_optional">
       <segment state="translated">
-        <source>Optional: let analytics remember this device and link it to my account, to help improve PK Spot. You can change this in Settings at any time.</source>
-        <target>Optional: Analytics darf sich dieses Gerät merken und es mit meinem Konto verknüpfen, um PK Spot zu verbessern. Du kannst das jederzeit in den Einstellungen ändern.</target>
+        <source>Optional: save an analytics ID on this device and link my visits to my account. This shows us whether people come back, so we can improve PK Spot. Not used for advertising, never sold. You can turn it off in Settings at any time.</source>
+        <target>Optional: eine Analytics-ID auf diesem Gerät speichern und meine Besuche mit meinem Konto verknüpfen. So sehen wir, ob Leute wiederkommen, und können PK Spot verbessern. Nicht für Werbung verwendet, nie verkauft. Du kannst das jederzeit in den Einstellungen ausschalten.</target>
       </segment>
     </unit>
     <unit id="signup.display_name_required">
@@ -5763,8 +5763,8 @@
     </unit>
     <unit id="analytics.settings.description">
       <segment state="translated">
-        <source>PK Spot counts visits anonymously and stores nothing on your device for it, so a visit cannot be linked to earlier ones. Optionally, you can let analytics remember this device and link it to your account. This helps us understand how people come back to PK Spot. It is off unless you turn it on, and you can turn it off at any time.</source>
-        <target>PK Spot zählt Besuche anonym und speichert dafür nichts auf deinem Gerät, sodass ein Besuch nicht mit früheren verknüpft werden kann. Optional kannst du Analytics erlauben, sich dieses Gerät zu merken und es mit deinem Konto zu verknüpfen. Das hilft uns zu verstehen, wie Leute zu PK Spot zurückkommen. Es ist aus, solange du es nicht einschaltest, und du kannst es jederzeit wieder ausschalten.</target>
+        <source>PK Spot counts visits anonymously. For that it stores nothing on your device, so one visit cannot be linked to the next. If you turn on the switch below, an analytics ID is saved on this device and your visits are linked to your account. This shows us whether people come back, so we can improve PK Spot. We don&apos;t use this for advertising and we never sell it. Our analytics run with PostHog on servers in the EU. It is off unless you turn it on, and you can turn it off at any time, which deletes the ID from this device.</source>
+        <target>PK Spot zählt Besuche anonym. Dafür speichert es nichts auf deinem Gerät, sodass ein Besuch nicht mit dem nächsten verknüpft werden kann. Wenn du den Schalter unten einschaltest, wird eine Analytics-ID auf diesem Gerät gespeichert und deine Besuche werden mit deinem Konto verknüpft. So sehen wir, ob Leute wiederkommen, und können PK Spot verbessern. Wir verwenden das nicht für Werbung und verkaufen es nie. Unsere Analytics laufen mit PostHog auf Servern in der EU. Es ist aus, solange du es nicht einschaltest, und du kannst es jederzeit wieder ausschalten. Dabei wird die ID von diesem Gerät gelöscht.</target>
       </segment>
     </unit>
     <unit id="analytics.settings.needs_age">
