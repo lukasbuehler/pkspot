@@ -1,7 +1,7 @@
 name: Contribution Checks
 
-# Licences and image sources of a pull request. Unlike "Tests", these checks
-# also run for pull requests from forks. Keep them safe for that:
+# Licences and image sources of a pull request. These checks also run for pull
+# requests from forks. Keep them safe for that:
 #
 # - `pull_request`, never `pull_request_target`, which would hand a write token
 #   and the secrets to code from a fork.
