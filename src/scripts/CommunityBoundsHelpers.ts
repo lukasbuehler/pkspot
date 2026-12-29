@@ -1,4 +1,6 @@
 import type { CommunityTownSchema } from "../db/schemas/CommunityPageSchema";
+import type { SpotSchema } from "../db/schemas/SpotSchema";
+import { getSpotLocalityName } from "./SpotLandingHelpers";
 
 type CommunityBoundsSpot = {
   location_raw?: { lat: number; lng: number };
@@ -218,36 +220,43 @@ export function computeCommunityBounds(
   };
 }
 
+/** What most of the values are, the smaller one if there are as many of another. */
+function mostCommon(values: number[]): number {
+  const counts = new Map<number, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts].sort(([a, m], [b, n]) => n - m || a - b)[0][0];
+}
+
 /**
- * The towns that the Spots of a community lie in, the one with the most Spots
- * first. Merging communities brings their Spots together, so this list, and
- * with it the border on the map, follows every merge and its undo. Empty while
- * no Spot of one of its localities has a number yet: a border around only a part
- * of the community would be wrong.
+ * The towns of a community, the one with the most Spots first. Merging
+ * communities brings their Spots together, so this list, and with it the border
+ * on the map, follows every merge and its undo.
+ *
+ * Every locality counts with the town that most of its Spots lie in. Otherwise
+ * one Spot across the border would add the whole neighbouring town. Empty while
+ * a locality has no numbers yet: a border around only a part of the community
+ * would be wrong.
  */
 export function computeCommunityTowns(
-  spots: (CommunityBoundsSpot & {
-    address?: { locality?: string; geonames_id?: number } | null;
-  })[],
+  spots: (CommunityBoundsSpot & Pick<Partial<SpotSchema>, "address">)[],
 ): CommunityTownSchema[] {
-  const withNumber = new Set(
-    spots
-      .filter((spot) => spot.address?.geonames_id)
-      .map((spot) => spot.address?.locality),
-  );
-  if (
-    spots.some(
-      ({ address }) => address?.locality && !withNumber.has(address.locality),
-    )
-  ) {
-    return [];
+  const townsByLocality = new Map<string, number[]>();
+  for (const { address } of spots) {
+    const locality = address && getSpotLocalityName(address);
+    if (!locality) continue;
+    const towns = townsByLocality.get(locality) ?? [];
+    if (address?.geonames_id) towns.push(address.geonames_id);
+    townsByLocality.set(locality, towns);
   }
+  const localities = [...townsByLocality.values()];
+  if (localities.some((towns) => !towns.length)) return [];
+  const communityTowns = new Set(localities.map(mostCommon));
 
   const pointsByTown = new Map<number, CommunityPoint[]>();
   for (const spot of spots) {
     const townId = spot.address?.geonames_id;
     const point = getSpotPoint(spot);
-    if (!townId || !point) continue;
+    if (!townId || !communityTowns.has(townId) || !point) continue;
     const points = pointsByTown.get(townId);
     if (points) points.push(point);
     else pointsByTown.set(townId, [point]);

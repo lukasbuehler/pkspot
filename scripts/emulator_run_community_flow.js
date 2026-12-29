@@ -1,4 +1,5 @@
 const admin = require("firebase-admin");
+const { backfill } = require("./backfill_spot_town_numbers.cjs");
 
 process.env.FIRESTORE_EMULATOR_HOST =
   process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080";
@@ -689,6 +690,31 @@ async function main() {
 
   console.log(`Localized spots after backfill: ${localizedSpotCount}`);
 
+  console.log("Adding the missing town numbers...");
+  // Spots of the other towns keep theirs: the lookup knows no town there.
+  const schwyzTown = 2659220;
+  const addTownNumbers = (limit) =>
+    backfill({
+      db,
+      limit,
+      lookUp: async ({ lat, lng }) =>
+        Math.hypot(lat - 47.2018, lng - 8.7785) < 0.05 ? schwyzTown : undefined,
+      apply: true,
+    });
+  const limitedRun = await addTownNumbers(1);
+  const firstRun = await addTownNumbers();
+  const secondRun = await addTownNumbers();
+  if (
+    limitedRun.written !== 1 ||
+    !firstRun.written ||
+    firstRun.failed ||
+    secondRun.toWrite
+  ) {
+    throw new Error(
+      `Expected the town number backfill to write every number once, got ${JSON.stringify([limitedRun, firstRun, secondRun])}.`
+    );
+  }
+
   console.log("Triggering manual community rebuild...");
   await db.collection("maintenance").doc("run-rebuild-community-pages").set({
     created_at: FieldValue.serverTimestamp(),
@@ -752,6 +778,15 @@ async function main() {
   if (unexpectedRuntimePageDoc) {
     throw new Error(
       `Unexpected runtime document found in community_pages: ${unexpectedRuntimePageDoc.id}`
+    );
+  }
+
+  const schwyzPage = communityPages.find(
+    (page) => page.id === "locality:ch:sz:pfaffikon"
+  );
+  if (schwyzPage?.towns?.[0]?.geonames_id !== schwyzTown) {
+    throw new Error(
+      `Expected the backfilled number on the page of Pfaffikon SZ, got ${JSON.stringify(schwyzPage?.towns)}.`
     );
   }
 

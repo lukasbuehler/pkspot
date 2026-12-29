@@ -23,15 +23,13 @@ import {
 } from "../../src/scripts/SpotLandingHelpers";
 import { computeTileCoordinates } from "../../src/scripts/TileCoordinateHelpers";
 
-import { googleAPIKey } from "./secrets";
-import { getAddressAndLocaleFromGeopoint } from "./spotAddressFunctions";
+import {
+  getAddressAndLocaleFromGeopoint,
+  spotAddressSecrets,
+} from "./spotAddressFunctions";
 import { calculateBoundsData } from "./boundsHelpers";
 import { rebuildCommunityPagesForSpotWrite } from "./communityFunctions";
 
-const isEmulatorEnvironment =
-  process.env.FUNCTIONS_EMULATOR === "true" ||
-  !!process.env.FIRESTORE_EMULATOR_HOST;
-const geocodeTriggerSecrets = isEmulatorEnvironment ? [] : [googleAPIKey];
 const MAINTENANCE_COLLECTION = "maintenance";
 const RUN_BACKFILL_TYPESENSE_DOC = `${MAINTENANCE_COLLECTION}/run-backfill-typesense-fields`;
 const RUN_BACKFILL_LANDING_DOC = `${MAINTENANCE_COLLECTION}/run-backfill-landing`;
@@ -487,7 +485,7 @@ const _hasUsableAddress = (address: SpotSchema["address"]): boolean => {
  * things like writing an array for typesense to filter the amenities.
  */
 export const updateSpotFieldsOnWrite = onDocumentWritten(
-  { document: "spots/{spotId}", secrets: geocodeTriggerSecrets },
+  { document: "spots/{spotId}", secrets: spotAddressSecrets },
   async (event) => {
     const spotId = String(event.params.spotId ?? "");
     if (!event.data?.after?.exists) {
@@ -507,7 +505,6 @@ export const updateSpotFieldsOnWrite = onDocumentWritten(
       return null;
     }
 
-    const apiKey: string = isEmulatorEnvironment ? "" : googleAPIKey.value();
     const beforeData = event.data?.before?.data() as SpotSchema;
     const afterData = event.data?.after?.data() as SpotSchema;
     if (!afterData) {
@@ -556,7 +553,6 @@ export const updateSpotFieldsOnWrite = onDocumentWritten(
       try {
         const [address, _] = await getAddressAndLocaleFromGeopoint(
           location,
-          apiKey,
         );
         // Only write usable address data. Avoid storing empty maps because
         // they block the "missing address" condition on future writes.
@@ -597,6 +593,15 @@ export const updateSpotFieldsOnWrite = onDocumentWritten(
 
     const changedFields = _getChangedFields(afterData, spotDataToUpdate);
 
+    // A first town number does not start a rebuild of its own (see
+    // `withoutFirstTownNumber`), so this one has to find it already stored.
+    const getsFirstTownNumber =
+      !afterData.address?.geonames_id &&
+      !!spotDataToUpdate.address?.geonames_id;
+    if (getsFirstTownNumber) {
+      await event.data?.after?.ref.update(changedFields);
+    }
+
     // Keep spot normalization and community maintenance on one Firestore
     // listener. Separate listeners doubled invocations for every import write.
     await rebuildCommunityPagesForSpotWrite(
@@ -606,7 +611,7 @@ export const updateSpotFieldsOnWrite = onDocumentWritten(
       afterData
     );
 
-    if (Object.keys(changedFields).length > 0) {
+    if (!getsFirstTownNumber && Object.keys(changedFields).length > 0) {
       return event.data?.after?.ref.update(changedFields);
     }
     return null;

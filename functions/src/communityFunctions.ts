@@ -358,6 +358,22 @@ const didAnyFieldChange = <T extends Record<string, unknown>>(
   );
 };
 
+/**
+ * The Spot without a town number that it just got. The backfill gives every Spot
+ * its first number and asks for one rebuild of all pages at the end. A rebuild
+ * per Spot would read all Spots of its country each time.
+ */
+const withoutFirstTownNumber = (
+  beforeData: SpotSchema | null,
+  afterData: SpotSchema | null
+): SpotSchema | null => {
+  if (!afterData?.address || !beforeData || beforeData.address?.geonames_id) {
+    return afterData;
+  }
+  const { geonames_id: _first, ...address } = afterData.address;
+  return { ...afterData, address };
+};
+
 const isDeferredCommunityRebuildSpotWrite = (
   beforeData: SpotSchema | null,
   afterData: SpotSchema | null
@@ -1646,7 +1662,10 @@ export const rebuildCommunityPagesForSpotWrite = async (
     isDeferredCommunityRebuildSpotWrite(beforeData, afterData) ||
     !didAnyFieldChange(
       beforeData as unknown as Record<string, unknown> | null,
-      afterData as unknown as Record<string, unknown> | null,
+      withoutFirstTownNumber(beforeData, afterData) as unknown as Record<
+        string,
+        unknown
+      > | null,
       SPOT_COMMUNITY_PAGE_SOURCE_FIELDS
     )
   ) {
