@@ -3,8 +3,8 @@
   "name": "pkspot-geo",
   "main": "src/worker.ts",
   "compatibility_date": "2026-09-22",
-  // For tests only. The app gets a pkspot.app address later.
-  "workers_dev": true,
+  "routes": [{ "pattern": "geo.pkspot.app", "custom_domain": true }],
+  "workers_dev": false,
   "preview_urls": false,
   "vars": {
     // A new border file gets a new name: running Workers keep parts of the old one in memory.
@@ -16,9 +16,11 @@
   // Per visitor and Cloudflare location. Answers from the cache do not count.
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "1", "simple": { "limit": 60, "period": 60 } }],
   "cache": { "enabled": true },
-  // Positions are personal data. Invocation logs stay off.
+  // Positions are personal data and the Privacy Policy says that nothing is logged.
+  // To look into an error, watch it live with `npx wrangler tail --status error`.
   "observability": {
+    "enabled": false,
     "redact_query_string": true,
-    "logs": { "enabled": true, "invocation_logs": false }
+    "logs": { "enabled": false, "invocation_logs": false }
   }
 }
