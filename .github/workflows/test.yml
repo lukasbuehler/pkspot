@@ -5,7 +5,8 @@ on:
     branches: [main, development]
   # PRs run CI only when their branch lives in this repository (maintainer,
   # agent and Dependabot branches). Every job checks this, so PRs from forks
-  # never run workflows automatically; start those by hand after review.
+  # never run these tests automatically; start those by hand after review. Only
+  # pr-contribution-checks.yml runs for forks, read-only and without secrets.
   pull_request:
     branches: [main, development]
   workflow_dispatch:
@@ -59,7 +60,7 @@ jobs:
       - name: Test the drift and smoke check helpers
         run: npm run test:live-checks
 
-      - name: Test the emulator plan
+      - name: Test the CI scripts
         run: npm run test:ci-plan
 
       - name: Upload test results
