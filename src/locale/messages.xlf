@@ -932,9 +932,9 @@
         <source>Open target</source>
       </segment>
     </unit>
-    <unit id="2704103786825350604">
+    <unit id="6550930289794506367">
       <segment>
-        <source> Crafted in Zürich, Switzerland. Open Data. Open Code. ©2026 PK Spot. </source>
+        <source> Crafted in Zürich, Switzerland. Open Data. Open Code. © PK Spot. </source>
       </segment>
     </unit>
     <unit id="2705202013183370950">
@@ -17320,7 +17320,7 @@
         <note category="description">The company name stays as it is in every language</note>
       </notes>
       <segment>
-        <source> PK Spot is run by Lukas Bühler and is planned to move to his company, LMB Technologies GmbH, on 1 January 2027. The Terms of Service and the Privacy Policy explain the change. </source>
+        <source> PK Spot is run by LMB Technologies GmbH. The Terms of Service and the Privacy Policy have more information. </source>
       </segment>
     </unit>
     <unit id="whatsNew.readOn">
