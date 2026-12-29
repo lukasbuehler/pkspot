@@ -70,6 +70,26 @@
   }
 }
 
+.embed-preview .embed-preview__area { position: relative; }
+
+// Only a border: a shade around it would cover Google's logo and copyright line.
+.embed-preview__frame {
+  position: absolute;
+  z-index: 1;
+  border: 3px solid var(--mat-sys-primary);
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.embed-preview__switch {
+  display: flex;
+  margin-block-end: 12px;
+
+  mat-button-toggle { flex: 1; }
+
+  mat-icon { margin-inline-end: 8px; }
+}
+
 // Nothing to show yet, so the page below stays in reach on a phone.
 @media (max-width: 959.98px) {
   .embed-preview.is-empty {

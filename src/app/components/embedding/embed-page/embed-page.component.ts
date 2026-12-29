@@ -12,8 +12,12 @@ import {
   effect,
   LOCALE_ID,
   resource,
+  ElementRef,
+  viewChild,
 } from "@angular/core";
 import { FormsModule } from "@angular/forms";
+import { MatButtonToggleModule } from "@angular/material/button-toggle";
+import { MatIconModule } from "@angular/material/icon";
 import { MatChipsModule } from "@angular/material/chips";
 import { MatCheckboxModule } from "@angular/material/checkbox";
 import { MatExpansionModule } from "@angular/material/expansion";
@@ -36,7 +40,8 @@ import {
   formatMapEmbedArea,
   type MapEmbedBounds,
   type MapEmbedContent,
-  noMapPadding,
+  mapAreaFrameInset,
+  mapAreaInsideFrame,
   parseMapEmbedArea,
 } from "../../../shared/map-embed";
 import {
@@ -96,6 +101,8 @@ import {
     SpotPickerComponent, EntityReferenceAutocompleteComponent, SpotMapComponent,
     MatSlideToggleModule,
     FormsModule,
+    MatButtonToggleModule,
+    MatIconModule,
     MatChipsModule,
     MatCheckboxModule,
     MatExpansionModule,
@@ -194,8 +201,11 @@ export class EmbedPageComponent {
   ];
   /** The preview needs the full address, which only the browser knows. */
   readonly previewReady = signal(false);
-  /** In area mode the preview is the map to move, so there is only one map. */
   readonly choosesArea = computed(() => this.tab() === "map" && this.mapContent() === "area");
+  /** A custom area is chosen on a map in place of the preview, so there is only one map. */
+  readonly areaView = signal<"choose" | "preview">("choose");
+  readonly showsAreaMap = computed(() => this.choosesArea() && this.areaView() === "choose");
+  private readonly _areaMapElement = viewChild<ElementRef<HTMLElement>>("areaMap");
   /** Where the area map opens or jumps to. Never its own view, so it does not follow itself. */
   readonly areaMapStart = signal<MapEmbedBounds | null>(null);
   /**
@@ -213,10 +223,14 @@ export class EmbedPageComponent {
         .map(({ id, slug, name }) => ({ value: slug || id, name }))
         .sort((left, right) => left.name.localeCompare(right.name, this._locale)),
   });
-  private readonly _areaMoves = new Subject<google.maps.LatLngBounds>();
+  private readonly _areaMoves = new Subject<void>();
+  /** The framed area while the map still moves. */
+  private _movedArea: string | null = null;
   /** The person used the area map, so its view replaces the area from the address. */
   private _areaMapUsed = false;
-  readonly areaMapPadding = noMapPadding;
+  readonly areaFrame = mapAreaFrameInset;
+  /** Opens a saved area exactly inside the frame. */
+  readonly areaMapPadding = () => ({ ...mapAreaFrameInset });
 
   /** Filters for the event calendar embed, shared with the iCal feed. */
   eventFilters = signal<EventCalendarFilters>(EMPTY_EVENT_CALENDAR_FILTERS);
@@ -362,15 +376,10 @@ export class EmbedPageComponent {
       .pipe(takeUntilDestroyed())
       .subscribe((paramMap) => this._applyEmbedPageQueryParams(paramMap));
 
-    // The preview reloads with every new area, so wait until the map rests.
+    // The page address follows the area, so wait until the map rests.
     this._areaMoves
       .pipe(debounceTime(600), takeUntilDestroyed())
-      .subscribe((bounds) => {
-        // Another area may have been opened while the map came to rest.
-        if (!this.choosesArea() || (this.areaMapStart() && !this._areaMapUsed)) return;
-        const area = parseMapEmbedArea(formatMapEmbedArea(bounds.toJSON()));
-        if (area) this.mapArea.set(formatMapEmbedArea(area));
-      });
+      .subscribe(() => this._keepMovedArea());
 
     effect(() => {
       if (!isPlatformBrowser(this._platformId) || !this._queryParamsReady()) {
@@ -423,6 +432,7 @@ export class EmbedPageComponent {
   onMapContentChange(value: string | null): void {
     const content = coerceMapEmbedContent(value);
     this.mapContent.set(content);
+    this.areaView.set("choose");
     this._openAreaMap();
     this._analytics.trackEvent("embed_option_changed", {
       ...this.embedAnalyticsProperties(),
@@ -436,6 +446,7 @@ export class EmbedPageComponent {
     const { boundsCenter, boundsRadiusM } = option?.communityPreview ?? {};
     if (!boundsCenter || !boundsRadiusM) return;
     const [lat, lng] = boundsCenter;
+    this.areaView.set("choose");
     this._areaMapUsed = true;
     this.areaMapStart.set(boundsAroundCircle({ lat, lng }, boundsRadiusM));
   }
@@ -447,7 +458,19 @@ export class EmbedPageComponent {
   onAreaMapMove(bounds: google.maps.LatLngBounds): void {
     // Opening the map shows a little more than the saved area; that alone must not change it.
     if (this.areaMapStart() && !this._areaMapUsed) return;
-    this._areaMoves.next(bounds);
+    const map = this._areaMapElement()?.nativeElement;
+    const area = map && mapAreaInsideFrame(bounds.toJSON(), { width: map.clientWidth, height: map.clientHeight });
+    const value = area ? formatMapEmbedArea(area) : "";
+    if (!parseMapEmbedArea(value)) return;
+    this._movedArea = value;
+    this._areaMoves.next();
+  }
+
+  onAreaViewChange(view: "choose" | "preview"): void {
+    // The preview opens on what the frame holds now, also right after a move.
+    this._keepMovedArea();
+    if (view === "choose") this._openAreaMap();
+    this.areaView.set(view);
   }
 
   onEventCommunitySelection(option: EntityReferenceOption | null): void {
@@ -562,8 +585,15 @@ export class EmbedPageComponent {
     );
   }
 
+  private _keepMovedArea(): void {
+    if (this._movedArea && this.choosesArea()) this.mapArea.set(this._movedArea);
+    this._movedArea = null;
+  }
+
   /** The area map opens anew, on the area chosen so far. */
   private _openAreaMap(): void {
+    // A move of the map before must not replace the area that opens now.
+    this._movedArea = null;
     this._areaMapUsed = false;
     this.areaMapStart.set(parseMapEmbedArea(this.mapArea()));
   }

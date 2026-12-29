@@ -10963,16 +10963,28 @@
         <target>Zone personnalisée</target>
       </segment>
     </unit>
+    <unit id="embed.map.area_choose">
+      <segment state="translated">
+        <source>Choose area</source>
+        <target>Choisir la zone</target>
+      </segment>
+    </unit>
     <unit id="embed.map.area_hint">
       <segment state="translated">
-        <source> Move and zoom the map in the preview. Your visitors start with the same view and can look around it, but not far beyond it. </source>
-        <target>Déplace et zoome la carte dans l’aperçu. Tes visiteurs commencent avec la même vue et peuvent regarder autour, mais pas beaucoup plus loin.</target>
+        <source> Move and zoom the map until the area is inside the frame. Your visitors start there and can look around it, but not far beyond it. </source>
+        <target>Déplace et zoome la carte jusqu’à ce que la zone soit dans le cadre. Tes visiteurs commencent là et peuvent regarder autour, mais pas beaucoup plus loin.</target>
       </segment>
     </unit>
     <unit id="embed.map.area_jump">
       <segment state="translated">
         <source>Jump to a place</source>
         <target>Aller à un lieu</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.area_view_label">
+      <segment state="translated">
+        <source>Map view</source>
+        <target>Vue de la carte</target>
       </segment>
     </unit>
     <unit id="embed.map.community">

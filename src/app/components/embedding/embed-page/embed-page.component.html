@@ -49,7 +49,7 @@
               }
               @case ("area") {
                 <p class="mat-body-medium embed-muted m-0" id="embedAreaHint" i18n="@@embed.map.area_hint">
-                  Move and zoom the map in the preview. Your visitors start with the same view and can look around it, but not far beyond it.
+                  Move and zoom the map until the area is inside the frame. Your visitors start there and can look around it, but not far beyond it.
                 </p>
                 <app-entity-reference-autocomplete
                   kind="community"
@@ -163,10 +163,30 @@
     </section>
 
     <section class="embed-builder__preview" aria-label="Preview" i18n-aria-label="@@embed.preview_label">
-      <div class="embed-preview" [class.is-empty]="!choosesArea() && !unsafeIframeUrl()">
-        @if (choosesArea()) {
+      @if (choosesArea()) {
+        <mat-button-toggle-group
+          class="embed-preview__switch"
+          hideSingleSelectionIndicator
+          [value]="areaView()"
+          aria-label="Map view"
+          i18n-aria-label="@@embed.map.area_view_label"
+          (change)="onAreaViewChange($event.value)"
+        >
+          <mat-button-toggle value="choose">
+            <mat-icon>edit</mat-icon>
+            <span i18n="@@embed.map.area_choose">Choose area</span>
+          </mat-button-toggle>
+          <mat-button-toggle value="preview" [disabled]="!mapArea()">
+            <mat-icon>visibility</mat-icon>
+            <span i18n="@@embed.preview_label">Preview</span>
+          </mat-button-toggle>
+        </mat-button-toggle-group>
+      }
+      <div class="embed-preview" [class.is-empty]="!showsAreaMap() && !unsafeIframeUrl()">
+        @if (showsAreaMap()) {
           @defer {
             <div
+              #areaMap
               class="embed-preview__area"
               role="group"
               aria-describedby="embedAreaHint"
@@ -182,6 +202,14 @@
                 [showGeolocation]="false"
                 (viewportBoundsChange)="onAreaMapMove($event)"
               />
+              <div
+                class="embed-preview__frame"
+                aria-hidden="true"
+                [style.top.px]="areaFrame.top"
+                [style.right.px]="areaFrame.right"
+                [style.bottom.px]="areaFrame.bottom"
+                [style.left.px]="areaFrame.left"
+              ></div>
             </div>
           }
         } @else if (unsafeIframeUrl()) {

@@ -10963,16 +10963,28 @@
         <target>Area personalizzata</target>
       </segment>
     </unit>
+    <unit id="embed.map.area_choose">
+      <segment state="translated">
+        <source>Choose area</source>
+        <target>Scegli l’area</target>
+      </segment>
+    </unit>
     <unit id="embed.map.area_hint">
       <segment state="translated">
-        <source> Move and zoom the map in the preview. Your visitors start with the same view and can look around it, but not far beyond it. </source>
-        <target>Sposta e ingrandisci la mappa nell’anteprima. I tuoi visitatori iniziano con la stessa vista e possono guardarsi intorno, ma non molto oltre.</target>
+        <source> Move and zoom the map until the area is inside the frame. Your visitors start there and can look around it, but not far beyond it. </source>
+        <target>Sposta e ingrandisci la mappa finché l’area è dentro la cornice. I tuoi visitatori iniziano da lì e possono guardarsi intorno, ma non molto oltre.</target>
       </segment>
     </unit>
     <unit id="embed.map.area_jump">
       <segment state="translated">
         <source>Jump to a place</source>
         <target>Vai a un luogo</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.area_view_label">
+      <segment state="translated">
+        <source>Map view</source>
+        <target>Vista della mappa</target>
       </segment>
     </unit>
     <unit id="embed.map.community">

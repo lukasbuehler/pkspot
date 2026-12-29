@@ -3772,14 +3772,24 @@
         <source>Custom area</source>
       </segment>
     </unit>
+    <unit id="embed.map.area_choose">
+      <segment>
+        <source>Choose area</source>
+      </segment>
+    </unit>
     <unit id="embed.map.area_hint">
       <segment>
-        <source> Move and zoom the map in the preview. Your visitors start with the same view and can look around it, but not far beyond it. </source>
+        <source> Move and zoom the map until the area is inside the frame. Your visitors start there and can look around it, but not far beyond it. </source>
       </segment>
     </unit>
     <unit id="embed.map.area_jump">
       <segment>
         <source>Jump to a place</source>
+      </segment>
+    </unit>
+    <unit id="embed.map.area_view_label">
+      <segment>
+        <source>Map view</source>
       </segment>
     </unit>
     <unit id="embed.map.community">

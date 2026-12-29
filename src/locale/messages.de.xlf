@@ -10963,16 +10963,28 @@
         <target>Eigener Ausschnitt</target>
       </segment>
     </unit>
+    <unit id="embed.map.area_choose">
+      <segment state="translated">
+        <source>Choose area</source>
+        <target>Ausschnitt wählen</target>
+      </segment>
+    </unit>
     <unit id="embed.map.area_hint">
       <segment state="translated">
-        <source> Move and zoom the map in the preview. Your visitors start with the same view and can look around it, but not far beyond it. </source>
-        <target>Verschiebe und zoome die Karte in der Vorschau. Deine Besucher starten mit derselben Ansicht und können sich dort umsehen, aber nicht weit darüber hinaus.</target>
+        <source> Move and zoom the map until the area is inside the frame. Your visitors start there and can look around it, but not far beyond it. </source>
+        <target>Verschiebe und zoome die Karte, bis der Ausschnitt im Rahmen liegt. Deine Besucher starten dort und können sich umsehen, aber nicht weit darüber hinaus.</target>
       </segment>
     </unit>
     <unit id="embed.map.area_jump">
       <segment state="translated">
         <source>Jump to a place</source>
         <target>Zu einem Ort springen</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.area_view_label">
+      <segment state="translated">
+        <source>Map view</source>
+        <target>Kartenansicht</target>
       </segment>
     </unit>
     <unit id="embed.map.community">
