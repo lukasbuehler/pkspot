@@ -37,11 +37,112 @@ test("blocks licences that do not fit into an MIT repository", () => {
     `# ${SPDX} GFDL-1.3-only`,
     "GNU Free " + "Documentation License Version 1.3",
     "/* Licence: CC " + "BY-NC 4.0 */",
+    "// License: CC" + "-BY-NCSA-4.0",
+    "// Photos under CC " + "BY-NCND",
     "// Mozilla Public" + " License 2.0",
     "// All rights" + " reserved.",
   ];
   for (const text of blocked) {
     assert.deepEqual(kinds(text), ["blocked"], text);
+  }
+});
+
+test("a licence expression is read to its end", () => {
+  const many = (count, last) => `// ${SPDX} ${"MIT AND ".repeat(count)}${last}`;
+  const nested = (depth, licence) => `${"(".repeat(depth)}${licence}${")".repeat(depth)}`;
+  for (const count of [20, 21, 22, 5000]) {
+    assert.deepEqual(kinds(many(count, "GPL-3.0-only")), ["blocked"], `${count} terms`);
+    assert.deepEqual(kinds(many(count, "MIT")), [], `${count} terms`);
+  }
+  for (const depth of [9, 10, 11, 50]) {
+    for (const label of [SPDX, "@license"]) {
+      assert.deepEqual(kinds(`// ${label} ${nested(depth, "GPL-3.0-only")}`), ["blocked"], `${depth}`);
+      assert.deepEqual(kinds(`// ${label} MIT AND ${nested(depth, "GPL-3.0-only")}`), ["blocked"]);
+      assert.deepEqual(kinds(`// ${label} ${nested(depth, "MIT")}`), [], `${depth}`);
+    }
+  }
+  for (const last of ["GPL-3.0", "GPLv3", "LicenseRef-Proprietary", "NONE"]) {
+    for (const separator of ["/", ", ", "; ", " | ", " ", " (", "/ISC/", ", (MIT OR ISC) AND "]) {
+      assert.deepEqual(kinds(`// ${SPDX} MIT${separator}${last}`), ["blocked"], separator + last);
+    }
+  }
+  assert.deepEqual(kinds(`// ${SPDX} MIT/Apache-2.0`), ["notice"]);
+  assert.deepEqual(kinds(`// ${SPDX} Apache-2.0 WITH LLVM-exception`), ["notice"]);
+  for (const text of [
+    "MIT / Apache-2.0 WITH LLVM-exception / GPL-3.0-only",
+    "MIT / BSL-1.0 / GPL-3.0-only",
+    "NONE.",
+    "MIT WITH GPL-3.0-only",
+    "GPL-2.0-only WITH Classpath-exception-2.0",
+  ]) {
+    assert.ok(kinds(`// ${SPDX} ${text}`).includes("blocked"), text);
+  }
+});
+
+test("an expression that cannot be read is blocked, not passed", () => {
+  for (const expression of [
+    `${"(".repeat(51)}MIT${")".repeat(51)}`,
+    "(".repeat(100000),
+    "(MIT OR ISC",
+    "MIT AND",
+    "MIT OR )",
+    "MIT AND AND ISC",
+    "Apache-2.0 WITH",
+    "()",
+  ]) {
+    const [finding, ...others] = scanText(`// ${SPDX} ${expression}\n`, HOLDERS);
+    assert.equal(finding?.kind, "blocked", expression.slice(0, 40));
+    assert.match(finding.match, /^unreadable licence expression/);
+    assert.deepEqual(others, []);
+  }
+});
+
+test("reading a file takes linear time", () => {
+  const gap = " ".repeat(500_000);
+  const start = performance.now();
+  for (const text of [
+    `${SPDX} MIT${gap}`,
+    `${SPDX}${gap}`,
+    `license:${gap}`,
+    `${SPDX} MIT AND${gap}`,
+    `${SPDX} MIT${"(".repeat(500_000)}`,
+    `${SPDX} MIT${" /".repeat(250_000)}`,
+    `${COPY}${gap}`,
+    `${COPY} ${SIGN} 2026 PK Spot${gap}`,
+  ]) {
+    scanText(`${text}x\n`, HOLDERS);
+  }
+  // Takes well under a second; quadratic time would need many minutes.
+  assert.ok(performance.now() - start < 20_000);
+});
+
+test("text around an expression does not change it", () => {
+  for (const text of [
+    `/* ${SPDX} MIT */ export const a = 1;`,
+    `<!-- ${SPDX} MIT -->`,
+    `(${SPDX} MIT)`,
+    `// ${SPDX} MIT (see the licence file)`,
+    "// @license MIT (MIT License)",
+    `// ${SPDX} MIT (GPL-compatible)`,
+    `// ${SPDX} MIT (GPLv2 compatible)`,
+    `// ${SPDX} MIT, Oslo`,
+    `// ${SPDX} MIT.`,
+    `${SPDX}`,
+  ]) {
+    assert.deepEqual(kinds(text), [], text);
+  }
+});
+
+test("a second holder next to an own name is a notice", () => {
+  for (const separator of [",", ";", " /", "/", " &", " +", " and"]) {
+    for (const own of ["PK Spot", "Example Company", "Example Company and contributors"]) {
+      const text = `// ${COPY} ${SIGN} 2026 ${own}${separator} Jane Doe`;
+      assert.deepEqual(kinds(text), ["notice"], text);
+    }
+  }
+  for (const end of ["; Licensed under the MIT License", " / https://example.com", " */", " // text", ";", "; }", " <info@example.com>", "</p>", ". Text"]) {
+    const text = `/* ${COPY} ${SIGN} 2026 PK Spot${end}`;
+    assert.deepEqual(kinds(text), [], text);
   }
 });
 
@@ -100,6 +201,7 @@ test("own notices, MIT and ordinary text are fine", () => {
     `// ${SPDX} MIT`,
     `// ${SPDX} (MIT OR GPL-3.0-or-later)`,
     `/* ${SPDX} MIT OR (GPL-2.0-only AND Apache-2.0) */`,
+    `// ${SPDX} GPL-2.0-only WITH Classpath-exception-2.0 OR MIT`,
     `// ${COPY} ${SIGN} 2026 Example Company`,
     `// ${COPY} ${SIGN} 2026 Example Company and contributors`,
     `// ${SPDX} MIT OR ${"CC"}-BY-SA-4.0`,

@@ -31,19 +31,25 @@ const NOT_SCANNED =
 /** A second licence file belongs to something from another source. */
 const LICENCE_FILE = /(?:^|\/)(?:licen[cs]e|copying|notice|ofl)(?:[-_]\w+)?(?:\.(?:md|txt|markdown|html|rst))?$/i;
 
-const BLOCKED_ID = String.raw`(?:[AL]?GPL|GFDL|CC-BY-(?:NC|SA|ND)|SSPL|BUSL|MPL|EPL|CDDL|CPAL|EUPL|OSL|Elastic-|PolyForm-)`;
+// "GPLv3" is a licence, "Oslo" is not.
+const BLOCKED_ID = String.raw`CC-BY-(?:NC|SA|ND)|(?:[AL]?GPL|GFDL|SSPL|BUSL|MPL|EPL|CDDL|CPAL|EUPL|OSL)(?![a-uw-z])|Elastic-|PolyForm-`;
 const PERMISSIVE_ID = String.raw`(?:MIT\b|ISC\b|0BSD\b|BSD-\d|Apache-\d|Zlib\b|Unlicense\b|CC0-|CC-BY-\d)`;
 const KNOWN_SPDX = new RegExp(`^(?:${BLOCKED_ID}|${PERMISSIVE_ID})`, "i");
-const BLOCKED_SPDX = new RegExp(`^(?:${BLOCKED_ID}|LicenseRef|NONE)`, "i");
+const BLOCKED_SPDX = new RegExp(`^(?:${BLOCKED_ID}|LicenseRef|NONE$)`, "i");
 
 // An SPDX header, or a label such as `@license` in front of a known identifier.
-const TERM = String.raw`(?:\([ \t]*){0,9}[\w.+-]+(?:[ \t]*\)){0,9}`;
-const SPDX = new RegExp(
-  String.raw`(?:SPDX-License-Identifier:\s*|(?:@licen[cs]e:?|\blicen[cs]e["']?[ \t]*:)[ \t"']*` +
-    String.raw`(?=(?:\([ \t]*){0,9}(?:${BLOCKED_ID}|${PERMISSIVE_ID})))` +
-    String.raw`(${TERM}(?:[ \t]+(?:AND|OR|WITH)[ \t]+${TERM}){0,20})`,
+// `readExpression` reads what follows, so no pattern has to limit its length.
+const LICENCE_LABEL = new RegExp(
+  String.raw`SPDX-License-Identifier:\s*|(?:@licen[cs]e:?|\blicen[cs]e["']?[ \t]*:)` +
+    String.raw`(?=[ \t"'(]*(?:${BLOCKED_ID}|${PERMISSIVE_ID}))[ \t"']*`,
   "gi"
 );
+const TOKEN = /[ \t]*([()]|[\w.+-]*[\w+-])/y;
+/** Not valid SPDX, but common: "MIT/GPL-3.0", "MIT, GPL-3.0" or "MIT (GPL-3.0)". */
+const LOOSE_TOKEN = /[ \t(),/;|&]*([\w.+-]*[\w+-])/y;
+/** Looks like the identifier of a licence that is not listed above: "BSL-1.0". */
+const VERSIONED_ID = /^[a-z][\w.+-]*-\d+\.\d/i;
+const MAX_NESTING = 50;
 
 // These run on text whose line breaks and comment marks became single spaces.
 // `\s` instead of a space keeps the patterns from matching this file.
@@ -52,7 +58,7 @@ const BLOCKED_TEXT = [
   /\b(?:licen[cs]ed|released|distributed|published|available)\sunder\s(?:the\s)?(?:terms\sof\s)?(?:the\s)?(?:GNU\s)?[AL]?GPL/i,
   /\blicen[cs]e\s?:?\s(?:GNU\s)?[AL]?GPL/i,
   /\bGNU\sFree\sDocumentation\sLicen[cs]e/i,
-  /\bCC[-\s]BY[-\s](?:NC|SA|ND)\b/i,
+  /\bCC[-\s]BY[-\s](?:NC|SA|ND)(?:SA|ND)?\b/i,
   /\bCreative\sCommons\sAttribution[-\s](?:Non-?Commercial|Share-?Alike|No-?Deriv)/i,
   /\bServer\sSide\sPublic\sLicense/i,
   /\bBusiness\sSource\sLicense/i,
@@ -92,7 +98,7 @@ const normalizeName = (name) =>
   name
     // Years come first, such as "2020", "2019, 2021", "2021-23" or "2015-present".
     .replace(/^(?:[\s,–-]|\d{4}(?:\s*[–-]\s*\d{2})?(?!\w)|present\b|by\b|\(c\)|©)+/i, "")
-    .replace(/\s+and\s+contributors\b.*$/i, "")
+    .replace(/\s+and\s+contributors\b/i, "")
     .trim()
     .toLowerCase();
 
@@ -105,50 +111,122 @@ export function ownHolders(licenseText) {
 }
 
 /** Text may follow an own name, but not a second holder: "PK Spot, Jane Doe". */
+const SECOND_HOLDER =
+  /^(?:[\p{L}\p{N}]|\s*(?:[,;/&+]|and\b)\s*(?!https?:|www\.|(?:licen[cs]ed|released|all rights)\b)[\p{L}\p{N}])/u;
+
 const isOwn = (name, holders) =>
   holders.some(
-    (holder) =>
-      name.startsWith(holder) &&
-      !/^(?:[\p{L}\p{N}]|\s*(?:,|&|\+|and\b)\s*[\p{L}\p{N}])/u.test(name.slice(holder.length))
+    (holder) => name.startsWith(holder) && !SECOND_HOLDER.test(name.slice(holder.length))
   );
-
-/** The name after WITH is an exception, not a licence. */
-const spdxTokens = (expression) =>
-  expression.replace(/\sWITH\s+[\w.-]+/gi, "").match(/[()]|[^\s()]+/g) ?? [];
 
 const SEVERITY = [null, "notice", "blocked"];
 
 /**
- * `null` when the expression is fine, for example MIT or a choice with MIT.
- * "A OR B" counts as its best part, "A AND B" as its worst.
+ * Reads the licence expression that starts at `start`, however long it is.
+ * "A OR B" counts as its best part, "A AND B" as its worst, and `kind` is `null`
+ * when the whole is fine, for example MIT or a choice with MIT. More licence
+ * names right behind the expression count as AND. `valid` is false when the expression is incomplete
+ * or nested too deeply to read, and `null` means that there is none.
  */
-function judgeSpdx(spdxTokens) {
-  const tokens = [...spdxTokens];
-  const takes = (word) => tokens[0]?.toUpperCase() === word && tokens.shift() !== undefined;
-  const any = () => {
-    let severity = all();
-    while (takes("OR")) {
-      severity = Math.min(severity, all());
-    }
-    return severity;
+function readExpression(text, start) {
+  let end = start;
+  let known = true;
+  const peek = () => {
+    TOKEN.lastIndex = end;
+    return TOKEN.exec(text)?.[1];
   };
-  const all = () => {
-    let severity = one();
-    while (takes("AND")) {
-      severity = Math.max(severity, one());
+  const next = () => {
+    const token = peek();
+    if (token !== undefined) {
+      end = TOKEN.lastIndex;
     }
-    return severity;
+    return token;
   };
-  const one = () => {
+  const takes = (word) => peek()?.toUpperCase() === word && next() !== undefined;
+  const name = () => {
+    const token = next();
+    if (token === undefined || /^(?:[()]|AND|OR|WITH)$/i.test(token)) {
+      throw new SyntaxError("A licence name is missing.");
+    }
+    return token;
+  };
+
+  const one = (depth) => {
     if (takes("(")) {
-      const severity = any();
-      takes(")");
+      if (depth === MAX_NESTING) {
+        throw new SyntaxError("The expression is nested too deeply.");
+      }
+      const severity = any(depth + 1);
+      if (!takes(")")) {
+        throw new SyntaxError("A closing parenthesis is missing.");
+      }
       return severity;
     }
-    const name = tokens.shift() ?? "";
-    return BLOCKED_SPDX.test(name) ? 2 : name === "MIT" ? 0 : 1;
+    const licence = name();
+    known &&= KNOWN_SPDX.test(licence);
+    // After WITH comes the name of an exception. A licence there is a mistake.
+    const exception = takes("WITH") ? name() : "";
+    if (BLOCKED_SPDX.test(licence) || BLOCKED_SPDX.test(exception)) {
+      return 2;
+    }
+    return licence === "MIT" ? 0 : 1;
   };
-  return SEVERITY[any()];
+  const all = (depth) => {
+    let severity = one(depth);
+    while (takes("AND")) {
+      severity = Math.max(severity, one(depth));
+    }
+    return severity;
+  };
+  const any = (depth) => {
+    let severity = all(depth);
+    while (takes("OR")) {
+      severity = Math.min(severity, all(depth));
+    }
+    return severity;
+  };
+  /**
+   * The worst of the licence names that follow, up to any other word. A list
+   * like this is not a valid expression, so an OR in it does not count.
+   */
+  const following = () => {
+    let severity = 0;
+    let isException = false;
+    LOOSE_TOKEN.lastIndex = end;
+    for (let match; (match = LOOSE_TOKEN.exec(text)); ) {
+      const [, token] = match;
+      if (/^(?:AND|OR|WITH)$/i.test(token)) {
+        isException = /^WITH$/i.test(token);
+        continue;
+      }
+      const blocked = BLOCKED_SPDX.test(token);
+      const after = text.slice(LOOSE_TOKEN.lastIndex, LOOSE_TOKEN.lastIndex + 11);
+      if (/-compatible$/i.test(token) || /^ compatible$/i.test(after) || !(blocked || KNOWN_SPDX.test(token) || VERSIONED_ID.test(token))) {
+        if (isException) {
+          isException = false;
+          continue;
+        }
+        break;
+      }
+      isException = false;
+      severity = Math.max(severity, blocked ? 2 : token === "MIT" ? 0 : 1);
+      end = LOOSE_TOKEN.lastIndex;
+    }
+    return severity;
+  };
+
+  if (peek() === undefined) {
+    return null;
+  }
+  try {
+    const severity = Math.max(any(0), following());
+    return { valid: true, known, end, kind: SEVERITY[severity] };
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) {
+      throw error;
+    }
+    return { valid: false, known: false, end, kind: "blocked" };
+  }
 }
 
 /** Returns `{ kind, match }` for every notice in the text of one file. */
@@ -160,16 +238,25 @@ export function scanText(text, holders) {
   // patterns below do not stumble over one half of "MIT OR ...". Text with an
   // unknown name stays, because it can be a licence written out in words.
   let permissive = false;
-  const rest = text.replace(SPDX, (header, value) => {
-    const tokens = spdxTokens(value);
-    const kind = judgeSpdx(tokens);
-    if (kind) {
-      add(kind, `licence ${value}`);
+  let rest = "";
+  let copied = 0;
+  for (const label of text.matchAll(LICENCE_LABEL)) {
+    const start = label.index + label[0].length;
+    const expression = readExpression(text, start);
+    if (!expression) {
+      continue;
     }
-    const known = tokens.every((token) => /^(?:[()]|AND|OR)$/i.test(token) || KNOWN_SPDX.test(token));
+    const { valid, known, end, kind } = expression;
+    if (kind) {
+      add(kind, `${valid ? "licence" : "unreadable licence expression"} ${text.slice(start, end)}`);
+    }
     permissive ||= known && kind !== "blocked";
-    return known ? "" : header;
-  });
+    if (known) {
+      rest += text.slice(copied, label.index);
+      copied = end;
+    }
+  }
+  rest += text.slice(copied);
 
   const folded = rest.replace(/[\s*#;/"']+/g, " ");
   for (const pattern of BLOCKED_TEXT) {
