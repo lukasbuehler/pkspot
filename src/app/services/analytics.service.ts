@@ -495,6 +495,7 @@ export class AnalyticsService {
       // Make sure future events are marked unauthenticated
       posthog.register({
         authenticated: false,
+        ...this.getEnvironmentProperties(),
         ...this.getAppVersionProperties(),
         ...this.getInitialAttributionProperties(),
       });
@@ -745,6 +746,7 @@ export class AnalyticsService {
       const props = {
         authenticated: false,
         consent_granted: accepted,
+        ...this.getEnvironmentProperties(),
         ...this.getPlatformProperties(),
         ...this.getAppVersionProperties(),
       };
@@ -780,6 +782,18 @@ export class AnalyticsService {
     }
 
     return Object.keys(normalized).length > 0 ? normalized : undefined;
+  }
+
+  /**
+   * Which build sent the event. The store builds are named "iOS" and "Android",
+   * only the website is "Production". Staging also counts as a production
+   * build, so filter live usage by `environment`, not by `is_production`.
+   */
+  private getEnvironmentProperties(): Record<string, string | boolean> {
+    return {
+      environment: environment.name,
+      is_production: environment.production,
+    };
   }
 
   private getAppVersionProperties(): Record<string, string> {
