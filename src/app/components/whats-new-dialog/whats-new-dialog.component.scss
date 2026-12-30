@@ -36,6 +36,8 @@
 }
 
 .whats-new__legal {
+  // Keeps the end marker inside the view when the note is scrolled to.
+  padding-block-end: 4px;
   color: var(--mat-sys-on-surface-variant);
 }
 

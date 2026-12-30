@@ -1,9 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
-  afterNextRender,
+  effect,
   inject,
   signal,
   viewChild,
@@ -72,6 +71,7 @@ export class WhatsNewDialogComponent {
         : null;
 
   private readonly legal = viewChild<ElementRef<HTMLElement>>("legal");
+  private readonly legalEnd = viewChild<ElementRef<HTMLElement>>("legalEnd");
   /**
    * Whether the terms note under the highlights has been fully on screen.
    * Until then the main button scrolls to it instead of agreeing, so nobody
@@ -97,11 +97,11 @@ export class WhatsNewDialogComponent {
   }
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
-    afterNextRender(() => {
-      const legal = this.legal()?.nativeElement;
-      if (!legal || this.legalSeen()) return;
-      destroyRef.onDestroy(watchSeenInView(legal, () => this.legalSeen.set(true)));
+    // The note is rendered again after "I don't agree" and "Back".
+    effect((onCleanup) => {
+      const legalEnd = this.legalEnd()?.nativeElement;
+      if (!legalEnd || this.legalSeen()) return;
+      onCleanup(watchSeenInView(legalEnd, () => this.legalSeen.set(true)));
     });
   }
 
