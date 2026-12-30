@@ -224,11 +224,13 @@
       privacy-friendly settings: we use the EU data center (eu.i.posthog.com),
       and by default analytics store nothing on your device. Identifiers are
       kept in memory for the current page load only, so a visit cannot be
-      linked to earlier visits or to your account. We disable analytics
-      completely when the browser signals Global Privacy Control (GPC). You can
-      object to processing based on legitimate interests at any time by
-      contacting us (see Impressum). If your browser or device blocks analytics
-      or has strict tracking prevention enabled, we respect that.
+      linked to earlier visits or to your account. PostHog works out the
+      country, region and city from your IP address and then discards the IP
+      address. We disable analytics completely when the browser signals Global
+      Privacy Control (GPC). You can object to processing based on legitimate
+      interests at any time by contacting us (see Impressum). If your browser or
+      device blocks analytics or has strict tracking prevention enabled, we
+      respect that.
     </li>
     <li>
       <strong>Consent:</strong> For specific optional processing where we ask
