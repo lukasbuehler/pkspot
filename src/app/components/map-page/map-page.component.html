@@ -208,9 +208,12 @@
       </div>
     }
   } @else {
+    <!-- Nothing loads before the visitor agrees, so the welcome dialog sits
+         on a drawing instead of a loading message. -->
     <div
-      class="d-flex flex-column gap-3 justify-content-center align-items-center h-100"
+      class="position-relative d-flex flex-column gap-3 justify-content-center align-items-center h-100"
     >
+      <app-map-backdrop [visible]="awaitingConsent()" />
       <mat-icon class="map-status-icon">location_on</mat-icon>
       <p class="mat-title-medium" i18n>Loading Google Maps® API...</p>
       @if (mapsService.isLoading$ | async) {

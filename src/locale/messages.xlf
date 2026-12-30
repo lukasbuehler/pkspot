@@ -3346,9 +3346,19 @@
         <source>Toilets</source>
       </segment>
     </unit>
-    <unit id="analytics.settings.description">
+    <unit id="analytics.settings.anonymous">
       <segment>
-        <source>PK Spot counts visits anonymously. For that it stores nothing on your device, so one visit cannot be linked to the next. If you turn on the switch below, an analytics ID is saved on this device and your visits are linked to your account. This shows us whether people come back, so we can improve PK Spot. We don&apos;t use this for advertising and we never sell it. Our analytics run with PostHog on servers in the EU. It is off unless you turn it on, and you can turn it off at any time, which deletes the ID from this device.</source>
+        <source>Anonymous analytics</source>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.anonymous_description">
+      <segment>
+        <source>PK Spot counts visits anonymously. For that it stores nothing on your device, so one visit cannot be linked to the next. You can switch this counting off with &quot;Anonymous analytics&quot;.</source>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.gpc">
+      <segment>
+        <source>Off because your browser sends Global Privacy Control.</source>
       </segment>
     </unit>
     <unit id="analytics.settings.needs_age">
@@ -3359,6 +3369,16 @@
     <unit id="analytics.settings.persistent">
       <segment>
         <source>Remember this device for analytics</source>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.provider">
+      <segment>
+        <source>Our analytics run with PostHog on servers in the EU.</source>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.remember_description">
+      <segment>
+        <source>If you turn on &quot;Remember this device for analytics&quot;, an analytics ID is saved on this device and your visits are linked to your account. This shows us whether people come back, so we can improve PK Spot. We don&apos;t use this for advertising and we never sell it. It is off unless you turn it on, and you can turn it off at any time, which deletes the ID from this device.</source>
       </segment>
     </unit>
     <unit id="analytics.settings.title">
@@ -17395,6 +17415,16 @@
         <source>Welcome to PK Spot! 👋</source>
       </segment>
     </unit>
+    <unit id="welcomeDialogWithAnalytics">
+      <segment>
+        <source>Agree with analytics</source>
+      </segment>
+    </unit>
+    <unit id="welcomeDialogWithoutAnalytics">
+      <segment>
+        <source>Agree without analytics</source>
+      </segment>
+    </unit>
     <unit id="whatsNew.allChanges">
       <segment>
         <source>See everything that&apos;s new</source>
@@ -17566,24 +17596,29 @@
         <source>Watch on YouTube</source>
       </segment>
     </unit>
+    <unit id="welcomeDialogMapsAnalyticsPoint">
+      <segment>
+        <source><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Google Maps loads when you continue.</pc> Google may set cookies for the map and bot protection. This site is protected by reCAPTCHA. By default, PK Spot&apos;s own analytics are anonymous and store nothing on your device. You can switch them off below. </source>
+      </segment>
+    </unit>
+    <unit id="welcomeDialogMapsPoint">
+      <segment>
+        <source><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Google Maps loads when you continue.</pc> Google may set cookies for the map and bot protection. PK Spot itself sets no advertising or analytics cookies. This site is protected by reCAPTCHA. </source>
+      </segment>
+    </unit>
+    <unit id="welcomeDialogSafetyPoint">
+      <segment>
+        <source><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Parkour is risky.</pc> You are responsible for your own safety. Spot info can be wrong, and a Spot may be unsafe or off limits. Check it yourself, and respect property and local laws. </source>
+      </segment>
+    </unit>
     <unit id="welcomeDialogText">
       <segment>
-        <source> PK Spot helps you find parkour spots, discover communities and events, check in, and share useful local knowledge. </source>
+        <source>Find parkour Spots, communities and events.</source>
       </segment>
     </unit>
-    <unit id="welcomeDialogSafetyHeading">
+    <unit id="welcomeDialogButtonInfo">
       <segment>
-        <source> Respect property, local laws, people, and the places you train. Leave no trace. </source>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogSafetyBody">
-      <segment>
-        <source> Parkour is risky. You are responsible for your safety. Spot data may be wrong, unsafe, or not legally accessible. </source>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogCheckInBody">
-      <segment>
-        <source> Location stays off until you turn it on. Check-ins are private: only you see your training history and Spot ranks. Spots only show a rough range of how many people trained there recently. </source>
+        <source> By choosing &quot;Agree and continue&quot;, you accept our <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;terms-of-service&quot; (click)=&quot;requestLink($event, &apos;/terms-of-service&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Terms of Service</pc> and acknowledge our <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;privacy-policy&quot; (click)=&quot;requestLink($event, &apos;/privacy-policy&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Privacy Policy</pc>. You confirm you are at least 13. If you are too young to agree yourself where you live, a parent or guardian agrees for you. PK Spot is run by LMB Technologies GmbH. </source>
       </segment>
     </unit>
     <unit id="welcomeDialogCommunityBody">
@@ -17591,39 +17626,9 @@
         <source> Only share places and content when you have all needed rights and permissions. By contributing, you license them to PK Spot so we can run the service. </source>
       </segment>
     </unit>
-    <unit id="welcomeDialogPromotedEventsBody">
+    <unit id="welcomeDialogEitherButtonInfo">
       <segment>
-        <source> Some events may be marked as Promoted because PK Spot has a paid or otherwise material relationship with the organizer. Other events appear because they are relevant to your area or timing. </source>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogTechBody">
-      <segment>
-        <source> When you continue, PK Spot loads Google Maps to show the map, which may use cookies. Analytics are anonymous and store nothing on your device unless you turn that on in Settings. This site is protected by reCAPTCHA. </source>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogButtonInfo">
-      <segment>
-        <source> By choosing &quot;Agree and Continue&quot;, you accept our <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;terms-of-service&quot; (click)=&quot;requestLink($event, &apos;/terms-of-service&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Terms of Service</pc> and acknowledge our <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;privacy-policy&quot; (click)=&quot;requestLink($event, &apos;/privacy-policy&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Privacy Policy</pc>. You confirm you are at least 13 and old enough to consent under your local law, or that a parent or guardian agrees for you. </source>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogFeatureSpots">
-      <segment>
-        <source>Spots</source>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogFeatureCommunities">
-      <segment>
-        <source>Communities</source>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogFeatureEvents">
-      <segment>
-        <source>Events</source>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogBeforeHeading">
-      <segment>
-        <source> Before you continue </source>
+        <source> By choosing either button, you accept our <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;terms-of-service&quot; (click)=&quot;requestLink($event, &apos;/terms-of-service&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Terms of Service</pc> and acknowledge our <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;privacy-policy&quot; (click)=&quot;requestLink($event, &apos;/privacy-policy&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Privacy Policy</pc>. You confirm you are at least 13. If you are too young to agree yourself where you live, a parent or guardian agrees for you. PK Spot is run by LMB Technologies GmbH. </source>
       </segment>
     </unit>
     <unit id="weather.alert.active_until">
@@ -18438,7 +18443,7 @@
     </unit>
     <unit id="agreeAndContinueLabel">
       <segment>
-        <source>Agree and Continue</source>
+        <source>Agree and continue</source>
       </segment>
     </unit>
     <unit id="media_report.details_required">

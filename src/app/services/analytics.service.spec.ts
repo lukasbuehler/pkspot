@@ -5,6 +5,7 @@ import { NEVER } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { environment } from "../../environments/environment.default";
 import { ConsentService } from "./consent.service";
+import { ANALYTICS_OFF_STORAGE_KEY } from "../startup/analytics-choice";
 import {
   AnalyticsService,
   PERSISTENT_ANALYTICS_STORAGE_KEY,
@@ -115,6 +116,267 @@ describe("AnalyticsService privacy and startup", () => {
     expect(localStorage.getItem("ph_distinct_id_v1")).toBeNull();
     expect(localStorage.getItem(PERSISTENT_ANALYTICS_STORAGE_KEY)).toBeNull();
     expect(service.persistentAnalytics()).toBe(false);
+  });
+
+  describe("switching analytics off", () => {
+    // jsdom has no matchMedia, which the installed-app check needs.
+    beforeEach(() => { vi.stubGlobal("matchMedia", () => ({ matches: false })); });
+
+    const choice = { analytics: false, properties: { dialog_version: 2, size_class: "large" as const } };
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+    const beforeSend = () => posthogMock.init.mock.calls[0][1].before_send;
+
+    it("counts the choice once without linking it, then sends nothing", async () => {
+      let sent: Record<string, unknown> | null = null;
+      await service.init();
+      posthogMock.capture.mockImplementationOnce((event, properties) => {
+        sent = beforeSend()({
+          uuid: "1", event, timestamp: new Date(0), $set_once: { $initial_referrer: "x" },
+          properties: {
+            token: "phc_test", distinct_id: "fresh", $session_id: "s", $device_id: "d",
+            $current_url: "https://pkspot.app/map", $pathname: "/map", $referrer: "x",
+            $raw_user_agent: "ua", utm_source: "sticker", authenticated: true, ...properties,
+          },
+        });
+      });
+
+      service.recordWelcomeChoice(choice, "8");
+      // At once, as the app does when it grants consent.
+      service.trackEvent("Consent Granted");
+      expect(posthogMock.capture).toHaveBeenCalledOnce();
+      expect(localStorage.getItem(ANALYTICS_OFF_STORAGE_KEY)).toBe("off");
+      await settle();
+
+      expect(posthogMock.reset).toHaveBeenCalledBefore(posthogMock.capture);
+      expect(sent).toEqual({
+        uuid: "1", event: "Visitor Agreed to Terms", timestamp: new Date(0),
+        properties: {
+          token: "phc_test", distinct_id: "fresh", choice: "without_analytics",
+          dialog_version: 2, size_class: "large",
+          early_click: false, app_type: "web",
+          environment: environment.name, app_version: expect.any(String),
+          $process_person_profile: false, $geoip_disable: true,
+        },
+      });
+
+      service.trackEvent("Consent Granted");
+      service.setPersistentAnalytics(true);
+      await service.switchOff("analytics_switched_off");
+      expect(posthogMock.capture).toHaveBeenCalledOnce();
+      expect(beforeSend()({ event: "$pageview", properties: {} })).toBeNull();
+      expect(service.persistentAnalytics()).toBe(false);
+    });
+
+    it("describes an agreement with analytics in the same way", async () => {
+      await service.init();
+      service.recordWelcomeChoice({ ...choice, analytics: true }, "8");
+      expect(posthogMock.capture).toHaveBeenCalledExactlyOnceWith("Visitor Agreed to Terms",
+        expect.objectContaining({
+          version: "8", choice: "with_analytics", early_click: false,
+          dialog_version: 2, size_class: "large",
+        }));
+      // Attached to every event of a visit that keeps analytics.
+      expect(posthogMock.register).toHaveBeenCalledWith(expect.objectContaining({ app_type: "web" }));
+    });
+
+    it("never holds events back, which would leave after the choice", async () => {
+      await service.init();
+      expect(posthogMock.init.mock.calls[0][1].request_batching).toBe(false);
+    });
+
+    it("sends what happened in the welcome dialog before analytics had started", async () => {
+      const timestamp = new Date(5);
+      const shown = {
+        name: "welcome_dialog_shown" as const, timestamp,
+        properties: { ...choice.properties, overflowed: false },
+      };
+      service.trackWelcomeEvent(shown);
+      service.recordWelcomeChoice({ ...choice, analytics: true }, "8");
+      expect(posthogMock.capture).not.toHaveBeenCalled();
+      await service.init();
+      expect(posthogMock.capture.mock.calls).toEqual([
+        ["welcome_dialog_shown", expect.objectContaining({ overflowed: false }), { timestamp }],
+        ["Visitor Agreed to Terms", expect.objectContaining({ choice: "with_analytics", early_click: true }),
+          { timestamp: expect.any(Date) }],
+      ]);
+    });
+
+    it("drops earlier welcome dialog events after a choice without analytics", async () => {
+      service.trackWelcomeEvent({
+        name: "welcome_dialog_shown", timestamp: new Date(5),
+        properties: { ...choice.properties, overflowed: false },
+      });
+      service.recordWelcomeChoice(choice, "8");
+      await vi.waitFor(() => expect(service.switchedOff()).toBe(true));
+      expect(posthogMock.capture.mock.calls.map(([name]) => name)).toEqual(["Visitor Agreed to Terms"]);
+      expect(posthogMock.capture.mock.calls[0][1].early_click).toBe(true);
+    });
+
+    it("keeps nothing from a time without analytics", async () => {
+      localStorage.setItem(ANALYTICS_OFF_STORAGE_KEY, "off");
+      TestBed.resetTestingModule();
+      ({ service } = configure());
+      service.trackWelcomeEvent({
+        name: "welcome_dialog_shown", timestamp: new Date(5),
+        properties: { ...choice.properties, overflowed: false },
+      });
+      service.recordWelcomeChoice({ ...choice, analytics: true }, "8");
+      await service.switchOn();
+      expect(posthogMock.init).toHaveBeenCalledOnce();
+      expect(posthogMock.capture).not.toHaveBeenCalled();
+    });
+
+    it("starts when switched on while a start that found it off is ending", async () => {
+      localStorage.setItem(ANALYTICS_OFF_STORAGE_KEY, "off");
+      TestBed.resetTestingModule();
+      ({ service } = configure());
+      void service.init();
+      await service.switchOn();
+      expect(posthogMock.init).toHaveBeenCalledOnce();
+      expect(service.isAvailable()).toBe(true);
+    });
+
+    it("sends events before leaving the page in a way that survives it", async () => {
+      await service.init();
+      service.trackWelcomeEvent({
+        name: "welcome_dialog_link_opened", timestamp: new Date(5),
+        properties: { ...choice.properties, overflowed: false, link: "terms" },
+      });
+      service.recordWelcomeChoice(choice, "8");
+      expect(posthogMock.capture.mock.calls.map(([, , options]) => options)).toEqual([
+        { timestamp: new Date(5), transport: "sendBeacon" }, { transport: "sendBeacon" },
+      ]);
+    });
+
+    it("starts once, and not at all when another tab switches it off meanwhile", async () => {
+      const off = (newValue: string | null) => {
+        if (newValue) localStorage.setItem(ANALYTICS_OFF_STORAGE_KEY, newValue);
+        else localStorage.removeItem(ANALYTICS_OFF_STORAGE_KEY);
+        window.dispatchEvent(new StorageEvent("storage", { key: ANALYTICS_OFF_STORAGE_KEY, newValue }));
+      };
+      const starting = service.init();
+      off("off");
+      await starting;
+      expect(posthogMock.init).not.toHaveBeenCalled();
+      off(null);
+      await Promise.all([service.init(), service.init()]);
+      expect(posthogMock.init).toHaveBeenCalledOnce();
+    });
+
+    it("cancels requests PostHog would repeat after a switch-off", async () => {
+      const signal = (call: { fetch_options: { signal: AbortSignal } }) => call.fetch_options.signal;
+      await service.init();
+      const before = signal(posthogMock.init.mock.calls[0][1]);
+      expect(before.aborted).toBe(false);
+      await service.switchOff("analytics_switched_off");
+      expect(before.aborted).toBe(true);
+      await service.switchOn();
+      const calls = posthogMock.set_config.mock.calls;
+      expect(signal(calls[calls.length - 1][0]).aborted).toBe(false);
+    });
+
+    it("counts a choice the early dialog had saved before this service existed", async () => {
+      localStorage.setItem(ANALYTICS_OFF_STORAGE_KEY, "off");
+      TestBed.resetTestingModule();
+      ({ service } = configure());
+      await service.init();
+      service.announceSwitchOff(true);
+      service.recordWelcomeChoice({ ...choice, early: true }, "8");
+      await vi.waitFor(() => expect(service.switchedOff()).toBe(true));
+      expect(posthogMock.capture.mock.calls.map(([name]) => name)).toEqual(["Visitor Agreed to Terms"]);
+    });
+
+    it("keeps a newer choice when an older one arrives late from another tab", async () => {
+      await service.init();
+      await service.switchOff("analytics_switched_off");
+      window.dispatchEvent(new StorageEvent("storage", { key: ANALYTICS_OFF_STORAGE_KEY, newValue: null }));
+      expect(service.switchedOff()).toBe(true);
+      expect(localStorage.getItem(ANALYTICS_OFF_STORAGE_KEY)).toBe("off");
+    });
+
+    it("follows a choice made in another tab", async () => {
+      await service.init();
+      localStorage.setItem(ANALYTICS_OFF_STORAGE_KEY, "off");
+      window.dispatchEvent(new StorageEvent("storage", { key: ANALYTICS_OFF_STORAGE_KEY, newValue: "off" }));
+      expect(service.switchedOff()).toBe(true);
+      service.trackEvent("test");
+      expect(posthogMock.capture).not.toHaveBeenCalled();
+      localStorage.removeItem(ANALYTICS_OFF_STORAGE_KEY);
+      window.dispatchEvent(new StorageEvent("storage", { key: ANALYTICS_OFF_STORAGE_KEY, newValue: null }));
+      expect(service.switchedOff()).toBe(false);
+    });
+
+    it("deletes the stored ID and account link before counting", async () => {
+      localStorage.setItem(PERSISTENT_ANALYTICS_STORAGE_KEY, "granted");
+      await service.init();
+      localStorage.setItem("ph_distinct_id_v1", "known-id");
+      let storedWhenCounted: string | null = "unset";
+      posthogMock.capture.mockImplementationOnce(() => {
+        storedWhenCounted = localStorage.getItem("ph_distinct_id_v1");
+      });
+      await service.switchOff("analytics_switched_off");
+      expect(storedWhenCounted).toBeNull();
+      expect(localStorage.getItem(PERSISTENT_ANALYTICS_STORAGE_KEY)).toBeNull();
+    });
+
+    it("sends only the choice when it was made while analytics started", async () => {
+      localStorage.setItem(PERSISTENT_ANALYTICS_STORAGE_KEY, "granted");
+      service.identifyUser("user-1");
+      const started = service.init().then(() => {
+        // What the app queued for the start, before and after the click.
+        service.trackEvent("$pageview");
+        service.trackEvent("Consent Granted");
+        expect(beforeSend()({ event: "$screen", properties: {} })).toBeNull();
+      });
+      service.announceSwitchOff();
+      await started;
+      service.recordWelcomeChoice(choice, "8");
+      await settle();
+      expect(posthogMock.identify).not.toHaveBeenCalled();
+      expect(posthogMock.capture.mock.calls.map(([name]) => name)).toEqual(["Visitor Agreed to Terms"]);
+      expect(posthogMock.capture.mock.calls[0][1].early_click).toBe(true);
+      expect(service.switchedOff()).toBe(true);
+    });
+
+    it("starts analytics for the count when nothing has started them yet", async () => {
+      await service.switchOff("analytics_switched_off");
+      expect(posthogMock.capture).toHaveBeenCalledOnce();
+      expect(service.switchedOff()).toBe(true);
+    });
+
+    it("stays on when it is switched on again while still starting", async () => {
+      void service.init();
+      const off = service.switchOff("analytics_switched_off");
+      await service.switchOn();
+      await off;
+      expect(posthogMock.capture).not.toHaveBeenCalled();
+      expect(service.switchedOff()).toBe(false);
+    });
+
+    it("switches on again within the same visit", async () => {
+      await service.init();
+      await service.switchOff("analytics_switched_off");
+      await service.switchOn();
+      service.trackEvent("test");
+      expect(posthogMock.capture).toHaveBeenCalledTimes(2);
+      expect(posthogMock.init).toHaveBeenCalledOnce();
+      expect(service.switchedOff()).toBe(false);
+    });
+
+    it("never starts on a later visit until it is switched on again", async () => {
+      localStorage.setItem(ANALYTICS_OFF_STORAGE_KEY, "off");
+      TestBed.resetTestingModule();
+      ({ service } = configure());
+      expect(service.switchedOff()).toBe(true);
+      await service.init();
+      expect(posthogMock.init).not.toHaveBeenCalled();
+
+      await service.switchOn();
+      expect(localStorage.getItem(ANALYTICS_OFF_STORAGE_KEY)).toBeNull();
+      expect(posthogMock.init).toHaveBeenCalledOnce();
+      service.trackEvent("test");
+      expect(posthogMock.capture).toHaveBeenCalledOnce();
+    });
   });
 
   it("tells PostHog which build sent the events", async () => {

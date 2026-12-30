@@ -7,6 +7,7 @@ import {
   OnInit,
   PLATFORM_ID,
   afterNextRender,
+  computed,
   inject,
   signal,
 } from "@angular/core";
@@ -35,6 +36,7 @@ import { MatDividerModule } from "@angular/material/divider";
 import { Subscription } from "rxjs";
 import { AutoScrollOnFocusDirective } from "../../directives/auto-scroll-on-focus.directive";
 import { AnalyticsService } from "../../services/analytics.service";
+import { hasGlobalPrivacyControl } from "../../startup/analytics-choice";
 import { MatRadioButton, MatRadioGroup } from "@angular/material/radio";
 import { AgeEligibilityService } from "../../services/age-eligibility.service";
 import {
@@ -141,6 +143,10 @@ export class SignUpPageComponent implements OnInit, OnDestroy {
 
   private readonly _metaTagService = inject(MetaTagService);
   private readonly _analytics = inject(AnalyticsService);
+  /** Only from 16, and not to someone who runs PK Spot without analytics. */
+  readonly offersPersistentAnalytics = computed(() =>
+    (this.ageBand() === "16_to_17" || this.ageBand() === "18_plus") &&
+    !this._analytics.switchedOff() && !hasGlobalPrivacyControl());
   private readonly _document = inject(DOCUMENT);
   private readonly _ageEligibility = inject(AgeEligibilityService);
   private readonly _platformId = inject(PLATFORM_ID);

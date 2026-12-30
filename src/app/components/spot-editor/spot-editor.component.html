@@ -506,6 +506,14 @@
   </div>
 </div>
 
+@if (isNewSpot() && editable()) {
+  <p class="mat-body-small mt-3 mb-0" i18n="@@welcomeDialogCommunityBody">
+    Only share places and content when you have all needed rights and
+    permissions. By contributing, you license them to PK Spot so we can
+    run the service.
+  </p>
+}
+
 <!-- Saving actions -->
   <mat-card-actions class="editor-actions editor-actions--end mt-3 gap-2">
     @if (editable()) {

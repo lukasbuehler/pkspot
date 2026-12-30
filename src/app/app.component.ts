@@ -637,14 +637,19 @@ export class AppComponent implements OnInit, AfterViewInit {
       }
     });
 
-    this.earlyWelcomeContext?.ready(() => {
-      this._consentService.grantConsent();
-      void this._analyticsReadyPromise.then(() => {
-        if (this._destroyed) return;
-        this._analyticsService.trackEvent("Visitor Agreed to Terms", {
-          version: this._consentService.CURRENT_TERMS_VERSION, method: "welcome_dialog",
+    this.earlyWelcomeContext?.ready({
+      accept: (choice) => {
+        const early = choice.early || !this._analyticsService.isAvailable();
+        if (!choice.analytics) this._analyticsService.announceSwitchOff(choice.early);
+        // Queued before the consent events, so none of them follows a switch-off.
+        void this._analyticsReadyPromise.then(() => {
+          if (this._destroyed) return;
+          this._analyticsService.recordWelcomeChoice(
+            { ...choice, early }, this._consentService.CURRENT_TERMS_VERSION);
         });
-      });
+        this._consentService.grantConsent();
+      },
+      track: (event) => this._analyticsService.trackWelcomeEvent(event),
     });
 
     // Manual pageview + engaged-time tracking, including an already completed landing navigation.
@@ -726,7 +731,7 @@ export class AppComponent implements OnInit, AfterViewInit {
         }
       },
 
-      finalizeAndSend: (path?: string) => {
+      finalizeAndSend: (path?: string, closing = false) => {
         try {
           // accumulate any currently visible time
           const now = Date.now();
@@ -747,7 +752,7 @@ export class AppComponent implements OnInit, AfterViewInit {
               authenticated: this.isSignedIn(),
               consent_granted: this._consentService.hasConsent(),
               source: "manual",
-            });
+            }, closing ? { transport: "sendBeacon" } : undefined);
           }
 
           // reset totals
@@ -839,7 +844,7 @@ export class AppComponent implements OnInit, AfterViewInit {
 
             // beforeunload handler to try and send final duration
             this._engagement.beforeUnloadHandler = () => {
-              this._engagement.finalizeAndSend(nav.urlAfterRedirects);
+              this._engagement.finalizeAndSend(nav.urlAfterRedirects, true);
             };
             window.addEventListener(
               "beforeunload",
@@ -1291,6 +1296,14 @@ html.pkspot-roboto-loaded body {
       });
     }
   }
+
+  /** Time spent without analytics is never counted, not even after switching them on. */
+  private readonly _engagementWithoutAnalyticsEffect = effect(() => {
+    this._analyticsService.switchedOff();
+    if (!this._engagement) return;
+    this._engagement.totalVisibleMs = 0;
+    if (this._engagement.visibleStart) this._engagement.visibleStart = Date.now();
+  });
 
   private readonly _mapGlassBlurSettingsEffect = effect(() => {
     if (typeof document === "undefined") {
