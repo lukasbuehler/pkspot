@@ -1,0 +1,33 @@
+# Copy to .dev.vars for LOCAL testing. Never commit actual secrets.
+PUBLIC_ORIGIN=http://localhost:8787
+TWILIO_AUTH_TOKEN=
+FORWARD_TO_NUMBER=+41790000000
+# Optional: if set, rejects webhooks whose `To` parameter does not match this E.164 number.
+TWILIO_PHONE_NUMBER=
+# Optional: E.164 caller ID shown on the forwarded phone (e.g. your Twilio number).
+# Leave empty to pass through the original caller's number.
+FORWARD_CALLER_ID=
+DIAL_TIMEOUT_SECONDS=18
+ENABLE_CALL_SCREENING=true
+SUPPORT_EMAIL=support@pkspot.app
+# Optional: HTTPS URLs for recorded Phase 1 unavailable clips (WAV/MP3); swaps <Say> to <Play>.
+UNAVAILABLE_AUDIO_DE_URL=
+UNAVAILABLE_AUDIO_EN_URL=
+# Continuous office hours (no lunch break); set OFFICE_HOURS_ENABLED=false for 24/7 forwarding.
+OFFICE_HOURS_ENABLED=true
+OFFICE_HOURS_TIMEZONE=Europe/Zurich
+OFFICE_HOURS_DAYS=mon,tue,wed,thu,fri
+OFFICE_HOURS_START=09:00
+OFFICE_HOURS_END=18:00
+# Optional: HTTPS URLs for recorded after-hours clips (WAV/MP3); swaps <Say> to <Play>.
+AFTER_HOURS_AUDIO_DE_URL=
+AFTER_HOURS_AUDIO_EN_URL=
+# Nightly call record deletion. Keep "off" or "dry-run" locally: "delete" removes
+# real records from the Twilio account for good. Trigger a run by hand with:
+#   curl http://localhost:8787/cdn-cgi/handler/scheduled
+CALL_CLEANUP_MODE=off
+CALL_RECORD_RETENTION_DAYS=90
+TWILIO_ACCOUNT_SID=
+TWILIO_CLEANUP_KEY_SID=
+TWILIO_CLEANUP_KEY_SECRET=
+CALL_CLEANUP_HEARTBEAT_URL=

@@ -1,0 +1,57 @@
+{
+  // Cloudflare Builds uses /voice as its repository root and watches voice/**.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pkspot-voice",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-09-22",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "voice.pkspot.app", "custom_domain": true }
+  ],
+  // Required Worker secrets (never commit):
+  //   TWILIO_AUTH_TOKEN - Twilio project auth token for X-Twilio-Signature validation
+  //   FORWARD_TO_NUMBER - Destination E.164 mobile number (e.g. +4179xxxxxxx)
+  // Secrets for the nightly call record deletion:
+  //   TWILIO_ACCOUNT_SID, TWILIO_CLEANUP_KEY_SID, TWILIO_CLEANUP_KEY_SECRET
+  //     - API key from Twilio's Ireland (IE1) region; restrict it to listing
+  //       and deleting calls if the Console offers restricted keys there
+  //   CALL_CLEANUP_HEARTBEAT_URL - monitor that alerts when a run is missing
+  "triggers": {
+    // Cron runs on UTC: 02:00 in Switzerland in winter, 03:00 in summer.
+    "crons": ["0 1 * * *"]
+  },
+  "vars": {
+    "PUBLIC_ORIGIN": "https://voice.pkspot.app",
+    // Fallback caller ID used for international, toll-free, or anonymous callers
+    // so Swiss carriers don't reject the forwarded leg (Swiss callers keep their
+    // own number on screen; overridden callers are announced in the whisper).
+    "FORWARD_CALLER_ID": "+41555391530",
+    // Twilio adds a ~5 s buffer to <Dial timeout>, so 18 rings for ~23 s.
+    // Call screening prevents carrier voicemail from bridging even if it answers sooner.
+    "DIAL_TIMEOUT_SECONDS": "18",
+    // Set to "true" to require pressing 1 before bridging, which also blocks
+    // instant carrier voicemail when the destination phone is off or offline.
+    "ENABLE_CALL_SCREENING": "true",
+    "SUPPORT_EMAIL": "support@pkspot.app",
+    // Continuous office hours (no lunch break); calls outside this window do not
+    // ring the personal mobile and play the after-hours message instead.
+    "OFFICE_HOURS_ENABLED": "true",
+    "OFFICE_HOURS_TIMEZONE": "Europe/Zurich",
+    "OFFICE_HOURS_DAYS": "mon,tue,wed,thu,fri",
+    "OFFICE_HOURS_START": "09:00",
+    "OFFICE_HOURS_END": "18:00",
+    // "off", "dry-run" (only counts) or "delete". Deleted records cannot be restored.
+    "CALL_CLEANUP_MODE": "dry-run",
+    "CALL_RECORD_RETENTION_DAYS": "90"
+  },
+  // Needs Workers Paid: the nightly deletion can make more than the 50 requests
+  // per run that the free plan allows.
+  "observability": {
+    "redact_query_string": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true },
+    // Off: traces store the address of every outgoing request, which includes the
+    // IDs of deleted calls and the secret heartbeat address.
+    "traces": { "enabled": false }
+  }
+}

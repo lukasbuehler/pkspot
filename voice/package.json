@@ -1,0 +1,26 @@
+{
+  "name": "pkspot-voice",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "check": "tsc --noEmit",
+    "test": "vitest run --config vitest.config.ts",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vitest": "4.1.12",
+    "wrangler": "4.132.0"
+  },
+  "overrides": {
+    "sharp": "0.35.5",
+    "undici": "^7.30.1",
+    "ws": "8.23.2"
+  }
+}
