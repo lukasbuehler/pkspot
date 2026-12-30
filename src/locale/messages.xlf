@@ -14633,6 +14633,51 @@
         <source>Smoother on other websites</source>
       </segment>
     </unit>
+    <unit id="release.1_3_3.embeds.body">
+      <segment>
+        <source>Embed a map of an area, a community or the Spots an organization verified.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.embeds.title">
+      <segment>
+        <source>Maps for your website</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.events.body">
+      <segment>
+        <source>The Events page opens in a calendar, with a colour for each region.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.events.title">
+      <segment>
+        <source>Events in a calendar</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.map.body">
+      <segment>
+        <source>Toilets, drinking water and other places no longer flicker while you zoom.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.map.title">
+      <segment>
+        <source>A calmer map</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.name">
+      <segment>
+        <source>Smooth Start</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.start.body">
+      <segment>
+        <source>The iPhone and Android apps open faster, and a Spot&apos;s details follow every swipe.</source>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.start.title">
+      <segment>
+        <source>Apps that start faster</source>
+      </segment>
+    </unit>
     <unit id="release.allChanges">
       <segment>
         <source>All changes</source>

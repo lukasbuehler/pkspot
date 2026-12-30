@@ -1,0 +1,9 @@
+PK Spot 1.3.3 : démarrage en douceur
+
+• L’app démarre plus vite.
+• Les détails d’un Spot suivent chaque balayage.
+• Les événements s’ouvrent dans un calendrier, avec une couleur par région.
+• Les toilettes, l’eau potable et les autres lieux ne clignotent plus quand tu zoomes.
+• Choisis le premier jour de la semaine dans les paramètres.
+• Les menus de suggestions restent près de leur champ quand le clavier s’ouvre.
+• Corrections de bugs.

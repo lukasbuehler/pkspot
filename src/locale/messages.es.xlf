@@ -8211,6 +8211,60 @@
         <target>Más fluido en otros sitios web</target>
       </segment>
     </unit>
+    <unit id="release.1_3_3.embeds.body">
+      <segment state="translated">
+        <source>Embed a map of an area, a community or the Spots an organization verified.</source>
+        <target>Inserta un mapa de una zona, de una comunidad o de los Spots verificados por una organización.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.embeds.title">
+      <segment state="translated">
+        <source>Maps for your website</source>
+        <target>Mapas para tu sitio web</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.events.body">
+      <segment state="translated">
+        <source>The Events page opens in a calendar, with a colour for each region.</source>
+        <target>La página de eventos se abre en un calendario, con un color para cada región.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.events.title">
+      <segment state="translated">
+        <source>Events in a calendar</source>
+        <target>Eventos en un calendario</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.map.body">
+      <segment state="translated">
+        <source>Toilets, drinking water and other places no longer flicker while you zoom.</source>
+        <target>Los baños, el agua potable y otros lugares ya no parpadean al hacer zoom.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.map.title">
+      <segment state="translated">
+        <source>A calmer map</source>
+        <target>Un mapa más tranquilo</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.name">
+      <segment state="translated">
+        <source>Smooth Start</source>
+        <target>Un comienzo fluido</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.start.body">
+      <segment state="translated">
+        <source>The iPhone and Android apps open faster, and a Spot&apos;s details follow every swipe.</source>
+        <target>Las apps para iPhone y Android se abren más rápido, y los detalles de un Spot siguen cada deslizamiento.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.start.title">
+      <segment state="translated">
+        <source>Apps that start faster</source>
+        <target>Apps que se abren más rápido</target>
+      </segment>
+    </unit>
     <unit id="release.allChanges">
       <segment state="translated">
         <source>All changes</source>

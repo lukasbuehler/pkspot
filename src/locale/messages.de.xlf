@@ -8211,6 +8211,60 @@
         <target>Reibungsloser auf anderen Websites</target>
       </segment>
     </unit>
+    <unit id="release.1_3_3.embeds.body">
+      <segment state="translated">
+        <source>Embed a map of an area, a community or the Spots an organization verified.</source>
+        <target>Bette eine Karte eines Gebiets, einer Community oder der von einer Organisation verifizierten Spots ein.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.embeds.title">
+      <segment state="translated">
+        <source>Maps for your website</source>
+        <target>Karten für deine Website</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.events.body">
+      <segment state="translated">
+        <source>The Events page opens in a calendar, with a colour for each region.</source>
+        <target>Die Events-Seite öffnet sich in einem Kalender, mit einer Farbe für jede Region.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.events.title">
+      <segment state="translated">
+        <source>Events in a calendar</source>
+        <target>Events im Kalender</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.map.body">
+      <segment state="translated">
+        <source>Toilets, drinking water and other places no longer flicker while you zoom.</source>
+        <target>Toiletten, Trinkwasser und andere Orte flackern beim Zoomen nicht mehr.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.map.title">
+      <segment state="translated">
+        <source>A calmer map</source>
+        <target>Eine ruhigere Karte</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.name">
+      <segment state="translated">
+        <source>Smooth Start</source>
+        <target>Sanfter Start</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.start.body">
+      <segment state="translated">
+        <source>The iPhone and Android apps open faster, and a Spot&apos;s details follow every swipe.</source>
+        <target>Die iPhone- und Android-Apps öffnen sich schneller, und die Details eines Spots folgen jedem Wischen.</target>
+      </segment>
+    </unit>
+    <unit id="release.1_3_3.start.title">
+      <segment state="translated">
+        <source>Apps that start faster</source>
+        <target>Apps, die schneller starten</target>
+      </segment>
+    </unit>
     <unit id="release.allChanges">
       <segment state="translated">
         <source>All changes</source>

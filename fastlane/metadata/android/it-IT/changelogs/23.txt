@@ -1,0 +1,9 @@
+PK Spot 1.3.3: Partenza fluida
+
+• L’app si avvia più velocemente.
+• I dettagli di uno Spot seguono ogni scorrimento.
+• Gli eventi si aprono in un calendario, con un colore per ogni regione.
+• Servizi igienici, acqua potabile e altri luoghi non lampeggiano più quando fai zoom.
+• Scegli il primo giorno della settimana nelle impostazioni.
+• I menu dei suggerimenti restano accanto al loro campo quando si apre la tastiera.
+• Correzioni di bug.

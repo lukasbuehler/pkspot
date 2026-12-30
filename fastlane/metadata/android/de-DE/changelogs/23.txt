@@ -1,0 +1,9 @@
+PK Spot 1.3.3: Sanfter Start
+
+• Die App startet schneller.
+• Die Details eines Spots folgen jedem Wischen.
+• Events öffnen sich in einem Kalender, mit einer Farbe für jede Region.
+• Toiletten, Trinkwasser und andere Orte flackern beim Zoomen nicht mehr.
+• Wähle in den Einstellungen den ersten Tag der Woche.
+• Vorschlagsmenüs bleiben an ihrem Feld, wenn sich die Tastatur öffnet.
+• Fehlerbehebungen.

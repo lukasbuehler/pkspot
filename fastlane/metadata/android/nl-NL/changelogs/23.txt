@@ -1,0 +1,9 @@
+PK Spot 1.3.3: Soepele start
+
+• De app start sneller.
+• De details van een Spot volgen elke veeg.
+• Evenementen openen in een kalender, met een kleur per regio.
+• Toiletten, drinkwater en andere plekken flikkeren niet meer als je zoomt.
+• Kies de eerste dag van de week in de instellingen.
+• Suggestiemenu’s blijven bij hun veld als het toetsenbord opent.
+• Bugfixes.

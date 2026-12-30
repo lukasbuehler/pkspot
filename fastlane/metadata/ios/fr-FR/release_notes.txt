@@ -1,9 +1,8 @@
-PK Spot 1.3 : mise à jour de décembre
+PK Spot 1.3.3 : démarrage en douceur
 
-• Ajoute un Spot étape par étape, avec des photos et une note facultatives.
-• Abonne-toi aux calendriers d’événements de ton pays ou de ta communauté dans ton app de calendrier.
-• Touche un Spot et il s’ouvre à mi-hauteur, la carte reste visible.
-• Une carte plus rapide, avec des points de Spots plus lisibles.
-• Choisis une tranche d’âge ; nous ne demandons jamais ta date de naissance. Suivre d’autres membres est possible dès 16 ans.
-• Ton nom n’apparaît sur les modifications de Spots et les classements que si tu le veux.
-• Corrections et traductions.
+• L’app démarre plus vite.
+• Les détails d’un Spot suivent chaque balayage.
+• Les événements s’ouvrent dans un calendrier, avec une couleur par région.
+• Les toilettes, l’eau potable et les autres lieux ne clignotent plus quand tu zoomes.
+• Choisis le premier jour de la semaine dans les paramètres.
+• Corrections de bugs.
