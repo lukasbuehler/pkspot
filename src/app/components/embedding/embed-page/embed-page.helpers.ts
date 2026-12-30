@@ -1,7 +1,7 @@
 import { ParamMap } from "@angular/router";
 import { isCommunityKey } from "../../../../db/schemas/EventCommunities";
 import type { EventsDiscoveryView } from "../../events-page/event-discovery-view-toggle.component";
-import type { MapEmbedContent } from "../../../shared/map-embed";
+import { coerceMapEmbedContent, type MapEmbedContent } from "../../../shared/map-embed";
 import {
   type EventCalendarFilters,
   eventCalendarFilterParams,
@@ -12,8 +12,7 @@ export type EmbedType =
   | "event"
   | "event-map"
   | "events"
-  | "spot"
-  | "community";
+  | "spot";
 
 export type SupportedEmbedLanguage =
   | "en"
@@ -31,7 +30,7 @@ export interface EmbedCreditText {
   dataByLabel: string;
 }
 
-export const defaultEmbedType: EmbedType = "event";
+export const defaultEmbedType: EmbedType = "map";
 
 export const supportedEmbedLanguageCodes: SupportedEmbedLanguage[] = [
   "en",
@@ -84,8 +83,7 @@ export function coerceEmbedType(value: string | null): EmbedType | null {
     value === "event" ||
     value === "event-map" ||
     value === "events" ||
-    value === "spot" ||
-    value === "community"
+    value === "spot"
   ) {
     return value;
   }
@@ -145,7 +143,23 @@ export function readEmbedPageEventId(paramMap: ParamMap): string | null {
 }
 
 export function readEmbedPageType(paramMap: ParamMap): EmbedType | null {
-  return coerceEmbedType(paramMap.get("embedType") ?? paramMap.get("type"));
+  const value = paramMap.get("embedType") ?? paramMap.get("type");
+  // Addresses from before the community card became a map of the community.
+  if (value === "community") return "map";
+  // An address with only an event is about that event.
+  return coerceEmbedType(value) ?? (readEmbedPageEventId(paramMap) ? "event" : null);
+}
+
+export function readEmbedPageMapContent(paramMap: ParamMap): MapEmbedContent {
+  const type = paramMap.get("embedType") ?? paramMap.get("type");
+  return type === "community"
+    ? "community"
+    : coerceMapEmbedContent(paramMap.get("mapContent"));
+}
+
+/** The embed page starts with the calendar; the embed itself with the list. */
+export function readEmbedPageEventView(paramMap: ParamMap): EventsDiscoveryView {
+  return paramMap.get("view") === "list" ? "list" : "calendar";
 }
 
 export function readEmbedPageLanguage(
@@ -189,8 +203,10 @@ export function buildEmbedPageQueryParams(input: {
   /** Event calendar filters; only used by the `events` embed type. */
   eventFilters?: EventCalendarFilters;
   showSubscribe?: boolean;
-  /** How the `events` embed shows the events; the list is the default. */
+  /** How the `events` embed shows the events; the calendar is the default. */
   eventView?: EventsDiscoveryView;
+  /** Only the `event-map` embed has a header to show. */
+  showEventHeader?: boolean;
   safeArea?: SafeAreaInsets;
 }): Record<string, string | null> {
   const eventId = input.eventId.trim();
@@ -202,8 +218,11 @@ export function buildEmbedPageQueryParams(input: {
     ...(input.embedType === "events" && input.showSubscribe === false
       ? { showSubscribe: "false" }
       : {}),
-    ...(input.embedType === "events" && input.eventView === "calendar"
-      ? { view: "calendar" }
+    ...(input.embedType === "events" && input.eventView === "list"
+      ? { view: "list" }
+      : {}),
+    ...(input.embedType === "event-map" && input.showEventHeader
+      ? { showHeader: "true" }
       : {}),
     eventId: eventId || null,
     ...(input.spotIds?.length ? { spotIds: input.spotIds.join(",") } : {}),

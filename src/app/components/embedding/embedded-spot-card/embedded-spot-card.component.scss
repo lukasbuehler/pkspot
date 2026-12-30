@@ -1,0 +1,26 @@
+// The bottom margin keeps Google's logo and copyright line visible.
+:host {
+  position: absolute;
+  right: max(12px, var(--safe-area-inset-right, 0px));
+  bottom: 36px;
+  left: max(12px, var(--safe-area-inset-left, 0px));
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+
+  > div {
+    width: min(100%, 400px);
+    pointer-events: auto;
+  }
+}
+
+.embedded-spot-card {
+  overflow: hidden;
+}
+
+// The outer card has the corners and the shadow; the one inside is only a row of it.
+app-spot-preview-card {
+  --mat-card-elevated-container-shape: 0;
+  --mat-card-elevated-container-elevation: none;
+}

@@ -131,16 +131,13 @@ export function eventScheduleLabel(
   event: PkEvent,
   dateTime: DateTimeFormatService,
   dateStyle: "short" | "long" = "long",
-  showUnknownTime = true,
 ): string {
   if (event.timing?.mode === "date_only") {
     const start = utcNoonForDateKey(event.timing.start_date);
     const end = utcNoonForDateKey(
       event.timing.end_date ?? event.timing.start_date,
     );
-    const range = dateTime.formatDateRange(start, end, dateStyle, "UTC");
-    if (!showUnknownTime) return range;
-    return $localize`:@@event.timing.date_only_label:${range} · Time to be announced`;
+    return dateTime.formatDateRange(start, end, dateStyle, "UTC");
   }
   if (event.timing?.mode === "open_end") {
     const start = dateTime.format(event.start, {

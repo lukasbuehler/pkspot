@@ -886,12 +886,6 @@
         <target>Girar a la derecha</target>
       </segment>
     </unit>
-    <unit id="5557620594634616784">
-      <segment state="initial">
-        <source>No events available to embed.</source>
-        <target>No hay eventos disponibles para insertar.</target>
-      </segment>
-    </unit>
     <unit id="5574644924997298566">
       <segment state="initial">
         <source>Could not load organizations</source>
@@ -3093,8 +3087,8 @@
     </unit>
     <unit id="signup.analytics_optional">
       <segment state="translated">
-        <source>Optional: let analytics remember this device and link it to my account, to help improve PK Spot. You can change this in Settings at any time.</source>
-        <target>Opcional: permitir que las estadísticas recuerden este dispositivo y lo vinculen a mi cuenta para ayudar a mejorar PK Spot. Puedes cambiarlo en cualquier momento en Ajustes.</target>
+        <source>Optional: save an analytics ID on this device and link my visits to my account. This shows us whether people come back, so we can improve PK Spot. Not used for advertising, never sold. You can turn it off in Settings at any time.</source>
+        <target>Opcional: guardar un ID de estadísticas en este dispositivo y vincular mis visitas a mi cuenta. Así vemos si la gente vuelve y podemos mejorar PK Spot. No se usa para publicidad y nunca se vende. Puedes desactivarlo en cualquier momento en Ajustes.</target>
       </segment>
     </unit>
     <unit id="signup.display_name_required">
@@ -5763,8 +5757,8 @@
     </unit>
     <unit id="analytics.settings.description">
       <segment state="translated">
-        <source>PK Spot counts visits anonymously and stores nothing on your device for it, so a visit cannot be linked to earlier ones. Optionally, you can let analytics remember this device and link it to your account. This helps us understand how people come back to PK Spot. It is off unless you turn it on, and you can turn it off at any time.</source>
-        <target>PK Spot cuenta las visitas de forma anónima y para ello no guarda nada en tu dispositivo, así que una visita no se puede relacionar con las anteriores. Si quieres, puedes permitir que las estadísticas recuerden este dispositivo y lo vinculen a tu cuenta. Esto nos ayuda a entender cómo vuelve la gente a PK Spot. Está desactivado hasta que lo actives y puedes desactivarlo en cualquier momento.</target>
+        <source>PK Spot counts visits anonymously. For that it stores nothing on your device, so one visit cannot be linked to the next. If you turn on the switch below, an analytics ID is saved on this device and your visits are linked to your account. This shows us whether people come back, so we can improve PK Spot. We don&apos;t use this for advertising and we never sell it. Our analytics run with PostHog on servers in the EU. It is off unless you turn it on, and you can turn it off at any time, which deletes the ID from this device.</source>
+        <target>PK Spot cuenta las visitas de forma anónima. Para ello no guarda nada en tu dispositivo, así que una visita no se puede relacionar con la siguiente. Si activas la opción de abajo, se guarda un ID de estadísticas en este dispositivo y tus visitas se vinculan a tu cuenta. Así vemos si la gente vuelve y podemos mejorar PK Spot. No lo usamos para publicidad y nunca lo vendemos. Nuestras estadísticas funcionan con PostHog en servidores de la UE. Está desactivado hasta que lo actives y puedes desactivarlo en cualquier momento, lo que borra el ID de este dispositivo.</target>
       </segment>
     </unit>
     <unit id="analytics.settings.needs_age">
@@ -9042,12 +9036,6 @@
         <target>Sí: <ph id="0" equiv="INTERPOLATION" disp="{{ yesVotes() }}"/></target>
       </segment>
     </unit>
-    <unit id="5837993987248997726">
-      <segment state="initial">
-        <source>Embedding Preferences</source>
-        <target>Preferencias de integración</target>
-      </segment>
-    </unit>
     <unit id="5840654029885029666">
       <segment state="initial">
         <source>Loading updates…</source>
@@ -10897,16 +10885,16 @@
         <target>@tuusuario, canal/ID o URL completa del perfil</target>
       </segment>
     </unit>
-    <unit id="embed.consent.note">
+    <unit id="embed.choose_title">
       <segment state="translated">
-        <source> PK Spot asks your visitors before it loads maps or any third-party service, so you don&apos;t need extra consent for what happens inside the frame. Loading the frame still sends your visitors&apos; IP address to PK Spot. Mention the embedded PK Spot content in your privacy policy and link to the PK Spot Privacy Policy. </source>
-        <target>PK Spot pregunta a tus visitantes antes de cargar mapas o cualquier servicio de terceros, así que no necesitas un consentimiento adicional para lo que ocurre dentro del marco. Al cargar el marco, PK Spot sigue recibiendo la dirección IP de tus visitantes. Menciona el contenido incrustado de PK Spot en tu política de privacidad y enlaza la Política de privacidad de PK Spot.</target>
+        <source>Choose what to show</source>
+        <target>Elige qué mostrar</target>
       </segment>
     </unit>
-    <unit id="embed.consent.policyLink">
+    <unit id="embed.consent.note">
       <segment state="translated">
-        <source>PK Spot Privacy Policy</source>
-        <target>Política de privacidad de PK Spot</target>
+        <source> PK Spot asks your visitors before it loads maps or any third-party service, so you don&apos;t need extra consent for what happens inside the frame. </source>
+        <target>PK Spot pregunta a tus visitantes antes de cargar mapas o cualquier servicio de terceros, así que no necesitas un consentimiento adicional para lo que ocurre dentro del marco.</target>
       </segment>
     </unit>
     <unit id="embed.event_community_label">
@@ -10921,28 +10909,94 @@
         <target>Puedes elegir hasta <ph id="0" equiv="INTERPOLATION" disp="{{ maxEventCountries }}"/> países.</target>
       </segment>
     </unit>
+    <unit id="embed.events.filter_hint">
+      <segment state="translated">
+        <source> Leave everything empty to show all events. </source>
+        <target>Deja todo vacío para mostrar todos los eventos.</target>
+      </segment>
+    </unit>
+    <unit id="embed.events.filter_label">
+      <segment state="translated">
+        <source>Which events</source>
+        <target>Qué eventos</target>
+      </segment>
+    </unit>
+    <unit id="embed.events.view_label">
+      <segment state="translated">
+        <source>Show the events as</source>
+        <target>Mostrar los eventos como</target>
+      </segment>
+    </unit>
+    <unit id="embed.intro">
+      <segment state="translated">
+        <source> Show parkour Spots and events on your own website, free of charge. Choose what to show, check the preview and copy the code. </source>
+        <target>Muestra Spots de parkour y eventos en tu propio sitio web, gratis. Elige qué mostrar, revisa la vista previa y copia el código.</target>
+      </segment>
+    </unit>
+    <unit id="embed.language.auto">
+      <segment state="translated">
+        <source>Automatic</source>
+        <target>Automático</target>
+      </segment>
+    </unit>
+    <unit id="embed.language.auto_hint">
+      <segment state="translated">
+        <source>Follows the language of each visitor&apos;s browser.</source>
+        <target>Sigue el idioma del navegador de cada visitante.</target>
+      </segment>
+    </unit>
     <unit id="embed.map.all">
       <segment state="translated">
         <source>All Spots</source>
         <target>Todos los Spots</target>
       </segment>
     </unit>
+    <unit id="embed.map.all_hint">
+      <segment state="translated">
+        <source> Every Spot on PK Spot. Visitors can move the map anywhere. </source>
+        <target>Todos los Spots de PK Spot. Los visitantes pueden mover el mapa a cualquier lugar.</target>
+      </segment>
+    </unit>
     <unit id="embed.map.area">
       <segment state="translated">
-        <source>An area you choose</source>
-        <target>Una zona a tu elección</target>
+        <source>Custom area</source>
+        <target>Zona personalizada</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.area_choose">
+      <segment state="translated">
+        <source>Choose area</source>
+        <target>Elegir zona</target>
       </segment>
     </unit>
     <unit id="embed.map.area_hint">
       <segment state="translated">
-        <source> Move this map until it shows the area you want. </source>
-        <target>Mueve este mapa hasta que muestre la zona que quieres.</target>
+        <source> Move and zoom the map until the area is inside the frame. Your visitors start there and can look around it, but not far beyond it. </source>
+        <target>Mueve y amplía el mapa hasta que la zona quede dentro del marco. Tus visitantes empiezan ahí y pueden mirar alrededor, pero no mucho más allá.</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.area_jump">
+      <segment state="translated">
+        <source>Jump to a place</source>
+        <target>Ir a un lugar</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.area_view_label">
+      <segment state="translated">
+        <source>Map view</source>
+        <target>Vista del mapa</target>
       </segment>
     </unit>
     <unit id="embed.map.community">
       <segment state="translated">
-        <source>The area of a community</source>
-        <target>La zona de una comunidad</target>
+        <source>Community</source>
+        <target>Comunidad</target>
+      </segment>
+    </unit>
+    <unit id="embed.map.community_hint">
+      <segment state="translated">
+        <source> The Spots in one city, region or country. Visitors can look around it, but not far beyond it. </source>
+        <target>Los Spots de una ciudad, región o país. Los visitantes pueden mirar alrededor, pero no mucho más allá.</target>
       </segment>
     </unit>
     <unit id="embed.map.content_label">
@@ -10951,28 +11005,46 @@
         <target>Qué muestra el mapa</target>
       </segment>
     </unit>
-    <unit id="embed.map.limit_hint">
-      <segment state="translated">
-        <source> Visitors can look around the area, but not far beyond it. </source>
-        <target>Los visitantes pueden mirar alrededor de la zona, pero no mucho más allá.</target>
-      </segment>
-    </unit>
     <unit id="embed.map.organization">
       <segment state="translated">
-        <source>Spots an organization verified</source>
-        <target>Spots verificados por una organización</target>
+        <source>Verified by an organization</source>
+        <target>Verificados por una organización</target>
       </segment>
     </unit>
     <unit id="embed.map.organization_hint">
       <segment state="translated">
-        <source>The map always shows the Spots the organization verifies at that moment.</source>
-        <target>El mapa siempre muestra los Spots que la organización verifica en ese momento.</target>
+        <source> Only the Spots this organization verifies. New ones appear on your website by themselves. </source>
+        <target>Solo los Spots que verifica esta organización. Los nuevos aparecen solos en tu sitio web.</target>
       </segment>
     </unit>
     <unit id="embed.map.organization_label">
       <segment state="translated">
         <source>Organization</source>
         <target>Organización</target>
+      </segment>
+    </unit>
+    <unit id="embed.preview.empty">
+      <segment state="translated">
+        <source>Choose what to show and the preview appears here.</source>
+        <target>Elige qué mostrar y la vista previa aparece aquí.</target>
+      </segment>
+    </unit>
+    <unit id="embed.preview.empty_event">
+      <segment state="translated">
+        <source>Choose an event and the preview appears here.</source>
+        <target>Elige un evento y la vista previa aparece aquí.</target>
+      </segment>
+    </unit>
+    <unit id="embed.preview.empty_spots">
+      <segment state="translated">
+        <source>Choose a Spot and the preview appears here.</source>
+        <target>Elige un Spot y la vista previa aparece aquí.</target>
+      </segment>
+    </unit>
+    <unit id="embed.preview_label">
+      <segment state="translated">
+        <source>Preview</source>
+        <target>Vista previa</target>
       </segment>
     </unit>
     <unit id="embed.safe_area.bottom">
@@ -10983,8 +11055,8 @@
     </unit>
     <unit id="embed.safe_area.hint">
       <segment state="translated">
-        <source> Only for a page that shows the embed inside a drawn phone: the space in pixels that its notch and home indicator cover. </source>
-        <target>Solo para páginas que muestran el contenido incrustado dentro de un teléfono dibujado: el espacio en píxeles que cubren su muesca y su indicador de inicio.</target>
+        <source> Only needed when your page shows the embed inside a drawn phone. Enter how many pixels its notch and home indicator cover on each side. </source>
+        <target>Solo hace falta si tu página muestra la inserción dentro de un teléfono dibujado. Indica cuántos píxeles cubren la muesca y el indicador de inicio en cada lado.</target>
       </segment>
     </unit>
     <unit id="embed.safe_area.left">
@@ -11001,14 +11073,98 @@
     </unit>
     <unit id="embed.safe_area.title">
       <segment state="translated">
-        <source>Device safe area</source>
-        <target>Área segura del dispositivo</target>
+        <source>For a phone mockup</source>
+        <target>Para una maqueta de teléfono</target>
       </segment>
     </unit>
     <unit id="embed.safe_area.top">
       <segment state="translated">
         <source>Top</source>
         <target>Arriba</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.accept_summary">
+      <segment state="translated">
+        <source> The main points: add the texts above. Don&apos;t charge for the embed or present it as your own. Don&apos;t change or cover it, its credits or the question to your visitors. Don&apos;t use it on a website for children under 13. We may switch off an embed at any time. </source>
+        <target>Lo principal: añade los textos de arriba. No cobres por la inserción ni la presentes como tuya. No cambies ni tapes la inserción, sus créditos ni la pregunta a tus visitantes. No la uses en un sitio web para niños menores de 13 años. Podemos desactivar una inserción en cualquier momento.</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.accept_title">
+      <segment state="translated">
+        <source>Accept the Embedding Terms</source>
+        <target>Acepta las Condiciones de integración</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.code_hint">
+      <segment state="translated">
+        <source> Put it into the HTML of your page where the embed should appear. Website builders have a block for HTML or embed code. </source>
+        <target>Ponlo en el HTML de tu página, donde deba aparecer la inserción. Los creadores de sitios web tienen un bloque para HTML o código de inserción.</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.code_needs_content">
+      <segment state="translated">
+        <source> Choose what to show at the top of this page first. </source>
+        <target>Elige primero qué mostrar al principio de esta página.</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.code_title">
+      <segment state="translated">
+        <source>Paste the code</source>
+        <target>Pega el código</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.privacy_hint">
+      <segment state="translated">
+        <source> Keep the link to the PK Spot Privacy Policy. </source>
+        <target>Mantén el enlace a la política de privacidad de PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.privacy_label">
+      <segment state="translated">
+        <source>For your privacy policy</source>
+        <target>Para tu política de privacidad</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.privacy_text">
+      <segment state="translated">
+        <source>This website shows content from PK Spot in a frame. When the frame loads, your IP address is sent to PK Spot and its hosting provider Cloudflare. Nothing else loads until you agree to it inside the frame. Your browser then also connects to Google (Google Maps, Firebase and reCAPTCHA) and to the search service of PK Spot. More information is in the PK Spot Privacy Policy (https://pkspot.app/privacy-policy).</source>
+        <target>Este sitio web muestra contenido de PK Spot en un marco. Al cargarse el marco, tu dirección IP se transmite a PK Spot y a su proveedor de alojamiento Cloudflare. No se carga nada más hasta que aceptes dentro del marco. Entonces tu navegador también se conecta a Google (Google Maps, Firebase y reCAPTCHA) y al servicio de búsqueda de PK Spot. Más información en la política de privacidad de PK Spot (https://pkspot.app/privacy-policy).</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.terms_hint">
+      <segment state="translated">
+        <source> No terms of service? Put it in the legal text that governs the use of your website. </source>
+        <target>¿No tienes condiciones de uso? Ponlo en el texto legal que regula el uso de tu sitio web.</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.terms_label">
+      <segment state="translated">
+        <source>For your terms of service</source>
+        <target>Para tus condiciones de uso</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.terms_text">
+      <segment state="translated">
+        <source>This website includes Google Maps features and content. Your use of Google Maps features and content is subject to the current versions of the Google Maps/Google Earth Additional Terms of Service (https://maps.google.com/help/terms_maps/) and the Google Privacy Policy (https://policies.google.com/privacy).</source>
+        <target>Este sitio web incluye funciones y contenidos de Google Maps. Su uso está sujeto a las versiones vigentes de los Términos del Servicio Adicionales de Google Maps/Google Earth (https://maps.google.com/help/terms_maps/) y de la Política de Privacidad de Google (https://policies.google.com/privacy).</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.texts_intro">
+      <segment state="translated">
+        <source> Your visitors need to know that the embed uses Google Maps and comes from PK Spot. You can copy both texts and adapt them. </source>
+        <target>Tus visitantes deben saber que la inserción usa Google Maps y viene de PK Spot. Puedes copiar ambos textos y adaptarlos.</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.texts_title">
+      <segment state="translated">
+        <source>Add two short texts to your website</source>
+        <target>Añade dos textos cortos a tu sitio web</target>
+      </segment>
+    </unit>
+    <unit id="embed.setup.title">
+      <segment state="translated">
+        <source>Add it to your website</source>
+        <target>Añádelo a tu sitio web</target>
       </segment>
     </unit>
     <unit id="embed.terms.accept">
@@ -11027,6 +11183,18 @@
       <segment state="translated">
         <source>Read the Embedding Terms</source>
         <target>Leer las Condiciones de integración</target>
+      </segment>
+    </unit>
+    <unit id="embed.title">
+      <segment state="translated">
+        <source>Embed PK Spot</source>
+        <target>Integrar PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="embed.type_label">
+      <segment state="translated">
+        <source>What to show on your website</source>
+        <target>Qué muestra tu sitio web</target>
       </segment>
     </unit>
     <unit id="embedConsent.eyebrow.default">
@@ -11369,12 +11537,6 @@
       <segment state="initial">
         <source>Event tags</source>
         <target>Etiquetas del evento</target>
-      </segment>
-    </unit>
-    <unit id="event.timing.date_only_label">
-      <segment state="initial">
-        <source><ph id="0" equiv="PH" disp="range"/> · Time to be announced</source>
-        <target><ph id="0" equiv="PH" disp="range"/> · Hora por confirmar</target>
       </segment>
     </unit>
     <unit id="event.timing.open_end_label">
@@ -14660,12 +14822,6 @@
         <target>Una identidad pública exige un nivel de prueba mayor</target>
       </segment>
     </unit>
-    <unit id="4323470180912194028">
-      <segment state="initial">
-        <source>Copy</source>
-        <target>Copiar</target>
-      </segment>
-    </unit>
     <unit id="4344855956830123370">
       <segment state="initial">
         <source>Apply crop</source>
@@ -14706,12 +14862,6 @@
       <segment state="initial">
         <source> Eligible attendees and update subscribers will be notified according to their choices. </source>
         <target> Los asistentes que cumplan los requisitos y los suscriptores de actualizaciones recibirán notificaciones según sus preferencias. </target>
-      </segment>
-    </unit>
-    <unit id="4973187879197257053">
-      <segment state="initial">
-        <source>Embed Type</source>
-        <target>Tipo de integración</target>
       </segment>
     </unit>
     <unit id="4977581904635287208">
@@ -15066,12 +15216,6 @@
       <segment state="initial">
         <source>Failed to update community card suggestion</source>
         <target>No se pudo actualizar la sugerencia de tarjeta de comunidad</target>
-      </segment>
-    </unit>
-    <unit id="822217384326702238">
-      <segment state="initial">
-        <source>HTML Embed Code</source>
-        <target>Código HTML de integración</target>
       </segment>
     </unit>
     <unit id="8228088429714277489">
@@ -15474,6 +15618,30 @@
       <segment state="initial">
         <source>Account</source>
         <target>Cuenta</target>
+      </segment>
+    </unit>
+    <unit id="code_block.copied">
+      <segment state="translated">
+        <source>Copied</source>
+        <target>Copiado</target>
+      </segment>
+    </unit>
+    <unit id="code_block.copy_code">
+      <segment state="translated">
+        <source>Copy code</source>
+        <target>Copiar el código</target>
+      </segment>
+    </unit>
+    <unit id="code_block.copy_failed">
+      <segment state="translated">
+        <source>Could not copy. Select the text and copy it yourself.</source>
+        <target>No se pudo copiar. Selecciona el texto y cópialo tú.</target>
+      </segment>
+    </unit>
+    <unit id="code_block.copy_text">
+      <segment state="translated">
+        <source>Copy text</source>
+        <target>Copiar el texto</target>
       </segment>
     </unit>
     <unit id="common.cancel">
@@ -16757,12 +16925,6 @@
       <segment state="initial">
         <source>Approved</source>
         <target>Aprobado</target>
-      </segment>
-    </unit>
-    <unit id="5911489025294875166">
-      <segment state="initial">
-        <source>Select content to preview your embed.</source>
-        <target>Selecciona contenido para previsualizar lo que vas a insertar.</target>
       </segment>
     </unit>
     <unit id="5911495341996816625">
@@ -25836,12 +25998,6 @@
       <segment state="translated">
         <source>Continents</source>
         <target>Continentes</target>
-      </segment>
-    </unit>
-    <unit id="8894682062042872593">
-      <segment state="translated">
-        <source>Leave empty to show events from every country.</source>
-        <target>Déjalo vacío para mostrar eventos de todos los países.</target>
       </segment>
     </unit>
     <unit id="8396242606501636340">

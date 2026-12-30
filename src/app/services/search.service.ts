@@ -1594,12 +1594,15 @@ export class SearchService {
    * equally relevant Events, running and upcoming ones come before past
    * editions so a "Swiss Jam" query surfaces the coming year first.
    */
-  public async searchEvents(query: string): Promise<EventSearchPreview[]> {
+  public async searchEvents(
+    query: string,
+    limit = this.eventSearchParameters.per_page,
+  ): Promise<EventSearchPreview[]> {
     try {
       const result = await this.client
         .collections(this.TYPESENSE_COLLECTION_EVENTS)
         .documents()
-        .search({ q: query, ...this.eventSearchParameters }, {});
+        .search({ q: query, ...this.eventSearchParameters, per_page: limit }, {});
 
       const hits = (result as any)?.hits ?? [];
       const previews: EventSearchPreview[] = hits

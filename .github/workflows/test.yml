@@ -3,9 +3,10 @@ name: Tests
 on:
   push:
     branches: [main, development]
-  # PRs run CI only when their branch lives in this repository (maintainer,
-  # agent and Dependabot branches). Every job checks this, so PRs from forks
-  # never run workflows automatically; start those by hand after review.
+  # The full suite runs only for PRs whose branch lives in this repository
+  # (maintainer, agent and Dependabot branches). PRs from forks run "Unit Tests"
+  # and "Lint"; every other job checks for a fork and skips. Those two run code
+  # from the fork, so never give them secrets or more than read permissions.
   pull_request:
     branches: [main, development]
   workflow_dispatch:
@@ -29,8 +30,11 @@ concurrency:
 jobs:
   unit-tests:
     name: Unit Tests
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Also runs for PRs from forks.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout repository
@@ -59,7 +63,7 @@ jobs:
       - name: Test the drift and smoke check helpers
         run: npm run test:live-checks
 
-      - name: Test the emulator plan
+      - name: Test the CI scripts
         run: npm run test:ci-plan
 
       - name: Upload test results
@@ -117,8 +121,11 @@ jobs:
 
   lint:
     name: Lint
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Also runs for PRs from forks.
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout repository

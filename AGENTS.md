@@ -71,7 +71,8 @@ hold the details; read the ones your task touches before you start.
   on every PR into `main`. PRs into `development` skip the Firebase emulator
   suites that their changes cannot affect; the rules are in
   `scripts/ci/emulator-plan.mjs`, and `node scripts/ci/emulator-plan.mjs --base
-  origin/development` shows the plan for a branch. PRs from forks run no CI.
+  origin/development` shows the plan for a branch. PRs from forks run only the
+  unit tests, lint and the contribution checks, without secrets.
   Merge only when it is green. `npm run test:all` runs everything locally when
   you need it.
 - Do not report work as done while a test you ran or the build fails. Fix it or

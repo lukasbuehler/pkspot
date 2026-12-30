@@ -165,6 +165,20 @@ describe("EntityReferenceAutocompleteComponent", () => {
     expect(valueChange).toHaveBeenCalledWith("");
   });
 
+  it("empties a field that only jumps somewhere", async () => {
+    const component = await createComponent("community");
+    fixture.componentRef.setInput("clearAfterSelection", true);
+    const selectionChange = vi.fn();
+    component.selectionChange.subscribe(selectionChange);
+    const option: EntityReferenceOption = { id: "locality:ch:bs:basel", label: "Basel", subtitle: "" };
+
+    component.selectOption({ option: { value: option } } as never);
+
+    expect(selectionChange).toHaveBeenCalledWith(option);
+    expect(component.selected()).toBeNull();
+    expect(component.searchControl.value).toBe("");
+  });
+
   it("emits hierarchical community metadata for area filtering", async () => {
     const component = await createComponent("community");
     const selectionChange = vi.fn();
