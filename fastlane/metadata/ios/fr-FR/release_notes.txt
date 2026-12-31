@@ -2,7 +2,6 @@ PK Spot 1.3.3 : du bon pied
 
 • L’app démarre plus vite.
 • Les détails d’un Spot suivent chaque balayage.
-• Les événements s’ouvrent dans un calendrier, avec une couleur par région.
-• Les toilettes, l’eau potable et les autres lieux ne clignotent plus quand tu zoomes.
+• La page des événements affiche maintenant un calendrier, avec une couleur par région.
 • Choisis le premier jour de la semaine dans les paramètres.
 • Corrections de bugs.

@@ -2,8 +2,7 @@ PK Spot 1.3.3: Con buen pie
 
 • La app se abre más rápido.
 • Los detalles de un Spot siguen cada deslizamiento.
-• Los eventos se abren en un calendario, con un color para cada región.
-• Los baños, el agua potable y otros lugares ya no parpadean al hacer zoom.
+• La página de eventos muestra ahora un calendario, con un color para cada región.
 • Elige el primer día de la semana en Ajustes.
 • Los menús de sugerencias se quedan junto a su campo al abrir el teclado.
 • Corrección de errores.

@@ -8219,26 +8219,14 @@
     </unit>
     <unit id="release.1_3_3.events.body">
       <segment state="translated">
-        <source>The Events page opens in a calendar, with a colour for each region.</source>
-        <target>La page des événements s’ouvre dans un calendrier, avec une couleur par région.</target>
+        <source>The Events page now shows a calendar, with a colour for each region.</source>
+        <target>La page des événements affiche maintenant un calendrier, avec une couleur par région.</target>
       </segment>
     </unit>
     <unit id="release.1_3_3.events.title">
       <segment state="translated">
-        <source>Events in a calendar</source>
-        <target>Les événements dans un calendrier</target>
-      </segment>
-    </unit>
-    <unit id="release.1_3_3.map.body">
-      <segment state="translated">
-        <source>Toilets, drinking water and other places no longer flicker while you zoom.</source>
-        <target>Les toilettes, l’eau potable et les autres lieux ne clignotent plus quand tu zoomes.</target>
-      </segment>
-    </unit>
-    <unit id="release.1_3_3.map.title">
-      <segment state="translated">
-        <source>A calmer map</source>
-        <target>Une carte plus calme</target>
+        <source>A calendar for events</source>
+        <target>Un calendrier des événements</target>
       </segment>
     </unit>
     <unit id="release.1_3_3.name">

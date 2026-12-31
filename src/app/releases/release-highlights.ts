@@ -43,25 +43,20 @@ export interface ReleaseHighlight {
 export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly ReleaseHighlight[]>> = {
   "1.3.3": [
     {
-      icon: "play_circle",
+      icon: "rocket_launch",
       tone: "primary",
       title: $localize`:@@release.1_3_3.start.title:Apps that start faster`,
       body: $localize`:@@release.1_3_3.start.body:The iPhone and Android apps open faster, and a Spot's details follow every swipe.`,
     },
     {
       icon: "calendar_month",
-      title: $localize`:@@release.1_3_3.events.title:Events in a calendar`,
-      body: $localize`:@@release.1_3_3.events.body:The Events page opens in a calendar, with a colour for each region.`,
+      title: $localize`:@@release.1_3_3.events.title:A calendar for events`,
+      body: $localize`:@@release.1_3_3.events.body:The Events page now shows a calendar, with a colour for each region.`,
     },
     {
       icon: "code",
       title: $localize`:@@release.1_3_3.embeds.title:Maps for your website`,
       body: $localize`:@@release.1_3_3.embeds.body:Embed a map of an area, a community or the Spots an organization verified.`,
-    },
-    {
-      icon: "map",
-      title: $localize`:@@release.1_3_3.map.title:A calmer map`,
-      body: $localize`:@@release.1_3_3.map.body:Toilets, drinking water and other places no longer flicker while you zoom.`,
     },
   ],
   "1.3.2": [

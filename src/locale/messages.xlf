@@ -14640,22 +14640,12 @@
     </unit>
     <unit id="release.1_3_3.events.body">
       <segment>
-        <source>The Events page opens in a calendar, with a colour for each region.</source>
+        <source>The Events page now shows a calendar, with a colour for each region.</source>
       </segment>
     </unit>
     <unit id="release.1_3_3.events.title">
       <segment>
-        <source>Events in a calendar</source>
-      </segment>
-    </unit>
-    <unit id="release.1_3_3.map.body">
-      <segment>
-        <source>Toilets, drinking water and other places no longer flicker while you zoom.</source>
-      </segment>
-    </unit>
-    <unit id="release.1_3_3.map.title">
-      <segment>
-        <source>A calmer map</source>
+        <source>A calendar for events</source>
       </segment>
     </unit>
     <unit id="release.1_3_3.name">

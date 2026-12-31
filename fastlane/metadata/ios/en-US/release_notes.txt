@@ -2,7 +2,6 @@ PK Spot 1.3.3: Smooth Start
 
 • The app starts faster.
 • A Spot’s details follow every swipe.
-• Events open in a calendar, with a colour for each region.
-• Toilets, drinking water and other places no longer flicker while you zoom.
+• The Events page now shows a calendar, with a colour for each region.
 • Choose the first day of the week in Settings.
 • Bug fixes.

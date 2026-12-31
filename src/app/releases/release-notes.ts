@@ -82,13 +82,12 @@ export const RELEASES: readonly Release[] = [
         { icon: "code" },
         { icon: "verified" },
       ],
-      centerpiece: { icon: "play_circle" },
+      centerpiece: { icon: "rocket_launch" },
     },
     notes: [
       "The iPhone and Android apps start faster",
       "The sheet with a Spot's details follows every swipe and keeps moving while the Spot loads",
-      "Toilets, drinking water and other places on the map no longer flicker while you zoom",
-      "The Events page opens in a calendar with a colour for each region and country flags, and you can filter it by region or country",
+      "The Events page now shows a calendar with a colour for each region and country flags, and you can filter it by region or country",
       "Events say when their venue is still to be announced",
       "Choose the first day of the week for all calendars in Settings",
       "Embed a map of an area, a community or the Spots an organization verified on your website; tapping a Spot there shows its details first",
@@ -99,6 +98,7 @@ export const RELEASES: readonly Release[] = [
         text: "Fixes:",
         items: [
           "Changing a Spot and its organizations at the same time saves everything",
+          "Toilets, drinking water and other places on the map no longer flicker while you zoom",
           "On Android, suggestion menus stay at their field when the keyboard opens",
           "Links to a community open the map there and not on the whole country",
         ],

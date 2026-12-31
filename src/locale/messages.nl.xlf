@@ -8381,26 +8381,14 @@
     </unit>
     <unit id="release.1_3_3.events.body">
       <segment state="translated">
-        <source>The Events page opens in a calendar, with a colour for each region.</source>
-        <target>De evenementenpagina opent in een kalender, met een kleur per regio.</target>
+        <source>The Events page now shows a calendar, with a colour for each region.</source>
+        <target>De evenementenpagina toont nu een kalender, met een kleur per regio.</target>
       </segment>
     </unit>
     <unit id="release.1_3_3.events.title">
       <segment state="translated">
-        <source>Events in a calendar</source>
-        <target>Evenementen in een kalender</target>
-      </segment>
-    </unit>
-    <unit id="release.1_3_3.map.body">
-      <segment state="translated">
-        <source>Toilets, drinking water and other places no longer flicker while you zoom.</source>
-        <target>Toiletten, drinkwater en andere plekken flikkeren niet meer als je zoomt.</target>
-      </segment>
-    </unit>
-    <unit id="release.1_3_3.map.title">
-      <segment state="translated">
-        <source>A calmer map</source>
-        <target>Een rustigere kaart</target>
+        <source>A calendar for events</source>
+        <target>Een evenementenkalender</target>
       </segment>
     </unit>
     <unit id="release.1_3_3.name">
