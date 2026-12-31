@@ -259,6 +259,13 @@ const routeVisualCases: RouteVisualCase[] = [
     fixedTime: "2026-07-20T12:00:00.000Z",
   },
   {
+    name: "events-mobile-calendar-filtered",
+    path: "/events?view=calendar&month=2026-08&category=jam",
+    viewport: mobileViewport,
+    eventIndexFixture: true,
+    fixedTime: "2026-07-20T12:00:00.000Z",
+  },
+  {
     name: "events-filtered-switzerland",
     path: "/events?view=list&area=country:ch",
     fullPage: true,

@@ -24,6 +24,20 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+.all-events-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  // Long translations put the toggle on its own line instead of squeezing it.
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-block: 2rem 0.75rem;
+}
+
+.all-events-header h2 {
+  margin: 0;
+}
+
 .live-events {
   margin-bottom: 1.25rem;
 }

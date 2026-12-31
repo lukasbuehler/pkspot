@@ -2741,12 +2741,6 @@
         <target>Meine Events schließen</target>
       </segment>
     </unit>
-    <unit id="my_events.description">
-      <segment state="initial">
-        <source> Events you plan to attend or want to keep handy. </source>
-        <target> Events, die du besuchen oder im Blick behalten möchtest. </target>
-      </segment>
-    </unit>
     <unit id="my_events.device_note">
       <segment state="initial">
         <source> Saved on this device. Sign in to sync your events. </source>

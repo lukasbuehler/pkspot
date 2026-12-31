@@ -11,30 +11,11 @@
 }
 
 .my-events-heading {
-  display: flex;
-  gap: 0.75rem;
-  margin-bottom: 0.875rem;
+  margin: 0 0 0.75rem;
 }
 
-.my-events-heading h2,
-.my-events-heading p {
-  margin: 0;
-}
-
-.my-events-heading p,
 .device-note {
   color: var(--mat-sys-on-surface-variant);
-}
-
-.my-events-icon {
-  display: grid;
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
-  place-items: center;
-  border-radius: 13px;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
 }
 
 .my-events-tabs {

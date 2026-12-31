@@ -2741,12 +2741,6 @@
         <target>Chiudi i miei eventi</target>
       </segment>
     </unit>
-    <unit id="my_events.description">
-      <segment state="initial">
-        <source> Events you plan to attend or want to keep handy. </source>
-        <target> Eventi a cui vuoi partecipare o che vuoi tenere a portata di mano. </target>
-      </segment>
-    </unit>
     <unit id="my_events.device_note">
       <segment state="initial">
         <source> Saved on this device. Sign in to sync your events. </source>
