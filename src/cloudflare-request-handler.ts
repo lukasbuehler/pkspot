@@ -21,6 +21,13 @@ type RenderRequest = (
   request: Request,
 ) => Promise<Response | null> | Response | null;
 const locales = new Set<string>(SUPPORTED_UI_LOCALES);
+const sitemapLocalePattern = SUPPORTED_UI_LOCALES.map((locale) =>
+  locale.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"),
+).join("|");
+const SITEMAP_PATH_PATTERN = new RegExp(
+  `^(?:(?:\\/(?:${sitemapLocalePattern}))?\\/(?:assets\\/)?(sitemap\\.xml)|\\/(sitemap-[a-z]+-\\d+\\.xml))$`,
+  "u",
+);
 const LEGACY_ASSET_HEADER = "X-PKSpot-Legacy-Asset";
 
 export interface CloudflareWorkerEnvironment {
@@ -132,9 +139,7 @@ async function routeRequest(
   const legacy = getLegacySsrRedirectTarget(url.pathname + url.search);
   if (legacy) return redirect(legacy, 301);
   // The index and the files it lists, such as /sitemap-spots-1.xml.
-  const sitemap = url.pathname.match(
-    /^(?:(?:\/(?:en|de|fr|it|es|nl))?\/(?:assets\/)?(sitemap\.xml)|\/(sitemap-[a-z]+-\d+\.xml))$/u,
-  );
+  const sitemap = url.pathname.match(SITEMAP_PATH_PATTERN);
   if (sitemap) {
     return redirect(
       `https://storage.googleapis.com/parkour-base-project.appspot.com/${sitemap[1] ?? sitemap[2]}`,

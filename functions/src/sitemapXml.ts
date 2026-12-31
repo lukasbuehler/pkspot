@@ -1,3 +1,7 @@
+import { SUPPORTED_UI_LOCALES } from "../../src/app/config/ui-locales";
+import { RELEASES } from "../../src/app/releases/release-notes";
+import { CURRENT_TERMS_VERSION } from "../../src/app/services/consent-version";
+
 const BASE_URL = "https://pkspot.app";
 const APP_HOSTS = new Set([
   "pkspot.app",
@@ -5,8 +9,8 @@ const APP_HOSTS = new Set([
   "origin.pkspot.app",
 ]);
 
-// Supported languages - must match the Angular i18n setup
-const SUPPORTED_LOCALES = ["en", "de", "fr", "it", "es", "nl"];
+// Supported languages - shared with the Angular i18n and Worker setup
+const SUPPORTED_LOCALES: readonly string[] = SUPPORTED_UI_LOCALES;
 const DEFAULT_LOCALE = "en";
 
 // Static pages from app.routes.ts (excluding redirects, auth-required,
@@ -16,7 +20,6 @@ const DEFAULT_LOCALE = "en";
 const STATIC_PAGES = [
   { path: "/map", priority: "1.0", changefreq: "daily" },
   { path: "/events", priority: "0.8", changefreq: "weekly" },
-  { path: "/events/swissjam25", priority: "0.7", changefreq: "weekly" },
   { path: "/about", priority: "0.7", changefreq: "monthly" },
   { path: "/download", priority: "0.7", changefreq: "monthly" },
   { path: "/support", priority: "0.5", changefreq: "monthly" },
@@ -27,6 +30,25 @@ const STATIC_PAGES = [
   { path: "/impressum", priority: "0.3", changefreq: "yearly" },
   { path: "/embed", priority: "0.4", changefreq: "monthly" },
 ] as const;
+
+const LATEST_RELEASE = RELEASES[0];
+
+function staticPageLastMod(path: string): string | undefined {
+  if (path === "/releases") {
+    return getLastModDate(LATEST_RELEASE?.date);
+  }
+  return undefined;
+}
+
+function staticPageRevision(path: string): string | undefined {
+  if (path === "/releases" && LATEST_RELEASE) {
+    return `release:${LATEST_RELEASE.version}:${LATEST_RELEASE.date}`;
+  }
+  if (path === "/terms-of-service" || path === "/privacy-policy") {
+    return `terms:${CURRENT_TERMS_VERSION}`;
+  }
+  return undefined;
+}
 
 /**
  * Brand images appear on every page (header logo, default share image, app
@@ -54,6 +76,18 @@ export interface SpotSitemapData {
   media?: Array<{ type?: string; src?: string; isInStorage?: boolean; isReported?: boolean }>;
   slug?: string;
   time_updated?: { seconds: number; nanoseconds: number };
+  rating?: number;
+  num_reviews?: number;
+  address?: unknown;
+  place_names?: unknown;
+  is_reported?: boolean;
+  report_reason?: string;
+  public_notice?: {
+    code?: string;
+    severity?: string;
+    message?: string;
+    source?: string;
+  };
 }
 
 export interface CommunitySitemapData {
@@ -95,7 +129,7 @@ export interface SitemapGenerationStats {
 
 export interface ResolvedSitemapEntry {
   path: string;
-  lastmod: string;
+  lastmod?: string;
   changefreq: string;
   priority: string;
 }
@@ -141,27 +175,29 @@ function buildSitemapHeader(): string {
 
 /**
  * Generates a URL entry with hreflang annotations for all supported locales.
+ * Omits `<lastmod>` when no true update date is known.
  */
 function generateUrlWithHreflang(
   path: string,
-  lastmod: string,
+  lastmod: string | undefined,
   changefreq: string,
   priority: string,
-  images: readonly string[] = []
+  images: readonly string[] = [],
+  locales: readonly string[] = SUPPORTED_LOCALES
 ): string {
+  const lastmodLine = lastmod ? `    <lastmod>${lastmod}</lastmod>\n` : "";
   let xml = "";
 
-  for (const locale of SUPPORTED_LOCALES) {
+  for (const locale of locales) {
     const fullUrl = `${BASE_URL}/${locale}${path}`;
 
     xml += `  <url>
     <loc>${fullUrl}</loc>
-    <lastmod>${lastmod}</lastmod>
-    <changefreq>${changefreq}</changefreq>
+${lastmodLine}    <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
 `;
 
-    for (const altLocale of SUPPORTED_LOCALES) {
+    for (const altLocale of locales) {
       const altUrl = `${BASE_URL}/${altLocale}${path}`;
       const hreflangCode = getHreflangCode(altLocale);
       xml += `    <xhtml:link rel="alternate" hreflang="${hreflangCode}" href="${altUrl}"/>
@@ -193,28 +229,47 @@ function getNowDateString(): string {
   return new Date().toISOString().split("T")[0];
 }
 
-function getLastModDate(
-  timeUpdated:
-    | SpotSitemapData["time_updated"]
-    | CommunitySitemapData["generatedAt"]
-    | CommunitySitemapData["sourceMaxUpdatedAt"]
-    | EventSitemapData["time_updated"]
-    | EventSitemapData["updatedAt"]
-    | EventSitemapData["startDate"],
-  fallbackDate: string
-): string {
+type SitemapTimestamp =
+  | SpotSitemapData["time_updated"]
+  | CommunitySitemapData["generatedAt"]
+  | CommunitySitemapData["sourceMaxUpdatedAt"]
+  | EventSitemapData["time_updated"]
+  | EventSitemapData["updatedAt"]
+  | EventSitemapData["start"]
+  | EventSitemapData["startDate"];
+
+function getLastModTimestamp(
+  timeUpdated: SitemapTimestamp
+): string | undefined {
   if (typeof timeUpdated === "string") {
-    const parsed = new Date(timeUpdated);
-    return Number.isNaN(parsed.getTime())
-      ? fallbackDate
-      : parsed.toISOString().split("T")[0];
+    const trimmed = timeUpdated.trim();
+    if (!trimmed) {
+      return undefined;
+    }
+    const parsed = new Date(trimmed);
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
   }
 
-  if (!timeUpdated?.seconds) {
-    return fallbackDate;
+  if (
+    typeof timeUpdated?.seconds !== "number" ||
+    !Number.isFinite(timeUpdated.seconds) ||
+    timeUpdated.seconds <= 0
+  ) {
+    return undefined;
   }
 
-  return new Date(timeUpdated.seconds * 1000).toISOString().split("T")[0];
+  const millis =
+    typeof timeUpdated.nanoseconds === "number" &&
+    Number.isFinite(timeUpdated.nanoseconds) &&
+    timeUpdated.nanoseconds >= 0
+      ? Math.floor(timeUpdated.nanoseconds / 1_000_000)
+      : 0;
+  const parsed = new Date(timeUpdated.seconds * 1000 + millis);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+}
+
+function getLastModDate(timeUpdated: SitemapTimestamp): string | undefined {
+  return getLastModTimestamp(timeUpdated)?.split("T")[0];
 }
 
 function stripLocalePrefix(path: string): string {
@@ -282,14 +337,17 @@ function getEventPath(id: string, data: EventSitemapData): string {
   return `/events/${encodeURIComponent(slug || id)}`;
 }
 
-function buildStaticPageEntries(now: string): string {
+function buildStaticPageEntries(
+  locales: readonly string[] = SUPPORTED_LOCALES
+): string {
   return STATIC_PAGES.map((page) =>
     generateUrlWithHreflang(
       page.path,
-      now,
+      staticPageLastMod(page.path),
       page.changefreq,
       page.priority,
-      staticPageImages(page.path)
+      staticPageImages(page.path),
+      locales
     )
   ).join("");
 }
@@ -300,7 +358,8 @@ function buildStats(
   userCount: number,
   communityCount: number,
   eventCount: number,
-  slugCount: number
+  slugCount: number,
+  localeCount: number = SUPPORTED_LOCALES.length
 ): SitemapGenerationStats {
   return {
     spotCount,
@@ -311,13 +370,13 @@ function buildStats(
     staticPageCount,
     totalUrls:
       (staticPageCount + spotCount + userCount + communityCount + eventCount) *
-      SUPPORTED_LOCALES.length,
+      localeCount,
   };
 }
 
 function buildSpotEntries(
   spots: SitemapRecord<SpotSitemapData>[],
-  fallbackDate: string
+  locales: readonly string[] = SUPPORTED_LOCALES
 ): { xml: string; spotCount: number; slugCount: number } {
   let xml = "";
   let spotCount = 0;
@@ -325,16 +384,21 @@ function buildSpotEntries(
 
   for (const spot of spots) {
     const slug = spot.data.slug?.trim();
-    const path = getSpotPath(spot.id, spot.data);
+    const entry = buildSpotSitemapEntry(spot.id, spot.data);
 
     if (slug) {
       slugCount += 1;
     }
 
     spotCount += 1;
-    const lastmod = getLastModDate(spot.data.time_updated, fallbackDate);
-    const priority = slug ? "0.9" : "0.8";
-    xml += generateUrlWithHreflang(path, lastmod, "weekly", priority, spotSitemapImages(spot.data));
+    xml += generateUrlWithHreflang(
+      entry.path,
+      entry.lastmod,
+      entry.changefreq,
+      entry.priority,
+      spotSitemapImages(spot.data),
+      locales
+    );
   }
 
   return { xml, spotCount, slugCount };
@@ -342,13 +406,13 @@ function buildSpotEntries(
 
 function buildUserEntries(
   users: SitemapRecord<UserSitemapData>[],
-  fallbackDate: string
+  locales: readonly string[] = SUPPORTED_LOCALES
 ): { xml: string; userCount: number } {
   let xml = "";
   let userCount = 0;
 
   for (const user of users) {
-    const entry = buildUserSitemapEntry(user.id, user.data, fallbackDate);
+    const entry = buildUserSitemapEntry(user.id, user.data);
     if (!entry) {
       continue;
     }
@@ -358,7 +422,9 @@ function buildUserEntries(
       entry.path,
       entry.lastmod,
       entry.changefreq,
-      entry.priority
+      entry.priority,
+      [],
+      locales
     );
   }
 
@@ -367,33 +433,26 @@ function buildUserEntries(
 
 function buildCommunityEntries(
   communities: SitemapRecord<CommunitySitemapData>[],
-  fallbackDate: string
+  locales: readonly string[] = SUPPORTED_LOCALES
 ): { xml: string; communityCount: number } {
   let xml = "";
   let communityCount = 0;
 
   for (const community of communities) {
-    if (community.data.published === false) {
-      continue;
-    }
-
-    const path = getCommunityPath(community.data);
-    if (!path) {
+    const entry = buildCommunitySitemapEntry(community.data);
+    if (!entry) {
       continue;
     }
 
     communityCount += 1;
-    const lastmod = getLastModDate(
-      community.data.sourceMaxUpdatedAt ?? community.data.generatedAt,
-      fallbackDate
+    xml += generateUrlWithHreflang(
+      entry.path,
+      entry.lastmod,
+      entry.changefreq,
+      entry.priority,
+      [],
+      locales
     );
-    const priority =
-      community.data.scope === "country"
-        ? "0.8"
-        : community.data.scope === "region"
-          ? "0.75"
-          : "0.7";
-    xml += generateUrlWithHreflang(path, lastmod, "weekly", priority);
   }
 
   return { xml, communityCount };
@@ -401,14 +460,14 @@ function buildCommunityEntries(
 
 function buildEventEntries(
   events: SitemapRecord<EventSitemapData>[],
-  fallbackDate: string,
-  excludedPaths: Set<string> = new Set()
+  excludedPaths: Set<string> = new Set(),
+  locales: readonly string[] = SUPPORTED_LOCALES
 ): { xml: string; eventCount: number } {
   let xml = "";
   let eventCount = 0;
 
   for (const event of events) {
-    const entry = buildEventSitemapEntry(event.id, event.data, fallbackDate);
+    const entry = buildEventSitemapEntry(event.id, event.data);
     if (!entry || excludedPaths.has(entry.path)) {
       continue;
     }
@@ -418,7 +477,9 @@ function buildEventEntries(
       entry.path,
       entry.lastmod,
       entry.changefreq,
-      entry.priority
+      entry.priority,
+      [],
+      locales
     );
   }
 
@@ -427,14 +488,14 @@ function buildEventEntries(
 
 export function buildSpotSitemapEntry(
   id: string,
-  data: SpotSitemapData,
-  fallbackDate: string
+  data: SpotSitemapData
 ): ResolvedSitemapEntry {
   const slug = data.slug?.trim();
+  const lastmod = getLastModDate(data.time_updated);
 
   return {
     path: getSpotPath(id, data),
-    lastmod: getLastModDate(data.time_updated, fallbackDate),
+    ...(lastmod ? { lastmod } : {}),
     changefreq: "weekly",
     priority: slug ? "0.9" : "0.8",
   };
@@ -442,23 +503,20 @@ export function buildSpotSitemapEntry(
 
 export function buildUserSitemapEntry(
   id: string,
-  data: UserSitemapData,
-  fallbackDate: string
+  data: UserSitemapData
 ): ResolvedSitemapEntry | null {
   if (data.public_search !== true || !data.display_name?.trim()) {
     return null;
   }
   return {
     path: `/u/${encodeURIComponent(id)}`,
-    lastmod: fallbackDate,
     changefreq: "monthly",
     priority: "0.4",
   };
 }
 
 export function buildCommunitySitemapEntry(
-  data: CommunitySitemapData,
-  fallbackDate: string
+  data: CommunitySitemapData
 ): ResolvedSitemapEntry | null {
   if (data.published === false) {
     return null;
@@ -469,12 +527,11 @@ export function buildCommunitySitemapEntry(
     return null;
   }
 
+  const lastmod = getLastModDate(data.sourceMaxUpdatedAt ?? data.generatedAt);
+
   return {
     path,
-    lastmod: getLastModDate(
-      data.sourceMaxUpdatedAt ?? data.generatedAt,
-      fallbackDate
-    ),
+    ...(lastmod ? { lastmod } : {}),
     changefreq: "weekly",
     priority:
       data.scope === "country"
@@ -487,12 +544,15 @@ export function buildCommunitySitemapEntry(
 
 export function buildEventSitemapEntry(
   id: string,
-  data: EventSitemapData,
-  fallbackDate: string
+  data: EventSitemapData
 ): ResolvedSitemapEntry | null {
-  if (data.published === false || data.status === "draft" ||
-      (data.visibility !== undefined && data.visibility !== "public") ||
-      (data.publication_state !== undefined && data.publication_state !== "published")) {
+  if (
+    data.published === false ||
+    data.status === "draft" ||
+    (data.visibility !== undefined && data.visibility !== "public") ||
+    (data.publication_state !== undefined &&
+      data.publication_state !== "published")
+  ) {
     return null;
   }
 
@@ -501,47 +561,53 @@ export function buildEventSitemapEntry(
     return null;
   }
 
+  const lastmod = getLastModDate(
+    data.time_updated ?? data.updatedAt ?? data.start ?? data.startDate
+  );
+
   return {
     path,
-    lastmod: getLastModDate(
-      data.time_updated ?? data.updatedAt ?? data.start ?? data.startDate,
-      fallbackDate
-    ),
+    ...(lastmod ? { lastmod } : {}),
     changefreq: "weekly",
     priority: "0.7",
   };
 }
 
 export function buildSitemapXml(params: {
-  now?: string;
   includeStaticPages?: boolean;
+  locales?: readonly string[];
   spots?: SitemapRecord<SpotSitemapData>[];
   users?: SitemapRecord<UserSitemapData>[];
   communities?: SitemapRecord<CommunitySitemapData>[];
   events?: SitemapRecord<EventSitemapData>[];
 }): SitemapBuildResult {
-  const now = params.now ?? getNowDateString();
   const includeStaticPages = params.includeStaticPages ?? true;
+  const locales = params.locales ?? SUPPORTED_LOCALES;
   const spots = params.spots ?? [];
   const users = params.users ?? [];
   const communities = params.communities ?? [];
   const events = params.events ?? [];
 
-  const staticPageXml = includeStaticPages ? buildStaticPageEntries(now) : "";
+  const staticPageXml = includeStaticPages
+    ? buildStaticPageEntries(locales)
+    : "";
   const staticPageCount = includeStaticPages ? STATIC_PAGES.length : 0;
   const staticPaths = includeStaticPages
     ? new Set<string>(STATIC_PAGES.map((page) => page.path))
     : new Set<string>();
-  const { xml: spotXml, spotCount, slugCount } = buildSpotEntries(spots, now);
-  const { xml: userXml, userCount } = buildUserEntries(users, now);
+  const { xml: spotXml, spotCount, slugCount } = buildSpotEntries(
+    spots,
+    locales
+  );
+  const { xml: userXml, userCount } = buildUserEntries(users, locales);
   const { xml: communityXml, communityCount } = buildCommunityEntries(
     communities,
-    now
+    locales
   );
   const { xml: eventXml, eventCount } = buildEventEntries(
     events,
-    now,
-    staticPaths
+    staticPaths,
+    locales
   );
 
   return {
@@ -559,7 +625,8 @@ export function buildSitemapXml(params: {
       userCount,
       communityCount,
       eventCount,
-      slugCount
+      slugCount,
+      locales.length
     ),
   };
 }
@@ -569,11 +636,14 @@ export {
   DEFAULT_LOCALE,
   STATIC_PAGES,
   staticPageImages,
+  staticPageLastMod,
+  staticPageRevision,
   SUPPORTED_LOCALES,
   buildSitemapHeader,
   buildEventEntries,
   generateUrlWithHreflang,
   getHreflangCode,
   getLastModDate,
+  getLastModTimestamp,
   getNowDateString,
 };

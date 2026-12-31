@@ -1,6 +1,7 @@
 import { countries } from "./Countries";
 import type { CommunityPageSchema, CommunityPlaceLocalization } from "../db/schemas/CommunityPageSchema";
 import { localizedCountryName } from "./CommunityPlaceNames";
+import { SUPPORTED_UI_LOCALES } from "../app/config/ui-locales";
 
 export type PlaceNameSource = Pick<CommunityPageSchema, "communityKey" | "scope" | "published" | "displayName" | "geography" | "bounds_center" | "place_localization" | "redirect_to_community_key"> & Partial<Pick<CommunityPageSchema, "relationships" | "childCommunities">>;
 
@@ -46,7 +47,7 @@ export function singleLocality(value: string | undefined, countryCode?: string):
   countryCode = countryForLocality(countryCode, value);
   const parts = value?.trim().split(/,\s*/).filter(Boolean) ?? [];
   if (parts.length === 2 && countryCode) {
-    const countryNames = [countryCode, ...["en", "de", "fr", "it", "es", "nl"].map((locale) => localizedCountryName(countryCode, locale, countryCode))];
+    const countryNames = [countryCode, ...SUPPORTED_UI_LOCALES.map((locale) => localizedCountryName(countryCode, locale, countryCode))];
     if (countryNames.some((name) => name.toLowerCase() === parts[1].toLowerCase())) parts.pop();
   }
   return parts.length === 1 && parts[0].length <= 120 && !/[;/\n]/.test(parts[0]) ? parts[0] : undefined;
