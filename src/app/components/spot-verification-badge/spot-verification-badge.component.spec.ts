@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PlatformService } from "../../services/platform.service";
 import {
   SpotVerificationBadgeComponent,
   type SpotBadgeOrganization,
@@ -40,6 +41,19 @@ describe("SpotVerificationBadgeComponent", () => {
     fixture.componentRef.setInput("managed", true);
     fixture.detectChanges();
     expect(link?.getAttribute("aria-label")).toBe("Managed by Org A");
+  });
+
+  it("loads a bundled logo from the shared folder in the apps, in every language", () => {
+    const bundled = organization("a");
+    bundled.organization.logo_url = "assets/logos/a.png";
+    const native = vi.spyOn(TestBed.inject(PlatformService), "isNative").mockReturnValue(true);
+    expect(render([bundled]).querySelector(".logo img")?.getAttribute("src"))
+      .toBe("/en/assets/logos/a.png");
+
+    native.mockReturnValue(false);
+    const web = organization("b");
+    web.organization.logo_url = "assets/logos/b.png";
+    expect(render([web]).querySelector(".logo img")?.getAttribute("src")).toBe("assets/logos/b.png");
   });
 
   it("stacks several logos behind one shield, the first on top", () => {
