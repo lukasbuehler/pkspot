@@ -3210,6 +3210,36 @@ test.describe("Mobile calendar selection @visual", () => {
     await expect(day).toHaveClass(/is-selected/);
     await expect(calendar.locator(".day-agenda")).toContainText("Movement Weekend");
   });
+
+  test("keeps the scroll position when filters, dates and the view change", async ({ page }) => {
+    await prepareRoute(page, {
+      name: "events-keep-scroll",
+      path: "/events?view=calendar&month=2026-08&day=2026-08-01",
+      viewport: mobileViewport,
+      signedIn: true,
+      eventIndexFixture: true,
+      liveEventFixture: true,
+      fixedTime: "2026-07-20T12:00:00.000Z",
+    });
+    await expect(page.locator(".all-events-header")).toBeVisible();
+    await expect(page.locator("[ngh]")).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 220));
+
+    const steps: [string, () => Promise<void>, RegExp][] = [
+      ["filter", () => page.locator("app-event-discovery-toolbar mat-chip-option", { hasText: "Jam" }).tap(), /category=jam/u],
+      ["date", () => page.locator(".date-jump input").fill("2026-09-19"), /day=2026-09-19/u],
+      ["today", () => page.locator(".jump-actions button").tap(), /day=2026-07-20/u],
+      ["list", () => page.locator("app-event-discovery-view-toggle").getByRole("radio", { name: "Listenansicht" }).tap(), /view=list/u],
+      ["calendar", () => page.locator("app-event-discovery-view-toggle").getByRole("radio", { name: "Kalenderansicht" }).tap(), /view=calendar/u],
+    ];
+    for (const [name, act, url] of steps) {
+      await act();
+      await expect(page, name).toHaveURL(url);
+      // The router would scroll shortly after the navigation.
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => window.scrollY), name).toBeCloseTo(220, 0);
+    }
+  });
 });
 
 test.describe("Account top navigation @visual", () => {

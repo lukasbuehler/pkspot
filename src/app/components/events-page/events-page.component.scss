@@ -63,6 +63,14 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+// Keeps the page tall enough while the list loads; a shorter page would make
+// the browser jump up when someone switches the view further down.
+.loading-state {
+  min-height: 100dvh;
+  align-content: start;
+  padding-top: 5rem;
+}
+
 .loading-icon {
   animation: hourglass-turn 1.4s ease-in-out infinite;
 }
