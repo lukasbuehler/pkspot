@@ -1,0 +1,7 @@
+/* The English texts are in Info.plist. */
+"NSCameraUsageDescription" = "PK Spot ha bisogno di accedere alla fotocamera per farti caricare foto.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "PK Spot usa la tua posizione per mostrarla, farti vedere gli Spot vicini e permetterti di fare check-in negli Spot.";
+"NSLocationAlwaysUsageDescription" = "PK Spot ha bisogno della tua posizione per confermare i tuoi allenamenti.";
+"NSLocationWhenInUseUsageDescription" = "PK Spot usa la tua posizione per mostrarla, farti vedere gli Spot vicini e permetterti di fare check-in negli Spot.";
+"NSPhotoLibraryAddUsageDescription" = "PK Spot ha bisogno dell’accesso per salvare le foto.";
+"NSPhotoLibraryUsageDescription" = "PK Spot ha bisogno di accedere alle tue foto per fartele selezionare.";
