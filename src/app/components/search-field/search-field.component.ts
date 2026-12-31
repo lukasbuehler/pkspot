@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   LOCALE_ID,
@@ -180,6 +181,8 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
   private readonly _mapLinkResolver = inject(MapLinkResolverService);
   private readonly _snackbar = inject(MatSnackBar);
   private readonly _autocompleteTrigger = viewChild(MatAutocompleteTrigger);
+  private readonly _input =
+    viewChild<ElementRef<HTMLInputElement>>("mapSearchInput");
   private _mapLinkRequestId = 0;
   private _spotSearchSubscription?: Subscription;
   private readonly _minSearchQueryLength = 2;
@@ -537,6 +540,17 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
     this.spotSearchControl.setValue("");
 
     this.spotSelected.emit(event.option.value as SearchSelection);
+    this._leaveField();
+  }
+
+  /**
+   * Closes the on-screen keyboard once something is chosen. The autocomplete
+   * focuses its input again right after the selection event, so wait for that.
+   * The Spot picker keeps the focus, to add several Spots one after another.
+   */
+  private _leaveField(): void {
+    if (this.onlySpots()) return;
+    setTimeout(() => this._input()?.nativeElement.blur());
   }
 
   handleSearchInput(event?: Event): void {
@@ -577,6 +591,7 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
           id: mapLink.provider,
           mapLink,
         });
+        this._leaveField();
       },
       () => {
         if (requestId !== this._mapLinkRequestId) return;
