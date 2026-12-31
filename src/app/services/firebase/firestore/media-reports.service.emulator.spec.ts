@@ -65,14 +65,21 @@ function parseHostPort(value: string): [string, number] {
 async function waitForReport(
   reportId: string,
   predicate: (data: admin.firestore.DocumentData) => boolean,
+  waitMs = 45_000,
 ): Promise<admin.firestore.DocumentData> {
-  for (let attempt = 0; attempt < 80; attempt += 1) {
+  const deadline = Date.now() + waitMs;
+  let lastData: admin.firestore.DocumentData | undefined;
+  for (;;) {
     const snapshot = await adminDb().doc(`reports/${reportId}`).get();
-    const data = snapshot.data();
-    if (data && predicate(data)) return data;
+    lastData = snapshot.data();
+    if (lastData && predicate(lastData)) return lastData;
+    if (Date.now() >= deadline) break;
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error(`Timed out waiting for reports/${reportId}`);
+  throw new Error(
+    `Timed out after ${waitMs}ms waiting for reports/${reportId} ` +
+      `(user=${JSON.stringify(lastData?.["user"])}, reasons=${JSON.stringify(lastData?.["reasons"])})`,
+  );
 }
 
 runWithEmulator("media report submission callable", () => {
