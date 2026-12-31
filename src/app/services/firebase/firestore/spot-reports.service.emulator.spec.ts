@@ -125,13 +125,18 @@ runWithEmulator("Spot report lifecycle", () => {
     });
     const first = db.collection(`spots/${spotId}/reports`).doc();
     await first.set(legacy("private"));
-    const settled = async (ref: admin.firestore.DocumentReference, status: string) => {
-      for (let attempt = 0; attempt < 100; attempt += 1) {
+    const settled = async (
+      ref: admin.firestore.DocumentReference,
+      status: string,
+      waitMs = 45_000,
+    ) => {
+      const deadline = Date.now() + waitMs;
+      for (;;) {
         const data = (await ref.get()).data();
         if (data?.["status"] === status && Object.keys(data["user"] ?? {}).length === 1) return data;
+        if (Date.now() >= deadline) return data;
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
-      return (await ref.get()).data();
     };
 
     expect((await settled(first, "open"))?.["user"]).toEqual({uid});

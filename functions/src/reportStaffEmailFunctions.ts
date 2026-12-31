@@ -12,7 +12,12 @@ import {deliverStaffEmail} from "./staffEmailDelivery";
 const resendKey = defineSecret("CONTACT_RESEND_API_KEY");
 const isEmulator =
   process.env.FUNCTIONS_EMULATOR === "true" || !!process.env.FIRESTORE_EMULATOR_HOST;
-const triggerOptions = {region: "europe-west1", secrets: [resendKey], retry: true};
+const reportStaffEmailSecrets = isEmulator ? [] : [resendKey];
+const triggerOptions = {
+  region: "europe-west1",
+  secrets: reportStaffEmailSecrets,
+  retry: true,
+};
 
 /**
  * Signed-in pre-1.2 clients can still write reports directly, which skips the
