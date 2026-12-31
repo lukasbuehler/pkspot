@@ -1,3 +1,4 @@
+import { BundledAssetPipe } from "../../pipes/bundled-asset.pipe";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,7 +16,7 @@ import { OrganizationsService } from "../../services/firebase/firestore/organiza
 
 @Component({
   selector: "app-organization-button",
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [BundledAssetPipe, RouterLink, MatButtonModule, MatIconModule, MatTooltipModule],
   templateUrl: "./organization-button.component.html",
   styleUrl: "./organization-button.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

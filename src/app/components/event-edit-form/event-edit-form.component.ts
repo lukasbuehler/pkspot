@@ -1,3 +1,4 @@
+import { BundledAssetPipe } from "../../pipes/bundled-asset.pipe";
 import { youtubeVideoId } from "../../../db/utils/youtube-video";
 import { inject as injectFeatureTelemetry } from "@angular/core";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
@@ -363,6 +364,7 @@ export type EventEditPatch = Omit<
 @Component({
   selector: "app-event-edit-form",
   imports: [
+    BundledAssetPipe,
     CommonModule,
     FormsModule,
     ReactiveFormsModule,

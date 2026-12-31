@@ -595,7 +595,7 @@
               <mat-option [value]="organization">
                 <span class="organization-option">
                   @if (organization.logo_url) {
-                    <img [src]="organization.logo_url" alt="" />
+                    <img [src]="organization.logo_url | bundledAsset" alt="" />
                   } @else {
                     <mat-icon>groups</mat-icon>
                   }
@@ -612,7 +612,7 @@
         @if (selectedOrganizer(); as organizer) {
           <div class="linked-organizer">
             @if (organizer.logo_url) {
-              <img [src]="organizer.logo_url" [alt]="organizer.name" />
+              <img [src]="organizer.logo_url | bundledAsset" [alt]="organizer.name" />
             } @else {
               <mat-icon>groups</mat-icon>
             }

@@ -1,3 +1,4 @@
+import { BundledAssetPipe } from "../../pipes/bundled-asset.pipe";
 import { inject as injectFeatureTelemetry } from "@angular/core";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import {
@@ -39,6 +40,7 @@ type OrganizationFormTarget = "create" | "edit";
 @Component({
   selector: "app-organization-admin-page",
   imports: [
+    BundledAssetPipe,
     FormsModule,
     MatButtonModule,
     MatCardModule,
