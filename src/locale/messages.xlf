@@ -9786,11 +9786,6 @@
         <source>Close My Events</source>
       </segment>
     </unit>
-    <unit id="my_events.description">
-      <segment>
-        <source> Events you plan to attend or want to keep handy. </source>
-      </segment>
-    </unit>
     <unit id="my_events.device_note">
       <segment>
         <source> Saved on this device. Sign in to sync your events. </source>

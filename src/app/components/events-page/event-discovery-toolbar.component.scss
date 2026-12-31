@@ -34,9 +34,13 @@
   .detail-filters {
     flex: 1 1 0;
   }
+}
 
-  .subscribe-button {
-    order: 1;
+// Next to "Clear filters" and Subscribe the chips would shrink to their scroll
+// arrows, so they keep the full line and the two buttons share the one below.
+@container events-toolbar (max-width: 48em) {
+  .without-period.with-clear .detail-filters {
+    flex: 1 1 100%;
   }
 }
 

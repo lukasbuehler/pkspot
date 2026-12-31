@@ -10,10 +10,13 @@
         Discover parkour events around the world.
       </p>
     </div>
-    <app-event-discovery-view-toggle
-      [view]="view()"
-      (viewChange)="onViewChange($event)"
-    />
+    <!-- Without own events in between, the list starts right below the title. -->
+    @if (!showsOwnEvents()) {
+      <app-event-discovery-view-toggle
+        [view]="view()"
+        (viewChange)="onViewChange($event)"
+      />
+    }
   </header>
 
   <!-- The page title comes first; what is live and the person's own events
@@ -42,10 +45,7 @@
     </section>
   }
 
-  @if (
-    nonLiveGoingEvents().length > 0 ||
-    myEventContext.savedEvents().length > 0
-  ) {
+  @if (showsMyEvents()) {
     <app-my-events-panel
       [goingEvents]="nonLiveGoingEvents()"
       [savedEvents]="myEventContext.savedEvents()"
@@ -54,6 +54,18 @@
     />
   }
 
+  <!-- Next to the calendar or list it switches, not above the own events. -->
+  @if (showsOwnEvents()) {
+    <div class="all-events-header">
+      <h2 class="mat-title-large" i18n="@@train.allEvents">All events</h2>
+      <app-event-discovery-view-toggle
+        [view]="view()"
+        (viewChange)="onViewChange($event)"
+      />
+    </div>
+  } @else {
+    <h2 class="visually-hidden" i18n="@@train.allEvents">All events</h2>
+  }
 
   <app-event-discovery-toolbar
     [query]="query()"

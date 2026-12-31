@@ -240,6 +240,15 @@ export class EventsPageComponent {
       .goingEvents()
       .filter((event) => !event.isLive(this.myEventContext.now())),
   );
+  readonly showsMyEvents = computed(
+    () =>
+      this.nonLiveGoingEvents().length > 0 ||
+      this.myEventContext.savedEvents().length > 0,
+  );
+  /** Whether live or own events stand between the page title and all events. */
+  readonly showsOwnEvents = computed(
+    () => this.showsMyEvents() || this.myEventContext.liveEvents().length > 0,
+  );
   readonly upcomingMigrationEventCount = computed(() => {
     const now = this.myEventContext.now().getTime();
     return new Set(

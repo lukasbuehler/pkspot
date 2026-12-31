@@ -286,6 +286,19 @@ describe("EventsPageComponent", () => {
     expect(notificationMigration.maybePrompt).not.toHaveBeenCalled();
   });
 
+  it("moves the view toggle below own events only when there are any", () => {
+    expect(createComponent().component.showsOwnEvents()).toBe(false);
+
+    TestBed.resetTestingModule();
+    const event = buildEvent("future-event", "Future Event", {
+      published: true,
+      end: "2026-08-15T10:00:00.000Z",
+    });
+    const { component } = createComponent({ savedEvents: [event] });
+    expect(component.showsMyEvents()).toBe(true);
+    expect(component.showsOwnEvents()).toBe(true);
+  });
+
   it("defaults to the calendar at every width, until the list is chosen", () => {
     const { component } = createComponent();
 
