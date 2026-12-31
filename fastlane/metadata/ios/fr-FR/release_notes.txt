@@ -1,4 +1,4 @@
-PK Spot 1.3.3 : démarrage en douceur
+PK Spot 1.3.3 : du bon pied
 
 • L’app démarre plus vite.
 • Les détails d’un Spot suivent chaque balayage.

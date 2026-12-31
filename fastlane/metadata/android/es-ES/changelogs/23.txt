@@ -1,4 +1,4 @@
-PK Spot 1.3.3: Un comienzo fluido
+PK Spot 1.3.3: Con buen pie
 
 • La app se abre más rápido.
 • Los detalles de un Spot siguen cada deslizamiento.

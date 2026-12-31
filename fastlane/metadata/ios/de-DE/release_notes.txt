@@ -1,4 +1,4 @@
-PK Spot 1.3.3: Sanfter Start
+PK Spot 1.3.3: Gut gerutscht
 
 • Die App startet schneller.
 • Die Details eines Spots folgen jedem Wischen.
