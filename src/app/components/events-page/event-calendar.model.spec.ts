@@ -183,6 +183,45 @@ describe("event calendar model", () => {
     ]);
   });
 
+  it("puts events in the person's country first, then those in their region", () => {
+    const from = (id: string, countryCode: string, start: string, end: string) => ({
+      ...event(id, start, end),
+      countryCode,
+    });
+    const events = [
+      from("japan-week", "JP", "2026-08-10T08:00:00.000Z", "2026-08-16T16:00:00.000Z"),
+      from("usa-week", "US", "2026-08-10T08:00:00.000Z", "2026-08-16T16:00:00.000Z"),
+      from("germany", "DE", "2026-08-12T09:00:00.000Z", "2026-08-12T16:00:00.000Z"),
+      from("swiss", "CH", "2026-08-12T10:00:00.000Z", "2026-08-12T16:00:00.000Z"),
+      from("swiss-weekend", "CH", "2026-08-15T10:00:00.000Z", "2026-08-16T16:00:00.000Z"),
+    ];
+    const build = (homeCountry: string | null) => {
+      const month = buildEventCalendarMonth("2026-08", 1, events, new Date("2026-08-01T00:00:00Z"), homeCountry);
+      const week = month.weeks.find(({ days }) => days[0].key === "2026-08-10")!;
+      return {
+        day: month.days.find(({ key }) => key === "2026-08-12")!.events.map(({ id }) => id),
+        lanes: Object.fromEntries(week.segments.map(({ id, lane }) => [id, lane])),
+        columns: week.segments.map(({ startColumn }) => startColumn),
+        hidden: week.days[2].hiddenEventCount,
+      };
+    };
+
+    const near = build("CH");
+    expect(near.day).toEqual(["swiss", "germany", "japan-week", "usa-week"]);
+    // The near events take the first rows, side by side where the days allow it.
+    // The fourth row is the one that "+1 more" hides.
+    expect(near.lanes).toEqual({
+      swiss: 0, "swiss-weekend": 0, germany: 1, "japan-week": 2,
+    });
+    // The keyboard still goes from left to right.
+    expect(near.columns).toEqual([...near.columns].sort((left, right) => left - right));
+    expect(near.hidden).toBe(1);
+
+    const unknown = build(null);
+    expect(unknown.day.slice(0, 2)).toEqual(["japan-week", "usa-week"]);
+    expect(unknown.lanes["japan-week"]).toBe(0);
+  });
+
   it("adds a full 24-hour query buffer around the visible grid", () => {
     const month = buildEventCalendarMonth("2026-08", 1, []);
 

@@ -17,6 +17,7 @@ import {
 } from "../../services/search.service";
 import { EventDiscoveryIssuesDialogComponent } from "./event-discovery-issues-dialog.component";
 import { EventsPageComponent } from "./events-page.component";
+import { HomeCountryService } from "../../services/home-country.service";
 import { MyEventContextService } from "../../services/my-event-context.service";
 import { EventNotificationMigrationService } from "../../services/event-notification-migration.service";
 import { NotificationPreferencesService } from "../../services/notification-preferences.service";
@@ -193,6 +194,7 @@ function createComponent(options?: {
       },
       { provide: Router, useValue: router },
       { provide: MatDialog, useValue: dialog },
+      { provide: HomeCountryService, useValue: { countryCode: signal(null), refresh: vi.fn() } },
       { provide: LOCALE_ID, useValue: "en-CH" },
       { provide: PLATFORM_ID, useValue: options?.platform ?? "browser" },
       {

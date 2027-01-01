@@ -62,6 +62,7 @@ export function buildContinuousEventCalendar(
   weekStart: WeekStart,
   events: readonly EventDiscoveryItem[],
   now: Date = new Date(),
+  homeCountry: string | null = null,
 ): ContinuousEventCalendar {
   const normalizedMonths = [
     ...new Set(monthKeys.filter((monthKey) => isMonthKey(monthKey))),
@@ -69,7 +70,7 @@ export function buildContinuousEventCalendar(
   const months = (
     normalizedMonths.length > 0 ? normalizedMonths : [currentMonthKey(now)]
   ).map((monthKey) =>
-    buildEventCalendarMonth(monthKey, weekStart, events, now),
+    buildEventCalendarMonth(monthKey, weekStart, events, now, homeCountry),
   );
   const weeksByKey = new Map<string, EventCalendarWeek>();
 

@@ -27,3 +27,18 @@ export function eventRegion(event: EventPlaceSource): EventRegionKey | undefined
 export function eventRegionColor(region: EventRegionKey | undefined): string {
   return region ? `var(--event-region-${region})` : "var(--mat-sys-primary)";
 }
+
+/**
+ * How close an event is to the person: 0 in their country, 1 in the same part
+ * of the world, 2 anywhere else or without a known place. Every event is
+ * equally close while the person's country is unknown.
+ */
+export function eventRemoteness(
+  event: EventPlaceSource,
+  homeCountry: string | null,
+): 0 | 1 | 2 {
+  const [homeRegion] = eventRegionsForCountry(homeCountry);
+  if (!homeRegion) return 0;
+  if (eventCountry(event) === homeCountry) return 0;
+  return eventRegion(event) === homeRegion ? 1 : 2;
+}

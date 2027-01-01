@@ -96,6 +96,8 @@ export class ContinuousEventCalendarComponent {
   readonly countryCodes = input<readonly string[]>([]);
   readonly seriesIds = input<readonly string[]>([]);
   readonly seriesById = input<Record<string, SeriesDocument>>({});
+  /** Country of the person, when known: its events come first. */
+  readonly homeCountry = input<string | null>(null);
   readonly loadEvents = input.required<ContinuousEventCalendarLoader>();
 
   readonly daySelected = output<string>();
@@ -163,6 +165,7 @@ export class ContinuousEventCalendarComponent {
       this._dateTime.weekStart(),
       this.events(),
       this.now(),
+      this.homeCountry(),
     ),
   );
   readonly weekdayLabels = computed(() =>

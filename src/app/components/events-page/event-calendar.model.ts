@@ -1,5 +1,6 @@
 import type { WeekStart } from "../../services/date-time-format.service";
 import type { EventDiscoveryItem } from "../../services/search.service";
+import { eventRemoteness } from "./event-region";
 
 const DAY_MS = 86_400_000;
 export const CALENDAR_VISIBLE_LANES = 3;
@@ -133,6 +134,8 @@ export function buildEventCalendarMonth(
   weekStart: WeekStart,
   events: readonly EventDiscoveryItem[],
   now: Date = new Date(),
+  /** Country of the person: what is close to them comes first on every day. */
+  homeCountry: string | null = null,
 ): EventCalendarMonth {
   const [year, month] = parseMonthKey(monthKey);
   const monthStart = new Date(Date.UTC(year, month - 1, 1, 12));
@@ -144,6 +147,11 @@ export function buildEventCalendarMonth(
   const todayKey = localDateKey(now);
   const nowSeconds = now.getTime() / 1000;
   const eventDays = new Map<string, EventDiscoveryItem[]>();
+  const compareRemoteness = (
+    left: EventDiscoveryItem,
+    right: EventDiscoveryItem,
+  ): number =>
+    eventRemoteness(left, homeCountry) - eventRemoteness(right, homeCountry);
 
   for (const event of events) {
     for (const key of eventLocalDateKeys(event)) {
@@ -161,7 +169,10 @@ export function buildEventCalendarMonth(
     cursor = addDays(cursor, 1)
   ) {
     const key = dateKey(cursor);
-    const eventsForDay = [...(eventDays.get(key) ?? [])].sort(compareEvents);
+    const eventsForDay = [...(eventDays.get(key) ?? [])].sort(
+      (left, right) =>
+        compareRemoteness(left, right) || compareEvents(left, right),
+    );
     days.push({
       key,
       date: cursor,
@@ -177,7 +188,7 @@ export function buildEventCalendarMonth(
   const weeks: EventCalendarWeek[] = [];
   for (let index = 0; index < days.length; index += 7) {
     const weekDays = days.slice(index, index + 7);
-    const segments = buildWeekSegments(weekDays);
+    const segments = buildWeekSegments(weekDays, compareRemoteness);
     for (const day of weekDays) {
       day.hiddenEventCount = day.events.filter((event) => {
         const segment = segments.find(
@@ -231,6 +242,10 @@ export function calendarWeekdayLabels(
 
 function buildWeekSegments(
   days: readonly EventCalendarDay[],
+  compareRemoteness: (
+    left: EventDiscoveryItem,
+    right: EventDiscoveryItem,
+  ) => number,
 ): EventCalendarSegment[] {
   if (days.length === 0) return [];
   const weekStart = days[0].key;
@@ -262,21 +277,35 @@ function buildWeekSegments(
     .filter((segment) => segment.startColumn > 0 && segment.span > 0)
     .sort(
       (left, right) =>
+        compareRemoteness(left.event, right.event) ||
         left.startColumn - right.startColumn ||
         right.span - left.span ||
         comparePopularity(left.event, right.event) ||
         compareEvents(left.event, right.event),
     );
 
-  const occupiedUntil: number[] = [];
-  return candidates.map((candidate) => {
-    let lane = occupiedUntil.findIndex(
-      (lastColumn) => lastColumn < candidate.startColumn,
+  // Close events choose their row first, so they are the ones that stay visible
+  // in a collapsed week; others fill the free days next to them.
+  const rows: EventCalendarSegment[][] = [];
+  for (const candidate of candidates) {
+    const end = candidate.startColumn + candidate.span;
+    let lane = rows.findIndex((row) =>
+      row.every(
+        (segment) =>
+          segment.startColumn >= end ||
+          segment.startColumn + segment.span <= candidate.startColumn,
+      ),
     );
-    if (lane < 0) lane = occupiedUntil.length;
-    occupiedUntil[lane] = candidate.startColumn + candidate.span - 1;
-    return { ...candidate, lane };
-  });
+    if (lane < 0) lane = rows.length;
+    (rows[lane] ??= []).push({ ...candidate, lane });
+  }
+  // In reading order, which is also the order of the keyboard focus.
+  return rows
+    .flat()
+    .sort(
+      (left, right) =>
+        left.startColumn - right.startColumn || left.lane - right.lane,
+    );
 }
 
 /** The day of `date` on this device. */

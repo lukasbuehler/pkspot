@@ -4,6 +4,7 @@ import type { LocaleCode } from '../../../db/models/Interfaces';
 import { Timestamp } from 'firebase/firestore';
 import { MatExpansionModule } from '@angular/material/expansion';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -88,6 +89,7 @@ import {
   DateTimeFormatService,
   type WeekStart,
 } from "../../services/date-time-format.service";
+import { HomeCountryService } from "../../services/home-country.service";
 import { MyEventContextService } from "../../services/my-event-context.service";
 import { environment } from "../../../environments/environment.default";
 import { memberEventPublishing } from "../../shared/member-event-publishing";
@@ -470,11 +472,15 @@ export class EventsPageComponent {
   readonly invalidEvents = computed(
     () => this.invalidEventsResource.hasValue() ? this.invalidEventsResource.value() : [],
   );
+  private readonly _homeCountry = inject(HomeCountryService);
+  readonly homeCountry = this._homeCountry.countryCode;
   readonly calendar = computed(() =>
     buildEventCalendarMonth(
       this.month(),
       this._dateTime.weekStart(),
       this.events(),
+      new Date(),
+      this.homeCountry(),
     ),
   );
   // Chip visibility and counts are independent of selections and pagination. The continuous
@@ -775,6 +781,7 @@ export class EventsPageComponent {
   };
 
   constructor() {
+    afterNextRender(() => void this._homeCountry.refresh());
     this._route.queryParamMap
       .pipe(takeUntilDestroyed())
       .subscribe((params) => this._readQueryParams(params));
