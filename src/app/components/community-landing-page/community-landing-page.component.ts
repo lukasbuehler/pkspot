@@ -500,7 +500,9 @@ export class CommunityLandingPageComponent {
       this.communityDataInput() ?? this._communityData() ?? undefined;
     const pageOverride = this._communityDataOverride();
     const data =
-      sourceData && pageOverride?.communityKey === sourceData.communityKey
+      sourceData &&
+      pageOverride?.communityKey === sourceData.communityKey &&
+      (pageOverride.directory?.page ?? 1) === (sourceData.directory?.page ?? 1)
         ? pageOverride
         : sourceData;
     const override = this._infoCardsOverride();

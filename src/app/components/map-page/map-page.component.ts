@@ -2150,9 +2150,11 @@ export class MapPageComponent
     );
     const current = this.selectedCommunityLanding();
     // Another page of the same list keeps the way back to where it was opened.
-    if (!current || !this._communityMatchesSlug(current, route.slug)) {
-      this.panelBackTarget.set(this._getCurrentPanelBackTarget(nextPath));
-    }
+    this.panelBackTarget.update((target) =>
+      current && this._communityMatchesSlug(current, route.slug)
+        ? target && { ...target, steps: target.steps + 1 }
+        : this._getCurrentPanelBackTarget(nextPath),
+    );
     this._location.go(nextPath);
     void this._syncMapPanelStateFromUrl(nextPath);
   }
@@ -2270,7 +2272,7 @@ export class MapPageComponent
   }
 
   goBackToPreviousPanel(): void {
-    this._location.back();
+    this._location.historyGo(-(this.panelBackTarget()?.steps ?? 1));
   }
 
   private _getCurrentPanelBackTarget(nextPath: string): PanelBackTarget | null {
@@ -2291,6 +2293,7 @@ export class MapPageComponent
       path: currentPath,
       label,
       typeLabel: this._getCurrentPanelBackTypeLabel(currentPath),
+      steps: 1,
     };
   }
 
@@ -5490,7 +5493,11 @@ export class MapPageComponent
       this.closeChallenge(false);
       this.showSpotEditHistory.set(false);
 
+      // Also when nothing has to load: a page that is still on its way must not
+      // replace the one that the address names now.
+      const requestVersion = ++this._communityRouteLoadVersion;
       if (current && this._showsCommunityPage(current, slug, page)) {
+        this.pendingCommunityLanding.set(null);
         this._openInfoPanel();
         return;
       }
@@ -5505,7 +5512,6 @@ export class MapPageComponent
         return;
       }
 
-      const requestVersion = ++this._communityRouteLoadVersion;
       // Between the pages of one list, the shown one stays until the next is here.
       const shown =
         current && this._communityMatchesSlug(current, slug) ? current : null;

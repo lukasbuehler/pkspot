@@ -24,7 +24,11 @@ export type CommunityListItem = CommunitySearchPreview & {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MapCommunityListComponent {
-  private readonly locale = inject(LOCALE_ID);
+  private readonly kilometers = new Intl.NumberFormat(inject(LOCALE_ID), {
+    style: "unit",
+    unit: "kilometer",
+    maximumFractionDigits: 0,
+  });
 
   communities = input<readonly CommunityListItem[]>([]);
   /** Lays the rows out side by side when the container has room. */
@@ -41,11 +45,7 @@ export class MapCommunityListComponent {
   }
 
   distance(km: number): string {
-    return new Intl.NumberFormat(this.locale, {
-      style: "unit",
-      unit: "kilometer",
-      maximumFractionDigits: 0,
-    }).format(Math.max(1, km));
+    return this.kilometers.format(Math.max(1, km));
   }
 
   subtitle(community: CommunitySearchPreview): string {

@@ -39,6 +39,8 @@ export interface PanelBackTarget {
   path: string;
   label: string;
   typeLabel: string;
+  /** How many entries of the browser history lie in between. */
+  steps: number;
 }
 
 /** A new Spot in the guided stepper, and the Spot once it is saved. */
