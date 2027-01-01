@@ -815,6 +815,9 @@ const lightRouteVisualCases = [
   return { ...route, name: `${name}-light`, colorScheme: "light" };
 });
 
+/** A light screen needs the same fixtures and checks as its dark twin. */
+const withoutTheme = (name: string) => name.replace(/-light$/u, "");
+
 test.describe("Route visual regression @visual", () => {
   test("manages past Local Legend ranks while participation is off", async ({page}) => {
     await page.addInitScript(() => {
@@ -1798,7 +1801,7 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
       accuracy: 20,
     });
   }
-  if (route.name === "embed") {
+  if (withoutTheme(route.name) === "embed") {
     // The event field reads the chosen event from search.
     const start = Date.UTC(2026, 7, 1, 10) / 1000;
     await page.route("https://search.pkspot.app/collections/events_v1/documents/search?**", (request) =>
@@ -3009,7 +3012,7 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
     await expect(page.locator("app-embedded-results-page app-event-card")).toContainText("City Parkour Jam");
   }
 
-  if (route.name === "embed") {
+  if (withoutTheme(route.name) === "embed") {
     await expect(page.locator("app-embed-page")).toContainText("City Parkour Jam");
     await expect(page.locator("app-embed-page iframe")).toHaveAttribute(
       "src",
