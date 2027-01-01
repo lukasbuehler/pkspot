@@ -8,7 +8,10 @@
   <span class="organization-button__content">
     <span
       class="organization-button__logo"
-      [style.background]="displayOrganization().logo_background_color || null"
+      [style.background]="
+        displayOrganization().logo_background_color ||
+        (displayOrganization().logo_url ? 'var(--app-logo-backing)' : null)
+      "
       aria-hidden="true"
     >
       @if (displayOrganization().logo_url; as logoUrl) {

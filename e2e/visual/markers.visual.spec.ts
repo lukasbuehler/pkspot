@@ -18,5 +18,13 @@ test.describe("Marker Visual Regression @visual", () => {
         maxDiffPixels: 80,
       }
     );
+
+    // Pins keep the dark theme's colours, so they stand out on both maps.
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("html")).toHaveAttribute("data-bs-theme", "light");
+    await expect(page.locator(".marker-surface")).toHaveScreenshot(
+      "marker-variants-light.png",
+      { animations: "disabled", maxDiffPixels: 80 },
+    );
   });
 });

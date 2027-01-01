@@ -53,7 +53,9 @@ const config: CapacitorConfig = {
     },
     SystemBars: {
       insetsHandling: "disable",
-      style: "DARK",
+      // Until the page sets the style of its theme, follow the device like the
+      // splash screen does.
+      style: "DEFAULT",
       hidden: false,
     },
   },

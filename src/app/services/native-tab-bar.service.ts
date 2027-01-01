@@ -9,7 +9,6 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { DOCUMENT } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { MatDialog } from "@angular/material/dialog";
 import {
@@ -21,11 +20,11 @@ import { Subject } from "rxjs";
 import {
   NATIVE_TAB_BAR_THEME_TOKENS,
   buildNativeTabBarState,
-  cssColorToHex,
   type NativeTabBarColors,
   type NativeTabBarState,
   type NativeTabDestination,
 } from "../features/native-tab-bar";
+import { ThemeService } from "./theme.service";
 
 export interface NativeTabBarPlugin {
   isAvailable(): Promise<{ available: boolean }>;
@@ -72,7 +71,7 @@ export const NATIVE_TAB_BAR_PLATFORM = new InjectionToken<string>(
 @Injectable({ providedIn: "root" })
 export class NativeTabBarService {
   private readonly _plugin = inject(NATIVE_TAB_BAR_PLUGIN);
-  private readonly _document = inject(DOCUMENT);
+  private readonly _theme = inject(ThemeService);
   private readonly _isIos = inject(NATIVE_TAB_BAR_PLATFORM) === "ios";
 
   private readonly _available = signal(false);
@@ -94,7 +93,6 @@ export class NativeTabBarService {
   readonly selections = this._selections.asObservable();
 
   private _lastConfiguration: string | null = null;
-  private _themeColors: NativeTabBarColors | null | undefined;
 
   constructor() {
     if (!this._isIos) return;
@@ -141,8 +139,8 @@ export class NativeTabBarService {
   }
 
   /**
-   * Keeps the native bar in sync with the shell's destinations: route changes
-   * update the selection, and the bar hides whenever the web app does not
+   * Keeps the native bar in sync with the shell's destinations and theme: route
+   * changes update the selection, and the bar hides whenever the web app does not
    * want it (another navigation layout, dialogs, full-screen flows). Call it
    * in an injection context; the sync ends with that context.
    */
@@ -157,6 +155,9 @@ export class NativeTabBarService {
         moreTitle: source.moreTitle(),
         hidden: !source.ownsNavigation() || this.hidden(),
       });
+      // `configure` adds the colours and the setting, so follow both here.
+      this._theme.theme();
+      this._theme.preference();
       untracked(() => this.configure(state));
     });
   }
@@ -165,8 +166,9 @@ export class NativeTabBarService {
   configure(state: NativeTabBarState): void {
     if (!this._available()) return;
 
-    const colors = state.colors ?? this._readThemeColors();
-    const configuration = colors ? { ...state, colors } : state;
+    const colors = state.colors ?? this._themeColors();
+    const appearance = state.appearance ?? this._theme.preference();
+    const configuration = { ...state, appearance, ...(colors && { colors }) };
     const serialized = JSON.stringify(configuration);
     if (serialized === this._lastConfiguration) return;
     this._lastConfiguration = serialized;
@@ -176,29 +178,17 @@ export class NativeTabBarService {
     });
   }
 
-  /** The web theme's colours, read once, so both navigations look alike. */
-  private _readThemeColors(): NativeTabBarColors | undefined {
-    if (this._themeColors !== undefined) return this._themeColors ?? undefined;
-
-    const body = this._document.body;
-    const view = this._document.defaultView;
-    if (!body || !view) return undefined;
-    const probe = this._document.createElement("span");
-    probe.style.display = "none";
-    body.appendChild(probe);
-    const read = (token: string) => {
-      probe.style.color = `var(${token})`;
-      return cssColorToHex(view.getComputedStyle(probe).color);
-    };
-    const selected = read(NATIVE_TAB_BAR_THEME_TOKENS.selected);
-    const unselected = read(NATIVE_TAB_BAR_THEME_TOKENS.unselected);
-    const background = read(NATIVE_TAB_BAR_THEME_TOKENS.background);
-    probe.remove();
-    this._themeColors =
-      selected && unselected && background
-        ? { selected, unselected, background }
-        : null;
-    return this._themeColors ?? undefined;
+  /** The web theme's colours, so both navigations look alike. */
+  private _themeColors(): NativeTabBarColors | undefined {
+    const read = (role: keyof NativeTabBarColors) =>
+      this._theme.colorAsHex(NATIVE_TAB_BAR_THEME_TOKENS[role], "");
+    const [selected, unselected, background] = [
+      read("selected"),
+      read("unselected"),
+      read("background"),
+    ];
+    return selected && unselected && background
+      ? { selected, unselected, background }
+      : undefined;
   }
-
 }

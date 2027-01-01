@@ -30,6 +30,10 @@
   @include attribution-insets;
 }
 
+.map-loading-background {
+  background: var(--app-map-background);
+}
+
 // Next to Google's logo and, even with two rows, below the map buttons.
 .data-attribution {
   bottom: calc(var(--map-attribution-bottom) + 14px);
@@ -43,8 +47,8 @@
   z-index: 2;
 
   a {
-    background: rgba(0, 0, 0, 0.7);
-    color: #fff;
+    background: var(--app-map-attribution-background);
+    color: var(--app-map-attribution-text);
     font-size: 10px;
     line-height: 13px;
     padding: 0 6px;

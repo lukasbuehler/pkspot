@@ -64,7 +64,7 @@
 
   // Green marks live presence (check-ins) only.
   &.is-live { color: var(--mat-sys-secondary); }
-  &.is-gold { color: var(--app-rank-gold, #e9b82c); }
+  &.is-gold { color: var(--app-rank-gold); }
   &.is-tertiary { color: var(--mat-sys-tertiary); }
 }
 
@@ -115,7 +115,7 @@
     color: var(--mat-sys-primary);
   }
 
-  &.is-gold mat-icon { color: var(--app-rank-gold, #e9b82c); }
+  &.is-gold mat-icon { color: var(--app-rank-gold); }
   &.is-live mat-icon { color: var(--mat-sys-secondary); }
   &.is-tertiary mat-icon { color: var(--mat-sys-tertiary); }
 

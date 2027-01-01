@@ -169,10 +169,11 @@
       height: 32px;
       max-width: calc(100% - 16px);
       padding: 0 10px;
-      color: var(--mat-sys-primary);
+      // On a dark backing in both themes.
+      color: var(--mat-sys-primary-fixed-dim);
       border-color: color-mix(
         in srgb,
-        var(--mat-sys-primary) 42%,
+        var(--mat-sys-primary-fixed-dim) 42%,
         transparent
       );
       background: color-mix(in srgb, var(--mat-sys-shadow) 58%, transparent);

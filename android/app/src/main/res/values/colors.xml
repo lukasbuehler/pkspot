@@ -6,4 +6,6 @@
     <color name="colorPrimaryDark">#1f1f23</color>
     <!-- Accent color for highlights (secondary-80 from m3-theme, used in dark theme) -->
     <color name="colorAccent">#8dd978</color>
+    <!-- Splash screen (neutral-94 from m3-theme; values-night has the dark one) -->
+    <color name="splashBackground">#f0edf1</color>
 </resources>

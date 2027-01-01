@@ -164,6 +164,7 @@ import type {
 } from "../custom-filter-dialog/custom-filter-dialog.component";
 import { BackHandlingService } from "../../services/back-handling.service";
 import { AppSettingsService } from "../../services/app-settings.service";
+import { ThemeService } from "../../services/theme.service";
 import { MapPerformanceProfilerService } from "../../services/map-performance-profiler.service";
 import { environment } from "../../../environments/environment.default";
 import {
@@ -437,6 +438,7 @@ export class MapPageComponent
   private _structuredDataService = inject(StructuredDataService);
   private _backHandlingService = inject(BackHandlingService);
   private _analytics = inject(AnalyticsService);
+  private readonly _theme = inject(ThemeService);
   readonly ageAssurance = inject(AgeAssuranceService);
   private _pendingCommunityFocusSlug: string | null = null;
 
@@ -1538,52 +1540,22 @@ export class MapPageComponent
     return countryCode ? countries[countryCode]?.emoji : undefined;
   }
 
+  private readonly _themeColor = (cssVarName: string, fallback: string): string =>
+    this._theme.colorAsHex(cssVarName, fallback);
+
   selectedEventBoundsOverlays = computed(() =>
     buildSelectedEventBoundsOverlays(
       this.selectedEvent(),
-      this._getCssColorAsHex,
+      this._themeColor,
     ),
   );
 
   selectedEventPolygonOverlays = computed(() =>
     buildSelectedEventPolygonOverlays(
       this.selectedEvent(),
-      this._getCssColorAsHex,
+      this._themeColor,
     ),
   );
-
-  private _getCssColorAsHex = (
-    cssVarName: string,
-    fallback: string,
-  ): string => {
-    if (typeof window === "undefined") {
-      return fallback;
-    }
-
-    const value = getComputedStyle(document.documentElement)
-      .getPropertyValue(cssVarName)
-      .trim();
-
-    if (/^#[0-9a-f]{6}$/iu.test(value)) {
-      return value;
-    }
-
-    const rgbMatch = value.match(
-      /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/iu,
-    );
-    if (!rgbMatch) {
-      return fallback;
-    }
-
-    return `#${rgbMatch
-      .slice(1, 4)
-      .map((part) =>
-        Math.max(0, Math.min(255, Number(part)))
-          .toString(16)
-          .padStart(2, "0"),
-      )
-      .join("")}`;
-  };
 
   /**
    * Active map-island content. Picks the most relevant variant for the

@@ -682,6 +682,42 @@
         <target>Die Temperatureinstellung konnte nicht gespeichert werden.</target>
       </segment>
     </unit>
+    <unit id="settings.theme.aria_label">
+      <segment state="translated">
+        <source>Appearance</source>
+        <target>Darstellung</target>
+      </segment>
+    </unit>
+    <unit id="settings.theme.dark">
+      <segment state="translated">
+        <source> Dark </source>
+        <target> Dunkel </target>
+      </segment>
+    </unit>
+    <unit id="settings.theme.description">
+      <segment state="translated">
+        <source> Follow your device, or always use the light or dark look. </source>
+        <target> Folge deinem Gerät oder nutze immer die helle oder dunkle Darstellung. </target>
+      </segment>
+    </unit>
+    <unit id="settings.theme.heading">
+      <segment state="translated">
+        <source> Appearance </source>
+        <target> Darstellung </target>
+      </segment>
+    </unit>
+    <unit id="settings.theme.light">
+      <segment state="translated">
+        <source> Light </source>
+        <target> Hell </target>
+      </segment>
+    </unit>
+    <unit id="settings.theme.system">
+      <segment state="translated">
+        <source> System </source>
+        <target> System </target>
+      </segment>
+    </unit>
     <unit id="settings.time_format.aria_label">
       <segment state="initial">
         <source>Time format</source>
@@ -3300,7 +3336,7 @@
     </unit>
     <unit id="5722958552225460480">
       <segment state="initial">
-        <source><ph id="0" equiv="TAG_IMG" type="image" disp="&lt;img src=&quot;assets/logos/instagram.svg&quot; alt=&quot;&quot; style=&quot;height: 18px&quot; class=&quot;me-1&quot; /&gt;"/> Follow @pkspot.app </source>
+        <source><ph id="0" equiv="TAG_IMG" type="image" disp="&lt;img src=&quot;assets/logos/instagram.svg&quot; alt=&quot;&quot; style=&quot;height: 18px&quot; class=&quot;me-1 white-glyph&quot; /&gt;"/> Follow @pkspot.app </source>
         <target><ph id="0" equiv="TAG_IMG" type="image" disp="&lt;img src=&quot;assets/logos/instagram.svg&quot; alt=&quot;&quot; style=&quot;height: 18px&quot; class=&quot;me-1&quot; /&gt;"/> @pkspot.app folgen </target>
       </segment>
     </unit>
@@ -11239,6 +11275,12 @@
         <target>Einbettungsbedingungen lesen</target>
       </segment>
     </unit>
+    <unit id="embed.theme.system">
+      <segment state="translated">
+        <source>Same as the visitor&apos;s device</source>
+        <target>Wie das Gerät der Besucher</target>
+      </segment>
+    </unit>
     <unit id="embed.title">
       <segment state="translated">
         <source>Embed PK Spot</source>
@@ -16737,8 +16779,8 @@
     </unit>
     <unit id="6698699817404417146">
       <segment state="initial">
-        <source><ph id="0" equiv="TAG_IMG" type="image" disp="&lt;img src=&quot;assets/logos/apple_icon_dark.png&quot; alt=&quot;&quot; style=&quot;height: 20px&quot; class=&quot;me-2&quot; /&gt;"/> App Store </source>
-        <target><ph id="0" equiv="TAG_IMG" type="image" disp="&lt;img src=&quot;assets/logos/apple_icon_dark.png&quot; alt=&quot;&quot; style=&quot;height: 20px&quot; class=&quot;me-2&quot; /&gt;"/> App Store </target>
+        <source><ph id="0" equiv="TAG_IMG" type="image" disp="&lt;img src=&quot;assets/logos/apple_icon_dark.png&quot; alt=&quot;&quot; style=&quot;height: 20px&quot; class=&quot;me-2 white-glyph&quot; /&gt;"/> App Store </source>
+        <target><ph id="0" equiv="TAG_IMG" type="image" disp="&lt;img src=&quot;assets/logos/apple_icon_dark.png&quot; alt=&quot;&quot; style=&quot;height: 20px&quot; class=&quot;me-2 white-glyph&quot; /&gt;"/> App Store </target>
       </segment>
     </unit>
     <unit id="4771468580618188841">
@@ -22087,8 +22129,8 @@
     </unit>
     <unit id="settings.menu.general_summary">
       <segment state="translated">
-        <source>Language, units, location and media</source>
-        <target>Sprache, Einheiten, Standort und Medien</target>
+        <source>Appearance, language, units, location and media</source>
+        <target>Darstellung, Sprache, Einheiten, Standort und Medien</target>
       </segment>
     </unit>
     <unit id="settings.menu.notifications_summary">

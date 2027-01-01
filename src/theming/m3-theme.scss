@@ -14,10 +14,9 @@
 @use "./../app/components/map-page/map-page.component-theme" as map-page;
 @use "./../app/components/event-map-page/event-map-page.component-theme" as
   event-map-page;
-@use "./../app/components/google-map-2d/google-map-2d.component-theme" as
-  map-component;
 @use "./../app/components/marker/marker.component-theme" as marker;
 @use "./../app/app.component-theme" as app;
+@use "./app-colors";
 @use "../styles-theme" as styles;
 
 @include mat.elevation-classes();
@@ -159,7 +158,8 @@ $_tertiary: map.merge(map.get($_palettes, tertiary), $_rest);
 // With `use-system-variables` they emit `var(--mat-sys-primary)` and so on
 // instead of fixed hex values, so every component colour follows the
 // `--mat-sys-*` tokens that `mat.theme()` sets on `html`. Changing those
-// tokens is then enough to recolour the whole app, as a light theme needs.
+// tokens is then enough to recolour the whole app; the light theme at the end
+// of this file does just that.
 // Typography keeps fixed values, as before.
 $dark-theme: mat.define-theme(
   (
@@ -174,6 +174,17 @@ $dark-theme: mat.define-theme(
     ),
   )
 );
+
+// The primary, secondary and tertiary roles with their dark theme values.
+@mixin _dark-key-colors {
+  @each $role in (primary, secondary, tertiary) {
+    $tones: map.get($_palettes, $role);
+    --mat-sys-#{$role}: #{map.get($tones, 80)};
+    --mat-sys-on-#{$role}: #{map.get($tones, 20)};
+    --mat-sys-#{$role}-container: #{map.get($tones, 30)};
+    --mat-sys-on-#{$role}-container: #{map.get($tones, 90)};
+  }
+}
 
 @include mat.color-variants-backwards-compatibility($dark-theme);
 @include mat.typography-hierarchy($dark-theme);
@@ -224,6 +235,13 @@ html {
     @include mat.button-color($dark-theme, $color-variant: secondary);
   }
 
+  // Set on the buttons themselves, not only on `html`, so they take the key
+  // colours that the light theme gives them below.
+  .mat-mdc-fab,
+  .mat-mdc-mini-fab {
+    @include mat.fab-color($dark-theme, $color-variant: primary);
+  }
+
   .mat-mdc-fab.mat-accent,
   .mat-mdc-mini-fab.mat-accent {
     @include mat.fab-color($dark-theme, $color-variant: secondary);
@@ -247,6 +265,50 @@ html {
   @include event-map-page.theme($dark-theme);
   @include app.theme($dark-theme);
   @include styles.theme($dark-theme);
-  @include map-component.theme($dark-theme);
   @include marker.theme($dark-theme);
+}
+
+// The light theme only redefines the colour tokens; every component colour
+// above points at them. The attribute is set before first paint by the script
+// in index.html and kept up to date by ThemeService. Dark is the base, so a
+// page without that script stays dark. No `light-dark()`: iOS 16 and 17.0 to
+// 17.4 web views ignore it.
+#{app-colors.$light-theme} {
+  @include mat.theme(
+    (
+      color: (
+        theme-type: light,
+        primary: $_primary,
+        tertiary: $_tertiary,
+      ),
+    )
+  );
+
+  // The empty part of sliders and progress bars. Material's `surface-variant`
+  // cannot be told apart from the light dialog and card surfaces.
+  --mat-slider-inactive-track-color: var(--mat-sys-outline-variant);
+  --mat-progress-bar-track-color: var(--mat-sys-outline-variant);
+
+  // Map markers and floating buttons keep the dark theme's look in both
+  // themes: a dark blue (or green, or pink) fill with light content.
+  .pin-marker,
+  .amenity-marker,
+  .event-map-marker,
+  .advanced-map-marker-dot,
+  .small-dot-marker,
+  .dropped-location-pin,
+  .fab-menu,
+  .mat-mdc-fab,
+  .mat-mdc-mini-fab {
+    @include _dark-key-colors;
+  }
+
+  // Neutral markers, and logos without a background of their own.
+  .pin-marker,
+  .amenity-marker,
+  .event-map-marker {
+    --mat-sys-surface-container-highest: #{map.get($_palettes, neutral, 22)};
+    --mat-sys-on-surface: #{map.get($_palettes, neutral, 90)};
+    --mat-sys-on-surface-variant: #{map.get($_palettes, neutral-variant, 90)};
+  }
 }

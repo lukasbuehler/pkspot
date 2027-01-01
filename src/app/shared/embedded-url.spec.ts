@@ -50,6 +50,15 @@ describe("buildUnembeddedUrlFromHref", () => {
     );
   });
 
+  it("leaves out the look and the insets of the frame", () => {
+    expect(
+      buildUnembeddedUrlFromHref(
+        "https://pkspot.app/embedded/events?country=ch&theme=dark&safe-area=59,0,34,0",
+        { includeEmbedCtaUtm: false },
+      ),
+    ).toBe("https://pkspot.app/events?country=ch");
+  });
+
   it("can build a clean attribution link without CTA tracking", () => {
     expect(
       buildUnembeddedUrlFromHref(

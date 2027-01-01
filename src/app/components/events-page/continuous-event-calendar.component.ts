@@ -232,6 +232,13 @@ export class ContinuousEventCalendarComponent {
       ),
   );
 
+  readonly dateJumpLabel = computed(() =>
+    this._dateTime.format(`${this.dateJumpValue()}T12:00:00Z`, {
+      dateStyle: "medium",
+      timeZone: "UTC",
+    }),
+  );
+
   constructor() {
     afterRenderEffect(() => {
       const day = this.dateJumpValue();
@@ -274,6 +281,25 @@ export class ContinuousEventCalendarComponent {
       Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
     this._jumpToDate(day);
+  }
+
+  /** Shows the native date field instead of the button's text. */
+  readonly typingDate = signal(false);
+
+  /** Escape and Enter also close the calendar, which needs no field to type in. */
+  onDateKey(event: KeyboardEvent): void {
+    if (event.key !== "Escape" && event.key !== "Enter") this.typingDate.set(true);
+  }
+
+  openDatePicker(event: Event): void {
+    // There, the stretched icon opens the calendar; see the stylesheet.
+    if (CSS.supports("selector(::-webkit-calendar-picker-indicator)")) return;
+    try {
+      (event.currentTarget as HTMLInputElement).showPicker();
+    } catch {
+      // Browsers refuse this in a frame on another site: show the field to type in.
+      this.typingDate.set(true);
+    }
   }
 
   jumpFromInput(event: Event): void {

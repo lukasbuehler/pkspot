@@ -47,8 +47,9 @@ export function buildUnembeddedUrlFromHref(
     for (const key of MAP_EMBED_PARAMETERS) url.searchParams.delete(key);
   }
 
+  // Settings that only mean something inside a frame.
   for (const key of [...url.searchParams.keys()]) {
-    if (key.toLowerCase() === "showheader") {
+    if (["showheader", "theme", "safe-area"].includes(key.toLowerCase())) {
       url.searchParams.delete(key);
     }
   }

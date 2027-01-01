@@ -1172,7 +1172,7 @@ describe("EventInfoPageComponent", () => {
     ]);
     expect(component.seriesVisual("sport-parkour-league")).toEqual({
       logoSrc: "assets/logos/spl.jpg",
-      background: "var(--mat-sys-surface-container-high)",
+      background: "var(--app-logo-backing)",
     });
   });
 

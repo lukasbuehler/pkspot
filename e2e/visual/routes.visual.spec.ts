@@ -66,6 +66,8 @@ interface RouteVisualCase {
   };
   ticketLayout?: "desktop" | "mobile";
   youtubeFixture?: boolean;
+  /** The device's theme; dark unless set, see playwright.config.ts. */
+  colorScheme?: "light";
 }
 
 const desktopViewport = { width: 1280, height: 900 };
@@ -795,6 +797,30 @@ const routeVisualCases: RouteVisualCase[] = [
   },
 ];
 
+/**
+ * Screens that together show most colours, repeated on a light device. Their
+ * dark twins already cover the layout.
+ */
+const lightRouteVisualCases = [
+  "events-compact-calendar",
+  "event-detail",
+  "train",
+  "training-log-mobile",
+  "profile-own-mobile",
+  "notifications-mobile",
+  "settings-general",
+  "account-mobile",
+  "about",
+  "embed",
+].map((name): RouteVisualCase => {
+  const route = routeVisualCases.find((candidate) => candidate.name === name);
+  if (!route) throw new Error(`No visual route named ${name}`);
+  return { ...route, name: `${name}-light`, colorScheme: "light" };
+});
+
+/** A light screen needs the same fixtures and checks as its dark twin. */
+const withoutTheme = (name: string) => name.replace(/-light$/u, "");
+
 test.describe("Route visual regression @visual", () => {
   test("manages past Local Legend ranks while participation is off", async ({page}) => {
     await page.addInitScript(() => {
@@ -939,6 +965,12 @@ test.describe("Route visual regression @visual", () => {
     await expect(embed.locator("a.event-card-action").first()).toHaveAttribute("target", "_blank");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(page).toHaveScreenshot("embedded-events-mobile.png", { fullPage: true, maxDiffPixels: 2_000 });
+    // An embed follows the visitor's device, also when it changes.
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("html")).toHaveAttribute("data-bs-theme", "light");
+    await expect(page).toHaveScreenshot("embedded-events-mobile-light.png", { fullPage: true, maxDiffPixels: 2_000 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page.locator("html")).toHaveAttribute("data-bs-theme", "dark");
 
     await expect(page.locator("[ngh]")).toHaveCount(0);
     await embed.locator(".embedded-events__actions button").click();
@@ -1012,7 +1044,7 @@ test.describe("Route visual regression @visual", () => {
     await expect(page).not.toHaveURL(/area=/u);
   });
 
-  for (const route of routeVisualCases) {
+  for (const route of [...routeVisualCases, ...lightRouteVisualCases]) {
     test(`matches ${route.name} route`, async ({ page }) => {
       test.skip(route.path === "/finances" && !financesFeatureEnabled, "Finance view is disabled in every environment.");
       await prepareRoute(page, route);
@@ -1249,9 +1281,13 @@ test.describe("Route visual regression @visual", () => {
       if (route.name === 'events-mobile-filters') {
         const row = page.locator('.detail-filters');
         await expect(row).toBeVisible();
-        const tops = await row.locator('mat-chip-option').evaluateAll(chips => chips.map(chip => Math.round(chip.getBoundingClientRect().top)));
-        expect(new Set(tops).size).toBe(1);
         await expect(row.locator('.scroll-button.right')).toBeVisible();
+        // The place menu, the filter chips, the arrow and the Filter chip share one line.
+        const lines = await row.locator('.place-chip, mat-chip-option, .scroll-button, .filters-chip').evaluateAll(items => items.map(item => {
+          const { top, height } = item.getBoundingClientRect();
+          return `${top.toFixed(1)} ${height.toFixed(1)}`;
+        }));
+        expect(new Set(lines).size).toBe(1);
         await row.locator('.scroll-button.right').click();
         await expect.poll(() => row.locator('.chips-scroll-area').evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
         await row.locator('.chips-scroll-area').evaluate(element => element.scrollTo({ left: 0, behavior: 'instant' }));
@@ -1622,7 +1658,7 @@ test.describe("Route visual regression @visual", () => {
   test("scrolls the chip row horizontally without dragging the bottom sheet", async ({ page }) => {
     // The type chips fit a phone (types with nothing in view are hidden), so a
     // very narrow screen makes the row scroll.
-    await prepareRoute(page, { name: "sheet-chip-gesture", path: "/map", viewport: { width: 240, height: 650 } });
+    await prepareRoute(page, { name: "sheet-chip-gesture", path: "/map", viewport: { width: 200, height: 650 } });
     const sheet = page.locator(".map-bottom-sheet .sheet");
     const transform = () => sheet.evaluate(el => getComputedStyle(el).transform);
     // The first tap raises the sheet to its half stop, the second opens it fully.
@@ -1754,6 +1790,7 @@ async function hideFloatingUi(page: Page): Promise<() => Promise<void>> {
 
 async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
   await page.setViewportSize(route.viewport ?? desktopViewport);
+  if (route.colorScheme) await page.emulateMedia({ colorScheme: route.colorScheme });
   blockedProductionRequests.set(page, await guardProductionWrites(page));
   await page.route("https://api.github.com/repos/lukasbuehler/pkspot/issues?**", (request) =>
     request.fulfill({ contentType: "application/json", body: JSON.stringify(githubIssuesFixture) }));
@@ -1767,7 +1804,7 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
       accuracy: 20,
     });
   }
-  if (route.name === "embed") {
+  if (withoutTheme(route.name) === "embed") {
     // The event field reads the chosen event from search.
     const start = Date.UTC(2026, 7, 1, 10) / 1000;
     await page.route("https://search.pkspot.app/collections/events_v1/documents/search?**", (request) =>
@@ -2978,7 +3015,7 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
     await expect(page.locator("app-embedded-results-page app-event-card")).toContainText("City Parkour Jam");
   }
 
-  if (route.name === "embed") {
+  if (withoutTheme(route.name) === "embed") {
     await expect(page.locator("app-embed-page")).toContainText("City Parkour Jam");
     await expect(page.locator("app-embed-page iframe")).toHaveAttribute(
       "src",
@@ -3274,6 +3311,33 @@ test.describe("Account top navigation @visual", () => {
       }
     });
   }
+});
+
+test("signed-out visitors choose the appearance on the Account page @visual", async ({ page }) => {
+  await prepareRoute(page, { name: "account-appearance", path: "/account", viewport: mobileViewport });
+  const root = page.locator("html");
+  const button = page.locator(".appearance-button");
+  // The tests' device is dark, and System is the default.
+  await expect(root).toHaveAttribute("data-bs-theme", "dark");
+  await expect(button.locator("mat-icon")).toHaveText("brightness_auto");
+
+  await button.click();
+  const choices = page.getByRole("menuitemradio");
+  await expect(choices).toHaveCount(3);
+  await expect(choices.nth(0)).toBeChecked();
+  await choices.filter({ hasText: "Hell" }).click();
+  await expect(root).toHaveAttribute("data-bs-theme", "light");
+  await expect(button.locator("mat-icon")).toHaveText("light_mode");
+
+  // The choice is kept on this device. The server sends the System icon, so the
+  // sun also shows that the app has started and the button works.
+  await page.reload();
+  await expect(root).toHaveAttribute("data-bs-theme", "light");
+  await expect(button.locator("mat-icon")).toHaveText("light_mode");
+  await button.click();
+  await expect(choices.nth(1)).toBeChecked();
+  await choices.filter({ hasText: "System" }).click();
+  await expect(root).toHaveAttribute("data-bs-theme", "dark");
 });
 
 test("Spot cards without media stay short unless a neighbour has a photo @visual", async ({ page }) => {

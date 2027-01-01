@@ -13,12 +13,15 @@ export interface SeriesBadge {
 
 export function seriesBadge(id: string, series: SeriesSchema | undefined): SeriesBadge {
   const label = series?.name ?? nameFromId(id);
+  const logoSrc = eventImageDisplaySrc(series?.logo_src);
   return {
     id,
     label,
     shortLabel: series?.short_name?.trim() || initials(label),
-    logoSrc: eventImageDisplaySrc(series?.logo_src),
-    background: series?.logo_background_color ?? "var(--mat-sys-surface-container-high)",
+    logoSrc,
+    background:
+      series?.logo_background_color ??
+      (logoSrc ? "var(--app-logo-backing)" : "var(--mat-sys-surface-container-high)"),
   };
 }
 

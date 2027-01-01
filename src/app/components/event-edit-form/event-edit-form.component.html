@@ -595,7 +595,11 @@
               <mat-option [value]="organization">
                 <span class="organization-option">
                   @if (organization.logo_url) {
-                    <img [src]="organization.logo_url | bundledAsset" alt="" />
+                    <img
+                      [src]="organization.logo_url | bundledAsset"
+                      [style.background]="organization.logo_background_color || null"
+                      alt=""
+                    />
                   } @else {
                     <mat-icon>groups</mat-icon>
                   }
@@ -612,7 +616,11 @@
         @if (selectedOrganizer(); as organizer) {
           <div class="linked-organizer">
             @if (organizer.logo_url) {
-              <img [src]="organizer.logo_url | bundledAsset" [alt]="organizer.name" />
+              <img
+                [src]="organizer.logo_url | bundledAsset"
+                [style.background]="organizer.logo_background_color || null"
+                [alt]="organizer.name"
+              />
             } @else {
               <mat-icon>groups</mat-icon>
             }
@@ -1593,7 +1601,7 @@
                 "
                 [style.background]="
                   form.value.logo_background_color ||
-                  'var(--mat-sys-surface-container-high)'
+                  'var(--app-logo-backing)'
                 "
                 [style.object-fit]="
                   form.value.logo_fit === 'cover' ? 'cover' : 'contain'
@@ -1699,7 +1707,7 @@
                 "
                 [style.background]="
                   form.value.sponsor_logo_background_color ||
-                  'var(--mat-sys-surface-container-high)'
+                  'var(--app-logo-backing)'
                 "
                 [style.object-fit]="
                   form.value.sponsor_logo_fit === 'cover' ? 'cover' : 'contain'

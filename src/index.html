@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark" data-color-mode="dark">
+<html lang="en" data-bs-theme="dark">
   <head>
     <meta charset="utf-8" />
     <title>The Spot for Everything Parkour | PK Spot</title>
@@ -107,7 +107,7 @@
       rel="preload"
       as="font"
       type="font/woff2"
-      href="assets/fonts/material-symbols-optimized.woff2?v=910d8f523a"
+      href="assets/fonts/material-symbols-optimized.woff2?v=ad66f97021"
       crossorigin
     />
 
@@ -120,7 +120,7 @@
         font-weight: 100 700;
         /* Swapping would show icon names such as "map" as text until it loads. */
         font-display: block;
-        src: url("assets/fonts/material-symbols-optimized.woff2?v=910d8f523a")
+        src: url("assets/fonts/material-symbols-optimized.woff2?v=ad66f97021")
           format("woff2");
       }
 
@@ -203,6 +203,44 @@
 
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#1f1f23" />
+    <script>
+      // Choose the theme before first paint. Mirrors ThemeService and
+      // shared/theme.ts; index-theme.spec.ts checks that they agree. The page
+      // is dark without this script. Bootstrap reads the same attribute.
+      (function () {
+        var root = document.documentElement;
+        var theme = "system";
+        try {
+          var framed = true;
+          try {
+            framed = window.self !== window.top;
+          } catch (error) {}
+          theme = framed
+            ? new URLSearchParams(location.search).get("theme")
+            : JSON.parse(localStorage.getItem("pkspot_app_settings") || "{}").theme;
+        } catch (error) {
+          // Without storage the page follows the device.
+        }
+        if (theme !== "light" && theme !== "dark") {
+          theme =
+            window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches
+              ? "light"
+              : "dark";
+        }
+        root.setAttribute("data-bs-theme", theme);
+        if (theme === "light") {
+          document.querySelector('meta[name="theme-color"]').content = "#f0edf1";
+        }
+        // The splash logo of the other theme is never requested.
+        window.pkSplashLogo = "assets/logos/pkspot/pkspot_logo_stacked_" + theme + ".webp";
+        var logo = document.createElement("link");
+        logo.rel = "preload";
+        logo.setAttribute("as", "image");
+        logo.href = window.pkSplashLogo;
+        logo.setAttribute("fetchpriority", "high");
+        document.head.appendChild(logo);
+      })();
+    </script>
     <!-- Frames on other websites contact no Google host before the visitor
          loads the content, so only the top-level page preconnects. -->
     <script>
@@ -213,13 +251,6 @@
         document.head.appendChild(storagePreconnect);
       }
     </script>
-
-    <link
-      rel="preload"
-      as="image"
-      href="assets/logos/pkspot/pkspot_logo_stacked_dark.webp"
-      fetchpriority="high"
-    />
 
     <style>
       body {
@@ -238,6 +269,11 @@
         align-items: center;
         justify-content: center;
         transition: opacity 0.5s ease-out;
+      }
+      /* :where adds no specificity, so the app's own background still wins. */
+      :where(html[data-bs-theme="light"]) body,
+      html[data-bs-theme="light"] #app-splash-screen {
+        background-color: #f0edf1;
       }
       #app-splash-screen img {
         width: 180px; /* Adjust size as needed */
@@ -335,11 +371,10 @@
 
   <body>
     <div id="app-splash-screen">
-      <img
-        src="assets/logos/pkspot/pkspot_logo_stacked_dark.webp"
-        alt="PK Spot"
-        fetchpriority="high"
-      />
+      <img id="app-splash-logo" alt="PK Spot" fetchpriority="high" />
+      <script>
+        document.getElementById("app-splash-logo").src = window.pkSplashLogo;
+      </script>
     </div>
     <app-root></app-root>
     <noscript i18n

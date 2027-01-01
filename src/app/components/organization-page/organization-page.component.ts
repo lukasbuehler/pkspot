@@ -79,7 +79,9 @@ export class OrganizationPageComponent implements OnInit {
   readonly logoBackground = computed(
     () =>
       this.organization()?.logo_background_color ||
-      "var(--mat-sys-secondary-container)"
+      (this.organization()?.logo_url
+        ? "var(--app-logo-backing)"
+        : "var(--mat-sys-secondary-container)")
   );
 
   readonly organizationInitial = computed(

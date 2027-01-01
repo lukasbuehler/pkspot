@@ -16,7 +16,7 @@
 }
 
 .precipitation-chart__chance {
-  fill: var(--mat-sys-primary-container);
+  fill: var(--app-chart-secondary);
 }
 
 .precipitation-chart__amount {
@@ -67,5 +67,5 @@
 }
 
 .swatch--chance {
-  background: var(--mat-sys-primary-container);
+  background: var(--app-chart-secondary);
 }

@@ -263,6 +263,21 @@
         }
       </mat-form-field>
 
+      <mat-form-field class="w-100" appearance="outline" subscriptSizing="dynamic">
+        <mat-label i18n="@@settings.theme.heading">
+          Appearance
+        </mat-label>
+        <mat-select [value]="embedTheme()" (valueChange)="onThemeChange($event)">
+          <mat-option value="system" i18n="@@embed.theme.system">Same as the visitor's device</mat-option>
+          <mat-option value="light" i18n="@@settings.theme.light">
+            Light
+          </mat-option>
+          <mat-option value="dark" i18n="@@settings.theme.dark">
+            Dark
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+
       <mat-expansion-panel class="mat-elevation-z0 embed-panel">
         <mat-expansion-panel-header>
           <mat-panel-title i18n="@@embed.safe_area.title">For a phone mockup</mat-panel-title>

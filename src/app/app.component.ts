@@ -116,6 +116,8 @@ import { buildUnembeddedUrlFromHref } from "./shared/embedded-url";
 import { loggableHref } from "./shared/loggable-href";
 import { MapPerformanceProfilerService } from "./services/map-performance-profiler.service";
 import { AppSettingsService } from "./services/app-settings.service";
+import { ThemeService } from "./services/theme.service";
+import type { Theme } from "./shared/theme";
 import { UiLanguageService } from "./services/ui-language.service";
 import { AppCheckFailureWarningService } from "./services/firebase/app-check-failure-warning.service";
 import { trainingFeatureEnabled } from "./features/training-feature";
@@ -249,6 +251,8 @@ export class AppComponent implements OnInit, AfterViewInit {
   private readonly _document = inject(DOCUMENT);
   readonly responsive = inject(ResponsiveService);
   private readonly _platformService = inject(PlatformService);
+  /** Created here so the theme follows the setting and the device from the start. */
+  private readonly _theme = inject(ThemeService);
   private readonly _uiLanguageService = inject(UiLanguageService);
 
   // Inject AuthService immediately to ensure auth state restoration works
@@ -488,11 +492,6 @@ export class AppComponent implements OnInit, AfterViewInit {
       if (isMacOSOrIPad) {
         document.documentElement.classList.add("running-on-macos-or-ipad");
       }
-
-      // Set system bar style to use light icons on Android edge-to-edge layouts.
-      SystemBars.setStyle({ style: SystemBarsStyle.Dark }).catch((error) => {
-        console.debug("SystemBars style update failed", error);
-      });
 
       this.updateSystemBarsVisibility();
 
@@ -1200,6 +1199,13 @@ html.pkspot-roboto-loaded body {
         await SplashScreen.hide({ fadeOutDuration: 150 });
       } else {
         await SplashScreen.hide();
+        // Android 12 sets the bar icons of the app's XML theme when the splash
+        // has faded out, and that one follows the device instead of the
+        // setting. The plugin does not report that moment, so set them again:
+        // right after the fade, and once more for slow devices.
+        for (const delay of [250, 1000]) {
+          setTimeout(() => this.updateSystemBarsStyle(this._theme.theme()), delay);
+        }
       }
     }
   }
@@ -1282,6 +1288,23 @@ html.pkspot-roboto-loaded body {
       }
     });
   }
+
+  /**
+   * The system draws its bars over the page, so their icons need the contrast
+   * of the page's theme, not of the device's.
+   */
+  private updateSystemBarsStyle(theme: Theme) {
+    if (!this.isNativePlatform) return;
+    // Named after the background: `Dark` means light icons.
+    const style = theme === "light" ? SystemBarsStyle.Light : SystemBarsStyle.Dark;
+    SystemBars.setStyle({ style }).catch((error) => {
+      console.debug("SystemBars style update failed", error);
+    });
+  }
+
+  private readonly _systemBarsStyleEffect = effect(() =>
+    this.updateSystemBarsStyle(this._theme.theme()),
+  );
 
   private updateSystemBarsVisibility() {
     // Logic to hide status bar in landscape mode on Android

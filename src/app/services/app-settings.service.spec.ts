@@ -51,6 +51,19 @@ describe("AppSettingsService", () => {
     });
   });
 
+  it("follows the device theme unless light or dark is chosen", () => {
+    expect(createSettingsService().theme()).toBe("system");
+    TestBed.resetTestingModule();
+    expect(createSettingsService({ theme: "sepia" }).theme()).toBe("system");
+    TestBed.resetTestingModule();
+
+    const service = createSettingsService({ theme: "light" });
+    expect(service.theme()).toBe("light");
+    service.theme.set("dark");
+    flushSignalEffects();
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}")).toMatchObject({ theme: "dark" });
+  });
+
   it("stores nothing until a setting is changed", () => {
     const service = createSettingsService();
     flushSignalEffects();

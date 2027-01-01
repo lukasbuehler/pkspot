@@ -35,7 +35,7 @@ export class EventHeroMediaComponent {
   );
   readonly imageBackgroundColors = computed(() =>
     this.event().bannerFit === "contain"
-      ? [this.event().bannerAccentColor]
+      ? [this.event().bannerAccentColor || "var(--app-banner-backing)"]
       : [],
   );
 }

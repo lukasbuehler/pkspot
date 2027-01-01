@@ -140,6 +140,10 @@ const redirectionScript = `
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
+        @media (prefers-color-scheme: light) {
+            body { background-color: #f0edf1; color: #1b1b1f; }
+            .loader { border-color: #c6c5d0; border-top-color: #1b1b1f; }
+        }
     </style>
     <script>
         (${redirectMobileEntry.toString()})();

@@ -1,6 +1,7 @@
 import type { CommunityOutline } from "../../services/community-outline.service";
 import { inject as injectFeatureTelemetry } from "@angular/core";
 import { AppSettingsService } from "../../services/app-settings.service";
+import { ThemeService } from "../../services/theme.service";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import {
   AfterViewInit,
@@ -44,6 +45,7 @@ import {
   GoogleMap2dComponent,
   TilesObject,
   PickedSpotMarker,
+  usesLightMapId,
 } from "../google-map-2d/google-map-2d.component";
 import { CommunityMapMarker } from "../map/community-dot-marker/community-dot-marker.component";
 import {
@@ -156,6 +158,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   private _router = inject(Router);
   private _mapProfiler = inject(MapPerformanceProfilerService);
   private _appSettings = inject(AppSettingsService);
+  private readonly _theme = inject(ThemeService);
 
   private _isDestroyed = false;
   private readonly _pendingTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -419,10 +422,21 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     ...this.communityCircleOverlays(),
   ]);
 
+  /**
+   * Google draws boundaries only on vector maps (data-driven styling), and not
+   * for the light map ID. Raster maps, the Android app's default, show the
+   * circle instead.
+   */
+  private readonly _hasGoogleBoundaries = computed(
+    () =>
+      this._appSettings.enableVectorMaps() &&
+      !usesLightMapId(this._theme.theme(), this.mapStyle()),
+  );
+
   readonly featureBoundaryOverlay = computed<MapFeatureBoundaryOverlay | null>(
     () => {
       const boundary = this.communityArea()?.googleBoundary;
-      if (!boundary) return null;
+      if (!boundary || !this._hasGoogleBoundaries()) return null;
 
       return {
         id: "active-area-boundary",
@@ -433,12 +447,12 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
 
   readonly activeAreaCircleOverlays = computed<MapCircleOverlay[]>(() => {
     const communityArea = this.communityArea();
-    // Google draws boundaries only on vector maps (data-driven styling).
-    // Raster maps, the Android app's default, show the circle instead.
+    // Where Google draws no boundary, such as on raster maps (the Android app's
+    // default), the circle shows instead.
     if (
       !communityArea ||
       communityArea.outline ||
-      (communityArea.googleBoundary && this._appSettings.enableVectorMaps())
+      (communityArea.googleBoundary && this._hasGoogleBoundaries())
     ) {
       return [];
     }
@@ -474,8 +488,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
 
   private _activeAreaStyle() {
     return {
-      fillColor: this._getCssColorAsHex("--mat-sys-primary-fixed", "#dbe1ff"),
-      strokeColor: this._getCssColorAsHex(
+      fillColor: this._theme.colorAsHex("--mat-sys-primary-fixed", "#dbe1ff"),
+      strokeColor: this._theme.colorAsHex(
         "--mat-sys-on-primary-fixed-variant",
         "#001a67",
       ),
@@ -486,36 +500,6 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       draggable: false,
       zIndex: 1,
     };
-  }
-
-  private _getCssColorAsHex(cssVarName: string, fallback: string): string {
-    if (typeof window === "undefined") {
-      return fallback;
-    }
-
-    const value = getComputedStyle(document.documentElement)
-      .getPropertyValue(cssVarName)
-      .trim();
-
-    if (/^#[0-9a-f]{6}$/iu.test(value)) {
-      return value;
-    }
-
-    const rgbMatch = value.match(
-      /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/iu,
-    );
-    if (!rgbMatch) {
-      return fallback;
-    }
-
-    return `#${rgbMatch
-      .slice(1, 4)
-      .map((part) =>
-        Math.max(0, Math.min(255, Number(part)))
-          .toString(16)
-          .padStart(2, "0"),
-      )
-      .join("")}`;
   }
 
   private _shouldShowCommunityCenterDot(

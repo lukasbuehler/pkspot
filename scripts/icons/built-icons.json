@@ -1,6 +1,6 @@
 {
   "filled": {
-    "sha256": "910d8f523a03ba393aa8c31ff2b891946d17e5de469cc3a559e3cafc269b32c6",
+    "sha256": "ad66f97021ea43f38e2d6512515325821fb39cb33745f73fdecb5f713f892986",
     "icons": [
       "ac_unit",
       "account_circle",
@@ -33,6 +33,7 @@
       "bookmark_added",
       "bookmark_border",
       "brightness_alert",
+      "brightness_auto",
       "bug_report",
       "calendar_add_on",
       "calendar_month",
@@ -59,6 +60,7 @@
       "create",
       "crop",
       "cyclone",
+      "dark_mode",
       "date_range",
       "delete",
       "delete_forever",
@@ -130,6 +132,7 @@
       "landslide",
       "language",
       "leaderboard",
+      "light_mode",
       "lightbulb",
       "link",
       "link_off",

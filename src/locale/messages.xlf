@@ -719,7 +719,7 @@
     </unit>
     <unit id="6698699817404417146">
       <segment>
-        <source><ph id="0" equiv="TAG_IMG" type="image" disp="&lt;img src=&quot;assets/logos/apple_icon_dark.png&quot; alt=&quot;&quot; style=&quot;height: 20px&quot; class=&quot;me-2&quot; /&gt;"/> App Store </source>
+        <source><ph id="0" equiv="TAG_IMG" type="image" disp="&lt;img src=&quot;assets/logos/apple_icon_dark.png&quot; alt=&quot;&quot; style=&quot;height: 20px&quot; class=&quot;me-2 white-glyph&quot; /&gt;"/> App Store </source>
       </segment>
     </unit>
     <unit id="6128805594305699476">
@@ -2530,7 +2530,7 @@
     </unit>
     <unit id="settings.menu.general_summary">
       <segment>
-        <source>Language, units, location and media</source>
+        <source>Appearance, language, units, location and media</source>
       </segment>
     </unit>
     <unit id="settings.menu.notifications_summary">
@@ -3975,6 +3975,11 @@
     <unit id="embed.terms.link">
       <segment>
         <source>Read the Embedding Terms</source>
+      </segment>
+    </unit>
+    <unit id="embed.theme.system">
+      <segment>
+        <source>Same as the visitor&apos;s device</source>
       </segment>
     </unit>
     <unit id="embed.title">
@@ -10386,6 +10391,36 @@
         <source>Could not save temperature preference.</source>
       </segment>
     </unit>
+    <unit id="settings.theme.aria_label">
+      <segment>
+        <source>Appearance</source>
+      </segment>
+    </unit>
+    <unit id="settings.theme.dark">
+      <segment>
+        <source> Dark </source>
+      </segment>
+    </unit>
+    <unit id="settings.theme.description">
+      <segment>
+        <source> Follow your device, or always use the light or dark look. </source>
+      </segment>
+    </unit>
+    <unit id="settings.theme.heading">
+      <segment>
+        <source> Appearance </source>
+      </segment>
+    </unit>
+    <unit id="settings.theme.light">
+      <segment>
+        <source> Light </source>
+      </segment>
+    </unit>
+    <unit id="settings.theme.system">
+      <segment>
+        <source> System </source>
+      </segment>
+    </unit>
     <unit id="settings.time_format.aria_label">
       <segment>
         <source>Time format</source>
@@ -12364,7 +12399,7 @@
     </unit>
     <unit id="5722958552225460480">
       <segment>
-        <source><ph id="0" equiv="TAG_IMG" type="image" disp="&lt;img src=&quot;assets/logos/instagram.svg&quot; alt=&quot;&quot; style=&quot;height: 18px&quot; class=&quot;me-1&quot; /&gt;"/> Follow @pkspot.app </source>
+        <source><ph id="0" equiv="TAG_IMG" type="image" disp="&lt;img src=&quot;assets/logos/instagram.svg&quot; alt=&quot;&quot; style=&quot;height: 18px&quot; class=&quot;me-1 white-glyph&quot; /&gt;"/> Follow @pkspot.app </source>
       </segment>
     </unit>
     <unit id="5726791725186220555">

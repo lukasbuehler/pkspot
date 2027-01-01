@@ -1446,7 +1446,7 @@ export class EventInfoPageComponent implements OnInit, OnDestroy {
       logoSrc: eventImageDisplaySrc(series?.logo_src),
       background:
         series?.logo_background_color ??
-        "var(--mat-sys-surface-container-high)",
+        "var(--app-logo-backing)",
     };
   }
 

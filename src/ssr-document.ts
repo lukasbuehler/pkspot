@@ -6,7 +6,7 @@ export function prepareSsrDocument(html: string): string {
   // Expand first, so the deferral also holds the added hints back for the
   // first-visit welcome.
   return deferApplicationPreloads(expandModulePreloads(html)).replace(
-    /<div id="app-splash-screen">\s*<img\b[^>]*>\s*<\/div>/u,
+    /<div id="app-splash-screen">.*?<\/div>/su,
     "",
   );
 }

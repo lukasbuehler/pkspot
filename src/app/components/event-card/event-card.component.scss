@@ -92,7 +92,7 @@ mat-card-content {
 .banner-frame {
   position: absolute;
   inset: 0;
-  background-color: var(--mat-sys-surface-container);
+  background-color: var(--app-banner-backing);
 }
 
 .past-card {

@@ -101,6 +101,32 @@ body {
   --app-card-column-min: clamp(min(100%, 136px), calc(50% - 8px), 180px);
 }
 
+#{app-colors.$light-theme} body {
+  @include app-colors.light;
+}
+
+// Images that need a version per theme, such as the logo: put both in the
+// template with one of these classes. The other one is not downloaded, as long
+// as the images load lazily (no `priority`).
+#{app-colors.$light-theme} {
+  // Links outside Material components take Bootstrap's link colour.
+  --bs-link-color-rgb: 43, 81, 213; // primary
+  --bs-link-hover-color-rgb: 24, 68, 201;
+  // Bootstrap's pink is slightly too light for small text.
+  --bs-code-color: var(--mat-sys-tertiary);
+}
+
+// One-colour brand icons are white files; they turn black on light surfaces.
+// Leave the class out where the icon sits on its brand colour.
+#{app-colors.$light-theme} .white-glyph {
+  filter: invert(1);
+}
+
+html:not([data-bs-theme="light"]) .light-theme-only,
+#{app-colors.$light-theme} .dark-theme-only {
+  display: none !important;
+}
+
 // Shared treatment for card-like surfaces that are not Angular Material cards.
 // Material card shapes consume --app-card-radius in the theme configuration.
 .app-card,
