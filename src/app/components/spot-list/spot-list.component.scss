@@ -16,9 +16,17 @@
   grid-template-columns: repeat(1, 1fr);
 }
 
-// Each row is as tall as its tallest card, and every card fills its row. A
-// Spot without media beside one with a photo shows a full placeholder; a row
-// of only such Spots (or a single one) keeps them short.
+.flat-spots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 0.5rem;
+
+  > * {
+    min-width: 0;
+  }
+}
+
+// Each row is as tall as its tallest card, and every card fills its row.
 .spot-container:not(.compact) > * > a,
 .spot-container:not(.compact) app-spot-preview-card {
   display: block;

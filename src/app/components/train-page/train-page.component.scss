@@ -194,12 +194,17 @@ h2 {
 }
 
 .spot-preview-grid,
+.flat-spot-grid,
 .coming-up-cards {
   display: grid;
   // Spot cards keep a readable minimum width: four across on wide screens, two
   // on tablets, so names and localities are not cut down to a few letters.
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: 12px;
+}
+
+.flat-spot-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
 }
 
 .spot-preview-link {

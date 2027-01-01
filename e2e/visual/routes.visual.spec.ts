@@ -150,7 +150,7 @@ const routeVisualCases: RouteVisualCase[] = [
     trainingLogFixture: true,
     assertTrainPage: true,
     fixedTime: "2026-08-20T12:00:00.000Z",
-    scrollToSelector: ".spot-preview-grid",
+    scrollToSelector: ".flat-spot-grid",
     maxDiffPixels: 2_000,
   },
   {
@@ -1224,7 +1224,8 @@ test.describe("Route visual regression @visual", () => {
         const contextButton = page.locator("button.training-context-button");
         const weatherButton = page.locator("button.training-weather-button");
         await expect(contextButton).toHaveClass(/mat-mdc-button-base/);
-        await expect(contextButton.locator(".training-context-button__area")).toContainText("(Zürich)");
+        // The town's name comes from our geo Worker, which the test build does not call.
+        await expect(contextButton.locator(".training-context-button__area")).toHaveText("In deiner Nähe");
         await expect(weatherButton).toHaveClass(/mat-mdc-button-base/);
         await expect(weatherButton).toContainText("Trocken bis");
         await expect(page.locator(".train-nav")).toHaveCount(0);
@@ -3340,34 +3341,33 @@ test("signed-out visitors choose the appearance on the Account page @visual", as
   await expect(root).toHaveAttribute("data-bs-theme", "dark");
 });
 
-test("Spot cards without media stay short unless a neighbour has a photo @visual", async ({ page }) => {
-  const cards = async () => page.locator(".spot-preview-grid app-spot-preview-card").evaluateAll(elements =>
-    elements.map(card => {
-      const media = card.querySelector<HTMLElement>(".img-container")!.getBoundingClientRect();
-      return { row: Math.round(card.getBoundingClientRect().top), media: Math.round(media.height), photo: !!card.querySelector("img") };
-    }));
+test("Spots with a photo get the big card, all others the flat one below @visual", async ({ page }) => {
+  const photoCards = page.locator(".spot-preview-grid app-spot-preview-card");
+  const flatCards = page.locator(".flat-spot-grid app-spot-preview-card");
 
   await prepareRoute(page, { name: "train-spots-no-media", path: "/train", signedIn: true, trainFixture: true,
     trainingLogFixture: true, assertTrainPage: true, fixedTime: "2026-08-20T12:00:00.000Z" });
-  await page.locator(".spot-preview-grid").scrollIntoViewIfNeeded();
-  // Rows of Spots without media keep the short strip.
-  for (const card of await cards()) expect(card.media).toBe(56);
+  await flatCards.first().scrollIntoViewIfNeeded();
+  await expect(photoCards).toHaveCount(0);
+  const allSpots = await flatCards.count();
+  expect(allSpots).toBeGreaterThan(1);
 
   await prepareRoute(page, { name: "train-spots-mixed-media", path: "/train", signedIn: true, trainFixture: true,
     trainSpotPhoto: true, trainingLogFixture: true, assertTrainPage: true, fixedTime: "2026-08-20T12:00:00.000Z" });
-  const grid = page.locator(".spot-preview-grid");
-  await grid.scrollIntoViewIfNeeded();
-  const mixed = await cards();
-  const photo = mixed.find(card => card.photo)!;
-  const beside = mixed.filter(card => !card.photo && card.row === photo.row);
-  const alone = mixed.filter(card => card.row !== photo.row);
-  expect(beside.length).toBeGreaterThan(0);
-  expect(alone.length).toBeGreaterThan(0);
-  // Beside a photo, placeholders fill the row and line up with it; a row
-  // without photos stays short.
-  for (const card of beside) expect(Math.abs(card.media - photo.media)).toBeLessThanOrEqual(2);
-  for (const card of alone) expect(card.media).toBe(56);
-  await expect(grid).toHaveScreenshot("train-spots-mixed-media.png", { animations: "disabled" });
+  await photoCards.first().scrollIntoViewIfNeeded();
+  await expect(photoCards).toHaveCount(1);
+  await expect(photoCards.locator("img")).toBeVisible();
+  await expect(flatCards).toHaveCount(allSpots - 1);
+  await expect(flatCards.locator("img")).toHaveCount(0);
+
+  const photo = (await photoCards.first().boundingBox())!;
+  for (const card of await flatCards.all()) {
+    const flat = (await card.boundingBox())!;
+    expect(flat.y).toBeGreaterThanOrEqual(photo.y + photo.height);
+    expect(flat.height).toBeLessThan(photo.height / 2);
+  }
+  await expect(page.locator(".train-section").filter({ has: photoCards }))
+    .toHaveScreenshot("train-spots-mixed-media.png", { animations: "disabled" });
 });
 
 test("dialogs respect Duo side cutouts after rotation and with a keyboard @visual", async ({ page }) => {

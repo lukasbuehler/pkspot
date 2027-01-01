@@ -14,25 +14,27 @@ import {
   MatButtonToggleModule,
 } from "@angular/material/button-toggle";
 import { MatIconModule } from "@angular/material/icon";
+import { NgTemplateOutlet } from "@angular/common";
 import { RouterLink } from "@angular/router";
-import {
-  transition,
-  trigger,
-  sequence,
-  style,
-  animate,
-} from "@angular/animations";
+import { hasSpotPhoto } from "../../shared/spot-images";
 import { AutoAnimateDirective } from "../../directives/auto-animate.directive";
 import { AppHrefPipe } from "../../pipes/app-href.pipe";
 
 type SpotListViewMode = "grid" | "compact";
+type ListedSpot = SpotPreviewData | Spot | LocalSpot;
+
+/** `index` is the place in the input, which `spotClickIndex` reports. */
+interface SpotCard {
+  spot: ListedSpot;
+  index: number;
+}
 
 @Component({
   selector: "app-spot-list",
-  animations: [],
   imports: [
     AppHrefPipe,
     SpotPreviewCardComponent,
+    NgTemplateOutlet,
     MatButtonToggleModule,
     MatIconModule,
     RouterLink,
@@ -57,11 +59,13 @@ export class SpotListComponent {
   hideHeader = input<boolean>(false);
   /** Off while the list cannot know yet whether the area is empty. */
   showEmptyText = input<boolean>(true);
+  /** The place the list is about, so that the cards do not repeat its name. */
+  place = input<string>("");
 
   viewMode = signal<SpotListViewMode>("grid");
 
   spotClickIndexEvent = output<number>({ alias: "spotClickIndex" });
-  spotClick = output<SpotPreviewData | Spot | LocalSpot>();
+  spotClick = output<ListedSpot>();
 
   // Filter out highlighted spots from regular spots
   remainingSpots = computed(() => {
@@ -107,14 +111,37 @@ export class SpotListComponent {
     return remaining.slice(0, remainingLimit);
   });
 
-  onSpotClick(spot: SpotPreviewData | Spot | LocalSpot, spotIndex: number) {
+  readonly highlightedCards = computed(() =>
+    this._arrange(this.renderedHighlightedSpots()),
+  );
+  readonly remainingCards = computed(() =>
+    this._arrange(this.renderedRemainingSpots()),
+  );
+
+  /**
+   * Spots with a photo first, as big cards side by side. The others follow as
+   * flat cards, which need the whole width of a phone.
+   */
+  private _arrange(spots: readonly ListedSpot[]): {
+    withPhoto: SpotCard[];
+    flat: SpotCard[];
+  } {
+    const cards = spots.map((spot, index) => ({ spot, index }));
+    if (this.viewMode() === "compact") return { withPhoto: cards, flat: [] };
+    return {
+      withPhoto: cards.filter(({ spot }) => hasSpotPhoto(spot)),
+      flat: cards.filter(({ spot }) => !hasSpotPhoto(spot)),
+    };
+  }
+
+  onSpotClick(spot: ListedSpot, spotIndex: number) {
     this.spotClick.emit(spot);
     this.spotClickIndexEvent.emit(spotIndex);
   }
 
   onSpotLinkClick(
     event: MouseEvent,
-    spot: SpotPreviewData | Spot | LocalSpot,
+    spot: ListedSpot,
     spotIndex: number,
   ): void {
     if (event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey) {
@@ -129,32 +156,17 @@ export class SpotListComponent {
     this.viewMode.set(event.value === "compact" ? "compact" : "grid");
   }
 
-  getSpotIdOrSlugForSpotObj(spot: Spot | LocalSpot): string {
-    if (spot instanceof Spot) {
-      if (spot.slug) {
-        return spot.slug;
-      } else {
-        return spot.id;
-      }
-    } else {
-      return "";
-    }
+  spotPathSegment(spot: ListedSpot): string {
+    return spot instanceof LocalSpot && !(spot instanceof Spot)
+      ? ""
+      : (spot.slug ?? spot.id ?? "");
   }
 
-  getSpotPathForPreview(spot: SpotPreviewData): string {
-    const idOrSlug = spot.slug ?? spot.id ?? "";
-    return this.getSpotPath(idOrSlug);
+  spotPath(spot: ListedSpot): string {
+    return `/map/spots/${encodeURIComponent(this.spotPathSegment(spot))}`;
   }
 
-  getSpotPathForSpotObj(spot: Spot | LocalSpot): string {
-    return this.getSpotPath(this.getSpotIdOrSlugForSpotObj(spot));
-  }
-
-  private getSpotPath(idOrSlug: string): string {
-    return `/map/spots/${encodeURIComponent(idOrSlug)}`;
-  }
-
-  trackSpot(index: number, spot: SpotPreviewData | Spot | LocalSpot): string {
+  trackSpot(index: number, spot: ListedSpot): string {
     if ("id" in spot && spot.id) {
       return spot.id;
     }

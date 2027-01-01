@@ -69,6 +69,29 @@ describe("SpotPreviewCardComponent", () => {
     expect(card.nativeElement.classList.contains("app-card")).toBe(false);
   });
 
+  it("shows a Spot without a photo as a flat card with the name of its type", () => {
+    const spot = { id: "gym" as SpotId, name: "Gym", locality: "London", countryCode: "GB", imageSrc: "", isIconic: false, type: "parkour gym" };
+    const element = fixture.nativeElement as HTMLElement;
+    const show = (inputs: Record<string, unknown>) => {
+      Object.entries(inputs).forEach(([name, value]) => fixture.componentRef.setInput(name, value));
+      fixture.detectChanges();
+    };
+    show({ spotData: spot, compactMissingMedia: true });
+
+    expect(element.querySelector("mat-card")!.classList).toContain("flat");
+    expect(element.querySelector(".flat-icon")!.textContent).toContain("fitness_center");
+    expect(element.querySelector(".img-container")).toBeNull();
+    expect(element.textContent).toContain("Parkour Gym");
+    expect(element.textContent).toContain("London");
+
+    show({ place: "London" });
+    expect(element.textContent).not.toContain("London");
+
+    show({ spotData: { ...spot, imageSrc: "https://example.com/gym.jpg" } });
+    expect(element.querySelector("mat-card")!.classList).not.toContain("flat");
+    expect(element.querySelector(".img-container")).not.toBeNull();
+  });
+
   it("shows the iconic icon for legacy is_iconic preview data", () => {
     const spot = {
       id: "main" as SpotId,

@@ -98,6 +98,7 @@ import {
   resolveTrainingCenter,
   resolveTrainingSpotRadiusKm,
 } from "./training-area";
+import { hasSpotPhoto } from "../../shared/spot-images";
 import { trainingRainOutlook } from "./training-conditions";
 import {
   selectTrainingMoments,
@@ -384,6 +385,15 @@ export class TrainPageComponent {
   // Recommendations -------------------------------------------------------------
 
   readonly bestSpots = computed(() => this.spots().slice(0, 4));
+  /** Big cards for Spots with a photo, flat ones below for all others. */
+  readonly bestSpotGroups = computed(() =>
+    [true, false].map((withPhoto) => ({
+      withPhoto,
+      spots: this.bestSpots().filter(
+        ({ spot }) => hasSpotPhoto(spot) === withPhoto,
+      ),
+    })).filter(({ spots }) => spots.length > 0),
+  );
   readonly comingUp = computed<ComingUpItem[]>(() => {
     const featured = new Set(
       this.moments()

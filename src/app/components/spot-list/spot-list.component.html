@@ -12,117 +12,91 @@
 </div>
 }
 
-<!-- Spot highlights -->
-@if(renderedHighlightedSpots().length > 0) {
-<!-- <h4
-  class="mat-title-medium"
-  i18n="
-    Title for the spot highlights, spots is clear from the
-    context@@spot_highlights"
->
-  Highlights
-</h4> -->
-<div
-  [class.compact]="viewMode() === 'compact'"
-  class="spot-container pb-3"
-  [appAutoAnimate]="enableAnimation()"
->
-  @for(spot of renderedHighlightedSpots(); track trackSpot($index, spot)) {
-  <div>
-    @if(withHrefLink()) {
-    <a [routerLink]="['/map', 'spots', spot.slug ?? spot.id]">
-      <app-spot-preview-card
-        [spotData]="spot"
-        [mapZoom]="mapZoom()"
-        [forcePlaceholderContainer]="true"
-        [compactMissingMedia]="viewMode() !== 'compact'"
-        [infoOnly]="true"
-        [showRating]="showRatings()"
-        [clickable]="true"
-        [isCompact]="viewMode() === 'compact'"
-        [loadingPriority]="$index < 2"
-        class="w-100"
-      >
-      </app-spot-preview-card>
-    </a>
-    } @else {
-    <a
-      [attr.href]="getSpotPathForPreview(spot) | appHref"
-      (click)="onSpotLinkClick($event, spot, $index)"
-    >
-      <app-spot-preview-card
-        [spotData]="spot"
-        [mapZoom]="mapZoom()"
-        [forcePlaceholderContainer]="true"
-        [compactMissingMedia]="viewMode() !== 'compact'"
-        [infoOnly]="true"
-        [showRating]="showRatings()"
-        [clickable]="true"
-        [isCompact]="viewMode() === 'compact'"
-        [loadingPriority]="$index < 2"
-        class="w-100"
-      >
-      </app-spot-preview-card>
-    </a>
-    }
-  </div>
+<!-- Spot highlights, then all others -->
+@if (renderedHighlightedSpots().length > 0) {
+  <ng-container
+    [ngTemplateOutlet]="cards"
+    [ngTemplateOutletContext]="highlightedCards()"
+  ></ng-container>
+}
+@if (renderedRemainingSpots().length > 0) {
+  @if (renderedHighlightedSpots().length > 0) {
+    <h4 class="mat-title-medium" i18n="@@regular_spots_text">Other Spots</h4>
   }
-</div>
+  <ng-container
+    [ngTemplateOutlet]="cards"
+    [ngTemplateOutletContext]="remainingCards()"
+  ></ng-container>
 }
 
-<!-- All spots except highlights -->
-@if(renderedRemainingSpots().length > 0 && renderedHighlightedSpots().length >
-0) {
-<h4 class="mat-title-medium" i18n="@@regular_spots_text">Other Spots</h4>
-} @if(renderedRemainingSpots().length > 0) {
-<div
-  [class.compact]="viewMode() === 'compact'"
-  class="spot-container pb-3"
-  [appAutoAnimate]="enableAnimation()"
->
-  @for(spot of renderedRemainingSpots(); track trackSpot($index, spot)) {
-  <div>
-    @if(withHrefLink()) {
-    <a [routerLink]="['/map', 'spots', getSpotIdOrSlugForSpotObj(spot)]">
-      <app-spot-preview-card
-        [spotData]="spot"
-        [mapZoom]="mapZoom()"
-        [forcePlaceholderContainer]="true"
-        [compactMissingMedia]="viewMode() !== 'compact'"
-        [infoOnly]="true"
-        [showRating]="showRatings()"
-        [clickable]="true"
-        [isCompact]="viewMode() === 'compact'"
-        [imgSize]="400"
-        [loadingPriority]="$index < 2"
-        class="w-100"
-      >
-      </app-spot-preview-card> </a
-    >} @else {
-    <a
-      [attr.href]="getSpotPathForSpotObj(spot) | appHref"
-      (click)="onSpotLinkClick($event, spot, $index)"
+<ng-template #cards let-withPhoto="withPhoto" let-flat="flat">
+  @if (withPhoto.length > 0) {
+    <div
+      [class.compact]="viewMode() === 'compact'"
+      class="spot-container pb-3"
+      [appAutoAnimate]="enableAnimation()"
     >
-      <app-spot-preview-card
-        [spotData]="spot"
-        [mapZoom]="mapZoom()"
-        [forcePlaceholderContainer]="true"
-        [compactMissingMedia]="viewMode() !== 'compact'"
-        [infoOnly]="true"
-        [showRating]="showRatings()"
-        [clickable]="true"
-        [isCompact]="viewMode() === 'compact'"
-        [imgSize]="400"
-        [loadingPriority]="$index < 2"
-        class="w-100"
-      >
-      </app-spot-preview-card>
-    </a>
-    }
-  </div>
+      @for (item of withPhoto; track trackSpot(item.index, item.spot)) {
+        <div>
+          <ng-container
+            [ngTemplateOutlet]="card"
+            [ngTemplateOutletContext]="{ item, priority: $index < 2 }"
+          ></ng-container>
+        </div>
+      }
+    </div>
   }
-</div>
-}
+  @if (flat.length > 0) {
+    <div class="flat-spots pb-3" [appAutoAnimate]="enableAnimation()">
+      @for (item of flat; track trackSpot(item.index, item.spot)) {
+        <div>
+          <ng-container
+            [ngTemplateOutlet]="card"
+            [ngTemplateOutletContext]="{ item, priority: false }"
+          ></ng-container>
+        </div>
+      }
+    </div>
+  }
+</ng-template>
+
+<ng-template #card let-item="item" let-priority="priority">
+  @if (withHrefLink()) {
+    <a [routerLink]="['/map', 'spots', spotPathSegment(item.spot)]">
+      <ng-container
+        [ngTemplateOutlet]="preview"
+        [ngTemplateOutletContext]="{ item, priority }"
+      ></ng-container>
+    </a>
+  } @else {
+    <a
+      [attr.href]="spotPath(item.spot) | appHref"
+      (click)="onSpotLinkClick($event, item.spot, item.index)"
+    >
+      <ng-container
+        [ngTemplateOutlet]="preview"
+        [ngTemplateOutletContext]="{ item, priority }"
+      ></ng-container>
+    </a>
+  }
+</ng-template>
+
+<ng-template #preview let-item="item" let-priority="priority">
+  <app-spot-preview-card
+    [spotData]="item.spot"
+    [mapZoom]="mapZoom()"
+    [forcePlaceholderContainer]="true"
+    [compactMissingMedia]="viewMode() !== 'compact'"
+    [infoOnly]="true"
+    [showRating]="showRatings()"
+    [clickable]="true"
+    [isCompact]="viewMode() === 'compact'"
+    [loadingPriority]="priority"
+    [place]="place()"
+    class="w-100"
+  >
+  </app-spot-preview-card>
+</ng-template>
 
 <!-- No spots and no highlights text -->
 @if(showEmptyText() && renderedRemainingSpots().length === 0 &&

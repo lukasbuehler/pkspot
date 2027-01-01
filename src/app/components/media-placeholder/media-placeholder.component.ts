@@ -13,7 +13,6 @@ export type MediaPlaceholderVariant = "spot" | "event";
     "[class.media-placeholder--dated]": "!!dateDay()",
     "[class.media-placeholder--tertiary]": "tone() === 'tertiary'",
     "[class.media-placeholder--neutral]": "tone() === 'neutral'",
-    "[class.media-placeholder--compact]": "compact()",
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -43,11 +42,6 @@ export class MediaPlaceholderComponent {
   dateDay = input<string | null>(null);
   dateMonth = input<string | null>(null);
   icon = input<string | null>(null);
-  /**
-   * Short strip for cards where a missing photo should not take a full image
-   * slot: the prompt sits on one line and the event watermark shrinks.
-   */
-  compact = input(false);
   /**
    * Colour family of the event cover gradient. Official events use the blue
    * primary tint; community events stay neutral, without a colour tint.

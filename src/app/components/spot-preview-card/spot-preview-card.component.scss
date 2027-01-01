@@ -92,18 +92,44 @@ mat-card.fill-height {
   height: 100%;
 }
 
-// A Spot without photos in a grid: a short strip, not a 4:3 slot. When the
-// row is taller because a neighbour has a photo, the strip takes the extra
-// height, so the placeholder lines up with the neighbour's photo.
-mat-card:not(.compact) > .img-container.missing-media-compact {
-  flex: 1 0 56px;
-  aspect-ratio: auto;
+// A Spot without a photo looks like a community card: no empty image slot.
+mat-card.flat {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
   height: auto;
-  min-height: 56px;
+  min-height: 70px;
+  padding: 0.75rem;
+
+  > mat-card-header {
+    padding: 0 !important;
+
+    mat-card-title {
+      padding-top: 0 !important;
+    }
+
+    mat-card-subtitle,
+    mat-card-subtitle .mat-title-small {
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
+      letter-spacing: var(--mat-sys-body-small-tracking);
+    }
+  }
 }
 
-mat-card.missing-media-strip > mat-card-header {
-  flex-grow: 0;
+.flat-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.flat-action {
+  color: var(--mat-sys-on-surface-variant);
 }
 
 @media (hover: hover) {

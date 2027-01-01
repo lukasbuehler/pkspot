@@ -234,37 +234,3 @@
     content: none;
   }
 }
-
-// Compact missing-photo strip, shared by event covers and Training Spot cards.
-:host(.media-placeholder--compact) {
-  .placeholder-art {
-    flex-direction: row;
-    gap: 10px;
-    padding: 8px 12px;
-  }
-
-  .placeholder-art__icon {
-    width: 32px;
-    height: 32px;
-
-    mat-icon {
-      width: 20px;
-      height: 20px;
-      font-size: 20px;
-    }
-  }
-
-  .event-cover__watermark {
-    right: 8px;
-    bottom: -20px;
-    width: 96px;
-    height: 96px;
-    font-size: 96px;
-    color: color-mix(in srgb, var(--event-cover-tint) 22%, transparent);
-  }
-
-  .event-cover__date {
-    left: 12px;
-    bottom: 12px;
-  }
-}

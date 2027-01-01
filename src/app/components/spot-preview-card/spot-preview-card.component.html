@@ -8,8 +8,13 @@
   [class.clickable]="clickable()"
   [class.app-card]="hasBorder()"
   [class.fill-height]="compactMissingMedia()"
-  [class.missing-media-strip]="compactMissingMedia() && !primaryMediaSrc()"
+  [class.flat]="isFlat()"
 >
+  @if (isFlat()) {
+  <span class="flat-icon" aria-hidden="true">
+    <mat-icon>{{ knownType() ? spotTypesIcons[knownType()!] : "location_on" }}</mat-icon>
+  </span>
+  }
   <mat-card-header class="pb-2">
     <mat-card-title class="pt-2 d-flex w-100 gap-2 align-items-center">
       @if(isIconicSpot()) {
@@ -26,7 +31,12 @@
         <span>{{ label }}</span>
       </span>
       }
-      <span class="text-truncate mat-title-medium">{{ spotName }}</span>
+      <span
+        class="text-truncate"
+        [class.mat-title-medium]="!isFlat()"
+        [class.mat-title-small]="isFlat()"
+        >{{ spotName }}</span
+      >
     </mat-card-title>
     <!-- @if(isCompact) { -->
     <mat-card-subtitle class="d-flex flex-row gap-2">
@@ -40,10 +50,14 @@
           ></app-spot-rating>
           }
           {{
-            showRating() && spotData()?.rating && spotAmenitiesArray().length > 0
+            showRating() && spotData()?.rating && (spotAmenitiesArray().length > 0 || (isFlat() && knownType()))
               ? "⸱"
               : null
           }}
+          <!-- The flat card has the icon of the type in front and room for its name. -->
+          @if (isFlat() && knownType(); as type) {
+          <span class="text-truncate">{{ spotTypesNames[type] }}</span>
+          }
           <div class="d-flex flex-row align-items-center gap-1">
             @for(amenity of spotAmenitiesArray(); track $index) {
             <mat-icon
@@ -53,9 +67,9 @@
             >
             }
             <!-- Spot Type -->
-            @if(spotType() && spotType() !== SpotTypes.Other) {
+            @if(knownType() && !isFlat()) {
             <mat-icon class="amenity-icon">{{
-              spotTypesIcons[spotType()!]
+              spotTypesIcons[knownType()!]
             }}</mat-icon>
             }
 
@@ -76,18 +90,18 @@
           </div>
         </div>
         <div class="d-flex align-items-center justify-content-between gap-2">
-        @if(displayLocation() || countryFlagEmoji() || distanceLabel()) {
+        @if(showLocation() || distanceLabel()) {
         <span
           class="mat-title-small d-flex align-items-center gap-1"
           style="flex-shrink: 1; min-width: 0"
         >
           @if(distanceLabel(); as distance) {
           <span class="spot-distance flex-shrink-0">{{ distance }}</span>
-          @if(displayLocation() || countryFlagEmoji()) {
+          @if(showLocation()) {
           <span class="flex-shrink-0" aria-hidden="true">·</span>
           }
           }
-          @if(displayLocation()) {
+          @if(showLocation()) { @if(displayLocation()) {
           <span class="text-truncate">{{ displayLocation() }}</span>
           } @if(countryFlagEmoji()) {
           <span
@@ -96,7 +110,7 @@
           >
             {{ countryFlagEmoji() }}
           </span>
-          }
+          } }
         </span>
         }
         @if (activitySpotId(); as id) {
@@ -139,12 +153,13 @@
       <mat-icon>share</mat-icon>
     </button>
   </div> -->
-  @if(primaryMediaSrc() || !isCompact()) {
+  @if(isFlat()) {
+  <mat-icon class="flat-action" aria-hidden="true">chevron_right</mat-icon>
+  } @else if(primaryMediaSrc() || !isCompact()) {
   <div
     [attr.mat-card-sm-image]="isCompact() ? '' : null"
     class="img-container"
     [class.isCompact]="isCompact()"
-    [class.missing-media-compact]="compactMissingMedia() && !primaryMediaSrc()"
   >
     @if(shouldLoadMedia() && primaryMediaSrc()) {
     <app-media-placeholder
@@ -191,7 +206,6 @@
     <app-media-placeholder
       [showLabel]="forcePlaceholderContainer() || showNoMediaLabel()"
       [loading]="!!primaryMediaSrc()"
-      [compact]="compactMissingMedia()"
     ></app-media-placeholder>
     }
   </div>
