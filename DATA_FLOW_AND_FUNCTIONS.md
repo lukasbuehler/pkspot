@@ -370,8 +370,11 @@ Community cost for each affected candidate is approximately:
 ```text
 active merge query + country Spot query + existing page read + slug query
 + slug conflict reads/writes + event_discovery query + optional child-page query
-+ 0..1 community page write
++ spot_directory read and its changed pages + 0..1 community page write
 ```
+
+One Spot write then also reads the summary fields of every published town page
+(about 250 documents) to refresh the towns nearby.
 
 The exact count varies with candidate scope, existing aliases, merges, and child
 communities. This is intentionally a high-fan-out path; use Function logs and
@@ -513,12 +516,26 @@ Community pages combine generated and authored data:
   event previews, aliases, and merge redirects;
 - preserved authored data: links, public-safe info cards, resources,
   organisations, athletes, events, selected image, and Maps place ID;
-- private signed-in link-card details: `community_pages/{key}/private_info/link_cards`.
+- private signed-in link-card details: `community_pages/{key}/private_info/link_cards`;
+- the list of all Spots: `community_pages/{key}/spot_directory/{page}`, generated,
+  public to read one page at a time.
 
 A community is published only after `COMMUNITY_PAGE_MIN_SPOTS`. Generated legacy
 sections retain at most 10 Spots, standout picks at most 4, category/fallback
-picks at their constants, child communities at most 8, and event previews at
+picks at their constants, child communities at most 200, and event previews at
 most 2. Spot ordering uses the shared `getSpotPriority` policy.
+
+`places` holds the parkour gyms (only the type "parkour gym", at most 12), the
+parkour parks and the other indoor options (at most 6 each), from A to Z.
+`counts.gyms` and `counts.parks` count all of them. The pick section "parkour"
+repeats some of them for apps up to 1.3.3. `nearby_communities` holds up to 6
+published towns within 50 km, the nearest first.
+
+Every Spot of a community is in its `spot_directory`, from A to Z with 100 Spots
+per document. The website shows one document per page (`/map/communities/<slug>`,
+then `/page/2` and so on), so that each Spot has a plain link in the HTML from
+the server. `scripts/live-checks/community-spot-links.mjs` checks this. The
+directory is written before the page itself, and only its changed documents.
 
 ### Incremental Spot rebuild
 
@@ -526,7 +543,7 @@ For every before/after community candidate, the generator queries all Spots in
 that country and filters membership in memory. It reads existing merge/page/slug,
 event preview, and possible child-community data, then conditionally writes the
 page and aliases. It subsequently refreshes the affected country page's embedded
-children. A location/address/landing change can therefore rebuild both old and
+children and the towns nearby on all town pages. A location/address/landing change can therefore rebuild both old and
 new locality/country candidates.
 
 ### Full rebuild
@@ -536,10 +553,10 @@ new locality/country candidates.
 ```text
 N_spots R
 + N_merges R
-+ per generated community: existing page/slug/conflict/event/child reads
++ per generated community: existing page/slug/conflict/event/child/directory reads
 + N_existing_pages R
-+ per written/deactivated community: page and alias writes
-+ country child refresh reads/writes
++ per written/deactivated community: page, alias and changed directory writes
++ country child refresh and nearby town reads/writes
 + 1 maintenance warning write or delete
 + 1 trigger status write
 ```
@@ -583,10 +600,13 @@ Writes = 0..S
 Provenance-only Spot writes are ignored by normal Spot/community normalization,
 but may still wake external infrastructure configured directly on the collection.
 
-When an import reaches `COMPLETED`/`PARTIAL`, the community rebuild reads its
-imported Spots, queries each affected country once, regenerates affected pages,
-removes `community_rebuild_deferred` from every imported Spot, and writes one
-maintenance result. Deferred writes prevent every imported Spot from rebuilding
+When an import reaches `COMPLETED`/`PARTIAL`, the Spots may still lack `landing`,
+because their own triggers look up the address first. The community rebuild waits
+for it while Spots keep finishing, and gives up 60 seconds after the last one. It
+then removes `community_rebuild_deferred` from every imported Spot, reads the
+Spots again, queries each affected country once, regenerates affected pages, and
+writes one maintenance result. A Spot that gets its `landing` after that rebuilds
+its community itself. Deferred writes prevent every imported Spot from rebuilding
 communities independently while the chunk is loading.
 
 ## 8. Users and social aggregates
@@ -1152,7 +1172,7 @@ Source: [`eventRegistrationFunctions.ts`](functions/src/eventRegistrationFunctio
 
 | Export | Trigger/interface | Primary interaction and cost shape |
 | --- | --- | --- |
-| `rebuildCommunityPagesOnImportWrite` | write `imports/{importId}` | Provenance sync on metadata changes; terminal imports rebuild affected communities and clear deferred flags. |
+| `rebuildCommunityPagesOnImportWrite` | write `imports/{importId}` | Provenance sync on metadata changes; terminal imports wait for the `landing` of their Spots, clear deferred flags and rebuild affected communities (up to 9 minutes, 1 GiB). |
 | `rebuildCommunityEventPreviewsOnEventWrite` | write `event_discovery/{eventId}` | Per impacted key `E_c + 1 R + 0..1 W`. |
 | `patchCommunityPageOnWrite` | write `community_pages/{key}` | Applies requested legacy merge patch, then runs full rebuild and status write. |
 | `rebuildAllCommunityPages` | create `maintenance/run-rebuild-community-pages` | Full high-fan-out rebuild described in section 7. |

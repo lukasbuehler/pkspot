@@ -2,7 +2,7 @@ import type { CommunityBorderSchema } from "../../src/db/schemas/CommunityPageSc
 import { encodeRing } from "../../src/db/utils/community-border";
 import { geoServerKey } from "./secrets";
 
-const isEmulatorEnvironment =
+export const isEmulatorEnvironment =
   process.env.FUNCTIONS_EMULATOR === "true" ||
   !!process.env.FIRESTORE_EMULATOR_HOST;
 

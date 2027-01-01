@@ -146,6 +146,47 @@ export interface CommunityChildSummarySchema {
   canonicalPath: string;
   totalSpotCount: number;
   dryCount: number;
+  /** Names for the line below the title. Missing on pages from before 1.3.4. */
+  geography?: Pick<CommunityGeographySchema, "countryCode" | "countryName" | "regionName">;
+}
+
+export interface CommunityNearbySchema extends CommunityChildSummarySchema {
+  /** Between the centres of both communities. */
+  distance_km: number;
+}
+
+/**
+ * Places that were built for training or are indoors, from A to Z. The order
+ * is neutral on purpose: nobody can pay for a better place.
+ */
+export interface CommunityPlacesSchema {
+  /** Only Spots of the type "parkour gym". */
+  gyms: SpotPreviewData[];
+  parks: SpotPreviewData[];
+  /** Trampoline parks, gymnastics gyms and every other Spot with a roof and walls. */
+  indoor: SpotPreviewData[];
+}
+
+/** One line in the list of all Spots of a community. */
+export interface CommunityDirectorySpotSchema {
+  id: string;
+  slug?: string;
+  name: string;
+  type?: string;
+  rating?: number;
+  /** The town, only in the list of a country. */
+  locality?: string;
+}
+
+/**
+ * Server-owned: `community_pages/{key}/spot_directory/{page}`. All Spots of the
+ * community from A to Z, so that every one of them has a link to it.
+ */
+export interface CommunitySpotDirectorySchema {
+  page: number;
+  page_count: number;
+  total: number;
+  spots: CommunityDirectorySpotSchema[];
 }
 
 /** Where a border comes from. The map has to credit it. */
@@ -202,9 +243,14 @@ export interface CommunityPageSchema {
     totalSpots: number;
     topRated: number;
     dry: number;
+    /** Of the type "parkour gym". Missing on pages from before 1.3.4, like `parks`. */
+    gyms?: number;
+    parks?: number;
   };
   spots: SpotPreviewData[];
   communityPicks?: CommunityPickSectionSchema[];
+  /** Spots in here are not in `communityPicks`, except in its section "parkour" for apps up to 1.3.3. */
+  places?: CommunityPlacesSchema;
   topRatedSpots: SpotPreviewData[];
   drySpots: SpotPreviewData[];
   links: CommunityLinksSchema;
@@ -214,6 +260,8 @@ export interface CommunityPageSchema {
   athletes: CommunityListItemSchema[];
   events: CommunityListItemSchema[];
   childCommunities?: CommunityChildSummarySchema[];
+  /** Other towns around a town, the nearest first. */
+  nearby_communities?: CommunityNearbySchema[];
   eventPreviews?: CommunityEventPreviewSchema[];
   image: CommunityImageSchema;
   published: boolean;

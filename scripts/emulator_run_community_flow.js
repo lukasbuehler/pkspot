@@ -173,7 +173,7 @@ function assertCommunityPicksPreferMediaButUseFallback(page) {
   }
 
   const spotIds = standoutSection.spots.map((spot) => spot.id);
-  if (spotIds[0] !== "zh-zurich-1") {
+  if (spotIds[0] !== "zh-zurich-2") {
     throw new Error(
       `Expected media-backed Zurich spot to rank first in community picks, got ${spotIds.join(", ")}.`
     );
@@ -184,6 +184,46 @@ function assertCommunityPicksPreferMediaButUseFallback(page) {
       "Expected community picks to include media-less spots when not enough media-backed spots are available."
     );
   }
+}
+
+function assertEqual(actual, expected, label) {
+  const [left, right] = [actual, expected].map((value) => JSON.stringify(value));
+  if (left !== right) throw new Error(`${label}: expected ${right}, got ${left}.`);
+}
+
+/** Seeded gyms have a section of their own, and every Spot is in the list. */
+async function assertZurichPlacesAndDirectory(page) {
+  const gyms = ["zh-zurich-1", "zh-zurich-3", "zh-zurich-5"];
+  assertEqual(page.places?.gyms?.map(({ id }) => id), gyms, "Gyms of Zurich");
+  assertEqual([page.counts?.gyms, page.counts?.parks], [3, 0], "Counts of Zurich");
+  assertEqual(
+    page.communityPicks.map(({ category, spots }) => [category, spots.map(({ id }) => id)]),
+    [["standout", ["zh-zurich-2", "zh-zurich-4"]], ["parkour", gyms]],
+    "Picks of Zurich"
+  );
+
+  const town = await readDirectory("locality:ch:zh:zurich");
+  assertEqual(
+    town.map(({ page, page_count, total, spots }) => [page, page_count, total, spots.map(({ name }) => name)]),
+    [[1, 1, 5, [1, 2, 3, 4, 5].map((n) => `Zurich Spot ${n}`)]],
+    "Spot list of Zurich"
+  );
+  const country = await readDirectory("country:ch");
+  assertEqual([country[0].total, country[0].spots.length], [15, 15], "Spot list of Switzerland");
+  assertEqual(
+    [...new Set(country[0].spots.map(({ locality }) => locality))],
+    ["Pf\u00e4ffikon", "Z\u00fcrich"],
+    "Towns in the Spot list of Switzerland"
+  );
+}
+
+async function readDirectory(communityKey) {
+  const snapshot = await db
+    .collection("community_pages")
+    .doc(communityKey)
+    .collection("spot_directory")
+    .get();
+  return snapshot.docs.map((doc) => doc.data()).sort((a, b) => a.page - b.page);
 }
 
 function buildSeedSpots() {
@@ -205,11 +245,11 @@ function buildSeedSpots() {
         numReviews: 20 - index,
         covered: index % 2 === 0,
         media:
-          index === 0
+          index === 1
             ? [
                 {
                   type: "image",
-                  src: "https://example.test/zurich-spot-1.jpg",
+                  src: "https://example.test/zurich-spot-2.jpg",
                   isInStorage: false,
                 },
               ]
@@ -367,6 +407,57 @@ async function testImportChunkRetryIdempotency() {
   await sleep(1000);
 }
 
+/**
+ * The address of an imported Spot arrives after the import is complete. The
+ * rebuild waits for most of them, and a very late one rebuilds its community.
+ */
+async function testLateImportedSpotFields() {
+  console.log("Testing imported spots whose address arrives late...");
+  const importId = "late-address-import";
+  const communityKey = "locality:at:9:wien";
+  const ids = [1, 2, 3, 4, 5].map((n) => `late-address-${n}`);
+  const address = {
+    formatted: "Wien, Austria",
+    locality: "Wien",
+    region: { code: "9", name: "Wien" },
+    country: { code: "AT", name: "Austria" },
+  };
+  for (const [index, id] of ids.entries()) {
+    const { data } = buildSpotSeed({
+      id, name: `Late Spot ${index + 1}`, lat: 48.2 + index * 0.001, lng: 16.37,
+      locality: "", regionCode: "", regionName: "", countryCode: "", countryName: "",
+      rating: 0, numReviews: 0,
+    });
+    await db.collection("spots").doc(id).set({
+      ...data, address: null, import_id: importId, source: importId,
+      community_rebuild_deferred: true,
+    });
+  }
+  await db.collection("imports").doc(importId).set({
+    status: "COMPLETED", spot_count_total: 5, chunk_count_total: 1,
+    chunk_count_processed: 1, chunk_count_failed: 0,
+  });
+  await sleep(4000);
+  for (const id of ids.slice(0, 4)) {
+    await db.collection("spots").doc(id).update({ address });
+  }
+  const done = await waitFor(async () => {
+    const snapshot = await db
+      .collection("maintenance")
+      .doc(`last-import-community-rebuild-${importId}`)
+      .get();
+    return snapshot.exists ? snapshot.data() : null;
+  }, "import rebuild with late addresses", 45000, 500);
+  // Austria and Vienna, from the addresses that arrived after the import.
+  assertEqual(done.generated_count, 2, "Communities of the late import");
+
+  await db.collection("spots").doc(ids[4]).update({ address });
+  await waitFor(async () => {
+    const page = (await db.collection("community_pages").doc(communityKey).get()).data();
+    return page?.published === true && page.counts?.totalSpots === 5 ? page : null;
+  }, `community ${communityKey} with the last imported spot`);
+}
+
 async function testImportedSpotCommunityRebuild() {
   console.log("Testing deferred community rebuild for imported spots...");
   const importId = "community-import-regression";
@@ -497,6 +588,8 @@ async function testImportedSpotCommunityRebuild() {
     throw new Error("Expected import completion to clear deferred rebuild flags.");
   }
 
+  await testLateImportedSpotFields();
+
   console.log("Testing community deactivation below five spots...");
   const pageRef = db.collection("community_pages").doc(communityKey);
   const privateInfoRef = pageRef.collection("private_info").doc("link_cards");
@@ -533,6 +626,7 @@ async function testImportedSpotCommunityRebuild() {
       ? data
       : null;
   }, "community deactivation below creation threshold");
+  assertEqual(await readDirectory(communityKey), [], "Spot list of a dormant community");
   if (JSON.stringify(dormantBelowThresholdPage.infoCards) !== JSON.stringify(publicInfoCards)) {
     throw new Error("Expected public community knowledge to survive deactivation.");
   }
@@ -806,6 +900,21 @@ async function main() {
     "Zurich locality community"
   );
   assertCommunityPicksPreferMediaButUseFallback(zurichPage);
+  await assertZurichPlacesAndDirectory(zurichPage);
+
+  // Pfaffikon ZH is 18 km away, Pfaffikon SZ 26 km and Paris 490 km.
+  const nearby = (page) =>
+    page?.nearby_communities?.map(({ communityKey, distance_km, totalSpotCount }) => [communityKey, distance_km, totalSpotCount]);
+  assertEqual(
+    nearby(zurichPage),
+    [["locality:ch:zh:pfaffikon", 18, 5], ["locality:ch:sz:pfaffikon", 26, 5]],
+    "Communities near Zurich"
+  );
+  assertEqual(
+    nearby(communityPages.find((page) => page.id === "locality:fr:idf:paris")) ?? [],
+    [],
+    "Communities near Paris"
+  );
 
   const maintenanceDocs = await fetchCollection("maintenance");
   const rebuildDoc = maintenanceDocs.find(
@@ -887,6 +996,13 @@ async function main() {
       `Expected the merge to add Pfaffikon to the towns of Zurich, got ${JSON.stringify([zurichBeforeMerge?.towns, mergedTargetPage?.towns])}.`
     );
   }
+
+  assertEqual(
+    [(await readDirectory("locality:ch:zh:zurich"))[0]?.total, await readDirectory("locality:ch:zh:pfaffikon")],
+    [10, []],
+    "Spot lists after the merge"
+  );
+  assertEqual(nearby(mergedTargetPage)?.length, 1, "Communities near the merged Zurich");
 
   if (mergedTargetPage?.counts?.totalSpots !== 10) {
     throw new Error(

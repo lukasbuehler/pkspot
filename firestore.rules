@@ -1436,6 +1436,12 @@ service cloud.firestore {
       allow update: if isAdmin() && onlyCommunityMergeRequestChanged();
       allow create, delete: if false;
 
+      // The list of all Spots, one document per page. Functions write it.
+      match /spot_directory/{page} {
+        allow get: if true;
+        allow list, write: if false;
+      }
+
       match /private_info/{privateInfoId} {
         allow read: if request.auth.uid != null;
         allow write: if false;

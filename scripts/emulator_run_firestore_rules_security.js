@@ -671,6 +671,15 @@ async function testPublicReadSurface(
   await assertAllowed("anonymous community page read", () =>
     getDoc(doc(anon.db, "community_pages/ch-zurich"))
   );
+  await assertAllowed("anonymous community Spot list read", () =>
+    getDoc(doc(anon.db, "community_pages/ch-zurich/spot_directory/1"))
+  );
+  await assertDenied("anonymous community Spot list query", () =>
+    getDocs(collection(anon.db, "community_pages/ch-zurich/spot_directory"))
+  );
+  await assertDenied("admin write to a community Spot list", () =>
+    setDoc(doc(adminUser.db, "community_pages/ch-zurich/spot_directory/1"), { spots: [] })
+  );
   await assertDenied("anonymous community private info read", () =>
     getDoc(doc(anon.db, "community_pages/ch-zurich/private_info/link_cards"))
   );
@@ -1974,6 +1983,7 @@ async function testReadOnlyBackendCollections(owner, adminUser) {
       "community private info",
       "community_pages/client-community/private_info/link_cards",
     ],
+    ["community Spot list", "community_pages/client-community/spot_directory/1"],
     ["community slug", "community_slugs/client-community"],
     ["leaderboard", "leaderboards/client-board"],
   ]) {

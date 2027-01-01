@@ -27,8 +27,10 @@ import { CommunityPageSchema } from "../../src/db/schemas/CommunityPageSchema";
 import {
   CommunityChildSummarySchema,
   CommunityEventPreviewSchema,
+  CommunityNearbySchema,
   CommunityPickCategory,
   CommunityPickSectionSchema,
+  CommunityPlacesSchema,
   CommunityPrivateInfoSchema,
 } from "../../src/db/schemas/CommunityPageSchema";
 import { CommunitySlugSchema } from "../../src/db/schemas/CommunitySlugSchema";
@@ -69,8 +71,14 @@ import {
   pickRegionOverrideForLocality,
 } from "../../src/scripts/CommunityRegionOverrideHelpers";
 import { computeTileCoordinates } from "../../src/scripts/TileCoordinateHelpers";
+import { buildSpotDirectory } from "../../src/scripts/CommunityDirectoryHelpers";
+import { getDisplayLocalityName } from "../../src/scripts/AddressHelpers";
 import { communityBorderQuery } from "../../src/db/utils/community-border";
-import { communityBorderSecrets, loadCommunityBorder } from "./communityBorder";
+import {
+  communityBorderSecrets,
+  isEmulatorEnvironment,
+  loadCommunityBorder,
+} from "./communityBorder";
 import { isDrySpotCandidate } from "../../src/scripts/SpotLandingHelpers";
 import {
   getSpotCountryDisplayName,
@@ -112,7 +120,20 @@ const MAX_SPOTS_PER_LEGACY_SECTION = 10;
 const MAX_STANDOUT_COMMUNITY_PICKS = 4;
 const MAX_CATEGORY_COMMUNITY_PICKS = 2;
 const MAX_FALLBACK_COMMUNITY_PICKS = 4;
-const MAX_CHILD_COMMUNITIES = 8;
+/** Purpose-built Spots for apps up to 1.3.3. Newer ones show `places` instead. */
+const MAX_LEGACY_PARKOUR_PICKS = 4;
+/** Every Spot is in the Spot directory, so these only limit the cards. */
+const MAX_COMMUNITY_GYMS = 12;
+const MAX_COMMUNITY_PARKS = 6;
+const MAX_COMMUNITY_INDOOR_PLACES = 6;
+/** A country shows all its towns. The limit only protects the document size. */
+const MAX_CHILD_COMMUNITIES = 200;
+const MAX_NEARBY_COMMUNITIES = 6;
+const NEARBY_COMMUNITY_RADIUS_M = 50_000;
+const SPOT_DIRECTORY_COLLECTION = "spot_directory";
+const IMPORT_FIELDS_POLL_MS = isEmulatorEnvironment ? 1_000 : 5_000;
+/** Without a newly finished Spot for this long, the others are not waited for. */
+const IMPORT_FIELDS_PATIENCE_MS = isEmulatorEnvironment ? 10_000 : 60_000;
 const MAX_COMMUNITY_EVENT_PREVIEWS = 2;
 const COMMUNITY_EVENT_LOOKAHEAD_MONTHS = 6;
 const COMMUNITY_MERGE_CALLABLE_OPTIONS = {
@@ -184,11 +205,7 @@ const SPOT_COMMUNITY_PAGE_SOURCE_FIELDS = [
   "bounds_raw",
   "landing",
 ] as const;
-const PURPOSE_BUILT_SPOT_TYPES = new Set([
-  "parkour gym",
-  "parkour park",
-  "gymnastics gym",
-]);
+const INDOOR_SPOT_TYPES = new Set(["trampoline park", "gymnastics gym"]);
 
 type CommunitySlugDoc = CommunitySlugSchema & { id: string };
 type CommunityMergeDoc = CommunityMergeSchema & { id: string };
@@ -541,27 +558,63 @@ const compareSpotsForCommunityPicks = (
 const hasSpotImage = (spot: SpotSchema): boolean =>
   getSpotPreviewImage(spot).trim().length > 0;
 
-const hasPurposeBuiltParkourType = (spot: SpotSchema): boolean =>
-  PURPOSE_BUILT_SPOT_TYPES.has(
-    String(spot.type ?? "")
-      .trim()
-      .toLowerCase()
-  );
+const getSpotType = (spot: SpotSchema): string =>
+  String(spot.type ?? "")
+    .trim()
+    .toLowerCase();
+
+type PlaceKind = keyof CommunityPlacesSchema;
+
+const getPlaceKind = (spot: SpotSchema): PlaceKind | null => {
+  const type = getSpotType(spot);
+  if (type === "parkour gym") return "gyms";
+  if (type === "parkour park") return "parks";
+  return INDOOR_SPOT_TYPES.has(type) || spot.amenities?.indoor === true
+    ? "indoor"
+    : null;
+};
 
 const hasNightTrainingSignal = (spot: SpotSchema): boolean =>
   spot.amenities?.lighting === true;
 
 const hasSummerWaterSignal = (spot: SpotSchema): boolean =>
-  spot.amenities?.water_feature === true ||
-  String(spot.type ?? "")
-    .trim()
-    .toLowerCase() === "water";
+  spot.amenities?.water_feature === true || getSpotType(spot) === "water";
+
+/** The Spots of a community that have a section of their own. */
+const buildCommunityPlaces = (
+  spots: Array<{ id: string; data: SpotSchema }>,
+  center: { lat: number; lng: number } | null
+): CommunityPlacesSchema => {
+  const pick = (kind: PlaceKind, limit: number): SpotPreviewData[] =>
+    spots
+      .filter((spot) => getPlaceKind(spot.data) === kind)
+      .sort((left, right) =>
+        compareSpotsForCommunityPicks(left.data, right.data, center)
+      )
+      .slice(0, limit)
+      .map((spot) => buildSpotPreview(spot.id, spot.data))
+      .sort(
+        (left, right) =>
+          left.name.localeCompare(right.name, "en") ||
+          left.id.localeCompare(right.id)
+      );
+
+  return {
+    gyms: pick("gyms", MAX_COMMUNITY_GYMS),
+    parks: pick("parks", MAX_COMMUNITY_PARKS),
+    indoor: pick("indoor", MAX_COMMUNITY_INDOOR_PLACES),
+  };
+};
 
 const buildCommunityPickSections = (
   spots: Array<{ id: string; data: SpotSchema }>,
-  center: { lat: number; lng: number } | null
+  center: { lat: number; lng: number } | null,
+  places: CommunityPlacesSchema
 ): CommunityPickSectionSchema[] => {
-  const pickedSpotIds = new Set<string>();
+  // A Spot shows once on the page, in the section that says most about it.
+  const pickedSpotIds = new Set<string>(
+    [...places.gyms, ...places.parks, ...places.indoor].map((spot) => spot.id)
+  );
   const sortCandidates = (candidates: Array<{ id: string; data: SpotSchema }>) =>
     [...candidates].sort((left, right) =>
       compareSpotsForCommunityPicks(left.data, right.data, center)
@@ -589,6 +642,19 @@ const buildCommunityPickSections = (
       : null;
   };
 
+  const legacyParkourSpots = [...places.gyms, ...places.parks].slice(
+    0,
+    MAX_LEGACY_PARKOUR_PICKS
+  );
+  const legacyParkourSection: CommunityPickSectionSchema | null =
+    legacyParkourSpots.length > 0
+      ? {
+          category: "parkour",
+          title: "Built for Parkour",
+          spots: legacyParkourSpots,
+        }
+      : null;
+
   const sections = [
     takeSection(
       "standout",
@@ -596,12 +662,7 @@ const buildCommunityPickSections = (
       spots.filter((spot) => getRatingValue(spot.data) > 0),
       MAX_STANDOUT_COMMUNITY_PICKS
     ),
-    takeSection(
-      "parkour",
-      "Built for Parkour",
-      spots.filter((spot) => hasPurposeBuiltParkourType(spot.data)),
-      MAX_CATEGORY_COMMUNITY_PICKS
-    ),
+    legacyParkourSection,
     takeSection(
       "dry",
       "Rainy Day Spots",
@@ -844,7 +905,25 @@ const buildCommunityChildSummary = (
       page.canonicalPath || buildCommunityLandingPath(page.preferredSlug),
     totalSpotCount: page.counts?.totalSpots ?? 0,
     dryCount: page.counts?.dry ?? 0,
+    geography: {
+      countryCode: page.geography?.countryCode,
+      countryName: page.geography?.countryName,
+      regionName: page.geography?.regionName,
+    },
   }) as CommunityChildSummarySchema;
+
+const CHILD_SUMMARY_SOURCE_FIELDS = [
+  "communityKey",
+  "scope",
+  "displayName",
+  "geography",
+  "place_localization",
+  "place_name_overrides",
+  "preferredSlug",
+  "canonicalPath",
+  "counts",
+  "published",
+];
 
 const getEmbeddedChildCommunities = async (
   db: admin.firestore.Firestore,
@@ -853,6 +932,7 @@ const getEmbeddedChildCommunities = async (
   const snapshot = await db
     .collection(COMMUNITY_PAGES_COLLECTION)
     .where("relationships.parentKeys", "array-contains", parentCommunityKey)
+    .select(...CHILD_SUMMARY_SOURCE_FIELDS)
     .get();
 
   return snapshot.docs
@@ -1214,7 +1294,12 @@ const buildCommunityPageDoc = async (
     communityBounds && communityCenter
       ? buildVisibilityBounds(communityCenter, communityBounds.bounds_radius_m)
       : null;
-  const communityPicks = buildCommunityPickSections(spots, communityCenter);
+  const places = buildCommunityPlaces(spots, communityCenter);
+  const communityPicks = buildCommunityPickSections(
+    spots,
+    communityCenter,
+    places
+  );
   const image = existingPage?.image?.url
     ? existingPage.image
     : {
@@ -1280,11 +1365,14 @@ const buildCommunityPageDoc = async (
       totalSpots: sourceSpots.length,
       topRated: ratedSpots.length,
       dry: drySpots.length,
+      gyms: spots.filter((spot) => getPlaceKind(spot.data) === "gyms").length,
+      parks: spots.filter((spot) => getPlaceKind(spot.data) === "parks").length,
     },
     spots: sortedSpots
       .slice(0, MAX_SPOTS_PER_LEGACY_SECTION)
       .map((spot) => buildSpotPreview(spot.id, spot.data)),
     communityPicks,
+    places,
     topRatedSpots: ratedSpots
       .slice(0, MAX_SPOTS_PER_LEGACY_SECTION)
       .map((spot) => buildSpotPreview(spot.id, spot.data)),
@@ -1326,6 +1414,45 @@ const buildCommunityPageDoc = async (
   }) as CommunityPageSchema;
 };
 
+/** Writes only the pages of the list that changed, and removes the ones it no longer has. */
+const syncSpotDirectory = async (
+  pageRef: admin.firestore.DocumentReference,
+  scope: CommunityCandidate["scope"],
+  spots: Array<{ id: string; data: SpotSchema }>
+): Promise<void> => {
+  const directoryRef = pageRef.collection(SPOT_DIRECTORY_COLLECTION);
+  const stored = new Map(
+    (await directoryRef.get()).docs.map((doc) => [doc.id, doc.data()])
+  );
+  const pages = buildSpotDirectory(
+    spots.map(({ id, data }) => ({
+      id,
+      slug: data.slug,
+      name: getSpotName(data, DEFAULT_LOCALE),
+      type: data.type,
+      rating: data.rating || undefined,
+      locality:
+        scope === "locality" ? undefined : getDisplayLocalityName(data.address),
+    }))
+  );
+
+  const batch = pageRef.firestore.batch();
+  let writes = 0;
+  for (const page of pages) {
+    const id = String(page.page);
+    if (!areValuesEqual(stored.get(id), page)) {
+      batch.set(directoryRef.doc(id), removeUndefinedValues(page));
+      writes += 1;
+    }
+    stored.delete(id);
+  }
+  for (const id of stored.keys()) {
+    batch.delete(directoryRef.doc(id));
+    writes += 1;
+  }
+  if (writes > 0) await batch.commit();
+};
+
 const deactivateCommunityPage = async (
   pageRef: admin.firestore.DocumentReference
 ): Promise<void> => {
@@ -1335,10 +1462,9 @@ const deactivateCommunityPage = async (
   }
 
   const page = snapshot.data() as CommunityPageSchema;
-  const emptyCounts = { totalSpots: 0, topRated: 0, dry: 0 };
   if (
     page.published === false &&
-    areValuesEqual(page.counts, emptyCounts) &&
+    page.counts?.totalSpots === 0 &&
     (page.spots?.length ?? 0) === 0 &&
     (page.communityPicks?.length ?? 0) === 0 &&
     (page.topRatedSpots?.length ?? 0) === 0 &&
@@ -1347,12 +1473,15 @@ const deactivateCommunityPage = async (
     return;
   }
 
+  await syncSpotDirectory(pageRef, page.scope, []);
   await pageRef.set(
     {
       published: false,
-      counts: emptyCounts,
+      counts: { totalSpots: 0, topRated: 0, dry: 0, gyms: 0, parks: 0 },
       spots: [],
       communityPicks: [],
+      places: FieldValue.delete(),
+      nearby_communities: FieldValue.delete(),
       topRatedSpots: [],
       drySpots: [],
       generatedAt: Timestamp.now(),
@@ -1401,12 +1530,13 @@ const writeOrDeactivateCommunityPage = async (
   );
 };
 
+/** Returns whether the community has a public page. */
 const writeOrDeactivateCommunityPageFromSpots = async (
   db: admin.firestore.Firestore,
   candidate: CommunityCandidate,
   spots: Array<{ id: string; data: SpotSchema }>,
   activeMerges: Map<string, CommunityMergeDoc>
-): Promise<void> => {
+): Promise<boolean> => {
   const pageDoc = await buildCommunityPageDoc(
     db,
     candidate,
@@ -1419,17 +1549,18 @@ const writeOrDeactivateCommunityPageFromSpots = async (
 
   if (!pageDoc) {
     await deactivateCommunityPage(pageRef);
-    return;
+    return false;
   }
 
+  // First the list, so that a page never goes public without it.
+  await syncSpotDirectory(pageRef, candidate.scope, spots);
   const existingPage = (await pageRef.get()).data() as
     | CommunityPageSchema
     | undefined;
-  if (!shouldWriteCommunityPage(existingPage, pageDoc)) {
-    return;
+  if (shouldWriteCommunityPage(existingPage, pageDoc)) {
+    await pageRef.set(pageDoc, { merge: true });
   }
-
-  await pageRef.set(pageDoc, { merge: true });
+  return true;
 };
 
 const getCountryCommunityKey = (
@@ -1469,6 +1600,58 @@ const refreshCountryChildCommunities = async (
       continue;
     }
     await pageRef.set({ childCommunities }, { merge: true });
+  }
+};
+
+/**
+ * Updates the towns around every town. Runs over all of them, because a new
+ * page, a removed one or a new count also belongs on the pages around it.
+ */
+const refreshNearbyCommunities = async (
+  db: admin.firestore.Firestore
+): Promise<void> => {
+  const snapshot = await db
+    .collection(COMMUNITY_PAGES_COLLECTION)
+    .where("scope", "==", "locality")
+    .where("published", "==", true)
+    .select(...CHILD_SUMMARY_SOURCE_FIELDS, "bounds_center", "nearby_communities")
+    .get();
+  const towns = snapshot.docs.flatMap((doc) => {
+    const page = doc.data() as CommunityPageSchema;
+    const [lat, lng] = page.bounds_center ?? [];
+    return typeof lat === "number" && typeof lng === "number"
+      ? [
+          {
+            ref: doc.ref,
+            stored: page.nearby_communities ?? [],
+            center: { lat, lng },
+            summary: buildCommunityChildSummary(doc.id, page),
+          },
+        ]
+      : [];
+  });
+
+  for (const town of towns) {
+    const nearby_communities: CommunityNearbySchema[] = towns
+      .filter((other) => other !== town)
+      .map((other) => ({
+        ...other.summary,
+        meters: getDistanceMeters(town.center, other.center),
+      }))
+      .filter(({ meters }) => meters <= NEARBY_COMMUNITY_RADIUS_M)
+      .sort(
+        (left, right) =>
+          left.meters - right.meters ||
+          left.communityKey.localeCompare(right.communityKey)
+      )
+      .slice(0, MAX_NEARBY_COMMUNITIES)
+      .map(({ meters, ...summary }) => ({
+        ...summary,
+        distance_km: Math.max(1, Math.round(meters / 1000)),
+      }));
+    if (!areValuesEqual(town.stored, nearby_communities)) {
+      await town.ref.set({ nearby_communities }, { merge: true });
+    }
   }
 };
 
@@ -1517,10 +1700,10 @@ const collectGeneratedCommunities = (
   return communities;
 };
 
-const rebuildCommunityPagesForImportedSpots = async (
+const fetchImportedSpotDocs = async (
   db: admin.firestore.Firestore,
   importId: string
-): Promise<number> => {
+): Promise<FirebaseFirestore.QueryDocumentSnapshot[]> => {
   // The Functions importer writes both fields; scripted imports so far only
   // wrote `source`. Matching only `import_id` left their Spots without pages.
   const importedDocs = new Map<
@@ -1534,9 +1717,56 @@ const rebuildCommunityPagesForImportedSpots = async (
       .get();
     for (const doc of snapshot.docs) importedDocs.set(doc.id, doc);
   }
-  const importedSpots = [...importedDocs.values()]
-    .filter((doc) => isSpotRuntimeDoc(doc.id))
-    .map((doc) => ({ id: doc.id, data: doc.data() as SpotSchema }));
+  return [...importedDocs.values()].filter((doc) => isSpotRuntimeDoc(doc.id));
+};
+
+/**
+ * An import is complete before the triggers of its Spots are: they look up the
+ * address and then write `landing`, which decides the community of a Spot.
+ * Waits while they make progress. A Spot without an address never gets one.
+ */
+const waitForImportedSpotFields = async (
+  spotDocs: FirebaseFirestore.QueryDocumentSnapshot[]
+): Promise<void> => {
+  let pending = spotDocs
+    .filter((doc) => !doc.data().landing)
+    .map((doc) => doc.ref);
+  let patientUntil = Date.now() + IMPORT_FIELDS_PATIENCE_MS;
+  while (pending.length > 0 && Date.now() < patientUntil) {
+    await new Promise((resolve) => setTimeout(resolve, IMPORT_FIELDS_POLL_MS));
+    const snapshots = await pending[0]!.firestore.getAll(...pending, {
+      fieldMask: ["landing"],
+    });
+    const left = snapshots
+      .filter((doc) => doc.exists && !doc.data()?.landing)
+      .map((doc) => doc.ref);
+    if (left.length < pending.length) {
+      patientUntil = Date.now() + IMPORT_FIELDS_PATIENCE_MS;
+    }
+    pending = left;
+  }
+};
+
+const rebuildCommunityPagesForImportedSpots = async (
+  db: admin.firestore.Firestore,
+  importId: string
+): Promise<number> => {
+  await waitForImportedSpotFields(await fetchImportedSpotDocs(db, importId));
+
+  // Before the Spots are read: a Spot whose `landing` arrives later than this
+  // rebuilds its community itself. While it is deferred, nothing would.
+  const importedDocs = await fetchImportedSpotDocs(db, importId);
+  for (let offset = 0; offset < importedDocs.length; offset += 450) {
+    const batch = db.batch();
+    for (const { ref } of importedDocs.slice(offset, offset + 450)) {
+      batch.update(ref, { community_rebuild_deferred: FieldValue.delete() });
+    }
+    await batch.commit();
+  }
+
+  const importedSpots = (await fetchImportedSpotDocs(db, importId)).map(
+    (doc) => ({ id: doc.id, data: doc.data() as SpotSchema })
+  );
   const importCountryCodes = [
     ...new Set(
       importedSpots
@@ -1597,23 +1827,7 @@ const rebuildCommunityPagesForImportedSpots = async (
     }
   }
   await refreshCountryChildCommunities(db, impactedCountryKeys);
-
-  let batch = db.batch();
-  let batchSize = 0;
-  for (const spotDoc of importedDocs.values()) {
-    batch.update(spotDoc.ref, {
-      community_rebuild_deferred: FieldValue.delete(),
-    });
-    batchSize += 1;
-    if (batchSize >= 450) {
-      await batch.commit();
-      batch = db.batch();
-      batchSize = 0;
-    }
-  }
-  if (batchSize > 0) {
-    await batch.commit();
-  }
+  await refreshNearbyCommunities(db);
 
   return communities.size;
 };
@@ -1670,6 +1884,7 @@ export const rebuildCommunityPagesForSpotWrite = async (
     }
   }
   await refreshCountryChildCommunities(db, impactedCountryKeys);
+  await refreshNearbyCommunities(db);
 };
 
 export const syncPublicImportProvenanceForImport = async (
@@ -1738,7 +1953,13 @@ export const syncPublicImportProvenanceForImport = async (
 };
 
 export const rebuildCommunityPagesOnImportWrite = onDocumentWritten(
-  { document: "imports/{importId}", secrets: communityBorderSecrets },
+  // Waits for the Spots of the import, then reads all Spots of its countries.
+  {
+    document: "imports/{importId}",
+    timeoutSeconds: 540,
+    memory: "1GiB",
+    secrets: communityBorderSecrets,
+  },
   async (event) => {
     const importId = String(event.params.importId ?? "").trim();
     if (!importId) {
@@ -2317,36 +2538,20 @@ const rebuildAllCommunityPagesForDb = async (
   const activeMerges = await getActiveCommunityMerges(db);
   const communities = collectGeneratedCommunities(spots, activeMerges);
   const existingPages = await db.collection(COMMUNITY_PAGES_COLLECTION).get();
-  const existingPagesByKey = new Map(
-    existingPages.docs.map((page) => [page.id, page.data() as CommunityPageSchema])
-  );
   // Every generated page, written or already current. Pages missing from this
   // set are deactivated or redirected below.
   const writtenKeys = new Set<string>();
   const writtenCountryKeys = new Set<string>();
 
   for (const { candidate, spots: candidateSpots } of communities.values()) {
-    const pageDoc = await buildCommunityPageDoc(
+    const published = await writeOrDeactivateCommunityPageFromSpots(
       db,
       candidate,
       candidateSpots,
       activeMerges
     );
-    const pageRef = db.collection(COMMUNITY_PAGES_COLLECTION).doc(candidate.communityKey);
+    if (!published) continue;
 
-    if (!pageDoc) {
-      await deactivateCommunityPage(pageRef);
-      continue;
-    }
-
-    if (
-      shouldWriteCommunityPage(
-        existingPagesByKey.get(candidate.communityKey),
-        pageDoc
-      )
-    ) {
-      await pageRef.set(pageDoc, { merge: true });
-    }
     writtenKeys.add(candidate.communityKey);
     if (candidate.scope === "country") {
       writtenCountryKeys.add(candidate.communityKey);
@@ -2381,6 +2586,7 @@ const rebuildAllCommunityPagesForDb = async (
           current.merge_into?.target_community_key ===
             activeMerge.target_community_key &&
           areValuesEqual(current.merge_into?.info_cards, activeMerge.info_cards);
+        await syncSpotDirectory(page.ref, current.scope, []);
         if (!alreadyApplied) {
           await page.ref.set(
             {
@@ -2402,6 +2608,7 @@ const rebuildAllCommunityPagesForDb = async (
   }
 
   await refreshCountryChildCommunities(db, writtenCountryKeys);
+  await refreshNearbyCommunities(db);
 
   const warnings = detectOverlappingCommunities(communities);
   if (warnings.length > 0) {
