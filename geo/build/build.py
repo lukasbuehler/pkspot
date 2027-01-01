@@ -418,6 +418,9 @@ def drawn(shape, budget, digits):
     degrees = lambda c: np.c_[np.degrees(np.arctan(np.sinh(c[:, 1] / EARTH_M))), np.degrees(c[:, 0] / EARTH_M)]
 
     parts = rings[~hole]
+    # Fiji and the Aleutian Islands lie on both sides of the date line. Their parts go next to the largest one.
+    x = shapely.get_x(shapely.centroid(parts)); home = x[shapely.area(parts).argmax()]; world = 2 * np.pi * EARTH_M
+    parts = np.array([shapely.affinity.translate(p, xoff=world * np.round((home - v) / world)) for p, v in zip(parts, x)])
     size = shapely.area(parts); scale = np.cos(np.radians(degrees(shapely.get_coordinates(shapely.centroid(parts)))[:, 0]))
     view = size * scale**2 >= (size * scale**2).max() / 2
     while True:
@@ -425,6 +428,7 @@ def drawn(shape, budget, digits):
         if (near == view).all(): break
         view = near
     south, west, north, east = (round(float(v), 4) for v in degrees(shapely.total_bounds(parts[view]).reshape(2, 2)).reshape(-1))
+    west, east = ((round((v + 180) % 360 - 180, 4) if abs(v) > 180 else v) for v in (west, east))
     paths = [np.round(degrees(shapely.get_coordinates(r)), digits).reshape(-1).tolist() for r in rings]
     return {"outline": {"box": {"north": north, "south": south, "east": east, "west": west}, "paths": paths, "sources": ["osm"]}}
 
@@ -473,9 +477,8 @@ def countries():
                      "https://opendatacommons.org/licenses/odbl/1-0/. Changed by PK Spot: disputed areas cut off, cut at the coastline, simplified."],
     }
     # Positions count from the end of this first line.
-    out = os.path.join(os.path.dirname(OUT) or ".", os.path.basename(OUT).replace("towns", "countries").replace(".pmtiles", ".json"))
-    with open(out, "wb") as f: f.write(json.dumps({**about, "index": index}, ensure_ascii=False, separators=(",", ":")).encode() + b"\n" + body)
-    log(f"{out}: {len(codes)} countries, {os.path.getsize(out) / 1e6:.1f} MB")
+    with open(OUT, "wb") as f: f.write(json.dumps({**about, "index": index}, ensure_ascii=False, separators=(",", ":")).encode() + b"\n" + body)
+    log(f"{OUT}: {len(codes)} countries, {os.path.getsize(OUT) / 1e6:.1f} MB")
 
 
 def tiles():
@@ -512,5 +515,5 @@ def tiles():
 if __name__ == "__main__":
     os.makedirs(WORK, exist_ok=True)
     steps = {"borders": borders, "sea": sea, "geonames": geonames, "towns": towns, "tiles": tiles, "countries": countries}
-    for name in sys.argv[4:] or steps:
+    for name in sys.argv[4:]:
         steps[name]()

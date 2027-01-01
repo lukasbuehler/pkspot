@@ -208,12 +208,12 @@ export async function outline(source: TileSource, refs: TownRef[], detail: Detai
   const lng = (x: number) => (x / world) * 360 - 180;
   const round = (v: number) => Math.round(v * 1e5) / 1e5;
   const tolerance = Math.max(x1 - x0, y1 - y0) / STEPS[detail];
-  const lines = rings.map((ring) => simplify(ring, tolerance));
-  // A part that is smaller than the details collapses to a line.
-  const shown = lines.filter((ring) => ring.length > 3);
+  // A part that is smaller than the details collapses to a line. If all of them do, the border is long and thin.
+  const lines = rings.map((ring) => simplify(ring, tolerance)).filter((ring) => ring.length > 3);
+  const shown = lines.length ? lines : [largest(rings)];
   return {
     box: { north: round(lat(y0)), south: round(lat(y1)), east: round(lng(x1)), west: round(lng(x0)) },
-    paths: (shown.length ? shown : lines).map((ring) => ring.flatMap((p) => [round(lat(p.y)), round(lng(p.x))])),
+    paths: shown.map((ring) => ring.flatMap((p) => [round(lat(p.y)), round(lng(p.x))])),
     sources: [...new Set(found.flatMap((f) => [...f.sources]))].sort(),
   };
 }

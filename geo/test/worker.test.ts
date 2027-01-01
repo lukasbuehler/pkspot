@@ -177,6 +177,11 @@ describe("outline", () => {
     expect(low.paths.map(corners)).toEqual([corners(full.paths[0]!)]);
     expect(low.box).toEqual(full.box);
   });
+  it("keeps a long thin town that has no details of this size", async () => {
+    const s = source({ "512/512": [box(7, [0, 0, 4000, 20])] });
+    const low = (await outline(s, [ref(7, 100, 10)], "low"))!;
+    expect(low.paths.map(extremes)).toEqual([[0, 0, 4000, 20]]);
+  });
   it("does not take an area of last resort for a town", async () => {
     const s = source({ "512/512": [{ ...box(7, [0, 0, 1000, 1000]), rank: 10 }] });
     expect(await outline(s, [ref(7)])).toBeNull();
