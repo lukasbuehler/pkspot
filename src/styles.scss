@@ -26,6 +26,10 @@ html {
 
   /* Inset content and controls, while immersive backgrounds remain edge-to-edge. */
 
+  /* Here and not on `body`: the Material card shapes in the theme, set on
+     `html`, read it. */
+  --app-card-radius: 18px;
+
   /* Ensure padding is included in width calculations to prevent horizontal overflow */
   box-sizing: border-box;
   /* Keep document scrolling on the platform root while clipping only accidental overflow. */
@@ -95,7 +99,6 @@ body {
 
   --map-glass-blur: none;
   --app-card-outline-width: 1px;
-  --app-card-radius: 18px;
   // Minimum column width for card grids. Two columns on every phone in
   // portrait (a 393 pt iPhone with 16 px gutters has 361 px, too little for
   // two 180 px columns), 180 px columns once there is room for more, and one

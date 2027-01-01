@@ -59,6 +59,20 @@ describe("global theme colours", () => {
     expect([...used].filter((name) => !defined.has(name))).toEqual([]);
   });
 
+  it("defines on html the app variables that theme tokens on html read", () => {
+    // A variable set on `body` is unknown on `html`: the token becomes invalid
+    // and Material silently falls back to its own default.
+    const onHtml = [...css.matchAll(/(?:^|\})\s*html\s*\{([^{}]*)\}/gu)].flatMap((match) =>
+      customProperties(match[1]),
+    );
+    const defined = new Set(onHtml.map(([name]) => name));
+    const used = onHtml
+      .filter(([name]) => name.startsWith("--mat-"))
+      .flatMap(([, value]) => [...value.matchAll(/var\((--app-[a-z0-9-]+)/gu)].map((m) => m[1]));
+    expect(used).toContain("--app-card-radius");
+    expect(used.filter((name) => !defined.has(name))).toEqual([]);
+  });
+
   it("does not use light-dark(), which iOS 16 and 17.0 to 17.4 web views ignore", () => {
     expect(css).not.toContain("light-dark(");
   });
