@@ -79,13 +79,16 @@
       <p class="mat-body-medium" i18n="The company name stays as it is in every language@@whatsNew.privacy.operator">
         PK Spot is run by LMB Technologies GmbH. The Terms of Service and the Privacy Policy have more information.
       </p>
-      <p #legal class="mat-body-small whats-new__legal" i18n="@@welcomeDialogButtonInfo">
-        By choosing "Agree and Continue", you accept our
+      <div #legal class="whats-new__legal">
+      <p class="mat-body-small" i18n="@@welcomeDialogButtonInfo">
+        By choosing "Agree and continue", you accept our
         <a routerLink="/terms-of-service">Terms of Service</a> and acknowledge our
         <a routerLink="/privacy-policy">Privacy Policy</a>. You confirm you are at
-        least 13 and old enough to consent under your local law, or that a parent or
-        guardian agrees for you.
+        least 13. If you are too young to agree yourself where you live, a parent or
+        guardian agrees for you. PK Spot is run by LMB Technologies GmbH.
       </p>
+      <div #legalEnd></div>
+      </div>
     </section>
   }
 
@@ -104,7 +107,7 @@
     </button>
   } @else if (needsConsent) {
     <button matButton type="button" (click)="disagreeing.set(true)" i18n="@@whatsNew.disagree.open">I don't agree</button>
-    <button matButton="filled" type="button" (click)="continue()" i18n="@@agreeAndContinueLabel">Agree and Continue</button>
+    <button matButton="filled" type="button" (click)="continue()" i18n="@@agreeAndContinueLabel">Agree and continue</button>
   } @else {
     <button matButton="filled" type="button" (click)="continue()" i18n="@@whatsNew.continue">Let's go</button>
   }

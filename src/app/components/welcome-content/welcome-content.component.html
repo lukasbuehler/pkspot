@@ -1,135 +1,99 @@
 <h2 mat-dialog-title i18n="@@welcomeDialogTitle">Welcome to PK Spot! 👋</h2>
-<mat-dialog-content class="welcome-dialog__content">
-  <section class="welcome-dialog__panel">
-    <p class="mat-body-large welcome-dialog__intro" i18n="@@welcomeDialogText">
-      PK Spot helps you find parkour spots, discover communities and events,
-      check in, and share useful local knowledge.
+<div #scroller class="welcome-dialog__body">
+  <mat-dialog-content class="welcome-dialog__content">
+    <p class="mat-body-large">
+      <ng-container i18n="@@welcomeDialogText">Find parkour Spots, communities and events.</ng-container>&ngsp;<a href="about" (click)="requestLink($event, '/about')" i18n="@@welcomeDialogAboutButton">About us</a>
     </p>
 
-    <div class="welcome-dialog__quick-links" aria-label="PK Spot features">
-      <span class="welcome-dialog__quick-link">
-        <mat-icon aria-hidden="true">location_on</mat-icon>
-        <span i18n="@@welcomeDialogFeatureSpots">Spots</span>
-      </span>
-      <span class="welcome-dialog__quick-link">
-        <mat-icon aria-hidden="true">groups</mat-icon>
-        <span i18n="@@welcomeDialogFeatureCommunities">Communities</span>
-      </span>
-      <span class="welcome-dialog__quick-link">
-        <mat-icon aria-hidden="true">event</mat-icon>
-        <span i18n="@@welcomeDialogFeatureEvents">Events</span>
-      </span>
+    <div class="welcome-dialog__points">
+      <div class="welcome-dialog__point">
+        <mat-icon aria-hidden="true">health_and_safety</mat-icon>
+        <p class="mat-body-medium" i18n="@@welcomeDialogSafetyPoint">
+          <strong>Parkour is risky.</strong> You are responsible for your own safety. Spot info can be wrong, and a Spot may be unsafe or off limits. Check it yourself, and respect property and local laws.
+        </p>
+      </div>
+      <div class="welcome-dialog__point">
+        <mat-icon aria-hidden="true">map</mat-icon>
+        @if (offersChoice) {
+          <p class="mat-body-medium" i18n="@@welcomeDialogMapsAnalyticsPoint">
+            <strong>Google Maps loads when you continue.</strong> Google may set cookies for the map and bot protection. This site is protected by reCAPTCHA. By default, PK Spot's own analytics are anonymous and store nothing on your device. You can switch them off below.
+          </p>
+        } @else {
+          <p class="mat-body-medium" i18n="@@welcomeDialogMapsPoint">
+            <strong>Google Maps loads when you continue.</strong> Google may set cookies for the map and bot protection. PK Spot itself sets no advertising or analytics cookies. This site is protected by reCAPTCHA.
+          </p>
+        }
+      </div>
     </div>
+  </mat-dialog-content>
 
-    <h3
-      class="mat-title-medium welcome-dialog__section-title"
-      i18n="@@welcomeDialogBeforeHeading"
-    >
-      Before you continue
-    </h3>
-
-    <div class="welcome-dialog__principles">
-      <article class="welcome-dialog__principle">
-        <mat-icon aria-hidden="true">shield</mat-icon>
-        <p class="mat-body-medium" i18n="@@welcomeDialogSafetyBody">
-          Parkour is risky. You are responsible for your safety. Spot data may
-          be wrong, unsafe, or not legally accessible.
-        </p>
-      </article>
-
-      <article class="welcome-dialog__principle">
-        <mat-icon aria-hidden="true">check_circle</mat-icon>
-        <p class="mat-body-medium" i18n="@@welcomeDialogSafetyHeading">
-          Respect property, local laws, people, and the places you train. Leave
-          no trace.
-        </p>
-      </article>
-
-      <article class="welcome-dialog__principle">
-        <mat-icon aria-hidden="true">location_on</mat-icon>
-        <p class="mat-body-medium" i18n="@@welcomeDialogCheckInBody">
-          Location stays off until you turn it on. Check-ins are private: only
-          you see your training history and Spot ranks. Spots only show a rough
-          range of how many people trained there recently.
-        </p>
-      </article>
-
-      <article class="welcome-dialog__principle">
-        <mat-icon aria-hidden="true">groups</mat-icon>
-        <p class="mat-body-medium" i18n="@@welcomeDialogCommunityBody">
-          Only share places and content when you have all needed rights and
-          permissions. By contributing, you license them to PK Spot so we can
-          run the service.
-        </p>
-      </article>
-
-      <article class="welcome-dialog__principle">
-        <mat-icon aria-hidden="true">handshake</mat-icon>
-        <p class="mat-body-medium" i18n="@@welcomeDialogPromotedEventsBody">
-          Some events may be marked as Promoted because PK Spot has a paid or
-          otherwise material relationship with the organizer. Other events
-          appear because they are relevant to your area or timing.
-        </p>
-      </article>
-
-      <article class="welcome-dialog__principle">
-        <mat-icon aria-hidden="true">verified_user</mat-icon>
-        <p class="mat-body-medium" i18n="@@welcomeDialogTechBody">
-          When you continue, PK Spot loads Google Maps to show the map, which
-          may use cookies. Analytics are anonymous and store nothing on your
-          device unless you turn that on in Settings. This site is protected by
-          reCAPTCHA.
-        </p>
-      </article>
-    </div>
-  </section>
-
-  <p
-    #legal
-    class="mat-body-medium welcome-dialog__legal"
-    i18n="@@welcomeDialogButtonInfo"
-  >
-    By choosing "Agree and Continue", you accept our
-    <a href="terms-of-service" (click)="requestLink($event, '/terms-of-service')">Terms of Service</a> and acknowledge our
-    <a href="privacy-policy" (click)="requestLink($event, '/privacy-policy')">Privacy Policy</a>. You confirm you are at
-    least 13 and old enough to consent under your local law, or that a parent or
-    guardian agrees for you.
-  </p>
-</mat-dialog-content>
-<mat-dialog-actions
-  class="d-flex flex-row flex-wrap justify-content-end p-3 gap-2"
->
-  <a
-    href="about" (click)="requestLink($event, '/about')"
-    mat-stroked-button
-    i18n="@@welcomeDialogAboutButton"
-    >About us</a
-  >
-  @if (!legalSeen() && !failed()) {
+  <!-- Focusable from code: "Read on" moves on to this note. -->
+  <div #legal tabindex="-1" class="mat-body-small welcome-dialog__legal">
+    @if (offersChoice) {
+      <p i18n="@@welcomeDialogEitherButtonInfo">
+        By choosing either button, you accept our
+        <a href="terms-of-service" (click)="requestLink($event, '/terms-of-service')">Terms of Service</a> and acknowledge our
+        <a href="privacy-policy" (click)="requestLink($event, '/privacy-policy')">Privacy Policy</a>. You confirm you are at
+        least 13. If you are too young to agree yourself where you live, a parent or
+        guardian agrees for you. PK Spot is run by LMB Technologies GmbH.
+      </p>
+    } @else {
+      <p i18n="@@welcomeDialogButtonInfo">
+        By choosing "Agree and continue", you accept our
+        <a href="terms-of-service" (click)="requestLink($event, '/terms-of-service')">Terms of Service</a> and acknowledge our
+        <a href="privacy-policy" (click)="requestLink($event, '/privacy-policy')">Privacy Policy</a>. You confirm you are at
+        least 13. If you are too young to agree yourself where you live, a parent or
+        guardian agrees for you. PK Spot is run by LMB Technologies GmbH.
+      </p>
+    }
+    <div #legalEnd></div>
+  </div>
+</div>
+<mat-dialog-actions class="welcome-dialog__actions">
+  @if (failed()) {
+    <button matButton="filled" type="button" (click)="accept(choseAnalytics())">
+      <span i18n="@@app_check_error.reload">Reload</span>
+    </button>
+  } @else if (mustRead()) {
     <!-- Agreeing needs the terms note on screen first; this scrolls to it. -->
-    <button
-      mat-flat-button
-      color="primary"
-      type="button"
-      (click)="showLegal()"
-      class="welcome-dialog__continue"
-    >
+    <button matButton="filled" type="button" class="wrap-label" (click)="showLegal()">
       <mat-icon>arrow_downward</mat-icon>
       <span i18n="@@whatsNew.readOn">Read on</span>
     </button>
   } @else {
-  <button
-    mat-flat-button
-    color="primary"
-    (click)="accept()" [disabled]="pending()" [attr.aria-busy]="pending()"
-    class="welcome-dialog__continue"
-  >
-    @if (pending()) { <span class="welcome-dialog__spinner" aria-hidden="true"></span> }
-    @if (failed()) {
-      <span i18n="@@app_check_error.reload">Reload</span>
-    } @else {
-      <span i18n="@@agreeAndContinueLabel">Agree and Continue</span>
+    @if (offersChoice) {
+      <button
+        matButton="outlined"
+        type="button"
+        class="wrap-label"
+        [disabled]="pending()"
+        disabledInteractive
+        [attr.aria-busy]="pending() && !choseAnalytics()"
+        (click)="accept(false)"
+      >
+        @if (pending() && !choseAnalytics()) {
+          <span class="welcome-dialog__spinner" aria-hidden="true"></span>
+        }
+        <span i18n="@@welcomeDialogWithoutAnalytics">Agree without analytics</span>
+      </button>
     }
-  </button>
+    <button
+      matButton="filled"
+      type="button"
+      class="wrap-label"
+      [disabled]="pending()"
+      disabledInteractive
+      [attr.aria-busy]="pending() && choseAnalytics()"
+      (click)="accept(true)"
+    >
+      @if (pending() && choseAnalytics()) {
+        <span class="welcome-dialog__spinner" aria-hidden="true"></span>
+      }
+      @if (offersChoice) {
+        <span i18n="@@welcomeDialogWithAnalytics">Agree with analytics</span>
+      } @else {
+        <span i18n="@@agreeAndContinueLabel">Agree and continue</span>
+      }
+    </button>
   }
 </mat-dialog-actions>

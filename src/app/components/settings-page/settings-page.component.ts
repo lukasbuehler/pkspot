@@ -62,6 +62,7 @@ import { AppUpdateService } from "../../services/app-update.service";
 import { Capacitor } from "@capacitor/core";
 import { APP_LINKS } from "../../shared/app-links";
 import crew from "../../../assets/data/crew.json";
+import { hasGlobalPrivacyControl } from "../../startup/analytics-choice";
 import { AnalyticsService } from "../../services/analytics.service";
 import { UsersService } from "../../services/firebase/firestore/users.service";
 import { UserAccountPrivacy } from "../../../db/schemas/UserSchema";
@@ -130,6 +131,9 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
   readonly externalMedia = injectFeatureTelemetry(ExternalMediaPreferencesService);
   /** Device opt-in to analytics that remember this device; off by default. */
   readonly persistentAnalytics = injectFeatureTelemetry(AnalyticsService).persistentAnalytics;
+  /** The visitor's choice to run without any analytics on this device. */
+  readonly analyticsSwitchedOff = injectFeatureTelemetry(AnalyticsService).switchedOff;
+  readonly globalPrivacyControl = hasGlobalPrivacyControl();
   readonly ageEligibility = injectFeatureTelemetry(AgeEligibilityService);
   private readonly isBrowser = isPlatformBrowser(injectFeatureTelemetry(PLATFORM_ID));
   private readonly changeDetector = injectFeatureTelemetry(ChangeDetectorRef);
@@ -192,6 +196,11 @@ export class SettingsPageComponent implements OnInit, HasUnsavedChanges {
     private _dialog: MatDialog,
     public locationAccess: LocationAccessService,
   ) {}
+
+  setAnalytics(enabled: boolean): void {
+    if (enabled) void this._analytics.switchOn();
+    else void this._analytics.switchOff("analytics_switched_off");
+  }
 
   setPersistentAnalytics(enabled: boolean): void {
     this._analytics.setPersistentAnalytics(enabled);

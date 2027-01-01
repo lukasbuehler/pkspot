@@ -7,6 +7,7 @@ import { isBot } from "../../../scripts/BrowserAgents";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CURRENT_TERMS_VERSION } from "../../services/consent-version";
 import { WHATS_NEW_STORAGE_KEY } from "../../services/whats-new";
+import { readAnalyticsOff, rememberAnalyticsOff } from "../analytics-choice";
 
 const mocks = vi.hoisted(() => ({ bootstrap: vi.fn(), load: vi.fn() }));
 vi.mock("../application-loader", () => ({ loadApplication: mocks.load }));
@@ -23,6 +24,7 @@ describe("WelcomeStartupComponent handoff", () => {
   afterEach(() => {
     vi.restoreAllMocks(); vi.unstubAllGlobals();
     localStorage.removeItem("acceptedVersion"); localStorage.removeItem(WHATS_NEW_STORAGE_KEY);
+    rememberAnalyticsOff(false);
   });
 
   function setup() {
@@ -34,7 +36,7 @@ describe("WelcomeStartupComponent handoff", () => {
       .componentInstance as WelcomeContentComponent;
     return {
       fixture, destroy,
-      accept: () => content.accepted.emit(),
+      accept: (analytics = true) => content.accept(analytics),
       pending: () => content.pending(),
       failed: () => content.failed(),
     };
@@ -52,11 +54,31 @@ describe("WelcomeStartupComponent handoff", () => {
     expect(pending()).toBe(true);
     expect(destroy).not.toHaveBeenCalled();
     const grantConsent = vi.fn();
-    mocks.bootstrap.mock.calls[0][0].ready(grantConsent);
+    const track = vi.fn();
+    mocks.bootstrap.mock.calls[0][0].ready({ accept: grantConsent, track });
+    expect(track).not.toHaveBeenCalled();
     ready();
     await vi.waitFor(() => expect(destroy).toHaveBeenCalledOnce());
-    expect(grantConsent).toHaveBeenCalledOnce();
+    expect(grantConsent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ analytics: true, early: true }));
+    // Counted before the main app and its analytics existed, so handed over now.
+    expect(track).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: "welcome_dialog_shown", timestamp: expect.any(Date) }),
+    );
     expect(localStorage.getItem("acceptedVersion")).toBe(CURRENT_TERMS_VERSION);
+  });
+
+  it("hands over no earlier events after agreeing without analytics", async () => {
+    mocks.bootstrap.mockResolvedValue(undefined);
+    const { accept, destroy } = setup();
+    accept(false);
+    // Kept even if the page closes before the main app has loaded.
+    expect(readAnalyticsOff()).toBe(true);
+    await vi.waitFor(() => expect(mocks.bootstrap).toHaveBeenCalledOnce());
+    const app = { accept: vi.fn(), track: vi.fn() };
+    mocks.bootstrap.mock.calls[0][0].ready(app);
+    await vi.waitFor(() => expect(destroy).toHaveBeenCalledOnce());
+    expect(app.accept).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ analytics: false }));
+    expect(app.track).not.toHaveBeenCalled();
   });
 
   it("leaves a manual recovery action when the main bundle cannot load", async () => {

@@ -676,14 +676,24 @@
 
           <section class="my-4 p-3 settings-box border">
             <h3 class="mat-title-medium m-0" i18n="@@analytics.settings.title">Analytics</h3>
-            <p class="mat-body mt-2" i18n="@@analytics.settings.description">PK Spot counts visits anonymously. For that it stores nothing on your device, so one visit cannot be linked to the next. If you turn on the switch below, an analytics ID is saved on this device and your visits are linked to your account. This shows us whether people come back, so we can improve PK Spot. We don't use this for advertising and we never sell it. Our analytics run with PostHog on servers in the EU. It is off unless you turn it on, and you can turn it off at any time, which deletes the ID from this device.</p>
-            @if (ageEligibility.recordLoaded() && !ageEligibility.declaration()) {
-              <p class="mat-body-small m-0" i18n="@@analytics.settings.needs_age">Add your age range under Account to turn this on.</p>
-            } @else if (ageEligibility.recordLoaded() && !ageEligibility.consentFeaturesAllowed()) {
-              <p class="mat-body-small m-0" i18n="@@analytics.settings.young_teen">Remembering this device is not offered for your age range.</p>
-            } @else {
-              <mat-slide-toggle [checked]="persistentAnalytics()" (change)="setPersistentAnalytics($event.checked)" i18n="@@analytics.settings.persistent">Remember this device for analytics</mat-slide-toggle>
-            }
+            <div class="d-flex flex-column align-items-start gap-2 mt-2">
+              <p class="mat-body m-0" i18n="@@analytics.settings.anonymous_description">PK Spot counts visits anonymously. For that it stores nothing on your device, so one visit cannot be linked to the next. You can switch this counting off with "Anonymous analytics".</p>
+              <mat-slide-toggle [checked]="!globalPrivacyControl && !analyticsSwitchedOff()" [disabled]="globalPrivacyControl" (change)="setAnalytics($event.checked)" i18n="@@analytics.settings.anonymous">Anonymous analytics</mat-slide-toggle>
+              @if (globalPrivacyControl) {
+                <p class="mat-body-small m-0" i18n="@@analytics.settings.gpc">Off because your browser sends Global Privacy Control.</p>
+              } @else if (!analyticsSwitchedOff()) {
+                <!-- Remembering this device needs analytics to be on. -->
+                <p class="mat-body mt-2 mb-0" i18n="@@analytics.settings.remember_description">If you turn on "Remember this device for analytics", an analytics ID is saved on this device and your visits are linked to your account. This shows us whether people come back, so we can improve PK Spot. We don't use this for advertising and we never sell it. It is off unless you turn it on, and you can turn it off at any time, which deletes the ID from this device.</p>
+                @if (ageEligibility.recordLoaded() && !ageEligibility.declaration()) {
+                  <p class="mat-body-small m-0" i18n="@@analytics.settings.needs_age">Add your age range under Account to turn this on.</p>
+                } @else if (ageEligibility.recordLoaded() && !ageEligibility.consentFeaturesAllowed()) {
+                  <p class="mat-body-small m-0" i18n="@@analytics.settings.young_teen">Remembering this device is not offered for your age range.</p>
+                } @else {
+                  <mat-slide-toggle [checked]="persistentAnalytics()" (change)="setPersistentAnalytics($event.checked)" i18n="@@analytics.settings.persistent">Remember this device for analytics</mat-slide-toggle>
+                }
+              }
+              <p class="mat-body mt-2 mb-0" i18n="@@analytics.settings.provider">Our analytics run with PostHog on servers in the EU.</p>
+            </div>
           </section>
 
           <div class="my-4 p-3 settings-box border">

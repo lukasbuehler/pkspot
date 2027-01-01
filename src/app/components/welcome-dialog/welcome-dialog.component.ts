@@ -13,6 +13,7 @@ import { Router } from "@angular/router";
 import { AnalyticsService } from "../../services/analytics.service";
 import { ConsentService } from "../../services/consent.service";
 import { recordWelcomeAcceptance } from "../../services/whats-new";
+import type { WelcomeChoice, WelcomeEvent } from "../../startup/welcome-events";
 import { WelcomeContentComponent, type WelcomeLinkRequest } from "../welcome-content/welcome-content.component";
 
 @Component({
@@ -37,7 +38,7 @@ export class WelcomeDialogComponent {
     this.dialogRef.close(false); // Return false to indicate user declined
   }
 
-  agreeAndContinue(): void {
+  agreeAndContinue(choice: WelcomeChoice): void {
     if (this.continuing()) return;
     this.continuing.set(true);
     try {
@@ -47,16 +48,20 @@ export class WelcomeDialogComponent {
       throw error;
     }
 
+    // Before granting consent, so no consent event follows a switch-off.
+    if (!choice.analytics) this._analyticsService.recordWelcomeChoice(choice, this.data.version);
+
     // Grant consent through the consent service
     this._consentService.grantConsent();
 
     this.dialogRef.close(true); // Return true to indicate user agreed
 
-    // Track consent grant with version info
-    this._analyticsService.trackEvent("Visitor Agreed to Terms", {
-      version: this.data.version,
-      method: "welcome_dialog",
-    });
+    // Events other than the allowlist need the consent granted above.
+    if (choice.analytics) this._analyticsService.recordWelcomeChoice(choice, this.data.version);
+  }
+
+  track(event: WelcomeEvent): void {
+    this._analyticsService.trackWelcomeEvent(event);
   }
 
   navigate({ event, path }: WelcomeLinkRequest): void {

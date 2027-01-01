@@ -1,0 +1,15 @@
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  background: url("./map-backdrop-dark.avif") center / cover;
+}
+
+:host(.visible) {
+  display: block;
+}
+
+:host-context(html[data-bs-theme="light"]) {
+  background-image: url("./map-backdrop-light.avif");
+}

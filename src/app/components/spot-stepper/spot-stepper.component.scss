@@ -116,6 +116,12 @@
   font: var(--mat-sys-body-medium);
 }
 
+.step__rights {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
 .step__hint-row {
   display: flex;
   flex-wrap: wrap;

@@ -1,5 +1,6 @@
 <app-welcome-dialog
   [pending]="continuing()"
-  (accepted)="agreeAndContinue()"
+  (accepted)="agreeAndContinue($event)"
   (linkRequested)="navigate($event)"
+  (tracked)="track($event)"
 />

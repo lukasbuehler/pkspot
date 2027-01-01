@@ -5,10 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AnalyticsService } from "../../services/analytics.service";
 import { ConsentService } from "../../services/consent.service";
 import { WHATS_NEW_RELEASE, WHATS_NEW_STORAGE_KEY } from "../../services/whats-new";
+import type { WelcomeChoice } from "../../startup/welcome-events";
 import { WelcomeDialogComponent } from "./welcome-dialog.component";
 
 describe("WelcomeDialogComponent", () => {
-  const close = vi.fn(), grantConsent = vi.fn(), trackEvent = vi.fn(), navigateByUrl = vi.fn();
+  const choice: WelcomeChoice = {
+    analytics: true, properties: { dialog_version: 2, size_class: "large" },
+  };
+  const close = vi.fn(), grantConsent = vi.fn(), recordWelcomeChoice = vi.fn(), trackWelcomeEvent = vi.fn(), navigateByUrl = vi.fn();
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.removeItem("acceptedVersion");
@@ -18,7 +22,7 @@ describe("WelcomeDialogComponent", () => {
       { provide: MatDialogRef, useValue: { close } },
       { provide: MAT_DIALOG_DATA, useValue: { version: "7" } },
       { provide: ConsentService, useValue: { grantConsent } },
-      { provide: AnalyticsService, useValue: { trackEvent } },
+      { provide: AnalyticsService, useValue: { recordWelcomeChoice, trackWelcomeEvent } },
       { provide: Router, useValue: { navigateByUrl } },
     ] });
   });
@@ -29,12 +33,30 @@ describe("WelcomeDialogComponent", () => {
 
   it("preserves agreement, consent and analytics exactly once", () => {
     const component = TestBed.inject(WelcomeDialogComponent);
-    component.agreeAndContinue(); component.agreeAndContinue();
+    component.agreeAndContinue(choice); component.agreeAndContinue(choice);
     expect(localStorage.getItem("acceptedVersion")).toBe("7");
     expect(localStorage.getItem(WHATS_NEW_STORAGE_KEY)).toBe(WHATS_NEW_RELEASE);
     expect(grantConsent).toHaveBeenCalledOnce();
     expect(close).toHaveBeenCalledExactlyOnceWith(true);
-    expect(trackEvent).toHaveBeenCalledExactlyOnceWith("Visitor Agreed to Terms", { version: "7", method: "welcome_dialog" });
+    expect(recordWelcomeChoice).toHaveBeenCalledExactlyOnceWith(choice, "7");
+    expect(grantConsent).toHaveBeenCalledBefore(recordWelcomeChoice);
+  });
+
+  it("switches analytics off before the consent events", () => {
+    const component = TestBed.inject(WelcomeDialogComponent);
+    component.agreeAndContinue({ ...choice, analytics: false });
+    expect(localStorage.getItem("acceptedVersion")).toBe("7");
+    expect(recordWelcomeChoice).toHaveBeenCalledExactlyOnceWith({ ...choice, analytics: false }, "7");
+    expect(recordWelcomeChoice).toHaveBeenCalledBefore(grantConsent);
+  });
+
+  it("hands dialog events to analytics, which may still be starting", () => {
+    const event = {
+      name: "welcome_dialog_shown" as const, timestamp: new Date(0),
+      properties: { ...choice.properties, overflowed: false },
+    };
+    TestBed.inject(WelcomeDialogComponent).track(event);
+    expect(trackWelcomeEvent).toHaveBeenCalledExactlyOnceWith(event);
   });
 
   it("keeps normal in-app links while retaining modified-click browser behavior", () => {

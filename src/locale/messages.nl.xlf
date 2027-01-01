@@ -5911,10 +5911,22 @@
         <target>Toiletten</target>
       </segment>
     </unit>
-    <unit id="analytics.settings.description">
+    <unit id="analytics.settings.anonymous">
       <segment state="translated">
-        <source>PK Spot counts visits anonymously. For that it stores nothing on your device, so one visit cannot be linked to the next. If you turn on the switch below, an analytics ID is saved on this device and your visits are linked to your account. This shows us whether people come back, so we can improve PK Spot. We don&apos;t use this for advertising and we never sell it. Our analytics run with PostHog on servers in the EU. It is off unless you turn it on, and you can turn it off at any time, which deletes the ID from this device.</source>
-        <target>PK Spot telt bezoeken anoniem. Daarvoor slaat het niets op je apparaat op, zodat een bezoek niet aan het volgende gekoppeld kan worden. Als je de schakelaar hieronder aanzet, wordt er een statistiek-ID op dit apparaat opgeslagen en worden je bezoeken aan je account gekoppeld. Zo zien we of mensen terugkomen en kunnen we PK Spot verbeteren. We gebruiken dit niet voor reclame en verkopen het nooit. Onze statistieken draaien met PostHog op servers in de EU. Het staat uit tot je het aanzet, en je kunt het altijd weer uitzetten. Dan wordt de ID van dit apparaat verwijderd.</target>
+        <source>Anonymous analytics</source>
+        <target>Anonieme statistieken</target>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.anonymous_description">
+      <segment state="translated">
+        <source>PK Spot counts visits anonymously. For that it stores nothing on your device, so one visit cannot be linked to the next. You can switch this counting off with &quot;Anonymous analytics&quot;.</source>
+        <target>PK Spot telt bezoeken anoniem. Daarvoor slaat het niets op je apparaat op, zodat een bezoek niet aan het volgende gekoppeld kan worden. Je kunt deze telling uitschakelen met &quot;Anonieme statistieken&quot;.</target>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.gpc">
+      <segment state="translated">
+        <source>Off because your browser sends Global Privacy Control.</source>
+        <target>Uit omdat je browser Global Privacy Control verstuurt.</target>
       </segment>
     </unit>
     <unit id="analytics.settings.needs_age">
@@ -5927,6 +5939,18 @@
       <segment state="translated">
         <source>Remember this device for analytics</source>
         <target>Dit apparaat onthouden voor statistieken</target>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.provider">
+      <segment state="translated">
+        <source>Our analytics run with PostHog on servers in the EU.</source>
+        <target>Onze statistieken draaien met PostHog op servers in de EU.</target>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.remember_description">
+      <segment state="translated">
+        <source>If you turn on &quot;Remember this device for analytics&quot;, an analytics ID is saved on this device and your visits are linked to your account. This shows us whether people come back, so we can improve PK Spot. We don&apos;t use this for advertising and we never sell it. It is off unless you turn it on, and you can turn it off at any time, which deletes the ID from this device.</source>
+        <target>Als je &quot;Dit apparaat onthouden voor statistieken&quot; aanzet, wordt er een statistiek-ID op dit apparaat opgeslagen en worden je bezoeken aan je account gekoppeld. Zo zien we of mensen terugkomen en kunnen we PK Spot verbeteren. We gebruiken dit niet voor reclame en verkopen het nooit. Die optie staat uit tot je haar aanzet, en je kunt haar altijd weer uitzetten. Dan wordt de ID van dit apparaat verwijderd.</target>
       </segment>
     </unit>
     <unit id="analytics.settings.title">
@@ -9636,6 +9660,18 @@
         <target>Welkom bij PK Spot!</target>
       </segment>
     </unit>
+    <unit id="welcomeDialogWithAnalytics">
+      <segment state="translated">
+        <source>Agree with analytics</source>
+        <target>Akkoord met statistieken</target>
+      </segment>
+    </unit>
+    <unit id="welcomeDialogWithoutAnalytics">
+      <segment state="translated">
+        <source>Agree without analytics</source>
+        <target>Akkoord zonder statistieken</target>
+      </segment>
+    </unit>
     <unit id="whatsNew.allChanges">
       <segment state="translated">
         <source>See everything that&apos;s new</source>
@@ -10387,8 +10423,8 @@
       </segment>
     </unit>
     <unit id="agreeAndContinueLabel">
-      <segment state="initial">
-        <source>Agree and Continue</source>
+      <segment state="translated">
+        <source>Agree and continue</source>
         <target>Akkoord en doorgaan</target>
       </segment>
     </unit>
@@ -10402,30 +10438,6 @@
       <segment state="initial">
         <source>Water</source>
         <target>Drinkwater</target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogFeatureSpots">
-      <segment state="initial">
-        <source>Spots</source>
-        <target>Spots</target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogFeatureCommunities">
-      <segment state="initial">
-        <source>Communities</source>
-        <target>Community’s</target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogFeatureEvents">
-      <segment state="initial">
-        <source>Events</source>
-        <target>Evenementen</target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogBeforeHeading">
-      <segment state="initial">
-        <source> Before you continue </source>
-        <target> Voordat je doorgaat </target>
       </segment>
     </unit>
     <unit id="weather.alert.active_until">
@@ -10855,51 +10867,45 @@
       </segment>
     </unit>
     <unit id="welcomeDialogButtonInfo">
-      <segment state="initial">
-        <source> By choosing &quot;Agree and Continue&quot;, you accept our <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;terms-of-service&quot; (click)=&quot;requestLink($event, &apos;/terms-of-service&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Terms of Service</pc> and acknowledge our <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;privacy-policy&quot; (click)=&quot;requestLink($event, &apos;/privacy-policy&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Privacy Policy</pc>. You confirm you are at least 13 and old enough to consent under your local law, or that a parent or guardian agrees for you. </source>
-        <target> Door &quot;Akkoord en verder&quot; te kiezen, accepteer je onze <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/terms-of-service&quot;&gt;" dispEnd="&lt;/a&gt;">Algemene Voorwaarden</pc> en erken je ons <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/privacy-policy&quot;&gt;" dispEnd="&lt;/a&gt;">Privacybeleid</pc>. Je bevestigt dat je minstens 13 bent en volgens je lokale wet toestemming mag geven, of dat een ouder of voogd voor jou akkoord gaat. </target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogCheckInBody">
       <segment state="translated">
-        <source> Location stays off until you turn it on. Check-ins are private: only you see your training history and Spot ranks. Spots only show a rough range of how many people trained there recently. </source>
-        <target>Je locatie blijft uit totdat je die aanzet. Check-ins zijn privé: alleen jij ziet je traininggeschiedenis en je Spot-posities. Spots tonen alleen een ruwe schatting van hoeveel mensen er onlangs hebben getraind.</target>
+        <source> By choosing &quot;Agree and continue&quot;, you accept our <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;terms-of-service&quot; (click)=&quot;requestLink($event, &apos;/terms-of-service&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Terms of Service</pc> and acknowledge our <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;privacy-policy&quot; (click)=&quot;requestLink($event, &apos;/privacy-policy&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Privacy Policy</pc>. You confirm you are at least 13. If you are too young to agree yourself where you live, a parent or guardian agrees for you. PK Spot is run by LMB Technologies GmbH. </source>
+        <target>Door &quot;Akkoord en doorgaan&quot; te kiezen, accepteer je onze <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;terms-of-service&quot; (click)=&quot;requestLink($event, &apos;/terms-of-service&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Algemene Voorwaarden</pc> en neem je kennis van ons <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;privacy-policy&quot; (click)=&quot;requestLink($event, &apos;/privacy-policy&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Privacybeleid</pc>. Je bevestigt dat je minstens 13 bent. Ben je te jong om zelf akkoord te gaan waar je woont, dan gaat een ouder of voogd voor jou akkoord. PK Spot wordt beheerd door LMB Technologies GmbH.</target>
       </segment>
     </unit>
     <unit id="welcomeDialogCommunityBody">
-      <segment state="initial">
-        <source> Only share places and content when you have all needed rights and permissions. By contributing, you license them to PK Spot so we can run the service. </source>
-        <target> Deel alleen plekken en content waarvoor je alle nodige rechten en toestemmingen hebt. Door bij te dragen geef je PK Spot hiervoor de licentie die nodig is om de dienst te laten werken. </target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogSafetyBody">
-      <segment state="initial">
-        <source> Parkour is risky. You are responsible for your safety. Spot data may be wrong, unsafe, or not legally accessible. </source>
-        <target> Parkour brengt risico’s met zich mee. Jij bent verantwoordelijk voor je veiligheid. Spotgegevens kunnen onjuist, onveilig of juridisch niet toegankelijk zijn. </target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogSafetyHeading">
-      <segment state="initial">
-        <source> Respect property, local laws, people, and the places you train. Leave no trace. </source>
-        <target> Respecteer eigendom, lokale wetten, andere mensen en de plekken waar je traint. Laat geen sporen achter. </target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogPromotedEventsBody">
-      <segment state="initial">
-        <source> Some events may be marked as Promoted because PK Spot has a paid or otherwise material relationship with the organizer. Other events appear because they are relevant to your area or timing. </source>
-        <target> Sommige evenementen kunnen als advertentie worden gemarkeerd omdat PK Spot een betaalde of anderszins materiële relatie met de organisator heeft. Andere evenementen verschijnen omdat ze relevant zijn voor je omgeving of timing. </target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogTechBody">
       <segment state="translated">
-        <source> When you continue, PK Spot loads Google Maps to show the map, which may use cookies. Analytics are anonymous and store nothing on your device unless you turn that on in Settings. This site is protected by reCAPTCHA. </source>
-        <target> Als je verdergaat, laadt PK Spot Google Maps om de kaart te tonen, wat cookies kan gebruiken. Statistieken zijn anoniem en slaan niets op je apparaat op, tenzij je dat in Instellingen aanzet. Deze site wordt beschermd door reCAPTCHA. </target>
+        <source> Only share places and content when you have all needed rights and permissions. By contributing, you license them to PK Spot so we can run the service. </source>
+        <target>Deel alleen plekken en content waarvoor je alle nodige rechten en toestemmingen hebt. Door bij te dragen geef je PK Spot hiervoor de licentie die nodig is om de dienst te laten werken.</target>
+      </segment>
+    </unit>
+    <unit id="welcomeDialogEitherButtonInfo">
+      <segment state="translated">
+        <source> By choosing either button, you accept our <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;terms-of-service&quot; (click)=&quot;requestLink($event, &apos;/terms-of-service&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Terms of Service</pc> and acknowledge our <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;privacy-policy&quot; (click)=&quot;requestLink($event, &apos;/privacy-policy&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Privacy Policy</pc>. You confirm you are at least 13. If you are too young to agree yourself where you live, a parent or guardian agrees for you. PK Spot is run by LMB Technologies GmbH. </source>
+        <target>Door een van beide knoppen te kiezen, accepteer je onze <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;terms-of-service&quot; (click)=&quot;requestLink($event, &apos;/terms-of-service&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Algemene Voorwaarden</pc> en neem je kennis van ons <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;privacy-policy&quot; (click)=&quot;requestLink($event, &apos;/privacy-policy&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Privacybeleid</pc>. Je bevestigt dat je minstens 13 bent. Ben je te jong om zelf akkoord te gaan waar je woont, dan gaat een ouder of voogd voor jou akkoord. PK Spot wordt beheerd door LMB Technologies GmbH.</target>
+      </segment>
+    </unit>
+    <unit id="welcomeDialogMapsAnalyticsPoint">
+      <segment state="translated">
+        <source><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Google Maps loads when you continue.</pc> Google may set cookies for the map and bot protection. This site is protected by reCAPTCHA. By default, PK Spot&apos;s own analytics are anonymous and store nothing on your device. You can switch them off below. </source>
+        <target><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Google Maps wordt geladen als je doorgaat.</pc> Google kan cookies plaatsen voor de kaart en bescherming tegen bots. Deze site wordt beschermd door reCAPTCHA. Standaard zijn de eigen statistieken van PK Spot anoniem en slaan ze niets op je apparaat op. Je kunt ze hieronder uitschakelen.</target>
+      </segment>
+    </unit>
+    <unit id="welcomeDialogMapsPoint">
+      <segment state="translated">
+        <source><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Google Maps loads when you continue.</pc> Google may set cookies for the map and bot protection. PK Spot itself sets no advertising or analytics cookies. This site is protected by reCAPTCHA. </source>
+        <target><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Google Maps wordt geladen als je doorgaat.</pc> Google kan cookies plaatsen voor de kaart en bescherming tegen bots. PK Spot plaatst zelf geen advertentie- of analysecookies. Deze site wordt beschermd door reCAPTCHA.</target>
+      </segment>
+    </unit>
+    <unit id="welcomeDialogSafetyPoint">
+      <segment state="translated">
+        <source><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Parkour is risky.</pc> You are responsible for your own safety. Spot info can be wrong, and a Spot may be unsafe or off limits. Check it yourself, and respect property and local laws. </source>
+        <target><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Parkour is riskant.</pc> Je bent verantwoordelijk voor je eigen veiligheid. Informatie over een Spot kan fout zijn, en een Spot kan onveilig of verboden terrein zijn. Controleer het zelf en respecteer eigendom en lokale wetten.</target>
       </segment>
     </unit>
     <unit id="welcomeDialogText">
-      <segment state="initial">
-        <source> PK Spot helps you find parkour spots, discover communities and events, check in, and share useful local knowledge. </source>
-        <target> PK Spot helpt je parkourspots te vinden, community’s en evenementen te ontdekken, in te checken en nuttige lokale kennis te delen. </target>
+      <segment state="translated">
+        <source>Find parkour Spots, communities and events.</source>
+        <target>Vind parkour-Spots, community’s en evenementen.</target>
       </segment>
     </unit>
     <unit id="7602303323284138919">
