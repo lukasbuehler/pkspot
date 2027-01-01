@@ -39,6 +39,7 @@ export const EVENT_DISCOVERY_FIELDS = [
   "event_links",
   "livestream_live",
   "ticket_options",
+  "is_free",
   "event_categories",
   "listing_tier",
   "country_code",

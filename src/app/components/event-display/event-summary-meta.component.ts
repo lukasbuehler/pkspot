@@ -18,6 +18,7 @@ import {
   eventVenueLine,
   type EventStatus,
 } from "./event-display.helpers";
+import { freePriceLabel } from "./event-price";
 import { DateTimeFormatService } from "../../services/date-time-format.service";
 
 @Component({
@@ -45,6 +46,10 @@ export class EventSummaryMetaComponent {
   );
   readonly statusLabel = computed(() =>
     eventStatusLabel(this.event(), this.status(), this._locale),
+  );
+  /** Only the flag: the prices of tickets stand in their own section. */
+  readonly freeLabel = computed(() =>
+    this.event().isFree ? freePriceLabel() : null,
   );
   readonly venueLine = computed(() => eventVenueLine(this.event()));
   readonly attendanceRestriction = computed<

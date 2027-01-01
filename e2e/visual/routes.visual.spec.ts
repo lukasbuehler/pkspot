@@ -1234,7 +1234,7 @@ test.describe("Route visual regression @visual", () => {
         await expect(page.locator(".spot-distance").first()).toContainText("km");
         await expect(page.locator(".coming-up a.mat-mdc-list-item")).toHaveCount(3);
         await expect(page.locator(".coming-up__community")).toContainText("Communities: Switzerland");
-        await expect(page.locator("app-event-discovery-card")).toHaveCount(0);
+        await expect(page.locator("app-event-card")).toHaveCount(0);
         await expect(page.locator(".conditions-card app-precipitation-chart svg")).toBeVisible();
         await expect(
           page.locator(".rhythm-card app-training-activity-contribution-graph .week-strip__day"),
@@ -2991,7 +2991,7 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
     await reviewButton.evaluate((button: HTMLButtonElement) => button.click());
     const dialog = page.locator("mat-dialog-container");
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator("app-event-discovery-card")).toHaveCount(3);
+    await expect(dialog.locator("app-event-card")).toHaveCount(3);
     await page.locator(".cdk-overlay-container").evaluate(async (container) => {
       await Promise.all(
         container

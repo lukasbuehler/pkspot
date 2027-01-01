@@ -18,6 +18,7 @@
     { "name": "has_location", "type": "bool", "facet": true, "optional": true },
     { "name": "url", "type": "string", "optional": true, "index": false },
     { "name": "livestream_live", "type": "bool", "optional": true, "index": false },
+    { "name": "is_free", "type": "bool", "optional": true, "index": false },
 
     {
       "name": "banner_src",

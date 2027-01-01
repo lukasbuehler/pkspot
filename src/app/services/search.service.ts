@@ -1406,6 +1406,7 @@ export class SearchService {
       eventLinks: readEventLinks(doc?.event_links),
       livestreamLive: doc?.livestream_live === true,
       ticketOptions: readEventTicketOptions(doc?.ticket_options),
+      isFree: doc?.is_free === true,
       spotIds,
       communityKeys: Array.isArray(doc?.community_keys)
         ? doc.community_keys
@@ -1535,6 +1536,7 @@ export class SearchService {
       event_links: preview.eventLinks,
       livestream_live: preview.livestreamLive,
       ticket_options: preview.ticketOptions,
+      is_free: preview.isFree,
       spot_ids: preview.spotIds,
       community_keys: preview.communityKeys,
       series_ids: preview.seriesIds,
@@ -2032,6 +2034,7 @@ export class SearchService {
       "slug",
       "venue_string",
       "locality_string",
+      "place_names",
       "banner_src",
       "banner_fit",
       "banner_accent_color",
@@ -2077,6 +2080,7 @@ export class SearchService {
       "event_links",
       "livestream_live",
       "ticket_options",
+      "is_free",
       "spot_ids",
       "community_keys",
       "series_ids",
@@ -3053,6 +3057,8 @@ export interface EventSearchPreview {
   sponsorLogoFit?: "cover" | "contain";
   sponsorLogoBackgroundColor?: string;
   isSponsored: boolean;
+  /** Not published yet. Only loaded events can be drafts, search hits never are. */
+  isDraft?: boolean;
   /** Legacy flag; true for an organization organizer. */
   hasOrganization: boolean;
   /**
@@ -3091,6 +3097,8 @@ export interface EventSearchPreview {
   eventLinks: EventLinkSchema[];
   livestreamLive?: boolean;
   ticketOptions: EventTicketOptionSchema[];
+  /** Marked as free to attend. Otherwise the price may be unknown. */
+  isFree?: boolean;
   spotIds: string[];
   communityKeys: string[];
   seriesIds: string[];

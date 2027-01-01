@@ -103,6 +103,7 @@ describe("Typesense events_v1 ↔ EventDiscoverySchema", () => {
     "ticket_options",
     "ticket_options.label_i18n",
     "ticket_options.description_i18n",
+    "is_free",
     "event_categories",
     "listing_tier",
     "country_code",
@@ -327,6 +328,7 @@ describe("Typesense events_v1 ↔ EventDiscoverySchema", () => {
     location: "firestore-geopoint",
     url: "string",
     livestream_live: "bool",
+    is_free: "bool",
     banner_src: "string",
     banner_fit: "string",
     banner_accent_color: "string",
@@ -413,6 +415,7 @@ describe("Typesense events_v1 ↔ EventDiscoverySchema", () => {
     location: { kind: "direct", source: "location" },
     url: { kind: "direct", source: "url" },
     livestream_live: { kind: "direct", source: "livestream_live" },
+    is_free: { kind: "direct", source: "is_free" },
 
     banner_src: { kind: "direct", source: "banner_src" },
     banner_fit: { kind: "direct", source: "banner_fit" },

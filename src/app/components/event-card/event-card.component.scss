@@ -1,147 +1,259 @@
 :host {
   display: block;
-  height: 100%;
+  // Lets the card shrink inside a narrow grid, as in the Spot panel.
   min-width: 0;
-  max-width: 100%;
+  height: 100%;
 }
 
 .event-card-action {
   display: block;
-  width: 100%;
   height: 100%;
-  border: 0;
-  padding: 0;
-  background: transparent;
   color: inherit;
-  text-align: left;
   text-decoration: none;
-  min-width: 0;
-  max-width: 100%;
 }
 
 .event-card {
-  min-width: 0;
-  max-width: 100%;
+  height: 100%;
+  overflow: hidden;
   transition:
     transform 160ms ease,
     box-shadow 160ms ease;
 }
 
-.event-card-action:hover .event-card {
+.event-card-action:hover .event-card,
+.event-card-action:focus-visible .event-card {
   transform: translateY(-2px);
+  box-shadow: var(--mat-sys-level2);
 }
 
-::ng-deep .mat-mdc-card-header-text {
-  width: 100%;
-  min-width: 0;
-}
-
-mat-card-header,
-mat-card-title,
-mat-card-subtitle,
-mat-card-content {
-  min-width: 0;
+.event-card-action:focus-visible {
+  border-radius: var(--mat-sys-corner-medium, 12px);
+  outline: 3px solid var(--mat-sys-primary);
+  outline-offset: 2px;
 }
 
 .image-wrap {
   position: relative;
   height: 200px;
-  flex-shrink: 0;
-  filter: none;
-  transition:
-    filter 200ms ease,
-    opacity 200ms ease;
 }
 
-.series-badges {
-  position: absolute;
-  top: 0.65rem;
-  left: 0.65rem;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.series-badge {
-  // A short name of four or five letters makes the circle a pill.
-  min-width: 2.125rem;
-  height: 2.125rem;
-  border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 55%, transparent);
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  box-shadow: var(--mat-sys-level2);
-  color: var(--mat-sys-on-surface);
-  font-size: 0.68rem;
-  font-weight: 800;
-  line-height: 1;
-
-  > span {
-    padding-inline: 0.4rem;
+// In a grid every cover has the same height, so titles line up across a row.
+// Phones list one card per row: there an event without a photo becomes a row
+// with a narrow date strip on the left, so empty artwork no longer takes more
+// room than the event's details.
+@media (max-width: 599.98px) {
+  .event-card.no-cover {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
   }
 
-  img {
-    width: 2.125rem;
-    height: 100%;
-    object-fit: contain;
+  .event-card.no-cover > * {
+    grid-column: 2;
+  }
+
+  .event-card.no-cover > .image-wrap {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    height: auto;
+    min-height: 120px;
+  }
+
+  // Room for the date tile at the top and the series badge at the bottom.
+  .event-card.no-cover > .image-wrap:has(.series-badges) {
+    min-height: 144px;
+  }
+
+  // Two badges can wrap onto two lines, in rem because they grow with the text.
+  .event-card.no-cover > .image-wrap:has(.series-badge + .series-badge) {
+    min-height: calc(90px + 4.5rem);
+  }
+
+  .no-cover .image-wrap ::ng-deep .event-cover__watermark {
+    display: none;
+  }
+
+  .no-cover .image-wrap ::ng-deep .event-cover__date {
+    top: 14px;
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .no-cover .series-badges {
+    top: auto;
+    right: 2px;
+    bottom: 12px;
+    left: 2px;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    justify-content: center;
+  }
+
+  .no-cover mat-card-header {
+    padding-top: 0.875rem;
   }
 }
 
 .banner-frame {
   position: absolute;
   inset: 0;
-  background-color: var(--app-banner-backing);
+  background: var(--app-banner-backing);
 }
 
-.past-card {
-  opacity: 0.85;
-
-  .image-wrap {
-    filter: grayscale(0.9);
-    opacity: 0.55;
-  }
+.banner-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.status-line[data-status="past"] {
+.banner-frame img.fit-contain {
+  object-fit: contain;
+}
+
+// Top right: the date tile owns the bottom-left corner and grows with large
+// text, so the two never meet.
+.series-badges {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  z-index: 1;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.series-badge {
+  display: grid;
+  // In rem so the circle grows with the letters at large text sizes. A short
+  // name of four or five letters makes it a pill.
+  min-width: 2.125rem;
+  height: 2.125rem;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 999px;
+  box-shadow: var(--mat-sys-level2);
+  font: var(--mat-sys-label-small);
+  font-weight: 700;
+}
+
+.series-badge > span {
+  padding-inline: 0.4rem;
+}
+
+.series-badge img {
+  width: 2.125rem;
+  height: 100%;
+  object-fit: contain;
+}
+
+mat-card-header {
+  min-width: 0;
+  padding-top: 0.75rem;
+}
+
+// Material's header text block does not shrink by default, so long titles and
+// dates ran past the card edge at large text sizes. Let it shrink and wrap.
+mat-card-header ::ng-deep .mat-mdc-card-header-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+// Two lines for the name, then an ellipsis; long single words break.
+.title-text {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.title-line {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.title-line mat-icon {
+  flex: 0 0 auto;
+  color: var(--mat-sys-tertiary);
+}
+
+mat-card-subtitle {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.cancelled-label,
+.is-cancelled .title-line {
   color: var(--mat-sys-error);
 }
 
-.status-line[data-status="upcoming"] {
-  color: var(--mat-sys-primary);
+// Who hosts the event, between the title block and the venue.
+.host-line {
+  padding-inline: 16px;
+  margin-block: 2px 4px;
 }
 
-.sponsored-line {
-  color: var(--mat-sys-tertiary);
-}
-
-.draft-line {
+.data-issue {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
-  margin-left: 0.35rem;
+  gap: 0.25rem;
+  color: var(--mat-sys-error);
+  font-weight: 600;
+}
+
+.is-cancelled .image-wrap {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+// The price sits at the end of the last line of the place, or below it when
+// both do not fit next to each other.
+.place-and-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.venue {
+  flex: 1 1 8rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.price {
+  margin: 0;
+  color: var(--mat-sys-on-surface);
+}
+
+.draft-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   color: var(--mat-sys-tertiary);
 }
 
-.status-line[data-status="live"] {
+// Green is the live accent: only events happening right now get it.
+.live-label {
+  display: block;
   color: var(--mat-sys-secondary);
 }
 
-.event-card-rsvp {
-  display: block;
-  margin-top: 0.75rem;
+.event-card[data-status="past"] {
+  opacity: 0.82;
 }
 
-:host(:not(.compact)) mat-card-content {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-
-  .event-card-rsvp {
-    margin-top: auto;
-    padding-top: 0.75rem;
-  }
+.event-card[data-status="invalid"] {
+  border-color: var(--mat-sys-error);
 }
 
 :host(.compact) {
@@ -150,39 +262,40 @@ mat-card-content {
 
 :host(.compact) .event-card {
   display: grid;
-  min-height: 112px;
-  grid-template-columns: 112px minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
+  min-height: 150px;
+  // Title, host (when there is one) and place, beside the cover.
+  grid-template-rows: auto auto 1fr;
+  grid-template-columns: 160px minmax(0, 1fr);
 }
 
-:host(.compact) .image-wrap {
+:host(.compact) .event-card > * {
+  grid-column: 2;
+}
+
+:host(.compact) .event-card > .image-wrap {
   height: auto;
-  min-height: 112px;
-  grid-row: 1 / span 2;
+  min-height: 150px;
+  grid-column: 1;
+  grid-row: 1 / -1;
 }
 
 :host(.compact) mat-card-header {
   min-width: 0;
-  padding: 0.75rem 0.875rem 0.25rem;
+  padding: 1rem 1rem 0.4rem;
 }
 
 :host(.compact) mat-card-content {
   min-width: 0;
-  padding: 0 0.875rem 0.75rem;
+  padding: 0 1rem 1rem;
 }
 
-:host(.compact) mat-card-title .text-truncate {
-  display: -webkit-box;
-  overflow: hidden;
-  white-space: normal;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
+@media (max-width: 599.98px) {
+  :host(.compact) .event-card {
+    min-height: 120px;
+    grid-template-columns: 112px minmax(0, 1fr);
+  }
 
-:host(.compact) mat-card-content p {
-  display: -webkit-box;
-  overflow: hidden;
-  margin: 0;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  :host(.compact) .event-card > .image-wrap {
+    min-height: 120px;
+  }
 }

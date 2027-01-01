@@ -92,22 +92,34 @@ async function waitForRsvpCounts(
   throw new Error(`Timed out waiting for RSVP counts on events/${eventId}`);
 }
 
-async function waitForSpotEventRsvpCounts(
+async function waitForSpotEventPreview(
   spotId: string,
   eventId: string,
-  expectedGoing: number,
-): Promise<void> {
+  isReady: (preview: admin.firestore.DocumentData) => boolean,
+): Promise<admin.firestore.DocumentData> {
   for (let attempt = 0; attempt < TRIGGER_WAIT_ATTEMPTS; attempt += 1) {
     const snapshot = await adminDb().doc(`spots/${spotId}`).get();
     const previews = snapshot.data()?.["upcoming_events"];
     const preview = Array.isArray(previews)
       ? previews.find((candidate) => candidate?.id === eventId)
       : undefined;
-    if (preview?.rsvp_counts?.going === expectedGoing) return;
+    if (preview && isReady(preview)) return preview;
     await sleep(250);
   }
   throw new Error(
-    `Timed out waiting for spots/${spotId} RSVP preview count ${expectedGoing}`,
+    `Timed out waiting for the copy of ${eventId} on spots/${spotId}`,
+  );
+}
+
+async function waitForSpotEventRsvpCounts(
+  spotId: string,
+  eventId: string,
+  expectedGoing: number,
+): Promise<void> {
+  await waitForSpotEventPreview(
+    spotId,
+    eventId,
+    (preview) => preview["rsvp_counts"]?.going === expectedGoing,
   );
 }
 
@@ -622,6 +634,59 @@ runWithEmulator("EventsService emulator integration", () => {
       );
       expect(projection?.livestream_live).toBe(live);
     }
+  }, eventTypesenseIntegrationTimeoutMs);
+
+  it("marks an event as free through the real client write, in search and on its Spot", async () => {
+    const uid = authService.user.uid;
+    authService.user.data.isAdmin = true;
+    await adminDb().doc(`users/${uid}`).set({ is_admin: true });
+    const eventId = `free-event-${uid}`;
+    const spotId = `free-event-spot-${uid}`;
+    await adminDb().doc(`spots/${spotId}`).set({
+      name: { en: "Free event Spot" },
+      location_raw: { lat: 47.3769, lng: 8.5417 },
+    });
+    await adminDb().doc(`events/${eventId}`).set({
+      name: "Free event",
+      spot_ids: [spotId],
+      location_raw: { lat: 47.3769, lng: 8.5417 },
+      start: admin.firestore.Timestamp.fromMillis(Date.now() + 3600000),
+      end: admin.firestore.Timestamp.fromMillis(Date.now() + 7200000),
+      time_zone: "Europe/Zurich",
+      published: true,
+      publication_state: "published",
+      visibility: "public",
+      notification_policy: "none",
+      ticket_options: [
+        {
+          id: "day",
+          label: "Day",
+          description: "Stays on the event",
+          price: { currency: "CHF", amount: 0 },
+        },
+      ],
+    });
+
+    await service.updateEvent(eventId, { is_free: true });
+
+    expect(
+      (await adminDb().doc(`events/${eventId}`).get()).data()?.["is_free"],
+    ).toBe(true);
+    const projection = await waitForEventDiscovery(
+      eventId,
+      true,
+      (data) => data?.["is_free"] === true,
+    );
+    expect(projection?.["is_free"]).toBe(true);
+    const copy = await waitForSpotEventPreview(
+      spotId,
+      eventId,
+      (preview) => preview["is_free"] === true,
+    );
+    expect(copy).toMatchObject({ time_zone: "Europe/Zurich" });
+    expect(copy["ticket_options"]).toEqual([
+      { id: "day", label: "Day", price: { currency: "CHF", amount: 0 } },
+    ]);
   }, eventTypesenseIntegrationTimeoutMs);
 
   it("persists uploaded event gallery images through the real web Firestore adapter", async () => {

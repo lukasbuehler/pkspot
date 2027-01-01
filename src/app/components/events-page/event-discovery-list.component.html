@@ -1,6 +1,6 @@
 <div class="event-results">
   @for (event of events(); track event.id) {
-    <app-event-discovery-card
+    <app-event-card
       [event]="event"
       [seriesById]="seriesById()"
       [linkTarget]="linkTarget()"

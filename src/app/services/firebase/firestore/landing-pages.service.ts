@@ -1,6 +1,7 @@
 import { communityCopy, communityPickTitle } from "../../../localization/community-copy";
 import { currentPlaceLocalization, localizedPlaceName, localizedCommunityRegion } from "../../../../scripts/CommunityPlaceNames";
 import { Injectable, inject, LOCALE_ID } from "@angular/core";
+import type { LocaleCode } from "../../../../db/models/Interfaces";
 import { Event as PkEvent } from "../../../../db/models/Event";
 import {
   CommunityChildSummarySchema,
@@ -486,30 +487,13 @@ export class LandingPagesService {
     return new PkEvent(
       preview.id as EventId,
       this._assetUrls.resolveEventAssetUrls({
-        name: preview.name,
-        slug: preview.slug,
-        banner_src: preview.banner_src,
-        banner_fit: preview.banner_fit,
-        banner_accent_color: preview.banner_accent_color,
-        logo_src: preview.logo_src,
-        logo_fit: preview.logo_fit,
-        logo_background_color: preview.logo_background_color,
-        venue_string: preview.venue_string,
-        locality_string: preview.locality_string,
-        start: preview.start,
-        end: preview.end,
-        url: preview.url,
+        ...preview,
         spot_ids: [],
-        location: preview.location,
-        location_raw: preview.location_raw,
-        bounds: preview.bounds,
-        sponsor: preview.sponsor,
         is_promoted: preview.is_promoted ?? preview.is_sponsored,
         is_sponsored: preview.is_sponsored ?? preview.is_promoted,
-        external_source: preview.external_source,
-        rsvp_counts: preview.rsvp_counts,
         published: true,
       } as EventSchema),
+      this.locale as LocaleCode,
     );
   }
 

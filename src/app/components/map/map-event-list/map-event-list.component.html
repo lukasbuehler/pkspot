@@ -1,7 +1,7 @@
 @if (events().length > 0) {
   <div class="map-event-list">
-    @for (event of previews(); track event.id) {
-      <app-event-discovery-card
+    @for (event of events(); track event.id) {
+      <app-event-card
         [event]="event"
         [seriesById]="seriesById()"
       />

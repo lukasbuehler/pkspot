@@ -34,10 +34,7 @@
 }
 
 .event-map-marker-preview-fallback {
-  background: var(
-    --mat-card-elevated-container-color,
-    var(--mat-sys-surface-container-low)
-  );
+  background: var(--app-card-background);
   border-radius: 8px;
   color: var(--mat-sys-on-surface);
   filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.34));
@@ -62,10 +59,7 @@
 }
 
 .event-map-marker-preview-tail {
-  fill: var(
-    --mat-card-elevated-container-color,
-    var(--mat-sys-surface-container-low)
-  );
+  fill: var(--app-card-background);
   filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.18));
   margin-top: -7px;
 }

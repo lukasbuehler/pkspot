@@ -278,6 +278,15 @@ export interface EventCardPreviewSchema {
   place_names?: PlaceLabelNames;
   start: Timestamp | { seconds: number; nanoseconds: number };
   end: Timestamp | { seconds: number; nanoseconds: number };
+  /** Missing on copies written before January 2027, like the fields below. */
+  timing?: EventTimingSchema;
+  time_zone?: string;
+  lifecycle_status?: EventLifecycleStatus;
+  organizer?: EventOrganizerSchema;
+  organizer_name?: string;
+  /** Only id, label, price and availability. */
+  ticket_options?: EventTicketOptionSchema[];
+  is_free?: boolean;
   url?: string;
   location?: GeoPoint;
   location_raw?: { lat: number; lng: number };
@@ -650,6 +659,11 @@ export interface EventSchema extends EventOrganizerSearchFields {
   event_links?: EventLinkSchema[];
   /** Public ticket tiers/offers. Transactions happen on linked external sites. */
   ticket_options?: EventTicketOptionSchema[];
+  /**
+   * True when attending costs nothing. Missing or false only means that nobody
+   * marked the event as free; its price may still be unknown.
+   */
+  is_free?: boolean;
 
   /** Top-level browse/filter categories for the attendable event itself. */
   event_categories?: EventCategory[];

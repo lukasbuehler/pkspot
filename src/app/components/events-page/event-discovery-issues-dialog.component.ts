@@ -9,7 +9,7 @@ import {
 } from "@angular/material/dialog";
 import type { SeriesDocument } from "../../services/firebase/firestore/series.service";
 import type { EventSearchPreview } from "../../services/search.service";
-import { EventDiscoveryCardComponent } from "./event-discovery-card.component";
+import { EventCardComponent } from "../event-card/event-card.component";
 
 export interface EventDiscoveryIssuesDialogData {
   events: readonly EventSearchPreview[];
@@ -24,7 +24,7 @@ export interface EventDiscoveryIssuesDialogData {
     MatDialogClose,
     MatDialogContent,
     MatDialogTitle,
-    EventDiscoveryCardComponent,
+    EventCardComponent,
   ],
   templateUrl: "./event-discovery-issues-dialog.component.html",
   styleUrl: "./event-discovery-issues-dialog.component.scss",

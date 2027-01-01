@@ -63,9 +63,4 @@ export class EmbeddedResultsPageComponent {
 
   readonly openSpot = openEmbeddedSpot;
   readonly spotCardOffsetY = EMBEDDED_SPOT_CARD_OFFSET_Y;
-  openEvent(event: PkEvent): void { this.open(`/events/${encodeURIComponent(event.slug ?? event.id)}`); }
-  open(path: string): void {
-    if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return;
-    window.open(new URL(path, window.location.origin).href, '_blank', 'noopener,noreferrer');
-  }
 }

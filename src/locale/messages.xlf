@@ -4640,7 +4640,7 @@
     </unit>
     <unit id="event.timing.open_end_label">
       <segment>
-        <source><ph id="0" equiv="PH" disp="start"/> · Open end</source>
+        <source><ph id="0" equiv="PH" disp="formatted"/> · Open end</source>
       </segment>
     </unit>
     <unit id="event.venue.directions">
@@ -4781,11 +4781,6 @@
     <unit id="event_card.sponsored">
       <segment>
         <source>Promoted Event</source>
-      </segment>
-    </unit>
-    <unit id="event_card.sponsored_tooltip">
-      <segment>
-        <source>Promoted event</source>
       </segment>
     </unit>
     <unit id="event_category.awards">
@@ -5531,6 +5526,16 @@
     <unit id="event_edit.focus_zoom_hint">
       <segment>
         <source> Optional. 14–18 is typical for a venue-level view. </source>
+      </segment>
+    </unit>
+    <unit id="event_edit.free">
+      <segment>
+        <source> Free event </source>
+      </segment>
+    </unit>
+    <unit id="event_edit.free_hint">
+      <segment>
+        <source> Cards then say “Free”. Leave this off while the price is unknown. </source>
       </segment>
     </unit>
     <unit id="event_edit.gallery_admin_only">
@@ -7046,6 +7051,21 @@
     <unit id="event_preview.website">
       <segment>
         <source>Website</source>
+      </segment>
+    </unit>
+    <unit id="event_price.free">
+      <segment>
+        <source>Free</source>
+      </segment>
+    </unit>
+    <unit id="event_price.free_or_from">
+      <segment>
+        <source>Free or from <ph id="0" equiv="PRICE" disp="lowestPaid"/></source>
+      </segment>
+    </unit>
+    <unit id="event_price.from">
+      <segment>
+        <source>From <ph id="0" equiv="PRICE" disp="price"/></source>
       </segment>
     </unit>
     <unit id="event_private.notice_body">
@@ -16177,7 +16197,7 @@
         <source>Unknown editor</source>
       </segment>
     </unit>
-    <unit id="6234372277464900526">
+    <unit id="event_card.sponsored_tooltip">
       <segment>
         <source>Promoted event</source>
       </segment>

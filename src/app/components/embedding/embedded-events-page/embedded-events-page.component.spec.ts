@@ -12,7 +12,7 @@ const JAM = {
   id: "jam", slug: "spring-jam", name: "Spring Jam", venueString: "Park", localityString: "Basel",
   startSeconds: seconds("2027-03-13T10:00:00Z"), endSeconds: seconds("2027-03-14T16:00:00Z"),
   timeZone: "Europe/Zurich", lifecycleStatus: "planned", countryCode: "CH",
-  communityKeys: [], regionKeys: ["europe"], seriesIds: [], eventCategories: ["jam"],
+  communityKeys: [], regionKeys: ["europe"], seriesIds: [], eventCategories: ["jam"], ticketOptions: [],
   rsvpCounts: { going: 0, interested: 0, notgoing: 0, total: 0 },
 } as unknown as EventDiscoveryItem;
 

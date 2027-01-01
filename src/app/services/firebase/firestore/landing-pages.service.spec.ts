@@ -251,6 +251,46 @@ describe("LandingPagesService", () => {
     ]);
   });
 
+  it("keeps the time zone, host and price of the events of the page", async () => {
+    mockFirestoreAdapter.getDocument
+      .mockResolvedValueOnce({
+        id: "london",
+        communityKey: "locality:gb:london",
+        isPreferred: true,
+      })
+      .mockResolvedValueOnce(
+        buildCommunityDoc({
+          eventPreviews: [
+            {
+              id: "jam",
+              name: "Jam",
+              venue_string: "Hall",
+              locality_string: "London",
+              start: { seconds: 1_800_000_000, nanoseconds: 0 },
+              end: { seconds: 1_800_010_000, nanoseconds: 0 },
+              time_zone: "Europe/London",
+              organizer_name: "Parkour Club",
+              is_free: true,
+              ticket_options: [
+                { id: "day", label: "Day", price: { currency: "GBP", amount: 5 } },
+              ],
+            },
+          ],
+        }),
+      );
+
+    const [event] = (await service.getCommunityPage("london"))!.eventPreviews;
+
+    expect(event).toMatchObject({
+      id: "jam",
+      published: true,
+      timeZone: "Europe/London",
+      isFree: true,
+    });
+    expect(event.organizerName).toBe("Parkour Club");
+    expect(event.ticketOptions[0].price).toEqual({ currency: "GBP", amount: 5 });
+  });
+
   it("strips signed-in-only chat URLs from public community page data", async () => {
     mockFirestoreAdapter.getDocument
       .mockResolvedValueOnce({

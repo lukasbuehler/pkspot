@@ -8,14 +8,14 @@ import {
 import { MatButtonModule } from "@angular/material/button";
 import type { EventDiscoveryItem } from "../../services/search.service";
 import type { SeriesDocument } from "../../services/firebase/firestore/series.service";
-import { EventDiscoveryCardComponent } from "./event-discovery-card.component";
+import { EventCardComponent } from "../event-card/event-card.component";
 
 /** Cards that can be on screen before anyone scrolls, on a phone or a desktop. */
 const FIRST_SCREEN_CARDS = 4;
 
 @Component({
   selector: "app-event-discovery-list",
-  imports: [MatButtonModule, EventDiscoveryCardComponent],
+  imports: [MatButtonModule, EventCardComponent],
   templateUrl: "./event-discovery-list.component.html",
   styleUrl: "./event-discovery-list.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

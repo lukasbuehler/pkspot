@@ -34,6 +34,10 @@ import {
 import { CommunitySlugSchema } from "../../src/db/schemas/CommunitySlugSchema";
 import { CommunityMergeSchema } from "../../src/db/schemas/CommunityMergeSchema";
 import { EventSchema } from "../../src/db/schemas/EventSchema";
+import {
+  EVENT_CARD_PREVIEW_FIELDS,
+  buildEventCardPreview,
+} from "../../src/db/schemas/EventCardPreview";
 import { EVENT_DISCOVERY_COLLECTION } from "../../src/db/schemas/EventDiscoverySchema";
 import { SpotPreviewData } from "../../src/db/schemas/SpotPreviewData";
 import { getSpotPriority } from "../../src/db/schemas/SpotPriority";
@@ -154,32 +158,13 @@ const getPublicCommunityInfoCards = (
   cards: CommunityPageSchema["infoCards"] = []
 ): CommunityInfoCards =>
   cards.map(publicCommunityInfoCard);
+// An RSVP alone does not rewrite the community pages. Their counts follow with
+// the next other change.
 const COMMUNITY_EVENT_PREVIEW_SOURCE_FIELDS = [
   "community_keys",
   "published",
-  "name",
-  "slug",
-  "description",
-  "description_i18n",
-  "banner_src",
-  "banner_fit",
-  "banner_accent_color",
-  "logo_src",
-  "venue_string",
-  "locality_string",
-  "start",
-  "end",
-  "url",
-  "location",
-  "location_raw",
-  "bounds",
-  "sponsor",
-  "is_promoted",
-  "is_sponsored",
-  "external_source",
-  "event_categories",
-  "series_ids",
-] as const;
+  ...EVENT_CARD_PREVIEW_FIELDS.filter((field) => field !== "rsvp_counts"),
+];
 const SPOT_COMMUNITY_PAGE_SOURCE_FIELDS = [
   "name",
   "location",
@@ -892,35 +877,7 @@ const buildCommunityEventPreview = (
     return null;
   }
 
-  return removeUndefinedValues({
-    id: eventId,
-    slug: event.slug,
-    name: event.name,
-    description: event.description,
-    description_i18n: event.description_i18n,
-    banner_src: event.banner_src,
-    banner_fit: event.banner_fit,
-    banner_accent_color: event.banner_accent_color,
-    logo_src: event.logo_src,
-    logo_fit: event.logo_fit,
-    logo_background_color: event.logo_background_color,
-    venue_string: event.venue_string,
-    locality_string: event.locality_string,
-    place_names: event.place_names,
-    start: event.start,
-    end: event.end,
-    url: event.url,
-    location: event.location,
-    location_raw: event.location_raw,
-    bounds: event.bounds,
-    sponsor: event.sponsor,
-    is_promoted: event.is_promoted ?? event.is_sponsored,
-    is_sponsored: event.is_sponsored ?? event.is_promoted,
-    external_source: event.external_source,
-    event_categories: event.event_categories,
-    series_ids: event.series_ids,
-    rsvp_counts: event.rsvp_counts,
-  }) as CommunityEventPreviewSchema;
+  return removeUndefinedValues(buildEventCardPreview(eventId, event));
 };
 
 const getCommunityEventPreviews = async (

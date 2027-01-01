@@ -26,6 +26,11 @@ describe("event discovery projection", () => {
     expect(buildEventDiscoveryProjection(event({livestream_live: live}))?.livestream_live).toBe(live);
   });
 
+  it("says that an event is free only when it is marked as free", () => {
+    expect(buildEventDiscoveryProjection(event({ is_free: true }))?.is_free).toBe(true);
+    expect(buildEventDiscoveryProjection(event())).not.toHaveProperty("is_free");
+  });
+
   it("lists picked and derived communities so followers of the place are reached", () => {
     const projection = buildEventDiscoveryProjection(
       event({

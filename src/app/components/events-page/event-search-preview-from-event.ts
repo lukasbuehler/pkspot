@@ -63,7 +63,8 @@ export function eventSearchPreviewFromEvent(
     name: event.name,
     description: event.description,
     venueString: event.venueString,
-    localityString: event.localityString,
+    // The model already holds the town in the app language.
+    localityString: event.localityLabel,
     bannerSrc: event.bannerSrc,
     bannerFit: event.bannerFit,
     bannerAccentColor: event.bannerAccentColor,
@@ -75,6 +76,7 @@ export function eventSearchPreviewFromEvent(
     sponsorLogoFit: event.sponsor?.logo_fit,
     sponsorLogoBackgroundColor: event.sponsor?.logo_background_color,
     isSponsored: event.isSponsored,
+    isDraft: !event.published,
     hasOrganization: event.hasOrganization,
     // The model's organizer snapshots are already resolved for this platform.
     ...eventOrganizerPreviewFields(
@@ -103,6 +105,7 @@ export function eventSearchPreviewFromEvent(
     eventLinks: event.eventLinks,
     livestreamLive: event.livestreamLive,
     ticketOptions: event.ticketOptions,
+    isFree: event.isFree,
     spotIds: event.spotIds,
     communityKeys: event.communityKeys,
     seriesIds: event.seriesIds,

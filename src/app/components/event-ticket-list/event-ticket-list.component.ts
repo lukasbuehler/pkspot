@@ -15,6 +15,7 @@ import type { EventTicketOption } from "../../../db/models/Event";
 import type { LocaleCode } from "../../../db/models/Interfaces";
 import { ResizeObserverDirective } from "../../directives/resize-observer.directive";
 import { AnalyticsService } from "../../services/analytics.service";
+import { formatEventPrice, freePriceLabel } from "../event-display/event-price";
 
 type TicketActionKind = "get_ticket" | "view_details" | null;
 
@@ -101,20 +102,10 @@ export class EventTicketListComponent {
       return $localize`:@@event_tickets.price_unknown:Price TBA`;
     }
     if ("amount" in price) {
-      return this._formatCurrency(price.amount, price.currency);
+      if (price.amount === 0) return freePriceLabel();
+      return formatEventPrice(price.amount, price.currency, this._locale);
     }
-    return `${this._formatCurrency(
-      price.min_amount,
-      price.currency,
-    )} – ${this._formatCurrency(price.max_amount, price.currency)}`;
-  }
-
-  private _formatCurrency(amount: number, currency: string): string {
-    return new Intl.NumberFormat(this._locale, {
-      style: "currency",
-      currency,
-      maximumFractionDigits: Number.isInteger(amount) ? 0 : 2,
-    }).format(amount);
+    return `${formatEventPrice(price.min_amount, price.currency, this._locale)} – ${formatEventPrice(price.max_amount, price.currency, this._locale)}`;
   }
 
   private _ticketDiscount(ticket: EventTicketOption):
@@ -142,10 +133,7 @@ export class EventTicketListComponent {
     if (percentage < 1) return undefined;
 
     return {
-      originalPriceLabel: this._formatCurrency(
-        originalPrice.amount,
-        originalPrice.currency,
-      ),
+      originalPriceLabel: formatEventPrice(originalPrice.amount, originalPrice.currency, this._locale),
       percentageLabel: `−${percentage}%`,
     };
   }

@@ -1183,6 +1183,20 @@
             </div>
           }
 
+          <mat-slide-toggle
+            class="mt-2"
+            formControlName="is_free"
+            i18n="@@event_edit.free"
+          >
+            Free event
+          </mat-slide-toggle>
+          <p
+            class="mat-body-small text-muted m-0"
+            i18n="@@event_edit.free_hint"
+          >
+            Cards then say “Free”. Leave this off while the price is unknown.
+          </p>
+
           <mat-expansion-panel class="nested-panel mt-2">
             <mat-expansion-panel-header>
               <mat-panel-title

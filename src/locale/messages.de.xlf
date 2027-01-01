@@ -11637,7 +11637,7 @@
     </unit>
     <unit id="event.timing.open_end_label">
       <segment state="initial">
-        <source><ph id="0" equiv="PH" disp="start"/> · Open end</source>
+        <source><ph id="0" equiv="PH" disp="formatted"/> · Open end</source>
         <target><ph id="0" equiv="PH" disp="start"/> · Offenes Ende</target>
       </segment>
     </unit>
@@ -11824,12 +11824,6 @@
     <unit id="events.sponsored.short">
       <segment state="initial">
         <source>Promoted</source>
-        <target>Anzeige</target>
-      </segment>
-    </unit>
-    <unit id="event_card.sponsored_tooltip">
-      <segment state="initial">
-        <source>Promoted event</source>
         <target>Anzeige</target>
       </segment>
     </unit>
@@ -12725,6 +12719,18 @@
       <segment state="initial">
         <source> Optional. 14–18 is typical for a venue-level view. </source>
         <target> Optional. 14–18 ist typisch für eine Ansicht auf Venue-Ebene. </target>
+      </segment>
+    </unit>
+    <unit id="event_edit.free">
+      <segment state="translated">
+        <source> Free event </source>
+        <target>Kostenloses Event</target>
+      </segment>
+    </unit>
+    <unit id="event_edit.free_hint">
+      <segment state="translated">
+        <source> Cards then say “Free”. Leave this off while the price is unknown. </source>
+        <target>Auf den Karten steht dann „Kostenlos“. Lass das aus, solange der Preis nicht bekannt ist.</target>
       </segment>
     </unit>
     <unit id="event_edit.gallery_admin_only">
@@ -14135,6 +14141,24 @@
       <segment state="initial">
         <source>Website</source>
         <target>Website</target>
+      </segment>
+    </unit>
+    <unit id="event_price.free">
+      <segment state="translated">
+        <source>Free</source>
+        <target>Kostenlos</target>
+      </segment>
+    </unit>
+    <unit id="event_price.free_or_from">
+      <segment state="translated">
+        <source>Free or from <ph id="0" equiv="PRICE" disp="lowestPaid"/></source>
+        <target>Kostenlos oder ab <ph id="0" equiv="PRICE" disp="lowestPaid"/></target>
+      </segment>
+    </unit>
+    <unit id="event_price.from">
+      <segment state="translated">
+        <source>From <ph id="0" equiv="PRICE" disp="price"/></source>
+        <target>Ab <ph id="0" equiv="PRICE" disp="price"/></target>
       </segment>
     </unit>
     <unit id="event_private.notice_body">
@@ -21545,10 +21569,10 @@
         <target>Organisation bearbeiten</target>
       </segment>
     </unit>
-    <unit id="6234372277464900526">
+    <unit id="event_card.sponsored_tooltip">
       <segment state="initial">
         <source>Promoted event</source>
-        <target>Hervorgehobenes Event</target>
+        <target>Anzeige</target>
       </segment>
     </unit>
     <unit id="6251586038459969294">

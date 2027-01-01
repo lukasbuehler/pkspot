@@ -155,6 +155,7 @@ export class Event {
   readonly url?: string;
   readonly eventLinks: EventLinkSchema[];
   readonly ticketOptions: EventTicketOption[];
+  readonly isFree: boolean;
   readonly eventCategories: EventCategory[];
   readonly listingTier: EventListingTier;
   readonly countryCode?: string;
@@ -275,6 +276,7 @@ export class Event {
         : undefined,
       badge: option.badge,
     }));
+    this.isFree = data.is_free === true;
     this.eventCategories = data.event_categories ?? [];
     this.listingTier = data.listing_tier ?? "formal";
     this.countryCode = data.country_code;

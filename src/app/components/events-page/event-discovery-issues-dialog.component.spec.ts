@@ -85,7 +85,7 @@ describe("EventDiscoveryIssuesDialogComponent", () => {
       "All 2 problematic published events are shown below.",
     );
     expect(
-      fixture.nativeElement.querySelectorAll("app-event-discovery-card"),
+      fixture.nativeElement.querySelectorAll("app-event-card"),
     ).toHaveLength(2);
     expect(formatDateRange).not.toHaveBeenCalled();
   });

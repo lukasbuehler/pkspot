@@ -719,6 +719,19 @@ describe("EventEditFormComponent", () => {
       media: [expect.objectContaining({src: "https://youtu.be/uG9SCwcHA7k"})]}));
   });
 
+  it("loads and saves that an event is free", async () => {
+    const fixture = await setup();
+    const component = fixture.componentInstance;
+    const save = vi.fn();
+    component.save.subscribe(save);
+    fixture.componentRef.setInput("event", eventWith("jam", { is_free: true }));
+    fixture.detectChanges();
+    expect(component.form.controls.is_free.value).toBe(true);
+    component.form.controls.is_free.setValue(false);
+    component.onSubmit();
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ is_free: false }));
+  });
+
   it("adds published gallery uploads without losing linked media or changing the cover", async () => {
     const fixture = await setup();
     const component = fixture.componentInstance;

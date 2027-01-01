@@ -24,7 +24,7 @@
     }
     <div class="event-grid">
       @for (event of eventCards(); track event.id) {
-        <app-event-card [event]="event" [showRsvp]="false" [selectMode]="true" (select)="openEvent($event)" />
+        <app-event-card [event]="event" [showRsvp]="false" linkTarget="_blank" />
       }
     </div>
     @for (community of communityCards(); track community.communityKey) {

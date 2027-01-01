@@ -1,38 +1,28 @@
-@if (selectMode()) {
-  <a
-    [attr.href]="href() | appHref"
-    class="event-card-action"
-    (click)="onSelectClick($event)"
-  >
-    <ng-container [ngTemplateOutlet]="card"></ng-container>
-  </a>
-} @else {
-  <a
-    [routerLink]="route()"
-    class="event-card-action"
-    (click)="trackEventCardClick('navigate')"
-  >
-    <ng-container [ngTemplateOutlet]="card"></ng-container>
-  </a>
-}
-
-<ng-template #card>
+<a
+  [routerLink]="route()"
+  [target]="linkTarget() ?? undefined"
+  [attr.rel]="linkTarget() ? 'noopener' : null"
+  class="event-card-action"
+  [attr.aria-label]="accessibleLabel()"
+  (click)="trackClick()"
+>
   <mat-card
-    class="overflow-hidden h-100 event-card border"
-    [class.past-card]="status() === 'past'"
+    class="event-card app-card"
     [attr.data-status]="status()"
+    [class.is-cancelled]="event().lifecycleStatus === 'cancelled'"
+    [class.no-cover]="!imageSrc()"
   >
-    <div mat-card-image class="image-wrap">
+    <div class="image-wrap" [class.is-fallback]="!imageSrc()">
       @if (seriesBadges().length > 0) {
-        <div class="series-badges" aria-label="Event series">
+        <div class="series-badges" aria-label="Event series" i18n-aria-label>
           @for (series of seriesBadges(); track series.id) {
             <span
               class="series-badge"
               [style.background]="series.background"
-              [matTooltip]="series.label"
+              [attr.title]="series.label"
             >
               @if (series.logoSrc) {
-                <img [src]="series.logoSrc" [alt]="series.label" />
+                <img [src]="series.logoSrc" alt="" />
               } @else {
                 <span>{{ series.shortLabel }}</span>
               }
@@ -40,7 +30,7 @@
           }
         </div>
       }
-      @if (bannerImageSrc()) {
+      @if (imageSrc(); as src) {
         <div
           class="banner-frame"
           [style.background-color]="
@@ -49,76 +39,94 @@
               : null
           "
         >
-          <img
-            [ngSrc]="bannerImageSrc()!"
-            fill
-            [class.object-fit-cover]="event().bannerFit === 'cover'"
-            [class.object-fit-contain]="event().bannerFit === 'contain'"
-            [alt]="event().name"
-          />
+          <!-- Two elements, so that `loading` is set before `src`: bound after
+               it, a lazy image the browser creates would already be loading. -->
+          @if (priority()) {
+            <img
+              loading="eager"
+              fetchpriority="high"
+              [src]="src"
+              [alt]="event().name"
+              [class.fit-contain]="event().bannerFit === 'contain'"
+            />
+          } @else {
+            <img
+              loading="lazy"
+              [src]="src"
+              [alt]="event().name"
+              [class.fit-contain]="event().bannerFit === 'contain'"
+            />
+          }
         </div>
       } @else {
         <app-media-placeholder
           [src]="null"
           variant="event"
           [label]="event().name"
-        ></app-media-placeholder>
+          [dateDay]="coverDate()?.day ?? null"
+          [dateMonth]="coverDate()?.month ?? null"
+          [icon]="coverIcon()"
+          [tone]="event().listingTier === 'community' ? 'neutral' : 'primary'"
+        />
       }
     </div>
-    <mat-card-header class="pt-2">
+
+    <mat-card-header>
       <mat-card-title>
-        <span
-          class="mat-title-medium d-flex align-items-center gap-1"
-          style="font-size: 1.1rem"
-        >
-          <span class="text-truncate"> {{ event().name }}</span>
-          @if (event().isPromoted) {
+        <span class="title-line mat-title-medium">
+          <span class="title-text">{{ event().name }}</span>
+          @if (event().isSponsored) {
             <mat-icon
-              class="sponsored-line flex-shrink-0"
-              matTooltip="Promoted event"
-              i18n-matTooltip="@@event_card.sponsored_tooltip"
               inline
+              title="Promoted event"
+              i18n-title="@@event_card.sponsored_tooltip"
               >handshake</mat-icon
             >
           }
         </span>
       </mat-card-title>
-      <mat-card-subtitle class="d-flex flex-column">
-        <span
-          class="status-line text-truncate mat-body-medium"
-          [attr.data-status]="status()"
-          style="font-weight: 500"
-          >{{ statusLabel() }}</span
-        >
-        @if (!event().published) {
-          <span class="draft-line">
-            <mat-icon inline>visibility_off</mat-icon>
+      <mat-card-subtitle>
+        @if (event().isDraft) {
+          <span class="draft-label">
+            <mat-icon inline aria-hidden="true">visibility_off</mat-icon>
             <span i18n="@@event_card.draft">Draft</span>
           </span>
         }
-        <span class="text-truncate mat-body-medium">{{
-          dateRange()
-        }}</span></mat-card-subtitle
-      >
+        @if (event().lifecycleStatus === "cancelled") {
+          <span class="cancelled-label" i18n>Cancelled</span>
+        }
+        @if (liveLabel(); as label) {
+          <span class="live-label">{{ label }}</span>
+        }
+        @if (dataIssue(); as issue) {
+          <span class="data-issue">
+            <mat-icon inline aria-hidden="true">warning</mat-icon>
+            {{ issue }}
+          </span>
+        } @else {
+          <span>{{ dateRange() }}</span>
+        }
+      </mat-card-subtitle>
     </mat-card-header>
+
+    <app-event-host-line class="host-line" [event]="event()" />
+
     <mat-card-content>
-      @if (showVenue()) {
-        <p class="mat-body-medium mb-0">
-          {{ event().venueString }}, {{ event().localityLabel }}
-        </p>
-      }
-      @if (
-        showRsvp() &&
-        status() === "upcoming" &&
-        event().rsvpCounts.total > 0
-      ) {
-        <app-event-rsvp
-          class="event-card-rsvp"
-          [counts]="event().rsvpCounts"
-          [preview]="true"
-          [showDisclaimer]="false"
-        ></app-event-rsvp>
+      <div class="place-and-price">
+        <p class="venue mat-body-medium">{{ locationLabel() }}</p>
+        @if (priceLabel(); as price) {
+          <p class="price mat-title-small">{{ price }}</p>
+        }
+      </div>
+      @if (event().rsvpCounts; as counts) {
+        @if (showRsvp() && (counts.going > 0 || counts.interested > 0)) {
+          <app-event-rsvp
+            [counts]="counts"
+            [preview]="true"
+            [showDisclaimer]="false"
+          />
+        }
       }
     </mat-card-content>
   </mat-card>
-</ng-template>
+</a>

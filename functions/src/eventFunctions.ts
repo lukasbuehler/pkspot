@@ -22,6 +22,10 @@ import {
   type EventCommunityArea,
 } from "../../src/db/schemas/EventCommunities";
 import { getSpotCommunityCandidates } from "../../src/scripts/CommunityHelpers";
+import {
+  EVENT_CARD_PREVIEW_FIELDS,
+  buildEventCardPreview,
+} from "../../src/db/schemas/EventCardPreview";
 import { EVENT_DISCOVERY_COLLECTION } from "../../src/db/schemas/EventDiscoverySchema";
 import {
   EVENT_ORGANIZER_SEARCH_FIELD_NAMES,
@@ -52,31 +56,7 @@ const MAX_SPOT_UPCOMING_EVENT_PREVIEWS = 2;
 const EVENT_SPOT_PREVIEW_SOURCE_FIELDS = [
   "published",
   "spot_ids",
-  "name",
-  "slug",
-  "description",
-  "description_i18n",
-  "banner_src",
-  "banner_fit",
-  "banner_accent_color",
-  "logo_src",
-  "logo_fit",
-  "logo_background_color",
-  "venue_string",
-  "locality_string",
-  "start",
-  "end",
-  "url",
-  "location",
-  "location_raw",
-  "bounds",
-  "sponsor",
-  "is_promoted",
-  "is_sponsored",
-  "external_source",
-  "event_categories",
-  "series_ids",
-  "rsvp_counts",
+  ...EVENT_CARD_PREVIEW_FIELDS,
 ] as const;
 const TYPESENSE_HELPER_FIELDS = [
   "start_seconds",
@@ -1064,35 +1044,7 @@ const _eventCardPreview = (
     return null;
   }
 
-  return _removeUndefinedValues({
-    id: eventId,
-    slug: eventData.slug,
-    name: eventData.name,
-    description: eventData.description,
-    description_i18n: eventData.description_i18n,
-    banner_src: eventData.banner_src,
-    banner_fit: eventData.banner_fit,
-    banner_accent_color: eventData.banner_accent_color,
-    logo_src: eventData.logo_src,
-    logo_fit: eventData.logo_fit,
-    logo_background_color: eventData.logo_background_color,
-    venue_string: eventData.venue_string,
-    locality_string: eventData.locality_string,
-    place_names: eventData.place_names,
-    start: eventData.start,
-    end: eventData.end,
-    url: eventData.url,
-    location: eventData.location,
-    location_raw: eventData.location_raw,
-    bounds: eventData.bounds,
-    sponsor: eventData.sponsor,
-    is_promoted: eventData.is_promoted ?? eventData.is_sponsored,
-    is_sponsored: eventData.is_sponsored ?? eventData.is_promoted,
-    external_source: eventData.external_source,
-    event_categories: eventData.event_categories,
-    series_ids: eventData.series_ids,
-    rsvp_counts: eventData.rsvp_counts,
-  }) as EventCardPreviewSchema;
+  return buildEventCardPreview(eventId, eventData);
 };
 
 const _spotIdsFromEvent = (eventData: EventSchema | null): string[] => [

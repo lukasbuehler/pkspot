@@ -142,6 +142,8 @@ import { getSpotMarkerPriority } from "../map/markers/spot-marker-priority";
     }
 
     .spot-preview-marker__preview {
+      /* The card and its tail, in the same colour as cards in lists. */
+      --mat-card-elevated-container-color: var(--app-card-background);
       position: absolute;
       left: 50%;
       bottom: 6px;

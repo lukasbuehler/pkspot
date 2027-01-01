@@ -11799,7 +11799,7 @@
     </unit>
     <unit id="event.timing.open_end_label">
       <segment state="initial">
-        <source><ph id="0" equiv="PH" disp="start"/> · Open end</source>
+        <source><ph id="0" equiv="PH" disp="formatted"/> · Open end</source>
         <target><ph id="0" equiv="PH" disp="start"/> · Open einde</target>
       </segment>
     </unit>
@@ -11986,12 +11986,6 @@
     <unit id="events.sponsored.short">
       <segment state="initial">
         <source>Promoted</source>
-        <target>Advertentie</target>
-      </segment>
-    </unit>
-    <unit id="event_card.sponsored_tooltip">
-      <segment state="initial">
-        <source>Promoted event</source>
         <target>Advertentie</target>
       </segment>
     </unit>
@@ -12887,6 +12881,18 @@
       <segment state="initial">
         <source> Optional. 14–18 is typical for a venue-level view. </source>
         <target> Optioneel. 14–18 is typisch voor een locatieweergave. </target>
+      </segment>
+    </unit>
+    <unit id="event_edit.free">
+      <segment state="translated">
+        <source> Free event </source>
+        <target>Gratis event</target>
+      </segment>
+    </unit>
+    <unit id="event_edit.free_hint">
+      <segment state="translated">
+        <source> Cards then say “Free”. Leave this off while the price is unknown. </source>
+        <target>Op de kaarten staat dan ‘Gratis’. Laat dit uit zolang de prijs onbekend is.</target>
       </segment>
     </unit>
     <unit id="event_edit.gallery_admin_only">
@@ -14297,6 +14303,24 @@
       <segment state="initial">
         <source>Website</source>
         <target>Website</target>
+      </segment>
+    </unit>
+    <unit id="event_price.free">
+      <segment state="translated">
+        <source>Free</source>
+        <target>Gratis</target>
+      </segment>
+    </unit>
+    <unit id="event_price.free_or_from">
+      <segment state="translated">
+        <source>Free or from <ph id="0" equiv="PRICE" disp="lowestPaid"/></source>
+        <target>Gratis of vanaf <ph id="0" equiv="PRICE" disp="lowestPaid"/></target>
+      </segment>
+    </unit>
+    <unit id="event_price.from">
+      <segment state="translated">
+        <source>From <ph id="0" equiv="PRICE" disp="price"/></source>
+        <target>Vanaf <ph id="0" equiv="PRICE" disp="price"/></target>
       </segment>
     </unit>
     <unit id="event_private.notice_body">
@@ -21821,10 +21845,10 @@
         <target>Organisatie bewerken</target>
       </segment>
     </unit>
-    <unit id="6234372277464900526">
+    <unit id="event_card.sponsored_tooltip">
       <segment state="initial">
         <source>Promoted event</source>
-        <target>Uitgelicht evenement</target>
+        <target>Advertentie</target>
       </segment>
     </unit>
     <unit id="6251586038459969294">

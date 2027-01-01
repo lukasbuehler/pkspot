@@ -1417,6 +1417,7 @@ function screenshotEventPreview(
       : undefined,
     eventLinks: event.event_links ?? [],
     ticketOptions: event.ticket_options ?? [],
+    isFree: event.is_free === true,
     spotIds: event.spot_ids ?? [],
     communityKeys: event.community_keys ?? [],
     seriesIds: event.series_ids ?? [],
