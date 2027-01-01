@@ -15,15 +15,14 @@
 .event-card {
   height: 100%;
   overflow: hidden;
-  transition:
-    transform 160ms ease,
-    box-shadow 160ms ease;
+  transition: background-color 0.2s ease-in-out;
 }
 
-.event-card-action:hover .event-card,
-.event-card-action:focus-visible .event-card {
-  transform: translateY(-2px);
-  box-shadow: var(--mat-sys-level2);
+// The same hover colour as Spot cards. Touch screens keep `:hover` after a tap.
+@media (hover: hover) {
+  .event-card-action:hover .event-card {
+    background-color: var(--mat-sys-surface-container-high);
+  }
 }
 
 .event-card-action:focus-visible {
@@ -132,7 +131,6 @@
   overflow: hidden;
   border: 1px solid var(--mat-sys-outline);
   border-radius: 999px;
-  box-shadow: var(--mat-sys-level2);
   font: var(--mat-sys-label-small);
   font-weight: 700;
 }

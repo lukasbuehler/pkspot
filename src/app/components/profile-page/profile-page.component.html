@@ -36,7 +36,7 @@
             aria-label="Profile overview"
             i18n-aria-label="@@profile.overview.ariaLabel"
           >
-            <mat-card class="profile-overview__card mat-elevation-z1">
+            <mat-card class="profile-overview__card">
               @if (isMyProfile) {
                 <button
                   matIconButton
@@ -412,7 +412,7 @@
               isMyProfile &&
               (followRequestsLoadFailed || followRequests.length > 0)
             ) {
-              <mat-card class="profile-section mat-elevation-z1">
+              <mat-card class="profile-section">
                 <mat-card-header class="profile-section__header">
                   <mat-card-title role="heading" aria-level="2" class="mat-title-small" i18n>
                     Follow requests
@@ -540,7 +540,7 @@
             <!-- Saved and visited Spots: private lists, always on your own
                  profile. -->
             @if (isMyProfile) {
-              <mat-card class="profile-section mat-elevation-z1">
+              <mat-card class="profile-section">
                 <mat-card-header class="profile-section__header">
                   <mat-card-title role="heading" aria-level="2" class="mat-title-small" i18n>
                     Your Private Spot Lists
@@ -617,7 +617,7 @@
             }
 
             <!-- 
-      <mat-card class="profile-section mat-elevation-z1">
+      <mat-card class="profile-section">
         <mat-card-header class="profile-section__header">
           <mat-card-title class="mat-title-small">Posts</mat-card-title>
         </mat-card-header>
@@ -636,7 +636,7 @@
             i18n-aria-label="@@profile.secondary_region"
           >
             @if (badges.length > 0) {
-              <mat-card class="profile-section mat-elevation-z1">
+              <mat-card class="profile-section">
                 <mat-card-header class="profile-section__header">
                   <mat-card-title role="heading" aria-level="2" i18n class="mat-title-small"
                     >Badges</mat-card-title
@@ -669,7 +669,7 @@
               </mat-card>
             }
 
-            <mat-card class="profile-section mat-elevation-z1">
+            <mat-card class="profile-section">
               <div
                 class="profile-section__header profile-section__header--split"
               >

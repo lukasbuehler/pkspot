@@ -35,7 +35,10 @@ html {
   /* Material fills selected toggles with the green secondary container. Green is
      the sparing live/active accent, so toggle selections use the blue highlight. */
   /* Expansion headers grow with their text instead of clipping it. */
+  /* Panels look like cards: a surface colour and no shadow. */
   @include mat.expansion-overrides((
+    container-background-color: var(--mat-sys-surface-container-low),
+    container-elevation-shadow: none,
     header-collapsed-state-height: auto,
     header-expanded-state-height: auto,
   ));
@@ -374,6 +377,17 @@ body:has(#alainMenuButton) {
 
 :where(.mat-expansion-panel-header) {
   min-height: 48px;
+}
+
+// Panels in a stack are separate cards with a gap. Material joins them and
+// squares their inner corners, so without a shadow they would look like one
+// block. The repeated class outweighs Material's own corner rules.
+.mat-accordion > .mat-expansion-panel.mat-expansion-panel.mat-expansion-panel {
+  border-radius: var(--mat-expansion-container-shape, 12px);
+}
+
+.mat-accordion > .mat-expansion-panel + .mat-expansion-panel {
+  margin-top: 8px;
 }
 
 :where(.mat-expansion-panel-header) .mat-content {

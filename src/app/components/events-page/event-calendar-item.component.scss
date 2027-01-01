@@ -27,9 +27,12 @@
   text-decoration: none;
 }
 
-.calendar-event:hover,
-.calendar-event:focus-visible {
-  box-shadow: var(--mat-sys-level2);
+@media (hover: hover) {
+  .calendar-event:hover {
+    background-image: linear-gradient(
+      color-mix(in srgb, currentColor 10%, transparent) 0 100%
+    );
+  }
 }
 
 .calendar-event:focus-visible {

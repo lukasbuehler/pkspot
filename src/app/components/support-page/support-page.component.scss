@@ -71,12 +71,6 @@ section {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-
-  &:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--mat-sys-level2);
-  }
 
   h3 {
     margin-bottom: 0.5rem;
@@ -164,10 +158,6 @@ section {
 .faq-accordion {
   display: block;
   width: 100%;
-
-  mat-expansion-panel {
-    margin-bottom: 0.5rem;
-  }
 
   p {
     line-height: 1.6;

@@ -56,7 +56,6 @@ import {
 })
 export class PostComponent implements OnInit {
   readonly post = input<Post.Class | null>(null);
-  readonly showCard = input(true);
 
   readonly likedByUser = signal<boolean | null>(false);
   readonly currentlyAuthenticatedUserId = signal("");

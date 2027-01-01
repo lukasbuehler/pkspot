@@ -219,8 +219,12 @@ html {
   );
 
   @include mat.all-component-themes($dark-theme);
+  // Cards stand out by their surface colour, not by a shadow. Shadows stay for
+  // what floats above other content: buttons, bars and markers on the map,
+  // menus, dialogs and sheets.
   @include mat.card-overrides(
     (
+      elevated-container-elevation: none,
       elevated-container-shape: var(--app-card-radius),
       filled-container-shape: var(--app-card-radius),
       outlined-container-shape: var(--app-card-radius),

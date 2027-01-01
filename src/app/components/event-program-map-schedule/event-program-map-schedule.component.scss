@@ -2,12 +2,6 @@
   display: block;
 }
 
-.program-accordion {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
 .program-day-panel {
   --mat-expansion-container-background-color: var(
     --mat-sys-surface-container-low

@@ -348,7 +348,6 @@
   @include mat.expansion-overrides(
     (
       container-background-color: var(--app-card-background),
-      container-elevation-shadow: none,
       container-shape: var(--app-card-radius),
       header-hover-state-layer-color: transparent,
     )

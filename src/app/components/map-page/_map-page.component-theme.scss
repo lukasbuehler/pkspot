@@ -28,6 +28,12 @@
   }
 
   app-map-page {
+    // The field floats above the map, but lies flat on the open side panel,
+    // like the filter chips below it.
+    .map-search-field {
+      box-shadow: var(--filter-chip-shadow, var(--mat-sys-level3));
+    }
+
     mat-drawer,
     .mat-drawer,
     .mat-drawer-inner-container {

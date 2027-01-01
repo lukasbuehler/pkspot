@@ -60,6 +60,20 @@ pages without scripts stay dark. Check every visual change in both themes.
   its style only when it is created, so `google-map-2d` rebuilds the map on a
   theme change.
 
+## Elevation
+
+Cards and expansion panels have no shadow, at rest or on hover; the theme turns
+it off. Surface colours set them apart, and hover uses the next surface colour
+(inside `@media (hover: hover)`, because touch screens keep `:hover` after a
+tap).
+
+- A card for one thing (Spot, event, community, Google place) gets the class
+  `app-card`: card background and a 1 px outline.
+- A card that groups content, such as a form or a section, is a plain
+  `mat-card`.
+- Shadows are only for what floats above other content: buttons, bars, chips and
+  markers on the map, menus, dialogs, sheets and the bottom navigation.
+
 ## Tonal cards
 
 Coloured information and status cards all share one structure: the role's
