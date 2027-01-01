@@ -412,6 +412,7 @@
       appResizeObserver
       (resize)="searchOverlayHeight.set(searchOverlay.offsetHeight)"
       [class.map-overlay-drawer]="usesOverlayMapDrawer()"
+      [class.search-field-container--on-panel]="sidenavOpen()"
       [class.search-field-container--over-content]="
         sidenavOpen() && sidebarContentIsScrolling()
       "

@@ -11,6 +11,9 @@
   --filter-chip-gap: 8px;
   // As tall as the chips, so an arrow reads as one more chip of the row.
   --filter-chip-arrow-size: 28px;
+  // The scroll area cuts off everything outside it in a straight line, so it
+  // reaches this far beyond the chips to leave room for their shadow.
+  --filter-chip-shadow-room: 10px;
 
   display: flex;
   align-items: center;
@@ -117,7 +120,7 @@
   border-radius: 50%;
   appearance: none;
   cursor: pointer;
-  box-shadow: var(--mat-sys-level3);
+  box-shadow: var(--filter-chip-shadow, var(--mat-sys-level2));
 
   // A larger touch area around the small button.
   &::after {
@@ -155,11 +158,14 @@
   -webkit-backdrop-filter: var(--map-glass-blur);
 }
 
-// Room for the shadow of chips above the map, which the scroll area would
-// otherwise cut off in a straight line.
 .filter-chips-container:not(.solid-appearance) .chips-scroll-area {
-  margin-block-end: -8px;
-  padding-block-end: 8px;
+  --filter-chip-arrow-space: calc(
+    var(--filter-chip-arrow-size) + 6px + var(--filter-chip-shadow-room)
+  );
+
+  width: calc(100% + 2 * var(--filter-chip-shadow-room));
+  margin: calc(-1 * var(--filter-chip-shadow-room));
+  padding: var(--filter-chip-shadow-room);
 }
 
 .solid-appearance .scroll-button {
@@ -191,7 +197,8 @@ mat-chip {
 .glass.mat-mdc-chip-option {
   overflow: visible;
   clip-path: none;
-  box-shadow: var(--mat-sys-level3);
+  // A place without a map behind the chips sets its own, such as a thin line.
+  box-shadow: var(--filter-chip-shadow, var(--mat-sys-level2));
 }
 
 .solid-chip {

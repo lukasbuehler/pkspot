@@ -187,6 +187,12 @@ mat-drawer-container.map-panel-container--sheet {
   flex-direction: row;
 }
 
+// On the open side panel the chips lie on a plain surface. A shadow is only for
+// chips that float above the map.
+.search-field-container--on-panel {
+  --filter-chip-shadow: 0 0 0 1px var(--mat-sys-outline-variant);
+}
+
 // Once the side panel scrolls, its content passes under the floating search
 // field; the panel's own surface behind the field keeps both readable.
 .search-field-container--over-content {
@@ -407,6 +413,9 @@ mat-drawer-container.sidenav-open .map-context-host {
 }
 
 .desktop-filter-chips-host {
+  // Collapsing needs the clipping below; a pixel keeps the chips' line whole.
+  margin-inline: -1px;
+  padding-inline: 1px;
   max-height: 88px;
   opacity: 1;
   overflow: hidden;
