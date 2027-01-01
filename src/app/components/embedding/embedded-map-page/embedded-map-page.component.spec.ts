@@ -8,6 +8,7 @@ import { Spot } from "../../../../db/models/Spot";
 import type { SpotId, SpotSchema } from "../../../../db/schemas/SpotSchema";
 import { LandingPagesService } from "../../../services/firebase/firestore/landing-pages.service";
 import { OrganizationsService } from "../../../services/firebase/firestore/organizations.service";
+import { SpotSelectionDataService } from "../../../services/spot-selection-data.service";
 import { SpotMapComponent } from "../../spot-map/spot-map.component";
 import { EmbeddedMapPageComponent } from "./embedded-map-page.component";
 
@@ -22,7 +23,12 @@ class MapStubComponent {
   readonly gestureHandling = input("");
   readonly showSatelliteToggle = input(false);
   readonly showGeolocation = input(true);
+  readonly showSpotPreview = input(false);
+  readonly focusOffsetY = input(0);
   readonly spotOpenRequested = output<{ id: string }>();
+  readonly spotDotClick = output<{ id: string }>();
+  readonly mapClickEvent = output<unknown>();
+  readonly forgetPickedSpot = vi.fn();
 }
 
 const spot = (id: string, lat: number, lng: number) =>
@@ -39,6 +45,7 @@ async function render(query: Record<string, string>) {
       { provide: ActivatedRoute, useValue: { queryParamMap: of(params), snapshot: { queryParamMap: params } } },
       { provide: LandingPagesService, useValue: communities },
       { provide: OrganizationsService, useValue: organizations },
+      { provide: SpotSelectionDataService, useValue: { resolve: vi.fn() } },
     ],
   }).overrideComponent(EmbeddedMapPageComponent, {
     remove: { imports: [SpotMapComponent] },
@@ -96,7 +103,7 @@ describe("EmbeddedMapPageComponent", () => {
     expect(text).toContain("Retry");
   });
 
-  it("opens a tapped Spot on PK Spot in a new tab", async () => {
+  it("opens a Spot clicked with a mouse on PK Spot in a new tab", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     const { map } = await render({});
     map?.spotOpenRequested.emit({ id: "spot 1" });

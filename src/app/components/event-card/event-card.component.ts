@@ -64,7 +64,7 @@ export class EventCardComponent {
   readonly status = computed<EventStatus>(() => this.event().status());
   readonly dateRange = computed(() => {
     const event = this.event();
-    return eventScheduleLabel(event, this._dateTime, "long", false);
+    return eventScheduleLabel(event, this._dateTime, "long");
   });
   readonly route = computed(() => [
     "/events",

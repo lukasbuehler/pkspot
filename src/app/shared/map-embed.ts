@@ -23,6 +23,33 @@ export const noMapPadding = () => ({ top: 0, right: 0, bottom: 0, left: 0 });
 /** A Spot's marker stands above its point, so the map leaves more room at the top. */
 export const spotMarkerPadding = () => ({ top: 80, right: 48, bottom: 32, left: 48 });
 
+/**
+ * The space between the map's edge and the frame that marks a chosen area, in
+ * px. The bottom keeps the frame clear of Google's logo and copyright line.
+ */
+export const mapAreaFrameInset = { top: 32, right: 32, bottom: 48, left: 32 } as const;
+
+/** The part of the visible map that lies inside the frame, or null if there is none. */
+export function mapAreaInsideFrame(
+  visible: MapEmbedBounds,
+  size: { width: number; height: number },
+  inset: { top: number; right: number; bottom: number; left: number } = mapAreaFrameInset,
+): MapEmbedBounds | null {
+  if (size.width <= inset.left + inset.right || size.height <= inset.top + inset.bottom) return null;
+  const lngSpan = visible.east - visible.west;
+  // Google Maps stretches latitudes towards the poles, so pixels are even only in Mercator.
+  const top = mercatorY(visible.north);
+  const ySpan = top - mercatorY(visible.south);
+  const latAt = (y: number) => latFromMercatorY(top - (y / size.height) * ySpan);
+  const lngAt = (x: number) => visible.west + (x / size.width) * lngSpan;
+  return {
+    north: latAt(inset.top),
+    south: latAt(size.height - inset.bottom),
+    west: lngAt(inset.left),
+    east: lngAt(size.width - inset.right),
+  };
+}
+
 export function coerceMapEmbedContent(value: string | null): MapEmbedContent {
   return MAP_EMBED_CONTENTS.find((content) => content === value) ?? "all";
 }
@@ -97,6 +124,14 @@ export function mapEmbedRestriction(area: MapEmbedBounds): MapEmbedBounds | null
     west: area.west - lng,
   };
   return restriction.east > 180 || restriction.west < -180 ? null : restriction;
+}
+
+function mercatorY(lat: number): number {
+  return Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+}
+
+function latFromMercatorY(y: number): number {
+  return (360 / Math.PI) * Math.atan(Math.exp(y)) - 90;
 }
 
 /** A degree of longitude gets shorter away from the equator. */

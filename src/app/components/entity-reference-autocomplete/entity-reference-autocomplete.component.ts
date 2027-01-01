@@ -44,6 +44,9 @@ export interface EntityReferenceOption {
   communityPreview?: CommunitySearchPreview;
 }
 
+/** Enough to tell the editions of a yearly event apart. */
+const EVENT_RESULTS = 8;
+
 @Component({
   selector: "app-entity-reference-autocomplete",
   imports: [
@@ -75,6 +78,10 @@ export class EntityReferenceAutocompleteComponent {
   readonly excludedIds = input<string[]>([]);
   /** Replaces the default field label for this kind. */
   readonly label = input("");
+  /** The hint about saving a destination, for forms that save one. */
+  readonly showHint = input(true);
+  /** Empties the field after a choice, for a field that only jumps somewhere. */
+  readonly clearAfterSelection = input(false);
   readonly valueChange = output<string>();
   readonly selectionChange = output<EntityReferenceOption | null>();
 
@@ -87,6 +94,7 @@ export class EntityReferenceAutocompleteComponent {
   readonly resolvingSelection = signal(false);
   readonly query = signal("");
 
+  readonly hasHint = computed(() => this.showHint() && this.kind() !== "community");
   readonly icon = computed(() => {
     if (this.kind() === "spot") return "place";
     if (this.kind() === "community") return "groups";
@@ -158,6 +166,13 @@ export class EntityReferenceAutocompleteComponent {
 
   selectOption(event: MatAutocompleteSelectedEvent): void {
     const option = event.option.value as EntityReferenceOption;
+    if (this.clearAfterSelection()) {
+      this.results.set([]);
+      this.query.set("");
+      this.searchControl.setValue("");
+      this.selectionChange.emit(option);
+      return;
+    }
     this.selected.set(option);
     this.results.set([]);
     this.searchControl.setValue(option, { emitEvent: false });
@@ -219,7 +234,7 @@ export class EntityReferenceAutocompleteComponent {
   }
 
   private async _searchEvents(query: string): Promise<EntityReferenceOption[]> {
-    return (await this._searchService.searchEvents(query)).map((event) =>
+    return (await this._searchService.searchEvents(query, EVENT_RESULTS)).map((event) =>
       this._eventOption(event),
     );
   }

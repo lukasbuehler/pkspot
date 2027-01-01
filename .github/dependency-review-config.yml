@@ -1,0 +1,111 @@
+# Licence policy for packages that a pull request adds or updates. Read by
+# actions/dependency-review-action in workflows/pr-contribution-checks.yml.
+#
+# GitHub's dependency graph supplies the licences. They can differ from the
+# "license" field in a lockfile: `limiter`, `async`, `fuzzy` and `valid-url`
+# name no licence there, but GitHub reads MIT from their licence files. `jszip`
+# is "MIT OR GPL", which passes because MIT is on the list.
+
+# Vulnerable packages are Dependabot's job. This check is about licences.
+vulnerability-check: false
+
+# On by default, and sends every package name to two outside services.
+show-openssf-scorecard: false
+
+# The default is `runtime` only.
+fail-on-scopes:
+  - runtime
+  - development
+  - unknown
+
+# Permissive licences and public domain dedications. For "A AND B" both must
+# be listed, for "A OR B" one is enough.
+allow-licenses:
+  - 0BSD
+  - Apache-2.0
+  - BlueOak-1.0.0
+  - BSD-2-Clause
+  - BSD-2-Clause-Views
+  - BSD-3-Clause
+  - CC0-1.0
+  - ISC
+  - MIT
+  - MIT-0
+  - PostgreSQL
+  - Python-2.0
+  - Ruby
+  - Unlicense
+  - Zlib
+  - LicenseRef-scancode-public-domain
+
+# Packages that were looked at one by one. An entry skips the licence check
+# for every version of that package, so add one only after reading the licence
+# in the package itself, and say here what it is.
+allow-dependencies-licenses:
+  # Apache-2.0, with some parts under MIT. Its package.json only says
+  # "SEE LICENSE IN LICENSE", which GitHub cannot read as a licence.
+  - pkg:npm/posthog-js
+
+  # FFmpeg command line builds, compiled with --enable-gpl --enable-version3,
+  # so GPL-3.0 whatever their package.json says. Cloud Functions start the
+  # program as a separate process. Never bundle it into the web or native apps.
+  - pkg:npm/@ffmpeg-installer/ffmpeg
+  - pkg:npm/@ffmpeg-installer/darwin-arm64
+  - pkg:npm/@ffmpeg-installer/darwin-x64
+  - pkg:npm/@ffmpeg-installer/linux-arm
+  - pkg:npm/@ffmpeg-installer/linux-arm64
+  - pkg:npm/@ffmpeg-installer/linux-ia32
+  - pkg:npm/@ffmpeg-installer/linux-x64
+  - pkg:npm/@ffmpeg-installer/win32-ia32
+  - pkg:npm/@ffmpeg-installer/win32-x64
+
+  # libvips, the image library sharp loads: LGPL-3.0-or-later, unmodified and
+  # dynamically linked. Used by Cloud Functions and build scripts only. sharp
+  # itself is Apache-2.0; its Windows and WebAssembly packages contain libvips.
+  - pkg:npm/@img/sharp-libvips-darwin-arm64
+  - pkg:npm/@img/sharp-libvips-darwin-x64
+  - pkg:npm/@img/sharp-libvips-linux-arm
+  - pkg:npm/@img/sharp-libvips-linux-arm64
+  - pkg:npm/@img/sharp-libvips-linux-ppc64
+  - pkg:npm/@img/sharp-libvips-linux-riscv64
+  - pkg:npm/@img/sharp-libvips-linux-s390x
+  - pkg:npm/@img/sharp-libvips-linux-x64
+  - pkg:npm/@img/sharp-libvips-linuxmusl-arm64
+  - pkg:npm/@img/sharp-libvips-linuxmusl-x64
+  - pkg:npm/@img/sharp-wasm32
+  - pkg:npm/@img/sharp-win32-arm64
+  - pkg:npm/@img/sharp-win32-ia32
+  - pkg:npm/@img/sharp-win32-x64
+
+  # MPL-2.0: only changes to its own files must be published, and nothing here
+  # changes them. Build and test tools, not part of the app.
+  - pkg:npm/axe-core
+  - pkg:npm/lightningcss
+  - pkg:npm/lightningcss-android-arm64
+  - pkg:npm/lightningcss-darwin-arm64
+  - pkg:npm/lightningcss-darwin-x64
+  - pkg:npm/lightningcss-freebsd-x64
+  - pkg:npm/lightningcss-linux-arm-gnueabihf
+  - pkg:npm/lightningcss-linux-arm64-gnu
+  - pkg:npm/lightningcss-linux-arm64-musl
+  - pkg:npm/lightningcss-linux-x64-gnu
+  - pkg:npm/lightningcss-linux-x64-musl
+  - pkg:npm/lightningcss-win32-arm64-msvc
+  - pkg:npm/lightningcss-win32-x64-msvc
+
+  # Browser data that build tools read, under Creative Commons Attribution 4.0.
+  - pkg:npm/caniuse-lite
+
+  # The licence file in the package is plain MIT or BSD-2-Clause. GitHub adds a
+  # second licence that it found in the documentation or data.
+  - pkg:npm/bootstrap
+  - pkg:npm/json-schema-typed
+  - pkg:npm/xmlbuilder
+
+  # Ruby gems that fastlane needs to upload store builds, not part of the app.
+  # They offer several licences or contain data under another one.
+  - pkg:gem/domain_name
+  - pkg:gem/fastlane-sirp
+  - pkg:gem/multi_json
+  - pkg:gem/nkf
+  - pkg:gem/rdoc

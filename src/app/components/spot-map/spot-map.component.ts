@@ -297,6 +297,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   readonly hightlightedSpotsChange = output<SpotPreviewData[]>();
   readonly spotPreviewsLoaded = output<void>();
   readonly spotOpenRequested = output<LocalSpot | Spot | SpotPreviewData | SpotId>();
+  /** Just before `spotOpenRequested`, when the Spot was a dot, which shows no card on hover. */
+  readonly spotDotClick = output<LocalSpot | Spot | SpotPreviewData>();
   readonly markerClickEvent = output<number | MarkerClickPayload>();
 
   readonly poiClick = output<{

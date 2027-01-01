@@ -188,7 +188,7 @@
             @if (editOrgLogoPreview()) {
               <img
                 class="logo-preview"
-                [src]="editOrgLogoPreview()"
+                [src]="editOrgLogoPreview() | bundledAsset"
                 [style.background]="
                   editOrgLogoBackgroundColor().trim() ||
                   'var(--mat-sys-inverse-surface)'

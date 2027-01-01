@@ -11,9 +11,11 @@
     }
     @if (showMap() && spots().length) {
       <div class="selection-map">
-        <app-spot-map [spots]="spots()" [centerStart]="center()" [focusedSpotPreviews]="spotPreviews()"
-          [delegateSpotOpening]="true" (spotOpenRequested)="openSpot($event)"
+        <app-spot-map #map [spots]="spots()" [centerStart]="center()" [focusedSpotPreviews]="spotPreviews()"
+          [showSpotPreview]="true" [focusOffsetY]="spotCardOffsetY" [delegateSpotOpening]="true"
+          (spotDotClick)="card.openDot($event)" (spotOpenRequested)="card.open($event)" (mapClickEvent)="card.close()"
           [showGeolocation]="false" [showSatelliteToggle]="true" gestureHandling="cooperative" />
+        <app-embedded-spot-card #card (closed)="map.forgetPickedSpot()" />
       </div>
     }
     @if (spots().length) {

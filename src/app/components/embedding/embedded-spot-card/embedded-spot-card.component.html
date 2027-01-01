@@ -1,0 +1,20 @@
+<!-- Always there, so a screen reader hears when a Spot appears in it. -->
+<div aria-live="polite">
+  @if (spot(); as spot) {
+    <mat-card class="embedded-spot-card">
+      <app-spot-preview-card
+        [spotData]="spot"
+        [hasBorder]="false"
+        [isCompact]="true"
+        [loadingPriority]="true"
+      />
+      <mat-card-actions align="end">
+        <button matButton type="button" (click)="close()" i18n="@@common.close">Close</button>
+        <a matButton="filled" [href]="url()" target="_blank" rel="noopener noreferrer">
+          <mat-icon>open_in_new</mat-icon>
+          <span i18n="@@open-embedded-in-pkspot-button-label">Open this on PK Spot</span>
+        </a>
+      </mat-card-actions>
+    </mat-card>
+  }
+</div>

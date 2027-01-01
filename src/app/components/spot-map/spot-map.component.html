@@ -44,6 +44,7 @@
   (visibleViewportChange)="visibleViewportChanged($event)"
   (zoomChange)="zoomChanged($event)"
   (mapClick)="isClickable() ? mapClick($event) : null"
+  (spotDotClick)="isClickable() ? spotDotClick.emit($event) : null"
   (spotClick)="isClickable() ? openSpotByWhateverMeansNecessary($event) : null"
   (hasGeolocationChange)="onHasGeolocationChange($event)"
   (markerClickEvent)="onMarkerClickFromMap($event)"

@@ -876,8 +876,10 @@ export class GoogleMap2dComponent
     const dot = this._presenceDotLayer?.dotAt(latLng);
     if (!dot) return false;
     const target = dot.target;
-    if (target.kind === "spot") this.spotClick.emit(target.spot);
-    else this.pointMarkerClick.emit(target.marker);
+    if (target.kind === "spot") {
+      this.spotDotClick.emit(target.spot);
+      this.spotClick.emit(target.spot);
+    } else this.pointMarkerClick.emit(target.marker);
     return true;
   }
 
@@ -949,6 +951,8 @@ export class GoogleMap2dComponent
     placeId: string;
 }>();
   readonly spotClick = output<LocalSpot | Spot | SpotPreviewData | SpotId>();
+  /** Just before `spotClick`, when the Spot was a dot, which shows no card on hover. */
+  readonly spotDotClick = output<LocalSpot | Spot | SpotPreviewData>();
   readonly polygonChanged = output<{
     spotId: string;
     path: google.maps.LatLngLiteral[][];

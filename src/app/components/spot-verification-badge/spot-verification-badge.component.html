@@ -34,7 +34,7 @@
       ) {
         <span class="logo" [style.z-index]="count - index">
           <img
-            [src]="entry.organization.logo_url"
+            [src]="entry.organization.logo_url | bundledAsset"
             [style.background]="entry.organization.logo_background_color"
             alt=""
           />
@@ -58,7 +58,7 @@
         @if (entry.organization.logo_url; as logo) {
           <span class="logo">
             <img
-              [src]="logo"
+              [src]="logo | bundledAsset"
               [style.background]="entry.organization.logo_background_color"
               alt=""
             />

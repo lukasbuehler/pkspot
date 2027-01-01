@@ -1,0 +1,33 @@
+// Three columns do not fit on a phone. There, each service is one block with
+// its provider and purpose below each other, so nothing is cut off.
+@media (max-width: 599.98px) {
+  .custom-table {
+    display: block;
+
+    thead {
+      display: none;
+    }
+
+    tbody,
+    tr,
+    td {
+      display: block;
+    }
+
+    tr {
+      margin-bottom: 16px;
+    }
+
+    td {
+      overflow-wrap: anywhere;
+    }
+
+    td + td {
+      border-top: none !important;
+    }
+
+    td:nth-child(2)::before {
+      content: "Provider: ";
+    }
+  }
+}

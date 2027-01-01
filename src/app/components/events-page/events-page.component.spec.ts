@@ -286,6 +286,19 @@ describe("EventsPageComponent", () => {
     expect(notificationMigration.maybePrompt).not.toHaveBeenCalled();
   });
 
+  it("moves the view toggle below own events only when there are any", () => {
+    expect(createComponent().component.showsOwnEvents()).toBe(false);
+
+    TestBed.resetTestingModule();
+    const event = buildEvent("future-event", "Future Event", {
+      published: true,
+      end: "2026-08-15T10:00:00.000Z",
+    });
+    const { component } = createComponent({ savedEvents: [event] });
+    expect(component.showsMyEvents()).toBe(true);
+    expect(component.showsOwnEvents()).toBe(true);
+  });
+
   it("defaults to the calendar at every width, until the list is chosen", () => {
     const { component } = createComponent();
 
@@ -755,6 +768,7 @@ describe("EventsPageComponent", () => {
       },
       queryParamsHandling: "merge",
       replaceUrl: false,
+      scroll: "manual",
     });
   });
 
@@ -767,6 +781,7 @@ describe("EventsPageComponent", () => {
       queryParams: { category: "competition" },
       queryParamsHandling: "merge",
       replaceUrl: false,
+      scroll: "manual",
     });
 
     component.choosePlace({ region: "europe" });
@@ -775,6 +790,7 @@ describe("EventsPageComponent", () => {
       queryParams: { area: null, region: "europe", country: null },
       queryParamsHandling: "merge",
       replaceUrl: false,
+      scroll: "manual",
     });
 
     component.changeMonth(1);
@@ -786,6 +802,7 @@ describe("EventsPageComponent", () => {
       },
       queryParamsHandling: "merge",
       replaceUrl: false,
+      scroll: "manual",
     });
 
     component.selectDay("2026-08-14");
@@ -803,6 +820,7 @@ describe("EventsPageComponent", () => {
       queryParams: { when: "upcoming" },
       queryParamsHandling: "merge",
       replaceUrl: false,
+      scroll: "manual",
     });
 
     component.onViewChange("calendar");
@@ -815,6 +833,7 @@ describe("EventsPageComponent", () => {
       },
       queryParamsHandling: "merge",
       replaceUrl: false,
+      scroll: "manual",
     });
   });
 
@@ -833,6 +852,7 @@ describe("EventsPageComponent", () => {
       },
       queryParamsHandling: "merge",
       replaceUrl: true,
+      scroll: "manual",
     });
 
     TestBed.resetTestingModule();
@@ -844,6 +864,7 @@ describe("EventsPageComponent", () => {
       queryParams: { when: "upcoming" },
       queryParamsHandling: "merge",
       replaceUrl: true,
+      scroll: "manual",
     });
   });
 

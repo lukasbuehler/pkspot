@@ -36,6 +36,14 @@ Keep changes small and focused where possible. For code changes, prefer
 existing Angular and Firebase patterns in the project over introducing new
 abstractions. Issues labelled `good first issue` are a good place to start.
 
+## Licence of contributions
+
+PK Spot is released under the [MIT License](LICENSE). By opening a pull
+request you agree that your contribution is licensed under the same licence,
+and you confirm that you may submit it: you wrote it yourself, or it comes
+from a source whose licence allows this, which you name in the pull request.
+You keep the copyright to your contribution.
+
 ## Local development
 
 PK Spot uses Google Maps and Firebase, so you need your own Firebase project

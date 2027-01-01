@@ -4,6 +4,7 @@ import {
   boundsAroundPoints,
   coerceMapEmbedContent,
   formatMapEmbedArea,
+  mapAreaInsideFrame,
   mapEmbedRestriction,
   parseMapEmbedArea,
 } from "./map-embed";
@@ -20,6 +21,18 @@ describe("map embed areas", () => {
     "refuses the area %s",
     (value) => expect(parseMapEmbedArea(value)).toBeNull(),
   );
+
+  it("takes only the part of the map inside the frame", () => {
+    const visible = { south: -60, north: 60, west: -100, east: 100 };
+    const inset = { top: 50, right: 20, bottom: 50, left: 40 };
+    const inside = mapAreaInsideFrame(visible, { width: 200, height: 200 }, inset)!;
+    expect(inside.west).toBeCloseTo(-60);
+    expect(inside.east).toBeCloseTo(80);
+    // Half the height is less than half the degrees, as the map stretches towards the poles.
+    expect(inside.north).toBeCloseTo(35.264, 2);
+    expect(inside.south).toBeCloseTo(-35.264, 2);
+    expect(mapAreaInsideFrame(visible, { width: 60, height: 200 }, inset)).toBeNull();
+  });
 
   it("lets visitors look one area further on every side", () => {
     const restriction = mapEmbedRestriction(basel)!;

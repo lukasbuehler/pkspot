@@ -3,9 +3,10 @@ name: Tests
 on:
   push:
     branches: [main, development]
-  # PRs run CI only when their branch lives in this repository (maintainer,
-  # agent and Dependabot branches). Every job checks this, so PRs from forks
-  # never run workflows automatically; start those by hand after review.
+  # The full suite runs only for PRs whose branch lives in this repository
+  # (maintainer, agent and Dependabot branches). PRs from forks run "Unit Tests"
+  # and "Lint"; every other job checks for a fork and skips. Those two run code
+  # from the fork, so never give them secrets or more than read permissions.
   pull_request:
     branches: [main, development]
   workflow_dispatch:
@@ -29,8 +30,11 @@ concurrency:
 jobs:
   unit-tests:
     name: Unit Tests
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Also runs for PRs from forks.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout repository
@@ -58,6 +62,9 @@ jobs:
 
       - name: Test the drift and smoke check helpers
         run: npm run test:live-checks
+
+      - name: Test the CI scripts
+        run: npm run test:ci-plan
 
       - name: Upload test results
         if: always()
@@ -114,8 +121,11 @@ jobs:
 
   lint:
     name: Lint
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Also runs for PRs from forks.
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout repository
@@ -160,11 +170,45 @@ jobs:
       - name: Build and smoke-test SSR
         run: npm run test:build
 
-  emulator-tests:
-    name: Firebase Emulator Tests
+  # Emulator suites take about 25 to 35 minutes in a row, so they run as parallel
+  # jobs. A PR into `development` that changes nothing the backend suites use
+  # skips those; scripts/ci/emulator-plan.mjs has the rules. Pushes, manual
+  # runs and PRs into `main` always run every suite.
+  emulator-plan:
+    name: Emulator Plan
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    needs: [unit-tests, lint]
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # A PR checks out its merge commit; its first parent is the base.
+          fetch-depth: 2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Plan the emulator suites
+        id: plan
+        run: node scripts/ci/emulator-plan.mjs
+
+  emulator-suites:
+    name: Emulator Suites (${{ matrix.shard.name }})
+    needs: emulator-plan
+    if: needs.emulator-plan.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.emulator-plan.outputs.shards) }}
 
     steps:
       - name: Checkout repository
@@ -194,6 +238,7 @@ jobs:
         run: npm --prefix functions run build
 
       - name: Verify Functions production dependencies
+        if: strategy.job-index == 0
         run: |
           tmp_dir="$(mktemp -d)"
           cp functions/package.json functions/package-lock.json "$tmp_dir/"
@@ -202,24 +247,56 @@ jobs:
           node -e "require('$tmp_dir/lib/functions/src/index.js'); console.log('functions module loaded')"
 
       - name: Install Playwright Chromium
+        if: matrix.shard.browser
         # The profile privacy suite drives the app in a browser.
         run: npx playwright install --with-deps chromium
 
-      - name: Run the full emulator suite
-        # The same aggregate the removed pre-push hook ran, so every
-        # emulator suite in package.json runs on every PR and push.
-        run: npm run test:emulator
+      - name: Run emulator suites
+        # The plan takes the suites from the `test:emulator` script in
+        # package.json, so a suite added there also runs here.
+        run: |
+          for suite in $SUITES; do
+            npm run "$suite"
+          done
         env:
+          SUITES: ${{ matrix.shard.suites }}
           # The profile privacy suite starts the app, which needs the CI web config.
-          PKSPOT_CI_FIREBASE_API_KEY: ${{ secrets.PKSPOT_CI_FIREBASE_API_KEY }}
+          PKSPOT_CI_FIREBASE_API_KEY: ${{ matrix.shard.browser && secrets.PKSPOT_CI_FIREBASE_API_KEY || '' }}
 
       - name: Upload emulator logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: firebase-emulator-logs
+          name: firebase-emulator-logs-${{ strategy.job-index }}
           path: |
             firebase-debug.log
             firestore-debug.log
             ui-debug.log
           retention-days: 7
+
+  # One result for all emulator jobs, under a name that does not depend on the
+  # plan. Use this check, not the single jobs, as a required status check. It
+  # always runs, because GitHub counts a skipped required check as passed.
+  emulator-tests:
+    name: Firebase Emulator Tests
+    needs: [emulator-plan, emulator-suites]
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check the emulator results
+        run: |
+          echo "Plan: $PLAN_RESULT, suites: $SUITES_RESULT, shards: $SHARDS"
+          if [ "$PLAN_RESULT" != "success" ]; then
+            exit 1
+          fi
+          if [ "$SHARDS" = "[]" ]; then
+            echo "This PR changes nothing the emulator suites use."
+            exit 0
+          fi
+          [ "$SUITES_RESULT" = "success" ]
+        env:
+          PLAN_RESULT: ${{ needs.emulator-plan.result }}
+          SUITES_RESULT: ${{ needs.emulator-suites.result }}
+          SHARDS: ${{ needs.emulator-plan.outputs.shards }}

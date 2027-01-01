@@ -38,7 +38,7 @@
   text-align: center;
 }
 
-.wide-calendar {
+.calendar-shell {
   overflow: hidden;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 18px;
@@ -52,6 +52,14 @@
   grid-template-rows: 38px repeat(3, 42px) 30px;
   min-height: 194px;
   border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+// Narrow calendars: the date, then up to three thin event bars and a "+N" row.
+// Rows without a bar take no space, so a whole month fits into a small frame.
+.calendar-shell:not(.is-wide) .calendar-week {
+  grid-template-rows: 28px repeat(3, max-content) minmax(max-content, 1fr);
+  min-height: 52px;
+  padding-bottom: 4px;
 }
 
 .day-cell {
@@ -75,8 +83,12 @@
   opacity: 0.55;
 }
 
-.day-cell.is-today time,
-.date-button.is-today > span {
+.day-cell.is-past:not(.is-selected) time {
+  color: var(--mat-sys-on-surface-variant);
+  opacity: 0.62;
+}
+
+.day-cell.is-today time {
   display: grid;
   min-width: 26px;
   min-height: 26px;
@@ -88,10 +100,10 @@
 
 .day-cell.is-selected {
   background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .day-cell:focus-visible,
-.date-button:focus-visible,
 .more-events:focus-visible {
   z-index: 4;
   outline: 3px solid var(--mat-sys-primary);
@@ -111,97 +123,13 @@
   cursor: pointer;
 }
 
-.compact-calendar {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0.5rem;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 18px;
-  background: var(--mat-sys-surface-container-low);
-}
-
-.date-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.25rem;
-}
-
-.date-button {
-  display: grid;
-  min-width: 0;
-  min-height: 52px;
-  place-items: center;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--mat-sys-on-surface);
-  cursor: pointer;
-  container-type: inline-size;
-}
-
-.date-event-indicator {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-}
-
-.date-event-indicator small {
-  display: grid;
-  min-width: 18px;
-  min-height: 18px;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
-  font: var(--mat-sys-label-small);
-}
-
-.date-button.is-past:not(.is-selected) .date-number {
+.more-events.more-events--compact {
+  align-self: start;
+  margin-left: 4px;
   color: var(--mat-sys-on-surface-variant);
-  opacity: 0.62;
-}
-
-.date-event-indicator.all-events-past small {
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container-highest);
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.event-thumbnails {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-}
-
-.event-thumbnails app-event-calendar-thumbnail {
-  --event-calendar-thumbnail-radius: 50%;
-  --event-calendar-thumbnail-size: 20px;
-
-  display: none;
-  border: 1px solid var(--mat-sys-outline);
-}
-
-.event-thumbnails app-event-calendar-thumbnail + app-event-calendar-thumbnail {
-  margin-left: -4px;
-}
-
-@container (min-width: 48px) {
-  .event-thumbnails app-event-calendar-thumbnail:first-child {
-    display: grid;
-  }
-}
-
-@container (min-width: 68px) {
-  .event-thumbnails app-event-calendar-thumbnail:nth-child(2) {
-    display: grid;
-  }
-}
-
-.date-button.is-selected {
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  font-size: 10px;
+  line-height: 14px;
+  pointer-events: none;
 }
 
 .day-agenda {
@@ -230,7 +158,7 @@
     justify-content: space-between;
   }
 
-  .date-button {
-    min-height: 46px;
+  .day-cell {
+    padding: 0.3rem;
   }
 }

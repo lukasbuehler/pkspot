@@ -18,7 +18,7 @@ const compareVersions = (a: string, b: string): number => {
 };
 
 /** The build number the next native release ships with. */
-const expectedBuild = 22;
+const expectedBuild = 23;
 
 describe("release version alignment", () => {
   // Every production release bumps package.json, including web-only ones, so

@@ -1,3 +1,4 @@
+import { BundledAssetPipe } from "../../pipes/bundled-asset.pipe";
 import { inject as injectFeatureTelemetry } from "@angular/core";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import {
@@ -36,6 +37,7 @@ import { MetaTagService } from "../../services/meta-tag.service";
 @Component({
   selector: "app-organization-page",
   imports: [
+    BundledAssetPipe,
     RouterLink,
     MatButtonModule,
     MatCardModule,
