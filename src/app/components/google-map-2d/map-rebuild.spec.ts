@@ -143,6 +143,46 @@ describe("rebuilding the map for another theme or renderer", () => {
     expect(component._recreatedMapZoom).toBe(12.5);
   });
 
+  it("still goes to an area the old map was on its way to, such as a town's border", () => {
+    const literal = { north: 47.5, south: 47.3, east: 8.6, west: 8.4 };
+    const area = {
+      getCenter: () => ({ toJSON: () => ({ lat: 47.4, lng: 8.5 }) }),
+      getNorthEast: () => ({ lat: () => 47.5, lng: () => 8.6 }),
+      getSouthWest: () => ({ lat: () => 47.3, lng: () => 8.4 }),
+      toJSON: () => literal,
+    } as unknown as google.maps.LatLngBounds;
+    const rebuildAfterFit = (rest: (component: GoogleMap2dComponent) => void) => {
+      const component = mapComponent() as unknown as GoogleMap2dComponent;
+      Object.assign(component, {
+        _debugMapEvent: vi.fn(),
+        _isRecoveringInvalidCamera: true,
+        _recordRecoverySuppressedCameraEvent: vi.fn(),
+        _isMapViewportReady: () => true,
+        _runWhenMapViewportReady: GoogleMap2dComponent.prototype["_runWhenMapViewportReady"],
+        _schedulePendingCameraOperation: vi.fn(),
+        googleMap: { ...fakeGoogleMap(), panTo: vi.fn() },
+      });
+      component.fitBounds(area);
+      rest(component);
+      component["_rebuildIfOutdated"]();
+      const newMap = fakeGoogleMap();
+      Object.assign(component, { googleMap: newMap });
+      component["_showAreaForNewMap"]();
+      return newMap.fitBounds;
+    };
+
+    expect(rebuildAfterFit(() => undefined)).toHaveBeenCalledExactlyOnceWith(area, undefined);
+    expect(rebuildAfterFit((component) => component.cameraIdle())).not.toHaveBeenCalled();
+    const pan = (component: GoogleMap2dComponent) => component.setCenter({ lat: 46, lng: 7 });
+    expect(rebuildAfterFit(pan)).not.toHaveBeenCalled();
+    // A newer area that waits for room on the page moves the new map itself.
+    const fitLater = (component: GoogleMap2dComponent) => {
+      Object.assign(component, { _isMapViewportReady: () => false });
+      component.fitBounds(area);
+    };
+    expect(rebuildAfterFit(fitLater)).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["a theme change", (component: Rebuildable) => component._rebuildIfOutdated()],
     ["another rebuild", (component: Rebuildable) =>

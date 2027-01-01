@@ -405,6 +405,8 @@ export class GoogleMap2dComponent
     bounds: google.maps.LatLngBounds;
     padding?: google.maps.Padding;
   } | null = null;
+  /** The area the map is moving to, until it rests or is sent elsewhere. */
+  private _areaUnderWay: typeof this._areaForNewMap = null;
 
   // @ViewChildren(MapPolygon) spotPolygons: QueryList<MapPolygon> | undefined;
   // @ViewChildren(MapPolygon, { read: ElementRef })
@@ -731,6 +733,8 @@ export class GoogleMap2dComponent
     run: () => void,
     options: { isRecovery?: boolean } = {},
   ): void {
+    // Every step that moves the map comes through here, and the newest one counts.
+    this._areaUnderWay = null;
     if (this._isMapViewportReady()) {
       run();
       return;
@@ -3313,6 +3317,7 @@ export class GoogleMap2dComponent
 
   cameraIdle() {
     this._clearCameraIdleWatchdog();
+    this._areaUnderWay = null;
     if (this._isRecoveringInvalidCamera) {
       this._recordRecoverySuppressedCameraEvent("idle");
       return;
@@ -3614,6 +3619,9 @@ export class GoogleMap2dComponent
     this._clearCameraRecoveryVerificationTimeout();
     this._clearInvalidCameraRecoveryTimeout();
     this._isRecoveringInvalidCamera = false;
+    // The camera read above is only a point on the way there.
+    this._areaForNewMap ??= this._areaUnderWay;
+    this._areaUnderWay = null;
     this._forceRecreateNativeMap(reason, fallback);
   }
 
@@ -3734,6 +3742,7 @@ export class GoogleMap2dComponent
     });
     this._allowProgrammaticCameraJump("fit-bounds");
     this._runWhenMapViewportReady("fit-bounds", () => {
+      this._areaUnderWay = { bounds, padding };
       this.googleMap?.fitBounds(bounds, padding);
     });
   }
