@@ -2099,11 +2099,11 @@ html.pkspot-roboto-loaded body {
     const railRect = rail.getBoundingClientRect();
     const footerRect = footer.getBoundingClientRect();
     const buttonRect = firstLeadingButton.getBoundingClientRect();
-    const buttonMargin = Number.parseFloat(
-      getComputedStyle(firstLeadingButton).marginBottom,
-    );
+    const railStyle = getComputedStyle(rail);
+    const railGap = Number.parseFloat(railStyle.rowGap);
+    const railPaddingBottom = Number.parseFloat(railStyle.paddingBottom);
     const buttonStep =
-      buttonRect.height + (Number.isFinite(buttonMargin) ? buttonMargin : 0);
+      buttonRect.height + (Number.isFinite(railGap) ? railGap : 0);
     if (railRect.height <= 0 || buttonStep <= 0) return;
 
     const footerGap = Number.parseFloat(getComputedStyle(footer).rowGap);
@@ -2122,7 +2122,10 @@ html.pkspot-roboto-loaded body {
       footerRect.height - (languageFooterButton ? languageFooterHeight : 0);
     const nextMeasurement = {
       leadingHeightWithoutLanguage:
-        railRect.bottom - footerHeightWithoutLanguage - buttonRect.top,
+        railRect.bottom -
+        (Number.isFinite(railPaddingBottom) ? railPaddingBottom : 0) -
+        footerHeightWithoutLanguage -
+        buttonRect.top,
       languageFooterHeight,
       buttonStep,
     };
