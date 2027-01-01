@@ -122,6 +122,15 @@ describe("EventCardComponent", () => {
     expect(link.getAttribute("aria-label")).toMatch(/, From \$30$/u);
   });
 
+  it("announces drafts and cancelled events, which the label would hide", async () => {
+    const draft = await render(buildEvent({ published: false }));
+    expect(draft.link.getAttribute("aria-label")).toMatch(/^Draft, Swiss Jam/u);
+    TestBed.resetTestingModule();
+
+    const cancelled = await render(buildEvent({ lifecycle_status: "cancelled" }));
+    expect(cancelled.link.getAttribute("aria-label")).toMatch(/^Cancelled, Swiss Jam/u);
+  });
+
   it("tells a free event from one without a price", async () => {
     const free = await render(buildEvent({ is_free: true }));
     expect(free.element.querySelector(".price")?.textContent).toContain("Free");

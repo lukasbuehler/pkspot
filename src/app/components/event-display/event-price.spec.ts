@@ -43,6 +43,18 @@ describe("eventPriceLabel", () => {
     expect(label([chf(0), chf(15), chf(40)])).toBe("Free or from CHF 15");
   });
 
+  it("counts a range from 0 as free, without naming its upper end", () => {
+    const range = { price: { currency: "CHF", min_amount: 0, max_amount: 50 } };
+    expect(label([range])).toBe("Free");
+    expect(label([range, chf(30)])).toBe("Free or from CHF 30");
+  });
+
+  it("prefers tickets on sale to waiting lists and later sales", () => {
+    expect(label([chf(0, "waitlist"), chf(30, "available")])).toBe("CHF 30");
+    expect(label([chf(20, "coming_soon"), chf(30)])).toBe("CHF 30");
+    expect(label([chf(20, "coming_soon"), chf(30, "sold_out")])).toBe("CHF 20");
+  });
+
   it("leaves out tickets nobody can buy any more", () => {
     expect(label([chf(20, "ended"), chf(30)])).toBe("CHF 30");
     expect(label([chf(20, "sold_out"), chf(30)])).toBe("CHF 30");

@@ -69,6 +69,8 @@ export class EventCardComponent {
   readonly priority = input(false);
   /** For administrators: names what an event lacks to be listed. */
   readonly showDataIssues = input(false);
+  /** Names the list in the analytics event of a click, such as the events page. */
+  readonly surface = input<string | null>(null);
   /** `_blank` opens PK Spot in a new tab, as embeds on partner sites need. */
   readonly linkTarget = input<"_blank" | null>(null);
 
@@ -144,9 +146,17 @@ export class EventCardComponent {
       timeZone,
     );
   });
-  /** The link's label replaces the text of the card, so it names the price too. */
+  /** The link's label replaces the text of the card, so it names all of it. */
   readonly accessibleLabel = computed(() =>
-    [this._summaryLabel(), this.priceLabel()].filter(Boolean).join(", "),
+    [
+      this.event().isDraft && $localize`:@@event_card.draft:Draft`,
+      this.event().lifecycleStatus === "cancelled" && $localize`Cancelled`,
+      this.liveLabel(),
+      this._summaryLabel(),
+      this.priceLabel(),
+    ]
+      .filter(Boolean)
+      .join(", "),
   );
   private readonly _summaryLabel = computed(() => {
     const event = this.event();
@@ -257,7 +267,7 @@ export class EventCardComponent {
       select_mode: false,
       is_promoted: event.isSponsored,
       external_provider: event.externalProvider ?? null,
-      surface: "events_discovery",
+      ...(this.surface() ? { surface: this.surface() } : {}),
     });
   }
 }
