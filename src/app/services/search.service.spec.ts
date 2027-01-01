@@ -1675,6 +1675,7 @@ describe("SearchService", () => {
                       displayName: "Zurich",
                       scope: "locality",
                       counts: { totalSpots: 42 },
+                      border: { box: { north: 47.44, south: 47.32, east: 8.63, west: 8.45 } },
                     },
                   },
                 ],
@@ -1690,6 +1691,7 @@ describe("SearchService", () => {
                   displayName: "Switzerland",
                   scope: "country",
                   counts: { totalSpots: 120 },
+                  border: { box: { north: 47.81, south: 45.82, east: 10.49, west: 5.96 } },
                 },
               },
             ],
@@ -1715,6 +1717,14 @@ describe("SearchService", () => {
       expect(
         result.communities.map((community) => community.communityKey),
       ).toEqual(["locality:ch:zh:zurich", "country:ch"]);
+      // The areas under the pins need the box, and the map page opens with it.
+      for (const search of searches.slice(3, 5)) {
+        expect(search.include_fields.split(",")).toContain("border.box");
+      }
+      expect(result.communities.map(({ borderBox }) => borderBox)).toEqual([
+        { north: 47.44, south: 47.32, east: 8.63, west: 8.45 },
+        { north: 47.81, south: 45.82, east: 10.49, west: 5.96 },
+      ]);
     });
   });
 

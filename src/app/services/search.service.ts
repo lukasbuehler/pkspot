@@ -2151,7 +2151,7 @@ export class SearchService {
       "counts.totalSpots",
       "bounds_center",
       "bounds_radius_m",
-      "google_maps_place_id",
+      "border.box",
     ].join(",");
     const communitySearches = [
       {

@@ -53,6 +53,16 @@ describe("loadCommunityBorder", () => {
     expect(await load(query, undefined)).toBeNull();
   });
 
+  it("removes the border of other towns when the new one cannot be loaded, and tries again later", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const border = (await load(query, undefined))!;
+    fetchMock.mockImplementation(async () => new Response("", { status: 503 }));
+    expect(await load("town=1,47.4,8.5", border)).toBeNull();
+    // The pause after the failure.
+    expect(await load("town=2,47.4,8.5", border)).toBeNull();
+    expect(await load(query, border)).toBeUndefined();
+  });
+
   it("leaves the page alone after a failure, and does not try every page of a rebuild", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     fetchMock.mockImplementation(async () => new Response("", { status: 503 }));

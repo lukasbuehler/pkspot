@@ -28,9 +28,9 @@ interface OutlineResponse {
 }
 
 /**
- * The coarse border for a community page. Undefined leaves the page as it is:
- * when nothing changed, and when the border cannot be loaded now, so that the
- * next rebuild tries again.
+ * The coarse border for a community page. Undefined leaves the page as it is.
+ * When the border cannot be loaded, the next rebuild tries again. Until then the
+ * page has none: the one it had belongs to other towns.
  */
 export const loadCommunityBorder = async (
   query: string | null,
@@ -39,7 +39,9 @@ export const loadCommunityBorder = async (
 ): Promise<CommunityBorderSchema | null | undefined> => {
   if (isEmulatorEnvironment) return undefined;
   if (!query) return null;
-  if (existing?.query === query || Date.now() < pausedUntil) return undefined;
+  if (existing?.query === query) return undefined;
+  const unknown = existing ? null : undefined;
+  if (Date.now() < pausedUntil) return unknown;
   try {
     const response = await fetch(`${url}?${query}&detail=low`, {
       headers: serverKey ? { authorization: `Bearer ${serverKey}` } : {},
@@ -58,6 +60,6 @@ export const loadCommunityBorder = async (
   } catch (err) {
     pausedUntil = Date.now() + PAUSE_MS;
     console.warn("Community border failed", err instanceof Error ? err.message : "unknown");
-    return undefined;
+    return unknown;
   }
 };
