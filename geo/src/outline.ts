@@ -23,7 +23,9 @@ const FAR_METRES = 5000;
 /** So are specks, and holes that are only parks or gaps between houses. Both as a share of the main part. */
 const SPECK = 0.0005;
 const SMALL_HOLE = 0.01;
-const STEPS = 1500;
+/** An outline keeps details down to this share of its size: on a whole screen, or in a small picture of it. */
+const STEPS = { full: 1500, low: 100 };
+export type Detail = keyof typeof STEPS;
 
 type Point = Ring[number];
 const key = (x: number, y: number) => `${x}/${y}`;
@@ -176,7 +178,7 @@ function simplify(ring: Ring, tolerance: number): Ring {
 }
 
 /** The border of one town, or of several towns that share a community. Null if none of them has a border. */
-export async function outline(source: TileSource, refs: TownRef[]): Promise<Outline | null> {
+export async function outline(source: TileSource, refs: TownRef[], detail: Detail = "full"): Promise<Outline | null> {
   // Neighbours lie in the same tiles.
   const tiles = new Map<string, Promise<ArrayBuffer | null>>();
   const shared: TileSource = {
@@ -205,11 +207,13 @@ export async function outline(source: TileSource, refs: TownRef[]): Promise<Outl
   const lat = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / world))) * 180) / Math.PI;
   const lng = (x: number) => (x / world) * 360 - 180;
   const round = (v: number) => Math.round(v * 1e5) / 1e5;
-  // Fine enough for a screen that shows the whole outline.
-  const tolerance = Math.max(x1 - x0, y1 - y0) / STEPS;
+  const tolerance = Math.max(x1 - x0, y1 - y0) / STEPS[detail];
+  const lines = rings.map((ring) => simplify(ring, tolerance));
+  // A part that is smaller than the details collapses to a line.
+  const shown = lines.filter((ring) => ring.length > 3);
   return {
     box: { north: round(lat(y0)), south: round(lat(y1)), east: round(lng(x1)), west: round(lng(x0)) },
-    paths: rings.map((ring) => simplify(ring, tolerance).flatMap((p) => [round(lat(p.y)), round(lng(p.x))])),
+    paths: (shown.length ? shown : lines).map((ring) => ring.flatMap((p) => [round(lat(p.y)), round(lng(p.x))])),
     sources: [...new Set(found.flatMap((f) => [...f.sources]))].sort(),
   };
 }

@@ -1,18 +1,19 @@
-"""Builds the town file for the pkspot-geo Worker from public border and place name files.
+"""Builds the town file and the country file for the pkspot-geo Worker from public border and place name files.
 
-usage: python -I build.py RAW_DIR WORK_DIR OUT.pmtiles
+usage: python -I build.py RAW_DIR WORK_DIR OUT.pmtiles [STEP ...]
 
-RAW_DIR holds the files of sources.txt: borders and sea of OpenStreetMap, borders of
+The country file is written next to the town file: countries.json for towns.pmtiles.
+RAW_DIR holds the files of sources.txt: borders, sea and land of OpenStreetMap, borders of
 Ordnance Survey (UK), the US Census Bureau and the Australian Bureau of Statistics,
 and the GeoNames places. No PK Spot data is used.
 """
 
-import collections, concurrent.futures, glob, gzip, hashlib, math, multiprocessing as mp, os, re, shutil, struct, subprocess, sys, time, unicodedata
+import collections, concurrent.futures, glob, gzip, hashlib, json, math, multiprocessing as mp, os, re, shutil, struct, subprocess, sys, time, unicodedata
 
 import duckdb, numpy as np, pyarrow as pa, pyarrow.parquet as pq, shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from rules import EXTRA_LAYERS, EXTRA_LEVELS, LOCAL_NAMES, REGION_LEVEL, TOWN_LEVELS, WHOLE_CITIES, clean
+from rules import CONTESTED, EXTRA_LAYERS, EXTRA_LEVELS, LOCAL_NAMES, REGION_LEVEL, TOWN_LEVELS, WHOLE_CITIES, clean
 
 RAW, WORK, OUT = sys.argv[1:4] if len(sys.argv) > 3 else ("", "", "")
 TOLERANCE_M = 30
@@ -110,17 +111,25 @@ def borders():
     log("town borders", len(picked), "regions", int(want.sum()))
 
 
-def sea():
-    """The sea as OpenStreetMap draws it. Read by hand, because GDAL sorts the islands of every shape and takes two minutes."""
-    raw = subprocess.run(["unzip", "-p", f"{RAW}/water.zip", "*/water_polygons.shp"], stdout=subprocess.PIPE, check=True).stdout
-    out, at = collections.defaultdict(list), 100
+def shapefile(archive, member):
+    """Bounds and shape of every record. Read by hand, because GDAL sorts the islands of every shape and takes two minutes."""
+    raw = subprocess.run(["unzip", "-p", f"{RAW}/{archive}", member], stdout=subprocess.PIPE, check=True).stdout
+    at = 100
     while at < len(raw):
         size = 2 * struct.unpack_from(">i", raw, at + 4)[0]; at += 8
         rings, points = struct.unpack_from("<2i", raw, at + 36); starts = np.frombuffer(raw, "<i4", rings, at + 44)
         # Every record is one polygon: the outer ring first, then the islands.
         shape = shapely.from_ragged_array(shapely.GeometryType.POLYGON, np.frombuffer(raw, "<f8", 2 * points, at + 44 + 4 * rings).reshape(-1, 2), (np.r_[starts, points], [0, rings]))
-        for k, v in zip(("x0", "y0", "x1", "y1"), struct.unpack_from("<4d", raw, at + 4)): out[k].append(v)
-        out["g"].append(shapely.to_wkb(shape[0])); at += size
+        yield struct.unpack_from("<4d", raw, at + 4), shape[0]
+        at += size
+
+
+def sea():
+    """The sea as OpenStreetMap draws it."""
+    out = collections.defaultdict(list)
+    for box, shape in shapefile("water.zip", "*/water_polygons.shp"):
+        for k, v in zip(("x0", "y0", "x1", "y1"), box): out[k].append(v)
+        out["g"].append(shapely.to_wkb(shape))
     pq.write_table(pa.table(dict(out)), f"{WORK}/sea.parquet")
     log("sea", len(out["g"]))
 
@@ -355,15 +364,16 @@ def encode_job(a):
     return done
 
 
-def notice():
-    """Licence, credits and the exact input files. Travels inside the town file."""
+def notice(only=None):
+    """Licence, credits and the exact input files. Travels inside the files we publish."""
     files = [l.split() for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sources.txt")) if l.strip() and l[0] != "#"]
+    files = [f for f in files if only is None or f[0] in only]
     def entry(a):
         with open(f"{RAW}/{a[0]}", "rb") as f:
             return {"file": a[0], "url": a[1], "modified": time.strftime("%Y-%m-%d", time.gmtime(os.path.getmtime(f.name))), "sha256": hashlib.file_digest(f, "sha256").hexdigest()}
     with concurrent.futures.ThreadPoolExecutor(6) as pool: sources = list(pool.map(entry, files))
     also = "As part of this file these borders are also offered under the Open Database License 1.0."
-    year = next(f["modified"][:4] for f in sources if f["file"] == "bua.zip")
+    year = next((f["modified"][:4] for f in sources if f["file"] == "bua.zip"), None)
     return {
         "attribution": "© OpenStreetMap contributors",
         "description": "PK Spot town borders. This file is a collection of data from several sources. Each part keeps its own licence.",
@@ -381,6 +391,91 @@ def notice():
         "build_script": "https://github.com/lukasbuehler/pkspot, folder geo/build",
         "sources": sources,
     }
+
+
+# ---------------------------------------------------------------- 5. countries
+
+# Points per country: as many as a map that shows the whole country can use, and enough for a small picture of it.
+FINE, COARSE = 5000, 300
+# The view of a country holds its main part, what lies this close from island to island, and parts of at least half its
+# size. So France is not shown with Réunion, but Malaysia has both halves.
+CLOSE_M = 350_000
+EARTH_M = 6378137
+
+
+def drawn(shape, budget, digits):
+    """The answer of the Worker for one country, from a shape in Web Mercator metres."""
+    shape = shapely.get_parts(shape)
+    rings, of = shapely.get_rings(shape[shapely.get_type_id(shape) == 3], return_index=True); hole = np.r_[False, of[1:] == of[:-1]]
+    # Holes run the other way round.
+    rings = np.where(hole, shapely.orient_polygons(shapely.polygons(rings)), shapely.orient_polygons(shapely.polygons(rings), exterior_cw=True)); tolerance = 60
+    while True:
+        # Islands and enclaves that would only be a speck at this size go first.
+        size = shapely.area(rings); keep = (size >= (5 * tolerance) ** 2) | (size == size.max()); rings, hole = rings[keep], hole[keep]
+        rings = shapely.simplify(rings, tolerance)
+        if shapely.get_num_coordinates(rings).sum() <= budget: break
+        tolerance *= 1.4
+    degrees = lambda c: np.c_[np.degrees(np.arctan(np.sinh(c[:, 1] / EARTH_M))), np.degrees(c[:, 0] / EARTH_M)]
+
+    parts = rings[~hole]
+    size = shapely.area(parts); scale = np.cos(np.radians(degrees(shapely.get_coordinates(shapely.centroid(parts)))[:, 0]))
+    view = size * scale**2 >= (size * scale**2).max() / 2
+    while True:
+        near = view | (shapely.distance(parts, shapely.union_all(parts[view])) * scale <= CLOSE_M)
+        if (near == view).all(): break
+        view = near
+    south, west, north, east = (round(float(v), 4) for v in degrees(shapely.total_bounds(parts[view]).reshape(2, 2)).reshape(-1))
+    paths = [np.round(degrees(shapely.get_coordinates(r)), digits).reshape(-1).tolist() for r in rings]
+    return {"outline": {"box": {"north": north, "south": south, "east": east, "west": west}, "paths": paths, "sources": ["osm"]}}
+
+
+def countries():
+    """One line of JSON per country and size, so that the Worker can send a part of the file as it is."""
+    def mercator(c):
+        s = np.sin(np.radians(np.clip(c[:, 1], -85, 85)))
+        return np.c_[np.radians(c[:, 0]), 0.5 * np.log((1 + s) / (1 - s))] * EARTH_M
+    others = [uid for cut in CONTESTED.values() for uid in cut]
+    rows = db().execute(f"""select "ISO3166-1:alpha2", type[1] || id, admin_level, ST_AsWKB(geometry)::BLOB from '{RAW}/boundaries.parquet' where geometry is not null
+        and ((boundary = 'administrative' and admin_level = '2' and "ISO3166-1:alpha2" is not null) or type[1] || id in ({", ".join(f"'{v}'" for v in others)}))""").fetchall()
+    shapes = shapely.transform(shapely.from_wkb([bytes(r[3]) for r in rows]), mercator)
+    by_uid = {r[1]: k for k, r in enumerate(rows)}
+    assert set(others) <= set(by_uid), f"no border for {set(others) - set(by_uid)}"
+    codes = {r[0]: k for k, r in enumerate(rows) if r[2] == "2"}
+    # Neighbours share their lines, so they are simplified together.
+    shapes = shapely.make_valid(shapely.coverage_simplify(shapes, TOLERANCE_M))
+    for cc, cut in CONTESTED.items():
+        shapes[codes[cc]] = shapely.difference(shapes[codes[cc]], shapely.union_all(shapes[[by_uid[uid] for uid in cut]]))
+    log("countries", len(codes))
+
+    # Country borders reach far into the sea. This file is made for small scales and already in Web Mercator.
+    land = shapely.make_valid(np.array([shape for _, shape in shapefile("land.zip", "*/simplified_land_polygons.shp")]))
+    of, piece = shapely.STRtree(land).query(shapes, predicate="intersects")
+    whole = shapely.covers(shapes[of], land[piece])
+
+    def job(cc):
+        mine = of == codes[cc]
+        cut = shapely.intersection(shapes[codes[cc]], land[piece[mine & ~whole]])
+        dry = shapely.union_all(np.r_[land[piece[mine & whole]], cut]) if mine.any() else shapes[codes[cc]]
+        fine, coarse = drawn(dry, FINE, 4), drawn(dry, COARSE, 3)
+        # Small islands are missing in the coarse one, but the view stays the same.
+        coarse["outline"]["box"] = fine["outline"]["box"]
+        return [json.dumps(v, separators=(",", ":")).encode() + b"\n" for v in (fine, coarse)]
+
+    index, body = {}, b""
+    with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
+        for cc, lines in zip(codes, pool.map(job, codes)):
+            for name, line in zip((cc, f"{cc}.low"), lines):
+                index[name] = [len(body), len(line)]; body += line
+    about = notice(["boundaries.parquet", "land.zip"])
+    about |= {
+        "description": "PK Spot country borders. One line per country and size, as the Worker sends it.",
+        "licenses": ["Derived from OpenStreetMap. © OpenStreetMap contributors. Available under the Open Database License 1.0, "
+                     "https://opendatacommons.org/licenses/odbl/1-0/. Changed by PK Spot: disputed areas cut off, cut at the coastline, simplified."],
+    }
+    # Positions count from the end of this first line.
+    out = os.path.join(os.path.dirname(OUT) or ".", os.path.basename(OUT).replace("towns", "countries").replace(".pmtiles", ".json"))
+    with open(out, "wb") as f: f.write(json.dumps({**about, "index": index}, ensure_ascii=False, separators=(",", ":")).encode() + b"\n" + body)
+    log(f"{out}: {len(codes)} countries, {os.path.getsize(out) / 1e6:.1f} MB")
 
 
 def tiles():
@@ -416,6 +511,6 @@ def tiles():
 
 if __name__ == "__main__":
     os.makedirs(WORK, exist_ok=True)
-    steps = {"borders": borders, "sea": sea, "geonames": geonames, "towns": towns, "tiles": tiles}
+    steps = {"borders": borders, "sea": sea, "geonames": geonames, "towns": towns, "tiles": tiles, "countries": countries}
     for name in sys.argv[4:] or steps:
         steps[name]()

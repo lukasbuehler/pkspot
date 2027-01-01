@@ -1,6 +1,7 @@
 # Input files of the build: name in the raw folder, address
 boundaries.parquet https://data.openstreetmap.us/layercake/boundaries.parquet
 water.zip https://osmdata.openstreetmap.de/download/water-polygons-split-4326.zip
+land.zip https://osmdata.openstreetmap.de/download/simplified-land-polygons-complete-3857.zip
 allCountries.zip https://download.geonames.org/export/dump/allCountries.zip
 alternateNamesV2.zip https://download.geonames.org/export/dump/alternateNamesV2.zip
 admin1CodesASCII.txt https://download.geonames.org/export/dump/admin1CodesASCII.txt

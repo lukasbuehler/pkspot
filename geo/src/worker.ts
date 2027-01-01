@@ -1,5 +1,6 @@
 import { PMTiles, ResolvedValueCache, type RangeResponse, type Source } from "pmtiles";
-import { outline, type TownRef } from "./outline";
+import { countryOutline } from "./countries";
+import { outline, type Detail, type TownRef } from "./outline";
 import { reverse, type TileSource } from "./reverse";
 
 interface R2Object {
@@ -11,6 +12,7 @@ interface R2Object {
 export interface Environment {
   GEO: { get(key: string, options?: { range: { offset: number; length: number } }): Promise<R2Object | null> };
   TOWNS_FILE: string;
+  COUNTRIES_FILE: string;
   /** Addresses of the app, separated by spaces. Only pages from there may look up a position in a browser. */
   APP_ORIGINS: string;
   /** Lets our own server look up positions without a limit. A secret. */
@@ -86,19 +88,19 @@ async function isServer(request: Request, env: Environment): Promise<boolean> {
 }
 
 /**
- * The whole town file. Its borders are a changed copy of OpenStreetMap data, so
+ * A whole border file. Its borders are a changed copy of OpenStreetMap data, so
  * their licence (ODbL 1.0, section 4.6) asks us to offer them, free and without a
- * login. The licence of each part and the input files are in its metadata.
+ * login. The licence of each part and the input files are in the file itself.
  */
-async function download(env: Environment): Promise<Response> {
+async function download(env: Environment, file: string, type: string): Promise<Response> {
   try {
-    const object = await env.GEO.get(env.TOWNS_FILE);
+    const object = await env.GEO.get(file);
     if (!object) return json(503, { error: "unavailable" });
     return new Response(object.body, {
       headers: {
-        "content-type": "application/vnd.pmtiles",
+        "content-type": type,
         "content-length": String(object.size),
-        "content-disposition": `attachment; filename="${env.TOWNS_FILE}"`,
+        "content-disposition": `attachment; filename="${file}"`,
         etag: `"${object.etag}"`,
         ...PUBLIC,
       },
@@ -122,11 +124,21 @@ async function notice(env: Environment): Promise<Response> {
   }
 }
 
+/** Of one country ("?country=CH") or of the towns of a community ("?town=…&town=…"). "&detail=low" is for small pictures of it. */
 async function drawOutline(request: Request, env: Environment): Promise<Response> {
-  const refs = towns(new URL(request.url).searchParams.getAll("town"));
-  if (!refs) return json(400, { error: "invalid-town" }, { "access-control-allow-origin": "*" });
+  const query = new URL(request.url).searchParams;
+  const detail: Detail = query.get("detail") === "low" ? "low" : "full";
+  const country = query.get("country");
+  const refs = country === null ? towns(query.getAll("town")) : null;
+  if (country === null ? !refs : !/^[A-Z]{2}$/.test(country)) {
+    return json(400, { error: country === null ? "invalid-town" : "invalid-country" }, { "access-control-allow-origin": "*" });
+  }
   try {
-    return json(200, { outline: await outline(await open(env), refs) }, PUBLIC);
+    if (!refs) {
+      const body = await countryOutline(env, country!, detail);
+      return body ? new Response(body, { headers: { ...PUBLIC, "content-type": "application/json" } }) : json(200, { outline: null }, PUBLIC);
+    }
+    return json(200, { outline: await outline(await open(env), refs, detail) }, PUBLIC);
   } catch (error) {
     console.error("outline failed", error instanceof Error ? error.message : "unknown");
     return json(503, { error: "unavailable" }, { "access-control-allow-origin": "*" });
@@ -168,7 +180,7 @@ async function lookUp(request: Request, env: Environment, headers: Record<string
 export default {
   async fetch(request: Request, env: Environment): Promise<Response> {
     const { pathname } = new URL(request.url);
-    const allowed = { "/v1/towns.pmtiles": "GET", "/v1/notice.txt": "GET", "/v1/outline": "GET", "/v1/reverse": "POST" }[pathname];
+    const allowed = { "/v1/towns.pmtiles": "GET", "/v1/countries.json": "GET", "/v1/notice.txt": "GET", "/v1/outline": "GET", "/v1/reverse": "POST" }[pathname];
     if (!allowed) return json(404, { error: "not-found" });
 
     const origin = request.headers.get("origin");
@@ -184,9 +196,10 @@ export default {
     if (!server && !(await env.LIMIT.limit({ key: request.headers.get("cf-connecting-ip") ?? "unknown" })).success) {
       return json(429, { error: "too-many-requests" }, { "retry-after": "60", ...(allowed === "GET" ? { "access-control-allow-origin": "*" } : cors) });
     }
-    if (pathname === "/v1/towns.pmtiles") return download(env);
+    if (pathname === "/v1/towns.pmtiles") return download(env, env.TOWNS_FILE, "application/vnd.pmtiles");
+    if (pathname === "/v1/countries.json") return download(env, env.COUNTRIES_FILE, "application/x-ndjson");
     if (pathname === "/v1/notice.txt") return notice(env);
-    // Towns are public places, so these positions may stand in the URL and the answer can be cached.
+    // Towns and countries are public places, so these positions may stand in the URL and the answer can be cached.
     if (pathname === "/v1/outline") return drawOutline(request, env);
     // The position of a person or Spot travels in the body, so that it never ends up in a URL or a log.
     return server || ours ? lookUp(request, env, cors) : json(403, { error: "forbidden" });

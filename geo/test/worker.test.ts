@@ -168,6 +168,15 @@ describe("outline", () => {
     expect((await outline(s, [ref(7)]))!.sources).toEqual(["os"]);
     expect((await outline(s, [ref(7), ref(8)]))!.sources).toEqual(["os", "osm"]);
   });
+  it("leaves details out of a small picture, but never the town itself", async () => {
+    // The second part is a strip of less than 1 % of the width.
+    const s = source({ "512/512": [box(7, [0, 0, 4000, 4000], [4010, 0, 4040, 1000])] });
+    const full = (await outline(s, [ref(7)]))!;
+    const low = (await outline(s, [ref(7)], "low"))!;
+    expect(full.paths).toHaveLength(2);
+    expect(low.paths.map(corners)).toEqual([corners(full.paths[0]!)]);
+    expect(low.box).toEqual(full.box);
+  });
   it("does not take an area of last resort for a town", async () => {
     const s = source({ "512/512": [{ ...box(7, [0, 0, 1000, 1000]), rank: 10 }] });
     expect(await outline(s, [ref(7)])).toBeNull();
@@ -180,8 +189,10 @@ describe("outline", () => {
 });
 
 describe("worker", () => {
+  // The Worker remembers the index of a file by its name.
+  let files = 0;
   const env = (get = vi.fn(async () => null), success = true) =>
-    ({ GEO: { get }, TOWNS_FILE: "towns.pmtiles", APP_ORIGINS: "https://app.test capacitor://app.test", SERVER_KEY: "secret", LIMIT: { limit: vi.fn(async () => ({ success })) } }) as unknown as Environment;
+    ({ GEO: { get }, TOWNS_FILE: "towns.pmtiles", COUNTRIES_FILE: `countries-${++files}.json`, APP_ORIGINS: "https://app.test capacitor://app.test", SERVER_KEY: "secret", LIMIT: { limit: vi.fn(async () => ({ success })) } }) as unknown as Environment;
   const post = (body: string, headers: Record<string, string> = { origin: "https://app.test" }) => new Request("https://geo.test/v1/reverse", { method: "POST", body, headers });
   const GOOD = '{"lat":12.345,"lng":54.321}';
   it("rejects bad input before it reads any data", async () => {
@@ -233,6 +244,29 @@ describe("worker", () => {
     const good = "town=7,1.5,2.5";
     for (const query of ["", "town=", "town=7", "town=7,1", "town=7,1,2,3", "town=x,1,2", "town=1.5,1,2", "town=-7,1,2", "town=7,91,2", "town=7,,2", `${good}&town=8`, Array(26).fill(good).join("&")]) {
       expect((await worker.fetch(new Request(`https://geo.test/v1/outline?${query}`), env(get))).status, query).toBe(400);
+    }
+    expect(get).not.toHaveBeenCalled();
+  });
+  it("sends the lines of a country as they stand in the file", async () => {
+    const lines = ['{"outline":"all of it"}\n', '{"outline":"the coarse one"}\n'];
+    const file = Buffer.from(`${JSON.stringify({ licenses: ["©"], index: { CH: [0, lines[0]!.length], "CH.low": [lines[0]!.length, lines[1]!.length] } })}\n${lines.join("")}`);
+    const get = vi.fn(async (_: string, options: { range: { offset: number; length: number } }) => ({ arrayBuffer: async () => new Uint8Array(file.subarray(options.range.offset, options.range.offset + options.range.length)).buffer }));
+    const here = env(get as never);
+    const ask = (query: string) => worker.fetch(new Request(`https://geo.test/v1/outline?${query}`), here);
+    const fine = await ask("country=CH");
+    expect(await fine.json()).toEqual({ outline: "all of it" });
+    expect(fine.headers.get("access-control-allow-origin")).toBe("*");
+    expect(fine.headers.get("cache-control")).toContain("max-age");
+    expect(await (await ask("country=CH&detail=low")).json()).toEqual({ outline: "the coarse one" });
+    expect(get).toHaveBeenCalledTimes(3);
+    // Like a town without a border, and without another look at the file.
+    expect(await (await ask("country=XX")).json()).toEqual({ outline: null });
+    expect(get).toHaveBeenCalledTimes(3);
+  });
+  it("rejects anything that is no country code", async () => {
+    const get = vi.fn(async () => null);
+    for (const country of ["", "ch", "CHE", "CH.low", "__proto__"]) {
+      expect((await worker.fetch(new Request(`https://geo.test/v1/outline?country=${country}`), env(get))).status, country).toBe(400);
     }
     expect(get).not.toHaveBeenCalled();
   });

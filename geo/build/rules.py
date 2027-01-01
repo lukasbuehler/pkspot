@@ -116,6 +116,14 @@ WHOLE_CITIES = {
 # Local name of a whole city whose border has another name. Must be one of the spellings in GeoNames.
 LOCAL_NAMES = {1850147: ["東京"]}
 
+# Land that OpenStreetMap draws as part of a country, but the United Nations do not count to it:
+# country -> borders that are cut off its outline.
+CONTESTED = {
+    "IL": ["r16119376"],  # Golan Heights
+    "MA": ["r2559126"],   # Western Sahara
+    "RU": ["r60199"],     # Crimea, which the outlines of Russia and Ukraine both contain
+}
+
 # Level that holds the region (state, canton, province). Everywhere else: 4.
 REGION_LEVEL = {"PT": 6, "LU": 6, "LI": 6, "IE": 5, "IS": 5, "LV": 5}
 

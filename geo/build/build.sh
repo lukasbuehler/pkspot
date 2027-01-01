@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Downloads the public files (about 4 GB, only what is missing) and builds build/towns.pmtiles.
+# Downloads the public files (about 4 GB, only what is missing) and builds build/towns.pmtiles and build/countries.json.
 # Needs uv, curl and unzip, and about 10 GB of free disk. Delete build/raw and build/work afterwards.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -19,4 +19,6 @@ run borders & a=$!
 run geonames & b=$!
 run sea & c=$!
 wait "$a"; wait "$b"; wait "$c"
-run towns tiles
+run towns tiles & d=$!
+run countries
+wait "$d"
