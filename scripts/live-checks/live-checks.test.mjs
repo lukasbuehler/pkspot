@@ -148,9 +148,13 @@ test("smoke test picks Spot and event pages from the sitemap and moves them to t
 test("smoke test follows a sitemap index to its files", () => {
   const index = `<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <sitemap><loc>https://pkspot.app/sitemap-pages-1.xml</loc></sitemap>
+    <sitemap><loc>https://pkspot.app/sitemap-communities-1.xml</loc></sitemap>
+    <sitemap><loc>https://pkspot.app/sitemap-events-1.xml</loc></sitemap>
     <sitemap><loc>https://pkspot.app/sitemap-spots-1.xml</loc></sitemap></sitemapindex>`;
   assert.deepEqual(filesFromSitemapIndex(index), [
     "https://pkspot.app/sitemap-pages-1.xml",
+    "https://pkspot.app/sitemap-communities-1.xml",
+    "https://pkspot.app/sitemap-events-1.xml",
     "https://pkspot.app/sitemap-spots-1.xml",
   ]);
   assert.deepEqual(filesFromSitemapIndex("<urlset><url><loc>https://pkspot.app/en/map</loc></url></urlset>"), []);

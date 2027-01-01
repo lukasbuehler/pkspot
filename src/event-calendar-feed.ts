@@ -7,6 +7,7 @@ import {
 } from "./app/shared/event-calendar-filters";
 import { eventCalendarFeedName } from "./app/shared/event-calendar-feed-name";
 import { buildIcsCalendar, type IcsEvent } from "./app/shared/event-ics";
+import { SUPPORTED_UI_LOCALES } from "./app/config/ui-locales";
 
 /**
  * Public iCalendar subscription feed for event discovery.
@@ -26,7 +27,7 @@ const FEED_FUTURE_DAYS = 2 * 365;
 const FEED_MAX_EVENTS = 250;
 const FEED_TIMEOUT_MS = 8000;
 const FEED_REFRESH_HOURS = 6;
-const FEED_LOCALES = new Set(["en", "de", "fr", "it", "es", "nl"]);
+const FEED_LOCALES = new Set<string>(SUPPORTED_UI_LOCALES);
 
 export interface EventCalendarFeedConfig {
   typesense: { host: string; apiKey: string };

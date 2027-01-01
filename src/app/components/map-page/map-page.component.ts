@@ -59,6 +59,7 @@ import {
   NavigationEnd,
   Router,
 } from "@angular/router";
+import { MapBackdropComponent } from "../map-backdrop/map-backdrop.component";
 import { MapFloatingControlsComponent } from "../map/map-floating-controls/map-floating-controls.component";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { MatSnackBar } from "@angular/material/snack-bar";
@@ -334,6 +335,7 @@ const DENSE_MAP_PERFORMANCE_VARIANTS = new Set<DenseMapPerformanceVariant>([
   ],
   imports: [
     ResizeObserverDirective,
+    MapBackdropComponent,
     SpotMapComponent,
     MatButtonModule,
     MatIconModule,
@@ -744,6 +746,10 @@ export class MapPageComponent
   );
 
   isServer: boolean;
+  /** The map waits for the welcome dialog. Embeds have their own notice. */
+  readonly awaitingConsent = computed(
+    () => !this._consentService.isEmbedded && !this._consentService.hasConsent(),
+  );
 
   showAmenities = signal<boolean>(true);
   bottomSheetOpen = signal<boolean>(false);

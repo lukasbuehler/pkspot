@@ -23,6 +23,7 @@ import { By } from "@angular/platform-browser";
 import { AnalyticsService } from "../../services/analytics.service";
 import { SpotReportsService } from "../../services/firebase/firestore/spot-reports.service";
 import { EntityReferenceOption } from "../entity-reference-autocomplete/entity-reference-autocomplete.component";
+import { SpotTypes } from "../../../db/schemas/SpotTypeAndAccess";
 import { SpotReportDialogComponent } from "./spot-report-dialog.component";
 
 @Component({
@@ -46,7 +47,7 @@ describe("SpotReportDialogComponent", () => {
     submitSpotReport: vi.fn(),
     withdrawOwnSpotReport: vi.fn(),
   };
-  const data: {spotId: string; spotName: string; edit?: {id: string; when: string}} =
+  const data: {spotId: string; spotName: string; spotType?: SpotTypes; edit?: {id: string; when: string}} =
     {spotId: "reported-id", spotName: "Reported Spot"};
 
   beforeEach(async () => {
@@ -91,6 +92,10 @@ describe("SpotReportDialogComponent", () => {
     expect(fixture.nativeElement.querySelector("textarea")).toBe(textarea);
     expect(fixture.nativeElement.querySelector(".report-fields").hasAttribute("inert")).toBe(true);
     expect(fixture.nativeElement.querySelector("h2").textContent).toBe(title);
+  });
+
+  it("has no withdraw button, not even a hidden one, in a new report", () => {
+    expect(fixture.nativeElement.textContent).not.toContain("Withdraw report");
   });
 
   it("uses the Spot autocomplete and excludes the reported Spot", () => {
@@ -153,6 +158,7 @@ describe("SpotReportDialogComponent", () => {
     expect(component.comment()).toBe("Removed");
     expect(component.commentLocale()).toBe("de");
     expect(fixture.nativeElement.textContent).toContain("Edit report");
+    expect(fixture.nativeElement.textContent).toContain("Withdraw report");
     spotReports.withdrawOwnSpotReport.mockResolvedValueOnce({withdrawn: true});
     await component.withdrawReport();
     expect(spotReports.withdrawOwnSpotReport).toHaveBeenCalledWith("reported-id", "existing");
@@ -174,6 +180,36 @@ describe("SpotReportDialogComponent", () => {
     component.comment.set("The obstacle was replaced.");
     expect(component.canSubmit()).toBe(true);
   });
+  it("offers Permanently closed for venues only", async () => {
+    expect(fixture.nativeElement.textContent).not.toContain("Permanently closed");
+
+    try {
+      for (const [type, offered] of [
+        [SpotTypes.ParkourGym, true],
+        [SpotTypes.TrampolinePark, true],
+        [SpotTypes.PkPark, false],
+      ] as const) {
+        data.spotType = type;
+        const typed = TestBed.createComponent(SpotReportDialogComponent);
+        await typed.whenStable();
+        typed.detectChanges();
+        expect(typed.nativeElement.textContent.includes("Permanently closed")).toBe(offered);
+      }
+    } finally {
+      delete data.spotType;
+    }
+  });
+
+  it("keeps a saved closed reason visible after the Spot type changed", async () => {
+    spotReports.getOwnSpotReport.mockResolvedValueOnce({
+      id: "existing", kind: "spot", status: "open", reasons: ["permanently closed"], comment: "",
+    });
+    const component = fixture.componentInstance;
+    await component.loadReport();
+    component.toggleReason("permanently closed", false);
+    expect(component.reasons().map((reason) => reason.value)).toContain("permanently closed");
+  });
+
   it("hands photo problems to the photo viewer instead of reporting the Spot", () => {
     fixture.componentInstance.reportPhotoInstead();
     expect(dialogRef.close).toHaveBeenCalledWith({ reportPhoto: true });

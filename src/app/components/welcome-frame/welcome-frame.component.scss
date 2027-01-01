@@ -31,8 +31,8 @@ app-welcome-frame {
     position: relative;
     display: flex;
     box-sizing: border-box;
-    width: 680px;
-    max-width: min(680px, calc(100vw - 2rem));
+    width: 600px;
+    max-width: min(600px, calc(100vw - 2rem));
     min-width: var(--mat-dialog-container-min-width, 280px);
     max-height: calc(100dvh - 2rem);
     pointer-events: auto;

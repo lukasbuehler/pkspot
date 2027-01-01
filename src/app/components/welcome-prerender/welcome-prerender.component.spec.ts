@@ -19,7 +19,7 @@ describe("WelcomePrerenderComponent", () => {
   it("server-renders the welcome on pages that start with the agreement", () => {
     const host = render("server", "https://pkspot.app/en/map/spots/imax");
     expect(host.querySelector("app-welcome-frame app-welcome-dialog")).not.toBeNull();
-    expect(host.textContent).toContain("Agree and Continue");
+    expect(host.textContent).toContain("Agree with analytics");
   });
 
   it.each(["/de/about", "/en/privacy-policy", "/en/embedded/spots/x"])(

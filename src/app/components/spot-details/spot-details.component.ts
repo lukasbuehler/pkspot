@@ -1408,15 +1408,19 @@ export class SpotDetailsComponent
       spot_id: spot.id,
       report_count: spot.reportCount,
     });
+    // A Street View preview is Google's picture; the viewer cannot report it.
+    const firstReportablePhoto = spot
+      .media()
+      .findIndex((media) => media.userId !== "streetview");
     const dialogRef = this.dialog.open(SpotReportDialogComponent, {
       width: "560px",
       maxWidth: "calc(100vw - 32px)",
-      height: "min(780px, calc(100dvh - 32px))",
       data: {
         spotId: spot.id,
         spotName: spot.name(),
+        spotType: spot.type(),
         report: this.ownReport(),
-        hasPhotos: spot.media().length > 0 && !!this.mediaCarousel(),
+        hasPhotos: firstReportablePhoto >= 0 && !!this.mediaCarousel(),
       },
     });
     dialogRef
@@ -1424,7 +1428,7 @@ export class SpotDetailsComponent
       .subscribe(
         (result?: SpotReportDialogResult) => {
           if (result?.reportPhoto) {
-            this.mediaCarousel()?.openImageViewer(0);
+            this.mediaCarousel()?.openImageViewer(firstReportablePhoto);
             return;
           }
           if (!result?.reportId && !result?.withdrawn) {

@@ -909,3 +909,46 @@ describe("Street View preview of a Spot without photos", () => {
     expect(harness.host.querySelector(".street-view-placeholder")).toBeNull();
   });
 });
+
+describe("reporting a Spot", () => {
+  const photo = {
+    type: "image",
+    isInStorage: true,
+    src: "https://firebasestorage.googleapis.com/v0/b/demo/o/spot_pictures%2Fa.jpg?alt=media",
+  };
+  const streetView = {
+    type: "image",
+    isInStorage: false,
+    uid: "streetview",
+    src: "https://maps.googleapis.com/maps/api/streetview?pano=a",
+  };
+
+  it.each([
+    ["only Street View", [streetView], false, undefined],
+    ["an uploaded photo", [photo], true, 0],
+    ["Street View before an uploaded photo", [streetView, photo], true, 1],
+    ["no photo", [], false, undefined],
+  ])("with %s", async (_name, media, hasPhotos, openedIndex) => {
+    const spot = existingSpot({ media } as unknown as Partial<SpotSchema>);
+    const { fixture } = await render(spot, { isEditing: false });
+    const openImageViewer = vi.fn();
+    // The gallery is an inert tag here, and the component has its own dialogs.
+    Object.defineProperties(fixture.componentInstance, {
+      mediaCarousel: { value: () => ({ openImageViewer }) },
+      dialog: { value: dialog },
+    });
+    dialog.open.mockReturnValueOnce({
+      afterClosed: () => of(hasPhotos ? { reportPhoto: true } : undefined),
+    });
+
+    fixture.componentInstance.openSpotReportDialog();
+
+    expect(dialog.open.mock.lastCall?.[1].data).toMatchObject({
+      hasPhotos,
+      spotType: SpotTypes.Park,
+    });
+    expect(openImageViewer.mock.calls).toEqual(
+      openedIndex === undefined ? [] : [[openedIndex]],
+    );
+  });
+});

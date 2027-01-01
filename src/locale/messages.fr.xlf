@@ -5785,10 +5785,22 @@
         <target>Toilettes</target>
       </segment>
     </unit>
-    <unit id="analytics.settings.description">
+    <unit id="analytics.settings.anonymous">
       <segment state="translated">
-        <source>PK Spot counts visits anonymously. For that it stores nothing on your device, so one visit cannot be linked to the next. If you turn on the switch below, an analytics ID is saved on this device and your visits are linked to your account. This shows us whether people come back, so we can improve PK Spot. We don&apos;t use this for advertising and we never sell it. Our analytics run with PostHog on servers in the EU. It is off unless you turn it on, and you can turn it off at any time, which deletes the ID from this device.</source>
-        <target>PK Spot compte les visites de façon anonyme. Pour cela, rien n’est enregistré sur ton appareil, de sorte qu’une visite ne peut pas être reliée à la suivante. Si tu actives l’option ci-dessous, un identifiant statistique est enregistré sur cet appareil et tes visites sont reliées à ton compte. Cela nous montre si les gens reviennent, pour que nous puissions améliorer PK Spot. Nous ne l’utilisons pas pour la publicité et nous ne le vendons jamais. Nos statistiques fonctionnent avec PostHog sur des serveurs dans l’UE. C’est désactivé tant que tu ne l’actives pas, et tu peux le désactiver à tout moment, ce qui supprime l’identifiant de cet appareil.</target>
+        <source>Anonymous analytics</source>
+        <target>Statistiques anonymes</target>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.anonymous_description">
+      <segment state="translated">
+        <source>PK Spot counts visits anonymously. For that it stores nothing on your device, so one visit cannot be linked to the next. You can switch this counting off with &quot;Anonymous analytics&quot;.</source>
+        <target>PK Spot compte les visites de façon anonyme. Pour cela, rien n’est enregistré sur ton appareil, de sorte qu’une visite ne peut pas être reliée à la suivante. Tu peux désactiver ce comptage avec « Statistiques anonymes ».</target>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.gpc">
+      <segment state="translated">
+        <source>Off because your browser sends Global Privacy Control.</source>
+        <target>Désactivées, car ton navigateur envoie Global Privacy Control.</target>
       </segment>
     </unit>
     <unit id="analytics.settings.needs_age">
@@ -5801,6 +5813,18 @@
       <segment state="translated">
         <source>Remember this device for analytics</source>
         <target>Se souvenir de cet appareil pour les statistiques</target>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.provider">
+      <segment state="translated">
+        <source>Our analytics run with PostHog on servers in the EU.</source>
+        <target>Nos statistiques fonctionnent avec PostHog sur des serveurs dans l’UE.</target>
+      </segment>
+    </unit>
+    <unit id="analytics.settings.remember_description">
+      <segment state="translated">
+        <source>If you turn on &quot;Remember this device for analytics&quot;, an analytics ID is saved on this device and your visits are linked to your account. This shows us whether people come back, so we can improve PK Spot. We don&apos;t use this for advertising and we never sell it. It is off unless you turn it on, and you can turn it off at any time, which deletes the ID from this device.</source>
+        <target>Si tu actives « Se souvenir de cet appareil pour les statistiques », un identifiant statistique est enregistré sur cet appareil et tes visites sont reliées à ton compte. Cela nous montre si les gens reviennent, pour que nous puissions améliorer PK Spot. Nous ne l’utilisons pas pour la publicité et nous ne le vendons jamais. Cette option est désactivée tant que tu ne l’actives pas, et tu peux la désactiver à tout moment, ce qui supprime l’identifiant de cet appareil.</target>
       </segment>
     </unit>
     <unit id="analytics.settings.title">
@@ -9510,6 +9534,18 @@
         <target>Bienvenue sur PK Spot !</target>
       </segment>
     </unit>
+    <unit id="welcomeDialogWithAnalytics">
+      <segment state="translated">
+        <source>Agree with analytics</source>
+        <target>Accepter avec statistiques</target>
+      </segment>
+    </unit>
+    <unit id="welcomeDialogWithoutAnalytics">
+      <segment state="translated">
+        <source>Agree without analytics</source>
+        <target>Accepter sans statistiques</target>
+      </segment>
+    </unit>
     <unit id="whatsNew.allChanges">
       <segment state="translated">
         <source>See everything that&apos;s new</source>
@@ -10261,8 +10297,8 @@
       </segment>
     </unit>
     <unit id="agreeAndContinueLabel">
-      <segment state="initial">
-        <source>Agree and Continue</source>
+      <segment state="translated">
+        <source>Agree and continue</source>
         <target>Accepter et continuer</target>
       </segment>
     </unit>
@@ -10276,30 +10312,6 @@
       <segment state="initial">
         <source>Water</source>
         <target>Eau</target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogFeatureSpots">
-      <segment state="initial">
-        <source>Spots</source>
-        <target>Spots</target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogFeatureCommunities">
-      <segment state="initial">
-        <source>Communities</source>
-        <target>Communautés</target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogFeatureEvents">
-      <segment state="initial">
-        <source>Events</source>
-        <target>Événements</target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogBeforeHeading">
-      <segment state="initial">
-        <source> Before you continue </source>
-        <target> Avant de continuer </target>
       </segment>
     </unit>
     <unit id="weather.alert.active_until">
@@ -10729,51 +10741,45 @@
       </segment>
     </unit>
     <unit id="welcomeDialogButtonInfo">
-      <segment state="initial">
-        <source> By choosing &quot;Agree and Continue&quot;, you accept our <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;terms-of-service&quot; (click)=&quot;requestLink($event, &apos;/terms-of-service&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Terms of Service</pc> and acknowledge our <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;privacy-policy&quot; (click)=&quot;requestLink($event, &apos;/privacy-policy&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Privacy Policy</pc>. You confirm you are at least 13 and old enough to consent under your local law, or that a parent or guardian agrees for you. </source>
-        <target> En choisissant &quot;Accepter et continuer&quot;, tu acceptes nos <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/terms-of-service&quot;&gt;" dispEnd="&lt;/a&gt;">Conditions d&apos;utilisation</pc> et reconnais notre <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/privacy-policy&quot;&gt;" dispEnd="&lt;/a&gt;">Politique de confidentialité</pc>. Tu confirmes avoir au moins 13 ans et l&apos;âge requis pour consentir selon ta loi locale, ou qu&apos;un parent ou tuteur accepte pour toi. </target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogCheckInBody">
       <segment state="translated">
-        <source> Location stays off until you turn it on. Check-ins are private: only you see your training history and Spot ranks. Spots only show a rough range of how many people trained there recently. </source>
-        <target>Ta position reste désactivée jusqu&apos;à ce que tu l&apos;actives. Les check-ins sont privés : toi seul·e vois ton historique d&apos;entraînement et tes classements de Spots. Les Spots indiquent seulement une fourchette approximative du nombre de personnes qui s&apos;y sont entraînées récemment.</target>
+        <source> By choosing &quot;Agree and continue&quot;, you accept our <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;terms-of-service&quot; (click)=&quot;requestLink($event, &apos;/terms-of-service&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Terms of Service</pc> and acknowledge our <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;privacy-policy&quot; (click)=&quot;requestLink($event, &apos;/privacy-policy&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Privacy Policy</pc>. You confirm you are at least 13. If you are too young to agree yourself where you live, a parent or guardian agrees for you. PK Spot is run by LMB Technologies GmbH. </source>
+        <target>En choisissant &quot;Accepter et continuer&quot;, tu acceptes nos <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;terms-of-service&quot; (click)=&quot;requestLink($event, &apos;/terms-of-service&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Conditions d&apos;utilisation</pc> et prends connaissance de notre <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;privacy-policy&quot; (click)=&quot;requestLink($event, &apos;/privacy-policy&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Politique de confidentialité</pc>. Tu confirmes avoir au moins 13 ans. Si tu es trop jeune pour accepter toi-même là où tu vis, un parent ou tuteur accepte pour toi. PK Spot est exploité par LMB Technologies GmbH.</target>
       </segment>
     </unit>
     <unit id="welcomeDialogCommunityBody">
-      <segment state="initial">
-        <source> Only share places and content when you have all needed rights and permissions. By contributing, you license them to PK Spot so we can run the service. </source>
-        <target> Ne partage des lieux et contenus que si tu disposes de tous les droits et autorisations nécessaires. En contribuant, tu les concèdes sous licence à PK Spot afin que nous puissions exploiter le service. </target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogSafetyBody">
-      <segment state="initial">
-        <source> Parkour is risky. You are responsible for your safety. Spot data may be wrong, unsafe, or not legally accessible. </source>
-        <target> Le parkour comporte des risques. Tu es responsable de ta sécurité. Les données des spots peuvent être incorrectes, dangereuses ou non accessibles légalement. </target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogSafetyHeading">
-      <segment state="initial">
-        <source> Respect property, local laws, people, and the places you train. Leave no trace. </source>
-        <target> Respecte la propriété, les lois locales, les autres personnes et les lieux où tu t’entraînes. Ne laisse aucune trace. </target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogPromotedEventsBody">
-      <segment state="initial">
-        <source> Some events may be marked as Promoted because PK Spot has a paid or otherwise material relationship with the organizer. Other events appear because they are relevant to your area or timing. </source>
-        <target> Certains événements peuvent être marqués comme publicité parce que PK Spot a une relation rémunérée ou autrement matérielle avec l’organisateur. Les autres événements apparaissent parce qu’ils sont pertinents pour ta région ou le moment. </target>
-      </segment>
-    </unit>
-    <unit id="welcomeDialogTechBody">
       <segment state="translated">
-        <source> When you continue, PK Spot loads Google Maps to show the map, which may use cookies. Analytics are anonymous and store nothing on your device unless you turn that on in Settings. This site is protected by reCAPTCHA. </source>
-        <target> Quand tu continues, PK Spot charge Google Maps pour afficher la carte, ce qui peut utiliser des cookies. Les statistiques sont anonymes et n’enregistrent rien sur ton appareil, sauf si tu l’actives dans les paramètres. Ce site est protégé par reCAPTCHA. </target>
+        <source> Only share places and content when you have all needed rights and permissions. By contributing, you license them to PK Spot so we can run the service. </source>
+        <target>Ne partage des lieux et contenus que si tu disposes de tous les droits et autorisations nécessaires. En contribuant, tu les concèdes sous licence à PK Spot afin que nous puissions exploiter le service.</target>
+      </segment>
+    </unit>
+    <unit id="welcomeDialogEitherButtonInfo">
+      <segment state="translated">
+        <source> By choosing either button, you accept our <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;terms-of-service&quot; (click)=&quot;requestLink($event, &apos;/terms-of-service&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Terms of Service</pc> and acknowledge our <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;privacy-policy&quot; (click)=&quot;requestLink($event, &apos;/privacy-policy&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Privacy Policy</pc>. You confirm you are at least 13. If you are too young to agree yourself where you live, a parent or guardian agrees for you. PK Spot is run by LMB Technologies GmbH. </source>
+        <target>En choisissant l’un ou l’autre bouton, tu acceptes nos <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;terms-of-service&quot; (click)=&quot;requestLink($event, &apos;/terms-of-service&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Conditions d&apos;utilisation</pc> et prends connaissance de notre <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a href=&quot;privacy-policy&quot; (click)=&quot;requestLink($event, &apos;/privacy-policy&apos;)&quot;&gt;" dispEnd="&lt;/a&gt;">Politique de confidentialité</pc>. Tu confirmes avoir au moins 13 ans. Si tu es trop jeune pour accepter toi-même là où tu vis, un parent ou tuteur accepte pour toi. PK Spot est exploité par LMB Technologies GmbH.</target>
+      </segment>
+    </unit>
+    <unit id="welcomeDialogMapsAnalyticsPoint">
+      <segment state="translated">
+        <source><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Google Maps loads when you continue.</pc> Google may set cookies for the map and bot protection. This site is protected by reCAPTCHA. By default, PK Spot&apos;s own analytics are anonymous and store nothing on your device. You can switch them off below. </source>
+        <target><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Google Maps se charge quand tu continues.</pc> Google peut déposer des cookies pour la carte et la protection contre les bots. Ce site est protégé par reCAPTCHA. Par défaut, les statistiques de PK Spot sont anonymes et n’enregistrent rien sur ton appareil. Tu peux les désactiver ci-dessous.</target>
+      </segment>
+    </unit>
+    <unit id="welcomeDialogMapsPoint">
+      <segment state="translated">
+        <source><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Google Maps loads when you continue.</pc> Google may set cookies for the map and bot protection. PK Spot itself sets no advertising or analytics cookies. This site is protected by reCAPTCHA. </source>
+        <target><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Google Maps se charge quand tu continues.</pc> Google peut déposer des cookies pour la carte et la protection contre les bots. PK Spot ne dépose lui-même aucun cookie publicitaire ou d’analyse. Ce site est protégé par reCAPTCHA.</target>
+      </segment>
+    </unit>
+    <unit id="welcomeDialogSafetyPoint">
+      <segment state="translated">
+        <source><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Parkour is risky.</pc> You are responsible for your own safety. Spot info can be wrong, and a Spot may be unsafe or off limits. Check it yourself, and respect property and local laws. </source>
+        <target><pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Le parkour est risqué.</pc> Tu es responsable de ta propre sécurité. Les infos sur un Spot peuvent être fausses, et un Spot peut être dangereux ou interdit d’accès. Vérifie-le toi-même et respecte la propriété et les lois locales.</target>
       </segment>
     </unit>
     <unit id="welcomeDialogText">
-      <segment state="initial">
-        <source> PK Spot helps you find parkour spots, discover communities and events, check in, and share useful local knowledge. </source>
-        <target> PK Spot t’aide à trouver des spots de parkour, découvrir des communautés et événements, faire des check-ins et partager des infos locales utiles. </target>
+      <segment state="translated">
+        <source>Find parkour Spots, communities and events.</source>
+        <target>Trouve des Spots de parkour, des communautés et des événements.</target>
       </segment>
     </unit>
     <unit id="7602303323284138919">
@@ -19711,6 +19717,15 @@
       <segment state="translated">
         <source>Bad edit</source>
         <target>Modification incorrecte</target>
+      </segment>
+    </unit>
+    <unit id="spot_report.reason.closed">
+      <notes>
+        <note category="description">A gym that shut down, not one outside its opening hours</note>
+      </notes>
+      <segment state="translated">
+        <source>Permanently closed</source>
+        <target>Fermé définitivement</target>
       </segment>
     </unit>
     <unit id="spot_review.star_many">

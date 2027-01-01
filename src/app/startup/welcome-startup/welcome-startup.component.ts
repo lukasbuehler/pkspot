@@ -7,7 +7,10 @@ import { WelcomeContentComponent } from "../../components/welcome-content/welcom
 import { WelcomeFrameComponent } from "../../components/welcome-frame/welcome-frame.component";
 import { CURRENT_TERMS_VERSION } from "../../services/consent-version";
 import { recordWelcomeAcceptance } from "../../services/whats-new";
+import { rememberAnalyticsOff } from "../analytics-choice";
 import { loadApplication } from "../application-loader";
+import type { WelcomeApplication } from "../welcome-acceptance";
+import type { WelcomeChoice, WelcomeEvent } from "../welcome-events";
 
 /** Owns only the first-visit agreement; the existing SSR app remains untouched. */
 @Component({
@@ -21,18 +24,28 @@ export class WelcomeStartupComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private accepting = false;
-  private application: Promise<() => void> | undefined;
+  private application: Promise<WelcomeApplication> | undefined;
+  private readonly events: WelcomeEvent[] = [];
+  private running: WelcomeApplication | undefined;
   readonly pending = signal(false);
   readonly failed = signal(false);
 
-  private startApplication(): Promise<() => void> {
+  private startApplication(): Promise<WelcomeApplication> {
     return this.application ??= (async () => {
-      let ready!: (accept: () => void) => void;
-      const acceptance = new Promise<() => void>((resolve) => { ready = resolve; });
+      let ready!: (application: WelcomeApplication) => void;
+      const running = new Promise<WelcomeApplication>((resolve) => { ready = resolve; });
       const { bootstrap } = await loadApplication();
       await bootstrap({ ready });
-      return acceptance;
+      this.running = await running;
+      this.events.splice(0).forEach((event) => this.running?.track(event));
+      return this.running;
     })();
+  }
+
+  /** The analytics service lives in the main app, so events wait for it. */
+  track(event: WelcomeEvent): void {
+    if (this.running) this.running.track(event);
+    else this.events.push(event);
   }
 
   constructor() {
@@ -59,18 +72,25 @@ export class WelcomeStartupComponent {
     });
   }
 
-  async continue(): Promise<void> {
+  async continue(choice: WelcomeChoice): Promise<void> {
     if (this.accepting) return;
     if (this.failed()) {
       location.reload();
       return;
     }
+    // Nothing but the choice itself is sent after "Agree without analytics".
+    // Saved at once, because the page can close before the main app has loaded.
+    if (!choice.analytics) {
+      this.events.length = 0;
+      rememberAnalyticsOff(true);
+    }
+    const early = !this.running;
     this.accepting = true;
     this.pending.set(true);
     try {
-      const grantConsent = await this.startApplication();
+      const application = await this.startApplication();
       recordWelcomeAcceptance(localStorage, CURRENT_TERMS_VERSION);
-      grantConsent();
+      application.accept({ ...choice, early });
       await new Promise<void>((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       });

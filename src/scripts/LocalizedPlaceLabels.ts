@@ -1,6 +1,7 @@
 import type { CommunityPageSchema } from "../db/schemas/CommunityPageSchema";
 import type { EntityPlaceNames } from "./EntityPlaceNames";
 import { currentPlaceLocalization, localizedCountryName } from "./CommunityPlaceNames";
+import { SUPPORTED_UI_LOCALES } from "../app/config/ui-locales";
 
 /**
  * Localized town and region names copied onto a Spot or Event (`place_names`)
@@ -16,7 +17,7 @@ export interface PlaceLabelNames {
 }
 
 /** Locales whose country names are added as search aliases. */
-const COUNTRY_SEARCH_LOCALES = ["en", "de", "fr", "it", "es", "nl"] as const;
+const COUNTRY_SEARCH_LOCALES = SUPPORTED_UI_LOCALES;
 const MAX_SEARCH_NAMES = 48;
 const MAX_SEARCH_NAME_LENGTH = 120;
 

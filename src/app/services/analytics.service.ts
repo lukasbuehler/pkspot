@@ -1,12 +1,33 @@
-import { Injectable, PLATFORM_ID, inject, signal } from "@angular/core";
+import { DestroyRef, Injectable, PLATFORM_ID, inject, signal } from "@angular/core";
 import { isPlatformBrowser } from "@angular/common";
 import { Router, NavigationEnd } from "@angular/router";
-import type { CaptureResult, Properties } from "posthog-js";
+import type { CaptureOptions, CaptureResult, Properties } from "posthog-js";
 import { ConsentService } from "./consent.service";
+import { WELCOME_EVENT_NAMES, type WelcomeChoice, type WelcomeEvent } from "../startup/welcome-events";
+import {
+  ANALYTICS_OFF_STORAGE_KEY, hasGlobalPrivacyControl, readAnalyticsOff, rememberAnalyticsOff,
+} from "../startup/analytics-choice";
 import { environment } from "../../environments/environment.default";
 import { Capacitor } from "@capacitor/core";
 import { filter } from "rxjs/operators";
 import { version } from "../../../package.json";
+import {
+  LEGACY_UI_LOCALE_REDIRECTS,
+  SUPPORTED_UI_LOCALES,
+} from "../config/ui-locales";
+
+const ANALYTICS_LOCALE_ALTERNATION = [
+  ...SUPPORTED_UI_LOCALES,
+  ...Object.keys(LEGACY_UI_LOCALE_REDIRECTS),
+]
+  .map((locale) => locale.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"))
+  .join("|");
+const ANALYTICS_PATHNAME_LOCALE_REGEX = new RegExp(
+  `^/(${ANALYTICS_LOCALE_ALTERNATION})(/|$)`,
+);
+const ANALYTICS_URL_LOCALE_REGEX = new RegExp(
+  `^(https?://[^/]+)/(?:${ANALYTICS_LOCALE_ALTERNATION})(/|$)`,
+);
 
 /**
  * Analytics service wrapping PostHog for event tracking.
@@ -16,7 +37,8 @@ import { version } from "../../../package.json";
  * earlier one, and events are never tied to an account. This needs no consent
  * under the ePrivacy rules on device storage. Visitors can opt in to
  * persistent analytics, which remembers the device and links signed-in events
- * to the account. GPC turns analytics off completely.
+ * to the account. GPC turns analytics off completely, and so does the visitor
+ * in the welcome dialog or in Settings.
  *
  * The web SDK runs on every platform, including the native apps' web view,
  * because the native PostHog SDKs always persist their IDs.
@@ -32,12 +54,6 @@ export interface ErrorReportOptions {
   handled?: boolean;
   userFacing?: boolean;
   properties?: Record<string, unknown>;
-}
-
-export interface AnalyticsContext {
-  posthog_distinct_id?: string;
-  posthog_session_id?: string;
-  posthog_session_replay_url?: string;
 }
 
 export type ContactChannel = "contact_form" | "discord" | "instagram";
@@ -99,6 +115,21 @@ export class AnalyticsService {
   private readonly _persistent = signal(false);
   /** Whether this device opted in to persistent analytics. */
   readonly persistentAnalytics = this._persistent.asReadonly();
+  private readonly _off = signal(isPlatformBrowser(this._platformId) && readAnalyticsOff());
+  /** Whether the visitor switched analytics off in this browser. */
+  readonly switchedOff = this._off.asReadonly();
+  /**
+   * Set from the choice to switch off until its one count is sent. Analytics may
+   * still be starting then, and nothing else may be sent any more.
+   */
+  private _switchOffPending = false;
+  private _starting: Promise<void> | null = null;
+  /** Welcome dialog events from before analytics had started. */
+  private _untilStarted: (() => void)[] = [];
+  /** Cancels PostHog's requests, which it repeats by itself when they failed. */
+  private _requests = new AbortController();
+  /** Only true while the count of a switch-off is being sent. */
+  private _countingSwitchOff = false;
   /** The signed-in user, linked to analytics only with persistent analytics. */
   private _signedInUser: PendingUserIdentity | null = null;
   /** In-memory stand-ins for values persistent analytics keeps in storage. */
@@ -116,15 +147,38 @@ export class AnalyticsService {
   readonly utmSource = "pkspot";
 
   constructor() {
-    // no-op
+    if (!isPlatformBrowser(this._platformId)) return;
+    // The choice counts for the whole browser, so other open tabs follow it.
+    const follow = (event: StorageEvent) => {
+      if (event.key !== ANALYTICS_OFF_STORAGE_KEY) return;
+      // The event can be older than the latest choice, and following a choice
+      // must never write one.
+      if (readAnalyticsOff()) this.stop();
+      else void this.resume();
+    };
+    window.addEventListener("storage", follow);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener("storage", follow));
   }
 
   /**
    * Initialize PostHog analytics
    */
-  async init(): Promise<void> {
+  init(): Promise<void> {
+    if (this._starting) return this._starting;
+    const starting = this.start().finally(() => {
+      if (this._starting === starting) this._starting = null;
+    });
+    return this._starting = starting;
+  }
+
+  private async start(): Promise<void> {
     // Treat GPC as an analytics opt-out before either SDK can make requests.
     if (this.hasGlobalPrivacyControl()) return;
+    if (this._off() || (readAnalyticsOff() && !this._switchOffPending)) {
+      this._off.set(true);
+      this.clearAnalyticsStorage();
+      return;
+    }
     // Frames on other websites never run analytics: loading an embed is
     // consent to the map, not to usage statistics.
     if (this._consentService.isEmbedded) return;
@@ -154,14 +208,16 @@ export class AnalyticsService {
       return;
     }
 
-    this._persistent.set(this.readPersistentPreference());
+    this._persistent.set(!this._switchOffPending && this.readPersistentPreference());
     if (!this._persistent()) this.clearAnalyticsStorage();
 
     try {
       await this.initWeb(apiKey, host);
+      if (!this._posthog) return;
       this._initialized = true;
       await this.registerSuperProperties();
       this.flushPendingUserIdentity();
+      for (const run of this._untilStarted.splice(0)) run();
       if (this.isNative()) {
         // The apps have no browser pageviews, so router navigations count as screens.
         this.router.events
@@ -241,6 +297,8 @@ export class AnalyticsService {
     }
 
     const { default: posthog } = await import("posthog-js");
+    // Another tab can switch analytics off while the library loads.
+    if (this._off() || this.hasGlobalPrivacyControl()) return;
     this._posthog = posthog;
 
     // 1. Attempt to load the persisted distinct_id (persistent analytics only)
@@ -282,6 +340,14 @@ export class AnalyticsService {
       capture_dead_clicks: false,
       capture_heatmaps: false,
       disable_session_recording: true,
+      // The app uses no feature flags; without this every start, every reset
+      // and a timer ask PostHog for them.
+      advanced_disable_flags: true,
+      // PostHog holds events back for three seconds to send them together, and
+      // offers no way to drop them. They would still leave after somebody
+      // switched analytics off, so each event is sent at once.
+      request_batching: false,
+      fetch_options: this.cancellableRequests(),
       disable_surveys: true,
       disable_product_tours: true,
       error_tracking: {
@@ -327,25 +393,31 @@ export class AnalyticsService {
    * Check if PostHog is available (only in browser/native, not SSR)
    */
   isAvailable(): boolean {
-    if (!this._initialized || this.hasGlobalPrivacyControl()) return false;
-    return isPlatformBrowser(this._platformId) && this._posthog !== null;
+    return !this._switchOffPending && this.canSend();
+  }
+
+  private canSend(): boolean {
+    return this._initialized && !this._off() && !this.hasGlobalPrivacyControl() &&
+      isPlatformBrowser(this._platformId) && this._posthog !== null;
   }
 
   private hasGlobalPrivacyControl(): boolean {
-    return (
-      isPlatformBrowser(this._platformId) &&
-      typeof navigator !== "undefined" &&
-      (navigator as Navigator & { readonly globalPrivacyControl?: boolean })
-        .globalPrivacyControl === true
-    );
+    return isPlatformBrowser(this._platformId) && hasGlobalPrivacyControl();
   }
 
   /**
    * Track a custom event
    * @param eventName The name of the event to track
    * @param properties Optional properties to include with the event
+   * @param options `timestamp`: when it happened, if that was before this call.
+   *   `transport`: "sendBeacon" for events after which the page may close.
+   *   PostHog prepares its normal requests too late for that.
    */
-  trackEvent(eventName: string, properties?: Record<string, unknown>): void {
+  trackEvent(
+    eventName: string,
+    properties?: Record<string, unknown>,
+    options?: Pick<CaptureOptions, "timestamp" | "transport">,
+  ): void {
     if (!this.isAvailable()) {
       return;
     }
@@ -355,13 +427,14 @@ export class AnalyticsService {
     }
 
     // Allowlist of minimal events that may be collected before consent
-    const allowlist = new Set([
+    const allowlist = new Set<string>([
       "$pageview",
       "$autocapture",
       "Consent Granted",
       "Consent Denied",
       "Alain Mode Changed",
       "sticker_scanned",
+      ...WELCOME_EVENT_NAMES,
     ]);
 
     const hasConsent = this._consentService.hasConsent();
@@ -376,7 +449,8 @@ export class AnalyticsService {
       properties,
     );
 
-    this._posthog?.capture(eventName, normalizedProperties);
+    if (options) this._posthog?.capture(eventName, normalizedProperties, options);
+    else this._posthog?.capture(eventName, normalizedProperties);
   }
 
   trackOutboundLinkClick(
@@ -393,7 +467,7 @@ export class AnalyticsService {
       cta_label: ctaLabel ?? null,
       destination_domain: this.getDestinationDomain(url),
       url: this.safeAnalyticsUrl(url),
-    });
+    }, { transport: "sendBeacon" });
   }
 
   /**
@@ -410,7 +484,7 @@ export class AnalyticsService {
       surface,
       store,
       cta_id: ctaId ?? null,
-    });
+    }, { transport: "sendBeacon" });
   }
 
   trackContactChannelClick(
@@ -422,7 +496,7 @@ export class AnalyticsService {
       ...(properties ?? {}),
       channel,
       surface,
-    });
+    }, { transport: "sendBeacon" });
   }
 
   reportError(error: unknown, options: ErrorReportOptions): void {
@@ -471,7 +545,7 @@ export class AnalyticsService {
     try {
       // Without persistent analytics, events say only that someone is signed in.
       posthog.register({ authenticated: true });
-      if (!this._persistent()) return;
+      if (!this._persistent() || this._switchOffPending) return;
       posthog.identify(userId, properties);
       posthog.people?.set({ authenticated: true });
     } catch (e) {
@@ -554,6 +628,7 @@ export class AnalyticsService {
    */
   setPersistentAnalytics(enabled: boolean): void {
     if (!isPlatformBrowser(this._platformId)) return;
+    if (enabled && (this._off() || this._switchOffPending || this.hasGlobalPrivacyControl())) return;
     try {
       if (enabled) localStorage.setItem(PERSISTENT_ANALYTICS_STORAGE_KEY, "granted");
       else localStorage.removeItem(PERSISTENT_ANALYTICS_STORAGE_KEY);
@@ -583,43 +658,140 @@ export class AnalyticsService {
     }
   }
 
-  getCurrentAnalyticsContext(): AnalyticsContext {
-    if (
-      !this.isAvailable() ||
-      this.isNative() ||
-      !this._consentService.hasConsent()
-    ) {
-      return {};
+  /**
+   * Stops all analytics in this browser until the visitor turns them on again.
+   * The choice itself is counted once, under a new random ID and without
+   * anything that links it to the visit (see `countSwitchOff`).
+   */
+  async switchOff(eventName: string, properties: Record<string, unknown> = {}): Promise<void> {
+    if (!isPlatformBrowser(this._platformId)) return;
+    this.announceSwitchOff();
+    // Only wait when needed: running analytics must stop before the caller's
+    // next line, which may track something else.
+    if (!this._off() && !this._initialized) {
+      await (this._starting ?? this.init()).catch(() => {});
     }
-
-    try {
-      const posthog = this._posthog;
-      if (!posthog) {
-        return {};
+    // Switched on again, or already counted, while waiting.
+    if (!this._switchOffPending) return;
+    // Deletes the stored ID and the account link before anything is counted.
+    this.setPersistentAnalytics(false);
+    if (this.canSend() && !this.isLikelyBot()) {
+      this._countingSwitchOff = true;
+      try {
+        this._posthog?.reset(true);
+        this._posthog?.capture(eventName, {
+          ...properties,
+          ...this.getEnvironmentProperties(),
+          ...this.getPlatformProperties(),
+          ...this.getAppVersionProperties(),
+        }, { transport: "sendBeacon" });
+      } catch (error) {
+        console.warn("AnalyticsService: failed to count the choice", error);
+      } finally {
+        this._countingSwitchOff = false;
       }
-
-      const context: AnalyticsContext = {};
-      const distinctId = posthog.get_distinct_id();
-      const sessionId = posthog.get_session_id();
-      const sessionReplayUrl = posthog.get_session_replay_url({
-        withTimestamp: true,
-        timestampLookBack: 30,
-      });
-
-      if (distinctId) {
-        context.posthog_distinct_id = distinctId;
-      }
-      if (sessionId) {
-        context.posthog_session_id = sessionId;
-      }
-      if (sessionReplayUrl) {
-        context.posthog_session_replay_url = sessionReplayUrl;
-      }
-
-      return context;
-    } catch (e) {
-      return {};
     }
+    this.stop();
+  }
+
+  private stop(): void {
+    this.setPersistentAnalytics(false);
+    this._switchOffPending = false;
+    this._off.set(true);
+    this.dropUnsent();
+    this._sessionInitialAttribution = null;
+    this.clearAnalyticsStorage();
+  }
+
+  /**
+   * Saves the choice at once, so closing the page cannot lose it, while still
+   * letting analytics start for the one count that `switchOff` sends.
+   * @param alreadySaved The early welcome view saved this same choice before
+   *   the main app loaded, so finding it off does not mean it was counted.
+   */
+  announceSwitchOff(alreadySaved = false): void {
+    if (alreadySaved && !this._initialized) this._off.set(false);
+    if (this._off()) return;
+    this._switchOffPending = true;
+    this.dropUnsent();
+    rememberAnalyticsOff(true);
+  }
+
+  private dropUnsent(): void {
+    this._untilStarted = [];
+    this._requests.abort();
+  }
+
+  /**
+   * PostHog passes these on to fetch, although its type only lists the cache
+   * options. The signal replaces PostHog's own, so it is read for each request
+   * and brings the same time limit.
+   */
+  private cancellableRequests(): object {
+    const cancelled = this._requests.signal;
+    return {
+      get signal(): AbortSignal {
+        // Older Safari versions cannot combine signals.
+        return typeof AbortSignal.any === "function"
+          ? AbortSignal.any([cancelled, AbortSignal.timeout(60_000)])
+          : cancelled;
+      },
+    };
+  }
+
+  /** Tracks what happens in the welcome dialog, which can open before analytics start. */
+  trackWelcomeEvent({ name, properties, timestamp }: WelcomeEvent): void {
+    this.whenStarted(() => this.trackEvent(name, { ...properties }, {
+      timestamp,
+      ...(name === "welcome_dialog_link_opened" ? { transport: "sendBeacon" as const } : {}),
+    }));
+  }
+
+  private whenStarted(run: () => void): void {
+    // Nothing from a time without analytics may be sent once they are on again.
+    if (this._off() || this._switchOffPending || this.hasGlobalPrivacyControl()) return;
+    if (this._initialized) run();
+    else this._untilStarted.push(run);
+  }
+
+  /** Counts an agreement in the welcome dialog and applies its analytics choice. */
+  recordWelcomeChoice(choice: WelcomeChoice, termsVersion: string): void {
+    const eventName = "Visitor Agreed to Terms";
+    const properties = {
+      ...choice.properties,
+      choice: choice.analytics ? "with_analytics" : "without_analytics",
+      early_click: choice.early ?? !this.isAvailable(),
+    };
+    if (choice.analytics) {
+      const options = this._initialized ? undefined : { timestamp: new Date() };
+      this.whenStarted(() => this.trackEvent(
+        eventName, { version: termsVersion, method: "welcome_dialog", ...properties }, options));
+    } else void this.switchOff(eventName, properties);
+  }
+
+  /** Turns the anonymous analytics on again, starting with a new random ID. */
+  async switchOn(): Promise<void> {
+    if (!isPlatformBrowser(this._platformId)) return;
+    rememberAnalyticsOff(false);
+    await this.resume();
+  }
+
+  private async resume(): Promise<void> {
+    if (!this._off() && !this._switchOffPending) return;
+    this._requests = new AbortController();
+    this._posthog?.set_config({ fetch_options: this.cancellableRequests() });
+    this._switchOffPending = false;
+    if (!this._off()) return;
+    this._off.set(false);
+    if (!this._initialized) {
+      // A start that found analytics off ends without starting them.
+      await this._starting;
+      return this._initialized ? undefined : this.init();
+    }
+    this._posthog?.reset(true);
+    await this.registerSuperProperties();
+    if (this._signedInUser) this._posthog?.register({ authenticated: true });
+    this.flushPendingUserIdentity();
   }
 
   // ========================================================================
@@ -1151,10 +1323,36 @@ export class AnalyticsService {
     return undefined;
   }
 
+  private static readonly SWITCH_OFF_PROPERTIES: ReadonlySet<string> = new Set([
+    // Needed by PostHog to accept the event; the ID is new and used only here.
+    "token", "distinct_id",
+    "choice", "early_click", "dialog_version", "size_class",
+    "environment", "app_type", "app_version",
+  ]);
+
+  /**
+   * Keeps only what the Privacy Policy allows for this count: no page, session,
+   * referrer, browser details or location.
+   */
+  private countSwitchOff(event: CaptureResult): CaptureResult {
+    const properties: Properties = {
+      $process_person_profile: false,
+      $geoip_disable: true,
+    };
+    for (const [key, value] of Object.entries(event.properties)) {
+      if (AnalyticsService.SWITCH_OFF_PROPERTIES.has(key)) properties[key] = value;
+    }
+    return {
+      uuid: event.uuid, event: event.event, timestamp: event.timestamp, properties,
+    };
+  }
+
   private processEventBeforeSend(
     event: CaptureResult | null,
   ): CaptureResult | null {
-    if (!event || this.hasGlobalPrivacyControl()) return null;
+    if (!event || this._off() || this.hasGlobalPrivacyControl()) return null;
+    if (this._countingSwitchOff) return this.countSwitchOff(event);
+    if (this._switchOffPending) return null;
 
     // Drop events from obvious bots/crawlers
     try {
@@ -1171,14 +1369,14 @@ export class AnalyticsService {
     // Remove locale prefix from pathname
     if (event.properties && event.properties["$pathname"]) {
       event.properties["$pathname"] = event.properties["$pathname"].replace(
-        /^\/(en|de|de-CH|fr|it|es|nl)(\/|$)/,
+        ANALYTICS_PATHNAME_LOCALE_REGEX,
         "/",
       );
     }
     if (event.properties && event.properties["$current_url"]) {
       event.properties["$current_url"] = event.properties[
         "$current_url"
-      ].replace(/^(https?:\/\/[^/]+)\/(en|de|de-CH|fr|it|es|nl)(\/|$)/, "$1/");
+      ].replace(ANALYTICS_URL_LOCALE_REGEX, "$1/");
     }
     event.properties = redactPlanningProperties(event.properties);
     return event;

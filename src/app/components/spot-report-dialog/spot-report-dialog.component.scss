@@ -1,6 +1,9 @@
-:host { display: flex; flex-direction: column; height: 100%; }
-mat-dialog-content { position: relative; flex: 1; min-height: 0; }
-mat-dialog-actions { flex-shrink: 0; min-height: 96px; }
+mat-dialog-content {
+  position: relative;
+  // As tall as the form. Material's limit of 65vh scrolls it on screens with
+  // room to spare; 200px leaves space for the title, the actions and a margin.
+  max-height: max(65vh, calc(100dvh - 200px));
+}
 .concealed { visibility: hidden; }
 .loading-overlay {
   position: absolute;

@@ -179,7 +179,8 @@ async function renderFirstVisit(browser, base, route) {
     const response = await page.goto(base + route, { waitUntil: "load" });
     assert.equal(response?.status(), 200);
     await page.locator("app-welcome-startup").waitFor({ state: "attached" });
-    await page.locator("app-welcome-dialog").waitFor({ state: "visible" });
+    // The server-rendered copy of the dialog stays, hidden, until the main app hydrates.
+    await page.locator("app-welcome-startup app-welcome-dialog").waitFor({ state: "visible" });
     // Angular removes ngh when the main app consumes its hydration state.
     await page.waitForFunction(() => !document.querySelector("app-root")?.hasAttribute("ngh"));
     await page.waitForTimeout(1000);
@@ -187,8 +188,14 @@ async function renderFirstVisit(browser, base, route) {
     assert.equal(protectedRequests.length, 0, "Consent must gate protected client requests");
     assert.equal(await page.evaluate(() => localStorage.getItem("acceptedVersion")), null);
     assert.match(await page.locator("app-spot-details").textContent(), /IMAX/u);
-    await page.locator("app-welcome-dialog button").click();
+    const buttons = page.locator("app-welcome-dialog button");
+    assert.equal(await buttons.count(), 2);
+    // Both ways to agree must open the app; one language covers each.
+    const withoutAnalytics = route === SPOT_ROUTES[0];
+    await buttons.nth(withoutAnalytics ? 0 : 1).click();
     await page.locator("app-welcome-startup").waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => localStorage.getItem("pkspot_analytics_off_v1")),
+      withoutAnalytics ? "off" : null);
     assert.ok(await page.evaluate(() => localStorage.getItem("acceptedVersion")));
     assert.equal(await page.locator("app-welcome-dialog").count(), 0);
     assert.match(await page.locator("app-spot-details").textContent(), /IMAX/u);
@@ -201,7 +208,7 @@ async function renderFirstVisit(browser, base, route) {
     // A first visitor can read legal/about content without granting consent.
     await page.evaluate(() => localStorage.removeItem("acceptedVersion"));
     await page.goto(base + route, { waitUntil: "load" });
-    const about = page.locator('app-welcome-dialog a[href="about"]');
+    const about = page.locator('app-welcome-startup app-welcome-dialog a[href="about"]');
     await about.waitFor({ state: "visible" });
     await about.click();
     await page.waitForURL(base + route.split("/").slice(0, 2).join("/") + "/about");
@@ -260,7 +267,9 @@ try {
       command: ["dist/pkspot/server/server.mjs"], env: { PORT: String(expressPort) } },
     { label: "Cloudflare (workerd)", port: workerPort,
       command: ["node_modules/wrangler/bin/wrangler.js", "dev", "--config",
-        "dist/pkspot-cloudflare-worker/wrangler.jsonc", "--port", String(workerPort),
+        "dist/pkspot-cloudflare-worker/wrangler.jsonc", "--config",
+        // The gateway passes page requests to the renderer through a service binding.
+        "dist/pkspot-cloudflare-worker/wrangler.renderer.jsonc", "--port", String(workerPort),
         "--ip", "127.0.0.1", "--inspector-port", "0", "--log-level", "error"],
       env: { WRANGLER_LOG_PATH: "/tmp/pkspot-crawler-render.log", WRANGLER_SEND_METRICS: "false" } },
   ];

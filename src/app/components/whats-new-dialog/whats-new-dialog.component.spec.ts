@@ -87,13 +87,14 @@ describe("WhatsNewDialogComponent", () => {
 
   it("asks to read on until the terms note has been on screen", async () => {
     let seen: IntersectionObserverCallback | undefined;
+    let watched: Element | undefined;
     vi.stubGlobal(
       "IntersectionObserver",
       class {
         constructor(callback: IntersectionObserverCallback) {
           seen = callback;
         }
-        observe(): void {}
+        observe(end: Element): void { watched = end; }
         disconnect(): void {}
       },
     );
@@ -104,9 +105,19 @@ describe("WhatsNewDialogComponent", () => {
         element.querySelector("mat-dialog-actions button:last-child")?.textContent?.trim();
       expect(button()).toContain("Read on");
 
+      // "I don't agree" and "Back" render the note again.
+      const first = watched;
+      fixture.componentInstance.disagreeing.set(true);
+      await fixture.whenStable();
+      fixture.componentInstance.disagreeing.set(false);
+      await fixture.whenStable();
+      expect(watched).not.toBe(first);
+      expect(watched?.isConnected).toBe(true);
+      expect(button()).toContain("Read on");
+
       seen?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
       fixture.detectChanges();
-      expect(button()).toContain("Agree and Continue");
+      expect(button()).toContain("Agree and continue");
     } finally {
       vi.unstubAllGlobals();
     }

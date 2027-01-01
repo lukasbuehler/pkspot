@@ -1,4 +1,4 @@
-import { signal } from "@angular/core";
+import { signal, type WritableSignal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { UntypedFormBuilder } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -30,6 +30,7 @@ describe("SignUpPageComponent", () => {
   let analytics: {
     trackEvent: ReturnType<typeof vi.fn>;
     setPersistentAnalytics: ReturnType<typeof vi.fn>;
+    switchedOff: WritableSignal<boolean>;
   };
 
   beforeEach(() => {
@@ -38,7 +39,9 @@ describe("SignUpPageComponent", () => {
     minimumAccountAgeHere = vi.fn(async () => undefined);
     navigateByUrl = vi.fn();
     localStorage.removeItem(SIGN_UP_AGE_BLOCK_STORAGE_KEY);
-    analytics = { trackEvent: vi.fn(), setPersistentAnalytics: vi.fn() };
+    analytics = {
+      trackEvent: vi.fn(), setPersistentAnalytics: vi.fn(), switchedOff: signal(false),
+    };
 
     TestBed.configureTestingModule({
       providers: [
@@ -274,6 +277,17 @@ describe("SignUpPageComponent", () => {
     } finally {
       localStorage.removeItem(DEVICE_APPLE_AGE_RANGE_STORAGE_KEY);
     }
+  });
+
+  it("offers persistent analytics only from 16 and while analytics run", () => {
+    const band = component.createAccountForm!.controls["ageBand"];
+    const offered = ([null, "under_13", "13_to_15", "16_to_17", "18_plus"] as const).filter((value) => {
+      band.setValue(value);
+      return component.offersPersistentAnalytics();
+    });
+    expect(offered).toEqual(["16_to_17", "18_plus"]);
+    analytics.switchedOff.set(true);
+    expect(component.offersPersistentAnalytics()).toBe(false);
   });
 
   it("never sends the analytics opt-in for 13 to 15", async () => {

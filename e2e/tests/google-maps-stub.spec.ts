@@ -150,8 +150,8 @@ test("loading the map after the terms are accepted finishes at 100 percent", asy
   // progress from the script's load event as well as from the callback.
   // The button to accept replaces "read on" once the legal note is in view.
   const welcome = page.getByRole("dialog", { name: "Willkommen bei PK Spot" });
-  await welcome.getByText("Mit „Zustimmen und Weiter“").scrollIntoViewIfNeeded({ timeout: 20_000 });
-  await welcome.getByRole("button", { name: "Zustimmen und Weiter" }).click();
+  await welcome.getByText("Mit jedem der beiden Buttons").scrollIntoViewIfNeeded({ timeout: 20_000 });
+  await welcome.getByRole("button", { name: "Mit Analytics zustimmen" }).click();
   await expect(page.locator("app-spot-map .gm-style")).toBeVisible({ timeout: 20_000 });
   const progress = await page.evaluate(() => {
     const { ng } = window as unknown as {

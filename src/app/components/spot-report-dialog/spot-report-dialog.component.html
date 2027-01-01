@@ -88,10 +88,12 @@
   </div>
 </mat-dialog-content>
 <mat-dialog-actions class="d-flex justify-content-between p-3">
-    <button [class.concealed]="!isEditing || loading() || loadError()" matButton="text" color="warn" [disabled]="isSubmitting()" (click)="withdrawReport()" i18n>
+  @if (isEditing) {
+    <button [class.concealed]="loading() || loadError()" matButton="text" color="warn" [disabled]="isSubmitting()" (click)="withdrawReport()" i18n>
       Withdraw report
     </button>
-  <div class="d-flex gap-2">
+  }
+  <div class="d-flex gap-2 ms-auto">
     <button matButton [disabled]="isSubmitting()" (click)="onNoClick()" i18n="cancel button label">
       Cancel
     </button>

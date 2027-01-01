@@ -9,6 +9,7 @@ import {createRemoteJWKSet, jwtVerify} from "jose";
 import { ONEID_APPROVAL_BASIS, shouldApplyOneIdPolicy, validateOneIdThresholdResult } from "./externalAgeVerificationPolicy";
 import type { UserAgePolicySchema } from "../../src/db/schemas/UserSchema";
 import {profileAccessFieldsForPrivacy} from "../../src/db/utils/profile-access";
+import {SUPPORTED_UI_LOCALES} from "../../src/app/config/ui-locales";
 
 const ATTEMPTS = "age_assurance_external_attempts";
 const ATTEMPT_LIFETIME_MS = 10 * 60 * 1000;
@@ -251,7 +252,7 @@ export const oneIdAgeResult = async (
 
 // Only a language identifier crosses the client boundary, never a return URL.
 const verificationLocale = (value: unknown): string =>
-  typeof value === "string" && ["en", "de", "fr", "it", "es", "nl"].includes(value) ? value : "en";
+  typeof value === "string" && (SUPPORTED_UI_LOCALES as readonly string[]).includes(value) ? value : "en";
 
 export const externalVerificationReturnUrl = (locale?: unknown): string => {
   let url = new URL("https://pkspot.app");

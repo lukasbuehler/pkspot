@@ -3,8 +3,8 @@ import type { Writable } from "node:stream";
 import { BASE_URL, buildSitemapHeader, SUPPORTED_LOCALES } from "./sitemapXml";
 
 /** Limits of the sitemap protocol are 50,000 URLs and 50 MB per file. */
-const MAX_URLS = 30_000;
-const MAX_BYTES = 40 * 1024 * 1024;
+export const MAX_URLS = 30_000;
+export const MAX_BYTES = 40 * 1024 * 1024;
 const FOOTER = "</urlset>";
 const XML_BUFFER_TARGET_BYTES = 64 * 1024;
 
@@ -30,12 +30,15 @@ export class StorageXmlWriter implements SitemapFileWriter {
   private readonly writeStream: Writable;
   private readonly uploaded: Promise<void>;
 
-  constructor(private readonly file: StorageFile) {
+  constructor(
+    private readonly file: StorageFile,
+    cacheControl = "public, max-age=86400",
+  ) {
     this.writeStream = file.createWriteStream({
       resumable: false,
       metadata: {
         contentType: "application/xml",
-        cacheControl: "public, max-age=86400", // Cache for 24 hours
+        cacheControl,
       },
     });
     this.uploaded = new Promise<void>((resolve, reject) => {
@@ -98,15 +101,22 @@ export class SitemapFileSet {
 
   constructor(
     private readonly openFile: (name: string) => SitemapFileWriter,
-    private readonly limits = { urls: MAX_URLS, bytes: MAX_BYTES },
+    private readonly limits: {
+      urls: number;
+      bytes: number;
+      urlsPerPage?: number;
+    } = { urls: MAX_URLS, bytes: MAX_BYTES },
   ) {}
 
   /**
    * Adds the entries of one page, one per language. Pages of a group must come
    * one after another: only one file is open at a time.
    */
-  async addPage(group: string, xml: string): Promise<void> {
-    const urls = SUPPORTED_LOCALES.length;
+  async addPage(
+    group: string,
+    xml: string,
+    urls = this.limits.urlsPerPage ?? SUPPORTED_LOCALES.length,
+  ): Promise<void> {
     const bytes = Buffer.byteLength(xml);
     const full = this.current !== null &&
       (this.current.urls + urls > this.limits.urls ||
