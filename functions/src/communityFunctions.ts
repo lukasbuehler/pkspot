@@ -134,6 +134,9 @@ const SPOT_DIRECTORY_COLLECTION = "spot_directory";
 const IMPORT_FIELDS_POLL_MS = isEmulatorEnvironment ? 1_000 : 5_000;
 /** Without a newly finished Spot for this long, the others are not waited for. */
 const IMPORT_FIELDS_PATIENCE_MS = isEmulatorEnvironment ? 10_000 : 60_000;
+/** Leaves the rest of the Function's 9 minutes to the rebuild. */
+const IMPORT_FIELDS_MAX_WAIT_MS = 5 * 60_000;
+const MAX_IMPORT_REBUILD_ROUNDS = 3;
 const MAX_COMMUNITY_EVENT_PREVIEWS = 2;
 const COMMUNITY_EVENT_LOOKAHEAD_MONTHS = 6;
 const COMMUNITY_MERGE_CALLABLE_OPTIONS = {
@@ -642,10 +645,12 @@ const buildCommunityPickSections = (
       : null;
   };
 
-  const legacyParkourSpots = [...places.gyms, ...places.parks].slice(
-    0,
-    MAX_LEGACY_PARKOUR_PICKS
-  );
+  // Older apps do not know `places`, and they always had gymnastics gyms in here.
+  const legacyParkourSpots = [
+    ...places.gyms,
+    ...places.parks,
+    ...places.indoor.filter((spot) => spot.type === "gymnastics gym"),
+  ].slice(0, MAX_LEGACY_PARKOUR_PICKS);
   const legacyParkourSection: CommunityPickSectionSchema | null =
     legacyParkourSpots.length > 0
       ? {
@@ -1720,6 +1725,18 @@ const fetchImportedSpotDocs = async (
   return [...importedDocs.values()].filter((doc) => isSpotRuntimeDoc(doc.id));
 };
 
+const withoutLanding = async (
+  refs: FirebaseFirestore.DocumentReference[]
+): Promise<FirebaseFirestore.DocumentReference[]> => {
+  if (refs.length === 0) return [];
+  const snapshots = await refs[0]!.firestore.getAll(...refs, {
+    fieldMask: ["landing"],
+  });
+  return snapshots
+    .filter((doc) => doc.exists && !doc.data()?.landing)
+    .map((doc) => doc.ref);
+};
+
 /**
  * An import is complete before the triggers of its Spots are: they look up the
  * address and then write `landing`, which decides the community of a Spot.
@@ -1731,15 +1748,11 @@ const waitForImportedSpotFields = async (
   let pending = spotDocs
     .filter((doc) => !doc.data().landing)
     .map((doc) => doc.ref);
+  const latest = Date.now() + IMPORT_FIELDS_MAX_WAIT_MS;
   let patientUntil = Date.now() + IMPORT_FIELDS_PATIENCE_MS;
-  while (pending.length > 0 && Date.now() < patientUntil) {
+  while (pending.length > 0 && Date.now() < Math.min(patientUntil, latest)) {
     await new Promise((resolve) => setTimeout(resolve, IMPORT_FIELDS_POLL_MS));
-    const snapshots = await pending[0]!.firestore.getAll(...pending, {
-      fieldMask: ["landing"],
-    });
-    const left = snapshots
-      .filter((doc) => doc.exists && !doc.data()?.landing)
-      .map((doc) => doc.ref);
+    const left = await withoutLanding(pending);
     if (left.length < pending.length) {
       patientUntil = Date.now() + IMPORT_FIELDS_PATIENCE_MS;
     }
@@ -1764,9 +1777,27 @@ const rebuildCommunityPagesForImportedSpots = async (
     await batch.commit();
   }
 
-  const importedSpots = (await fetchImportedSpotDocs(db, importId)).map(
-    (doc) => ({ id: doc.id, data: doc.data() as SpotSchema })
-  );
+  // A Spot that gets its `landing` during the rebuild may find its own, newer
+  // page replaced by this older reading. Then the pages are built once more.
+  let communityCount = 0;
+  for (let round = 0; round < MAX_IMPORT_REBUILD_ROUNDS; round += 1) {
+    const spotDocs = await fetchImportedSpotDocs(db, importId);
+    communityCount = await rebuildCommunityPagesOfSpots(db, spotDocs);
+    const pending = spotDocs.filter((doc) => !doc.data().landing);
+    const left = await withoutLanding(pending.map((doc) => doc.ref));
+    if (left.length === pending.length) break;
+  }
+  return communityCount;
+};
+
+const rebuildCommunityPagesOfSpots = async (
+  db: admin.firestore.Firestore,
+  spotDocs: FirebaseFirestore.QueryDocumentSnapshot[]
+): Promise<number> => {
+  const importedSpots = spotDocs.map((doc) => ({
+    id: doc.id,
+    data: doc.data() as SpotSchema,
+  }));
   const importCountryCodes = [
     ...new Set(
       importedSpots

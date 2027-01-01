@@ -430,6 +430,7 @@ async function testLateImportedSpotFields() {
     });
     await db.collection("spots").doc(id).set({
       ...data, address: null, import_id: importId, source: importId,
+      type: index === 0 ? "gymnastics gym" : "urban landscape",
       community_rebuild_deferred: true,
     });
   }
@@ -452,10 +453,14 @@ async function testLateImportedSpotFields() {
   assertEqual(done.generated_count, 2, "Communities of the late import");
 
   await db.collection("spots").doc(ids[4]).update({ address });
-  await waitFor(async () => {
-    const page = (await db.collection("community_pages").doc(communityKey).get()).data();
-    return page?.published === true && page.counts?.totalSpots === 5 ? page : null;
+  const page = await waitFor(async () => {
+    const data = (await db.collection("community_pages").doc(communityKey).get()).data();
+    return data?.published === true && data.counts?.totalSpots === 5 ? data : null;
   }, `community ${communityKey} with the last imported spot`);
+  // Apps up to 1.3.3 do not know `places`; they find it where it always was.
+  const legacy = page.communityPicks.find(({ category }) => category === "parkour");
+  assertEqual(page.places.indoor.map(({ id }) => id), [ids[0]], "Indoor options of Vienna");
+  assertEqual(legacy?.spots.map(({ id }) => id), [ids[0]], "Gymnastics gyms in older apps");
 }
 
 async function testImportedSpotCommunityRebuild() {
