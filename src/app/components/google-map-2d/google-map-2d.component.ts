@@ -563,6 +563,8 @@ export class GoogleMap2dComponent
     const nativeMap = this.googleMap?.googleMap;
     if (!nativeMap) {
       this._areaForNewMap = null;
+      // The new map starts here, so a step still waiting is out of date.
+      this._clearPendingCameraOperation();
       this.zoomChange.emit(this._zoom());
       return;
     }
@@ -756,7 +758,8 @@ export class GoogleMap2dComponent
       const operation = this._pendingCameraOperation;
       if (!operation) return;
 
-      if (this._isMapViewportReady()) {
+      // While the map is rebuilt there is none to move, so wait for the new one.
+      if (this._isMapViewportReady() && this.googleMap?.googleMap) {
         this._pendingCameraOperation = null;
         operation.run();
         return;
@@ -3615,8 +3618,9 @@ export class GoogleMap2dComponent
   ): void {
     this._releaseNativeMapListeners();
     this._clearWebGlContextRecoveryTimeout();
-    // Both belong to the old map and would act on the new one.
+    // These belong to the old map and would act on the new one.
     this._clearCameraIdleWatchdog();
+    if (this._pendingCameraOperation?.isRecovery) this._clearPendingCameraOperation();
     this._featureBoundaryRequestVersion++;
     this._mapProfiler.record("google-map-2d:recreate-native-map", {
       fallback,
@@ -3703,6 +3707,7 @@ export class GoogleMap2dComponent
     }
     if (!this.googleMap?.googleMap) {
       this._areaForNewMap = { bounds, padding };
+      this._clearPendingCameraOperation();
       return;
     }
 

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GoogleMap2dComponent } from "./google-map-2d.component";
 
 const area = {
@@ -16,6 +16,8 @@ function createHarness() {
   ) as GoogleMap2dComponent;
   Object.assign(component, {
     _areaForNewMap: null,
+    _pendingCameraOperation: null,
+    _pendingCameraOperationFrameId: null,
     _debugMapEvent: vi.fn(),
     _allowProgrammaticCameraJump: vi.fn(),
     _setCommunityVisualZoom: vi.fn(),
@@ -51,6 +53,62 @@ describe("GoogleMap2dComponent before Google's map exists", () => {
     component.setCamera({ center: { lat: 46, lng: 7 }, zoom: 17 });
 
     googleMapExists();
+    expect(fitBounds).not.toHaveBeenCalled();
+  });
+});
+
+describe("a camera step that waits while the map is rebuilt", () => {
+  let frames: (() => void)[] = [];
+  const nextFrame = () => frames.splice(0).forEach((run) => run());
+  let isVisible = false;
+
+  beforeEach(() => {
+    frames = [];
+    isVisible = false;
+    vi.stubGlobal("requestAnimationFrame", (run: () => void) => frames.push(run));
+    vi.stubGlobal("cancelAnimationFrame", () => void frames.splice(0));
+  });
+  afterEach(() => void vi.unstubAllGlobals());
+
+  /** Asks the old map for the area while it has no size yet, then removes that map. */
+  function rebuildWhileWaiting() {
+    const { component, fitBounds } = createHarness();
+    Object.assign(component, {
+      _isMapViewportReady: () => isVisible,
+      _getMapViewportSize: () => ({ width: 0, height: 0 }),
+      _mapProfiler: { record: vi.fn() },
+      _runWhenMapViewportReady: GoogleMap2dComponent.prototype["_runWhenMapViewportReady"],
+      googleMap: { googleMap: {}, fitBounds: vi.fn() },
+    });
+    component.fitBounds(area, padding);
+    Object.assign(component, { googleMap: undefined });
+    return {
+      component,
+      fitBounds,
+      newMap: () => {
+        Object.assign(component, { googleMap: { googleMap: {}, fitBounds } });
+        component["_showAreaForNewMap"]();
+        nextFrame();
+        nextFrame();
+      },
+    };
+  }
+
+  it("moves the new map, also when the page had room again before it existed", () => {
+    const { fitBounds, newMap } = rebuildWhileWaiting();
+    isVisible = true;
+    nextFrame();
+
+    newMap();
+    expect(fitBounds).toHaveBeenCalledExactlyOnceWith(area, padding);
+  });
+
+  it("gives way to a camera position set after it", () => {
+    const { component, fitBounds, newMap } = rebuildWhileWaiting();
+    component.setCamera({ center: { lat: 46, lng: 7 }, zoom: 17 });
+    isVisible = true;
+
+    newMap();
     expect(fitBounds).not.toHaveBeenCalled();
   });
 });
