@@ -148,6 +148,19 @@ export interface CommunityChildSummarySchema {
   dryCount: number;
 }
 
+/** Where a border comes from. The map has to credit it. */
+export type BorderSource = "osm" | "os" | "census" | "abs";
+
+export interface CommunityBorderSchema {
+  /** What the map shows of it. Leaves out parts far away, such as Réunion. */
+  box: { north: number; south: number; east: number; west: number };
+  /** Rings in the format of `encodeRing`. Holes run the other way round. */
+  rings: string[];
+  sources: BorderSource[];
+  /** What the border was loaded for, see `communityBorderQuery`. */
+  query: string;
+}
+
 export type CommunityEventPreviewSchema = EventCardPreviewSchema;
 
 export interface CommunityImageSchema {
@@ -240,6 +253,11 @@ export interface CommunityPageSchema {
    * have a `geonames_id`.
    */
   towns?: CommunityTownSchema[];
+  /**
+   * Server-owned copy of the border, coarse enough to draw many of them at
+   * once. Null when there is none; missing until the page was rebuilt.
+   */
+  border?: CommunityBorderSchema | null;
   /** Web Mercator tile buckets derived from `bounds_center` for map search grouping. */
   tile_coordinates?: {
     z2: { x: number; y: number };
@@ -257,10 +275,6 @@ export interface CommunityPageSchema {
   visibility_bounds_east?: number;
   visibility_bounds_west?: number;
 
-  /**
-   * Google Maps region Place ID used to style the administrative boundary
-   * through data-driven styling. Country communities can omit this and let the
-   * client resolve the country Place ID from `displayName`.
-   */
+  /** Was used to draw Google's own border of a country until 1.3.3. */
   google_maps_place_id?: string;
 }

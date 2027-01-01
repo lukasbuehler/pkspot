@@ -1,12 +1,19 @@
 import { isPlatformBrowser } from "@angular/common";
-import { inject, Injectable, PLATFORM_ID } from "@angular/core";
-import type { CommunityTownSchema } from "../../db/schemas/CommunityPageSchema";
+import { inject, Injectable, PLATFORM_ID, signal } from "@angular/core";
+import type {
+  BorderSource,
+  CommunityBorderSchema,
+} from "../../db/schemas/CommunityPageSchema";
+import {
+  communityBorderQuery,
+  decodeRing,
+} from "../../db/utils/community-border";
 import { boundsAroundCircle } from "../shared/map-embed";
 import { ConsentService } from "./consent.service";
 import { GEO_URL } from "./geo-worker";
+import { SearchService } from "./search.service";
 
-/** Where a border comes from. The map has to credit it. */
-export type BorderSource = "osm" | "os" | "census" | "abs";
+export type { BorderSource };
 
 export interface CommunityOutline {
   bounds: google.maps.LatLngBoundsLiteral;
@@ -28,22 +35,28 @@ interface OutlineResponse {
 const MAX_WIDTHS_OF_CIRCLE = 3;
 
 /**
- * What the map shows when a community opens: its border. Where that reaches far
- * beyond the Spots, only the part around them, so they do not end up as one dot.
+ * What the map shows when a community opens: its border. Where the border of a
+ * town reaches far beyond the Spots, only the part around them, so they do not
+ * end up as one dot. Without a border, the circle around the Spots.
  */
 export function communityViewBounds(
-  center: google.maps.LatLngLiteral,
-  radiusM: number,
-  outline: CommunityOutline | null,
+  community: {
+    scope?: string;
+    center: google.maps.LatLngLiteral;
+    radiusM: number;
+  },
+  box: google.maps.LatLngBoundsLiteral | null,
 ): google.maps.LatLngBoundsLiteral {
+  const { center, radiusM } = community;
   const circle = boundsAroundCircle(center, radiusM);
-  if (!outline) return circle;
+  if (!box) return circle;
+  if (community.scope === "country") return box;
   const around = boundsAroundCircle(center, radiusM * MAX_WIDTHS_OF_CIRCLE);
   const view = {
-    north: Math.min(outline.bounds.north, around.north),
-    south: Math.max(outline.bounds.south, around.south),
-    east: Math.min(outline.bounds.east, around.east),
-    west: Math.max(outline.bounds.west, around.west),
+    north: Math.min(box.north, around.north),
+    south: Math.max(box.south, around.south),
+    east: Math.min(box.east, around.east),
+    west: Math.max(box.west, around.west),
   };
   return view.north > view.south && view.east > view.west ? view : circle;
 }
@@ -55,8 +68,11 @@ interface InFlightOutline {
 }
 
 /**
- * Loads the joined border of the towns in a community from our own geo Worker.
- * Where that has no address, communities keep their circle.
+ * The borders of communities, from two places. Our own geo Worker has the exact
+ * border of a country or of the joined towns of a community, for the one that is
+ * open. Every community also carries a coarse copy, for the overview and until
+ * the exact one has loaded. Without an address of the Worker, communities keep
+ * their circle.
  */
 @Injectable({ providedIn: "root" })
 export class CommunityOutlineService {
@@ -65,17 +81,71 @@ export class CommunityOutlineService {
   private readonly _resolved = new Map<string, CommunityOutline | null>();
   private readonly _inFlight = new Map<string, InFlightOutline>();
 
+  private readonly _search = inject(SearchService);
+  private readonly _coarse = signal<
+    ReadonlyMap<string, CommunityOutline | null>
+  >(new Map());
+  private readonly _coarseRequested = new Set<string>();
+  private readonly _decoded = new WeakMap<
+    CommunityBorderSchema,
+    CommunityOutline
+  >();
+
   /**
-   * The same towns always give the same text, so it also works as a key. Null
-   * without a border to load, and until the visitor agrees: framed pages and the
-   * page behind the welcome dialog contact nobody before that.
+   * Whether borders can be shown at all. Not until the visitor agrees: framed
+   * pages and the page behind the welcome dialog contact nobody before that.
    */
-  query(towns: readonly CommunityTownSchema[] | undefined): string | null {
-    if (!this._enabled || !this._hasConsent() || !towns?.length) return null;
-    return towns
-      .map(({ geonames_id, near }) => `town=${geonames_id},${near[0]},${near[1]}`)
-      .sort()
-      .join("&");
+  available(): boolean {
+    return this._enabled && this._hasConsent();
+  }
+
+  /** What to load for the exact border of a community. Null without a border to load. */
+  query(community: Parameters<typeof communityBorderQuery>[0]): string | null {
+    return this.available() ? communityBorderQuery(community) : null;
+  }
+
+  /** The coarse border that a community page carries. */
+  decode(border: CommunityBorderSchema): CommunityOutline {
+    const known = this._decoded.get(border);
+    if (known) return known;
+    const outline = {
+      bounds: border.box,
+      paths: border.rings.map(decodeRing),
+      sources: border.sources,
+    };
+    this._decoded.set(border, outline);
+    return outline;
+  }
+
+  /** Undefined until `loadCoarse` has an answer, null when there is no border. */
+  coarse(communityKey: string): CommunityOutline | null | undefined {
+    return this._coarse().get(communityKey);
+  }
+
+  /** Loads the coarse borders of many communities, each of them once. */
+  async loadCoarse(communityKeys: readonly string[]): Promise<void> {
+    if (!this.available()) return;
+    const missing = communityKeys.filter(
+      (key) => !this._coarseRequested.has(key),
+    );
+    if (!missing.length) return;
+    missing.forEach((key) => this._coarseRequested.add(key));
+    const borders = await this._search
+      .getCommunityBorders(missing)
+      .catch((error: unknown) => {
+        console.warn("The community borders could not be loaded", error);
+        // Circles for now. The next look at these communities asks again.
+        missing.forEach((key) => this._coarseRequested.delete(key));
+        return new Map<string, CommunityBorderSchema>();
+      });
+    this._coarse.update((known) => {
+      const next = new Map(known);
+      for (const key of missing) {
+        const border = borders.get(key);
+        next.set(key, border ? this.decode(border) : null);
+      }
+      return next;
+    });
   }
 
   /** Null when there is no border or it cannot be loaded; then the circle stays. */

@@ -1,4 +1,3 @@
-import { boundsAroundCircle } from "../../shared/map-embed";
 import {
   CommunityOutlineService,
   communityViewBounds,
@@ -99,7 +98,10 @@ import {
   buildVisibleEventMarkers,
 } from "../map/map-event-map-items.model";
 import { countries } from "../../../scripts/Countries";
-import { SpotMapComponent } from "../spot-map/spot-map.component";
+import {
+  SpotMapComponent,
+  type CommunityAreaOverlay,
+} from "../spot-map/spot-map.component";
 import {
   AsyncPipe,
   isPlatformServer,
@@ -245,17 +247,6 @@ type MapEventFilter = "live" | "competition" | "jam" | "camp";
 /** Community results can be narrowed to one geographic level. */
 // PK Spot has country and city communities only; regions may come later.
 type MapCommunityFilter = "country" | "locality";
-
-type CommunityCountryFocusData = {
-  boundsCenter?: [number, number];
-  boundsRadiusM?: number;
-  displayName: string;
-  countryCode?: string;
-  googleMapsPlaceId?: string;
-  country?: {
-    code?: string;
-  };
-};
 
 type MapViewportBbox = VisibleViewport["bbox"];
 
@@ -1282,16 +1273,13 @@ export class MapPageComponent
   private _mapObjectSearchVersion = 0;
   private _spotPreviewCache = new Map<string, PendingSpotPanel>();
   private _eventPreviewCache = new Map<string, PkEvent>();
-  private _countryViewportCache = new Map<
-    string,
-    google.maps.LatLngBounds | null
-  >();
-
-  /** The border of the open community. Until it arrives, and where there is none, the circle is drawn. */
+  /** The exact border of the open community. */
   private readonly _communityOutline = resource({
-    params: () =>
-      this._communityOutlines.query(this.selectedCommunityLanding()?.towns) ??
-      undefined,
+    params: () => {
+      const community =
+        this.selectedCommunityLanding() ?? this.pendingCommunityLanding();
+      return (community && this._communityBorderQuery(community)) ?? undefined;
+    },
     loader: ({ params, abortSignal }) =>
       this._communityOutlines.load(params, abortSignal),
   });
@@ -1302,48 +1290,57 @@ export class MapPageComponent
    * low-opacity circle so the user can see what area the chip refers to.
    * Null when no community variant is active.
    */
-  activeCommunityArea = computed<{
-    center: { lat: number; lng: number };
-    radiusM: number;
-    googleBoundary?: {
-      featureType: "COUNTRY";
-      placeId?: string;
-      query?: string;
-      region?: string;
-    };
-    outline?: CommunityOutline | null;
-  } | null>(() => {
+  activeCommunityArea = computed<CommunityAreaOverlay | null>(() => {
     const data =
       this.selectedCommunityLanding() ?? this.pendingCommunityLanding();
-    if (!data) return null;
-    if (
-      !data.boundsCenter ||
-      typeof data.boundsRadiusM !== "number" ||
-      data.boundsCenter.length < 2
-    ) {
-      return null;
-    }
-    const [lat, lng] = data.boundsCenter;
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    const circle = data && this._communityCircle(data);
+    if (!circle) return null;
 
+    const outline =
+      this._communityOutline.value() ?? this._coarseCommunityOutline(data);
     return {
-      center: { lat, lng },
-      radiusM: data.boundsRadiusM,
-      outline: this._communityOutline.value(),
-      googleBoundary:
-        data.scope === "country"
-          ? {
-              featureType: "COUNTRY",
-              placeId: data.googleMapsPlaceId,
-              query: data.displayName,
-              region:
-                "country" in data
-                  ? data.country.code?.toUpperCase()
-                  : data.countryCode?.toUpperCase(),
-            }
-          : undefined,
+      ...circle,
+      outline,
+      // Only the page of a town knows its border, so its preview waits for that.
+      outlineLoading:
+        !outline &&
+        (this._communityOutline.isLoading() ||
+          (this._communityOutlines.available() &&
+            data !== this.selectedCommunityLanding())),
     };
   });
+
+  private _communityBorderQuery(
+    community: CommunityLandingPageData | MapIslandCommunity,
+  ): string | null {
+    return this._communityOutlines.query({
+      scope: community.scope,
+      countryCode:
+        "country" in community ? community.country.code : community.countryCode,
+      towns: "towns" in community ? community.towns : undefined,
+    });
+  }
+
+  private _coarseCommunityOutline(
+    community: CommunityLandingPageData | MapIslandCommunity,
+  ): CommunityOutline | null {
+    return "border" in community && community.border
+      ? this._communityOutlines.decode(community.border)
+      : (this._communityOutlines.coarse(community.communityKey) ?? null);
+  }
+
+  private _communityCircle(
+    community: Pick<
+      CommunityLandingPageData,
+      "scope" | "boundsCenter" | "boundsRadiusM"
+    > | MapIslandCommunity,
+  ): { center: google.maps.LatLngLiteral; radiusM: number } | null {
+    const [lat, lng] = community.boundsCenter ?? [];
+    const radiusM = community.boundsRadiusM;
+    return Number.isFinite(lat) && Number.isFinite(lng) && Number.isFinite(radiusM)
+      ? { center: { lat: lat!, lng: lng! }, radiusM: radiusM! }
+      : null;
+  }
 
   /**
    * Top community pages by spot count, surfaced as a "Popular parkour
@@ -1459,6 +1456,7 @@ export class MapPageComponent
           : undefined,
         center: { lat: c.boundsCenter![0], lng: c.boundsCenter![1] },
         radiusM: c.boundsRadiusM!,
+        borderBox: this._communityOutlines.available() ? c.borderBox : undefined,
       }));
   });
 
@@ -1907,7 +1905,7 @@ export class MapPageComponent
     const requestVersion = ++this._communityRouteLoadVersion;
     this.pendingCommunityLanding.set(community);
     this._openInfoPanel();
-    this._focusCommunityPreviewOnMap(community);
+    this._focusCommunityPreviewOnMap(community, { pageFollows: true });
     if (community.canonicalPath) {
       this.panelBackTarget.set(
         this._getCurrentPanelBackTarget(community.canonicalPath),
@@ -5602,27 +5600,9 @@ export class MapPageComponent
       return false;
     }
 
-    if (communityLanding.scope === "country") {
-      this._focusCountryCommunityOnMap(communityLanding);
-      return true;
-    }
+    if (this._focusCommunityArea(communityLanding)) return true;
 
     const coordinates = this._extractCommunityCoordinates(communityLanding);
-    if (
-      communityLanding.boundsCenter &&
-      typeof communityLanding.boundsRadiusM === "number"
-    ) {
-      const [lat, lng] = communityLanding.boundsCenter;
-      if (Number.isFinite(lat) && Number.isFinite(lng)) {
-        this._focusCommunityArea(
-          communityLanding,
-          { lat, lng },
-          communityLanding.boundsRadiusM,
-        );
-        return true;
-      }
-    }
-
     if (coordinates.length === 0) {
       return false;
     }
@@ -5664,21 +5644,30 @@ export class MapPageComponent
     return true;
   }
 
-  /** Moves the map once: to the border if it arrives soon, otherwise to the circle. */
+  /**
+   * Moves the map once: to the border, which most communities know from the
+   * start. Otherwise it waits a moment for the border to load, and then takes
+   * the circle. False when the community has no area at all.
+   */
   private _focusCommunityArea(
-    community: CommunityLandingPageData,
-    center: google.maps.LatLngLiteral,
-    radiusM: number,
-  ): void {
-    const area = (outline: CommunityOutline | null) =>
+    community: CommunityLandingPageData | MapIslandCommunity,
+  ): boolean {
+    const circle = this._communityCircle(community);
+    if (!circle) return false;
+    const area = (box: google.maps.LatLngBoundsLiteral | null) =>
       new google.maps.LatLngBounds(
-        communityViewBounds(center, radiusM, outline),
+        communityViewBounds({ ...circle, scope: community.scope }, box),
       );
-    const query = this._communityOutlines.query(community.towns);
+
+    const box =
+      ("borderBox" in community && community.borderBox) ||
+      this._coarseCommunityOutline(community)?.bounds;
+    const query = box ? null : this._communityBorderQuery(community);
     if (!query) {
-      this.spotMap?.focusBounds(area(null));
-      return;
+      this.spotMap?.focusBounds(area(box ?? null));
+      return true;
     }
+
     const controller = new AbortController();
     let patienceTimer: ReturnType<typeof setTimeout> | undefined;
     const patience = new Promise<null>((resolve) => {
@@ -5696,20 +5685,14 @@ export class MapPageComponent
           clearTimeout(patienceTimer);
           controller.abort();
         })
-        .then(area),
+        .then((outline) => area(outline?.bounds ?? null)),
     );
+    return true;
   }
 
   private _focusCommunityPreviewOnMap(
-    community: Pick<
-      CommunitySearchPreview,
-      | "boundsCenter"
-      | "boundsRadiusM"
-      | "scope"
-      | "displayName"
-      | "countryCode"
-      | "googleMapsPlaceId"
-    >,
+    community: MapIslandCommunity,
+    { pageFollows = false } = {},
   ): void {
     if (
       !isPlatformBrowser(this.platformId) ||
@@ -5719,122 +5702,24 @@ export class MapPageComponent
       return;
     }
 
-    if (community.scope === "country") {
-      this._focusCountryCommunityOnMap(community);
-      return;
-    }
-
     if (
-      !community.boundsCenter ||
-      typeof community.boundsRadiusM !== "number"
+      pageFollows &&
+      community.scope !== "country" &&
+      !community.borderBox &&
+      !this._coarseCommunityOutline(community) &&
+      this._communityOutlines.available()
     ) {
+      // Only the page knows the border of this town. Moving to the circle now
+      // would mean a second move as soon as the page is there.
+      this._lastFocusedCommunityKey = null;
       return;
     }
 
-    const [lat, lng] = community.boundsCenter;
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      return;
-    }
-
-    this.spotMap.focusBounds(
-      new google.maps.LatLngBounds(
-        boundsAroundCircle({ lat, lng }, community.boundsRadiusM),
-      ),
-    );
-  }
-
-  private _focusCountryCommunityOnMap(
-    community: CommunityCountryFocusData,
-  ): void {
-    if (!isPlatformBrowser(this.platformId) || !this.spotMap) {
-      return;
-    }
-
-    const [lat, lng] = community.boundsCenter ?? [];
-    const radiusM = community.boundsRadiusM;
-    const focusedBoundsFromRadius =
-      Number.isFinite(lat) &&
-      Number.isFinite(lng) &&
-      typeof radiusM === "number" &&
-      Number.isFinite(radiusM) &&
-      radiusM > 0;
-    if (focusedBoundsFromRadius) {
-      this.spotMap.focusBounds(
-        new google.maps.LatLngBounds(
-          boundsAroundCircle({ lat: Number(lat), lng: Number(lng) }, radiusM),
-        ),
-      );
-    }
-
-    if (
-      !focusedBoundsFromRadius &&
-      Number.isFinite(lat) &&
-      Number.isFinite(lng)
-    ) {
-      this.spotMap.focusPoint({ lat: Number(lat), lng: Number(lng) }, 5);
-    }
-
-    void this._getCountryViewportBounds(community).then((bounds) => {
-      if (bounds && this.spotMap) {
-        this.spotMap.focusBounds(bounds);
-      }
-    });
-  }
-
-  private async _getCountryViewportBounds(
-    community: CommunityCountryFocusData,
-  ): Promise<google.maps.LatLngBounds | null> {
-    if (!this.mapsService.isApiLoaded() || typeof google === "undefined") {
-      return null;
-    }
-
-    const countryCode =
-      community.countryCode ?? community.country?.code ?? undefined;
-    const cacheKey = (
-      community.googleMapsPlaceId ||
-      countryCode ||
-      community.displayName
-    ).toLowerCase();
-    if (this._countryViewportCache.has(cacheKey)) {
-      return this._countryViewportCache.get(cacheKey) ?? null;
-    }
-
-    try {
-      if (community.googleMapsPlaceId) {
-        const place = await this.mapsService.getGooglePlaceById(
-          community.googleMapsPlaceId,
-          "location",
-        );
-        const viewport =
-          (place as { viewport?: google.maps.LatLngBounds | null }).viewport ??
-          null;
-        this._countryViewportCache.set(cacheKey, viewport);
-        return viewport;
-      }
-
-      const { Place } = (await google.maps.importLibrary(
-        "places",
-      )) as google.maps.PlacesLibrary;
-      const { places } = await Place.searchByText({
-        textQuery: community.displayName,
-        fields: ["id", "viewport"],
-        includedType: "country",
-        maxResultCount: 1,
-        region: countryCode,
-        useStrictTypeFiltering: true,
-      });
-      const viewport =
-        (
-          places[0] as
-            | { viewport?: google.maps.LatLngBounds | null }
-            | undefined
-        )?.viewport ?? null;
-      this._countryViewportCache.set(cacheKey, viewport);
-      return viewport;
-    } catch (error) {
-      console.warn("MapPage: failed to resolve country viewport", error);
-      this._countryViewportCache.set(cacheKey, null);
-      return null;
+    const focused = this._focusCommunityArea(community);
+    // The page shows the same area. Moving there again would pull the map back
+    // from wherever the person has gone while it loaded.
+    if (focused && pageFollows) {
+      this._lastFocusedCommunityKey = community.communityKey;
     }
   }
 

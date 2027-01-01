@@ -690,8 +690,55 @@ describe("SearchService", () => {
           "merged_community_keys", "place_localization.names",
         ]));
         expect(fields).not.toContain("description");
+        // Only the box. The lines of all borders are loaded where they are drawn.
+        expect(fields).toContain("border.box");
+        expect(fields).not.toContain("border");
         expect(parameters.highlight_fields).toBe("none");
       }
+    });
+
+    it("gives the box of the border, and nothing where a side is missing", async () => {
+      const box = { north: 47.4, south: 47.3, east: 8.6, west: 8.4 };
+      typesenseSearchMock.mockResolvedValueOnce({
+        found: 2,
+        hits: [
+          { document: { communityKey: "zurich", displayName: "Zürich", border: { box } } },
+          { document: { communityKey: "sydney", displayName: "Sydney", border: { box: { north: 1 } } } },
+        ],
+      });
+      const communities = await service.listCommunities(2);
+      expect(communities.map(({ borderBox }) => borderBox)).toEqual([box, undefined]);
+    });
+  });
+
+  describe("getCommunityBorders", () => {
+    const border = {
+      box: { north: 47.4, south: 47.3, east: 8.6, west: 8.4 },
+      rings: ["_p~iF~ps|U"],
+      sources: ["osm"],
+      query: "town=2657896,47.4,8.5",
+    };
+
+    it("asks for 50 communities at a time and leaves out those without a border", async () => {
+      typesenseSearchMock.mockImplementation(async ({ filter_by }: { filter_by: string }) => ({
+        hits: [...filter_by.matchAll(/`(.+?)`/gu)].map(([, communityKey]) => ({
+          document: {
+            communityKey,
+            ...(communityKey === "key-7" ? {} : { border }),
+          },
+        })),
+      }));
+      const keys = Array.from({ length: 120 }, (_, index) => `key-${index}`);
+      const borders = await service.getCommunityBorders([...keys, "key-0"]);
+      expect(typesenseSearchMock.mock.calls.map(([{ per_page }]) => per_page)).toEqual([50, 50, 20]);
+      expect(borders.size).toBe(119);
+      expect(borders.get("key-0")).toEqual(border);
+      expect(borders.has("key-7")).toBe(false);
+    });
+
+    it("asks for nothing without communities", async () => {
+      expect((await service.getCommunityBorders([])).size).toBe(0);
+      expect(typesenseSearchMock).not.toHaveBeenCalled();
     });
   });
 

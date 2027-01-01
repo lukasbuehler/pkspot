@@ -35,6 +35,8 @@ export interface CommunityMapMarker {
   pinSize?: number;
   center: { lat: number; lng: number };
   radiusM: number;
+  /** Present when the community has a border that the map can load. */
+  borderBox?: google.maps.LatLngBoundsLiteral;
 }
 
 @Component({

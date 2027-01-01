@@ -861,6 +861,7 @@ describe("Typesense communities_v1 ↔ CommunityPageSchema", () => {
     "visibility_bounds_south",
     "visibility_bounds_east",
     "visibility_bounds_west",
+    "border",
     "google_maps_place_id",
     "place_localization.region.names",
   ] as const;
@@ -924,6 +925,7 @@ describe("Typesense communities_v1 ↔ CommunityPageSchema", () => {
     "counts.totalSpots": "int32",
     "counts.topRated": "int32",
     "counts.dry": "int32",
+    border: "object",
     bounds_center: "typesense-geopoint-array",
     bounds_radius_m: "float",
     ...tileCoordinateFieldTypes,
@@ -998,6 +1000,7 @@ describe("Typesense communities_v1 ↔ CommunityPageSchema", () => {
       source: "visibility_bounds_west",
     },
 
+    border: { kind: "direct", source: "border" },
     "image.url": { kind: "direct", source: "image.url" },
     published: { kind: "direct", source: "published" },
     _force_sync: {

@@ -303,18 +303,6 @@ describe("MapPageComponent URL-driven panel state", () => {
     );
   });
 
-  it("uses country viewport lookup instead of spot-density radius for country focus", () => {
-    const source = readFileSync(componentPath, "utf8");
-    const focusMethod = source.match(
-      /private _focusCommunityOnMap[\s\S]*?\n  private _focusCommunityPreviewOnMap/
-    )?.[0];
-
-    expect(focusMethod).toContain('communityLanding.scope === "country"');
-    expect(source).toContain("private async _getCountryViewportBounds");
-    expect(source).toContain('includedType: "country"');
-    expect(source).toContain('fields: ["id", "viewport"]');
-  });
-
   it("stores map object type separately from spot filter chips", () => {
     const source = readFileSync(componentPath, "utf8");
     const updateMethod = source.match(/\n  updateMapURL\([\s\S]*?\n  \}/)?.[0];

@@ -135,7 +135,7 @@ describe("Cloud Functions generation policy", () => {
     );
 
     expect(communitySource).toMatch(
-      /export const rebuildAllCommunityPages = onDocumentCreated\([\s\S]*?\{ document: MANUAL_REBUILD_DOC, timeoutSeconds: 540, memory: "1GiB" \}/u
+      /export const rebuildAllCommunityPages = onDocumentCreated\([\s\S]*?document: MANUAL_REBUILD_DOC,\s*timeoutSeconds: 540,\s*memory: "1GiB",/u
     );
     // A merge ends with the same full rebuild.
     expect(communitySource).toMatch(

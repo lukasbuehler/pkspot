@@ -30,6 +30,10 @@ import {
   eventOrganizerPreviewFields,
   type EventOrganizerPreviewFields,
 } from "../components/events-page/event-search-preview-from-event";
+import type {
+  BorderSource,
+  CommunityBorderSchema,
+} from "../../db/schemas/CommunityPageSchema";
 import type { EventRSVPCountsSchema } from "../../db/schemas/EventRSVPSchema";
 import type {
   EventCategory,
@@ -64,6 +68,8 @@ import {
 
 /** How many Spots the map loads as presence dots per viewport. */
 export const MAP_SPOT_PRESENCE_LIMIT = 1000;
+/** Keeps the address of the request short enough. */
+const COMMUNITY_BORDERS_PER_REQUEST = 50;
 /** Server renders give up on Typesense after this long. */
 export const SSR_TYPESENSE_TIMEOUT_MS = 3000;
 
@@ -110,7 +116,7 @@ export class SearchService {
     "id", "communityKey", "displayName", "preferredSlug", "canonicalPath",
     "scope", "geography", "counts.totalSpots", "image.url",
     "merged_community_keys", "bounds_center", "bounds_radius_m",
-    "google_maps_place_id", "place_localization.names",
+    "border.box", "place_localization.names",
     "place_localization.region.names", "place_name_overrides",
   ].join(",");
 
@@ -469,7 +475,7 @@ export class SearchService {
         : [],
       boundsCenter,
       boundsRadiusM,
-      googleMapsPlaceId: doc?.google_maps_place_id ?? undefined,
+      borderBox: readBorderBox(doc?.border?.box),
       textMatch: readTextMatch(hit),
     };
   }
@@ -558,6 +564,46 @@ export class SearchService {
       console.error("typesense communities error:", error);
       return [];
     }
+  }
+
+  /**
+   * The coarse borders of communities, to draw many of them on the map. A
+   * community without a border is missing in the answer.
+   */
+  public async getCommunityBorders(
+    communityKeys: readonly string[],
+  ): Promise<Map<string, CommunityBorderSchema>> {
+    const keys = SearchService._uniqueFilterValues(communityKeys);
+    const pages: string[][] = [];
+    for (let i = 0; i < keys.length; i += COMMUNITY_BORDERS_PER_REQUEST) {
+      pages.push(keys.slice(i, i + COMMUNITY_BORDERS_PER_REQUEST));
+    }
+    const results = await Promise.all(
+      pages.map((page) =>
+        this.client
+          .collections<{ communityKey?: string; border?: unknown }>(
+            this.TYPESENSE_COLLECTION_COMMUNITIES,
+          )
+          .documents()
+          .search({
+            q: "*",
+            query_by: "displayName",
+            filter_by: SearchService._arrayFilter("communityKey", page),
+            include_fields: "communityKey,border",
+            highlight_fields: "none",
+            per_page: page.length,
+            page: 1,
+          }),
+      ),
+    );
+    return new Map(
+      results.flatMap(({ hits }) =>
+        (hits ?? []).flatMap(({ document: { communityKey, border } }) => {
+          const known = readCommunityBorder(border);
+          return communityKey && known ? [[communityKey, known] as const] : [];
+        }),
+      ),
+    );
   }
 
   public async getCommunityPreviewsByKeys(
@@ -2887,6 +2933,25 @@ function readString(value: unknown): string | undefined {
     : undefined;
 }
 
+function readBorderBox(value: unknown): CommunityBorderSchema["box"] | undefined {
+  const { north, south, east, west } = (value ?? {}) as Record<string, unknown>;
+  return [north, south, east, west].every((side) => Number.isFinite(side))
+    ? ({ north, south, east, west } as CommunityBorderSchema["box"])
+    : undefined;
+}
+
+function readCommunityBorder(value: unknown): CommunityBorderSchema | undefined {
+  const { box, rings, sources, query } = (value ?? {}) as Record<string, unknown>;
+  const bounds = readBorderBox(box);
+  if (!bounds || !Array.isArray(rings) || !Array.isArray(sources)) return undefined;
+  return {
+    box: bounds,
+    rings: rings.filter((ring): ring is string => typeof ring === "string"),
+    sources: sources as BorderSource[],
+    query: readString(query) ?? "",
+  };
+}
+
 function readEventLinkKind(value: unknown): EventLinkKind {
   return (
     value === "website" ||
@@ -3017,7 +3082,8 @@ export interface CommunitySearchPreview {
   mergedCommunityKeys?: string[];
   boundsCenter?: [number, number];
   boundsRadiusM?: number;
-  googleMapsPlaceId?: string;
+  /** What the map shows when the community opens. Missing where no border is known. */
+  borderBox?: CommunityBorderSchema["box"];
   /** Present on search hits only; used to compare relevance across sections. */
   textMatch?: SearchTextMatch;
 }

@@ -4,8 +4,11 @@ import type { CommunityMapMarker } from "./community-dot-marker.component";
 import {
   COMMUNITY_DOTS_PER_TILE,
   COMMUNITY_DOT_SIZE_PX,
+  communitiesWithArea,
   communityCircleDiameterPx,
+  isCommunityAreaClickable,
   limitCommunityDotsPerTile,
+  shouldShowCommunityArea,
   shouldShowCommunityAreaPresence,
   shouldShowCommunityDot,
   shouldShowCommunityPin,
@@ -107,5 +110,77 @@ describe("full community pin handoff", () => {
   it("accounts for the pin scale at the handoff", () => {
     expect(shouldShowCommunityPin({ ...pin, pinSize: 0.5 }, 11)).toBe(false);
     expect(shouldShowCommunityPin({ ...pin, pinSize: 1 }, 11)).toBe(true);
+  });
+});
+
+describe("communities with a border", () => {
+  /** About 17 km high and 15 km wide, around only a few Spots. */
+  const town: CommunityMapMarker = {
+    ...locality,
+    borderBox: { north: 47.1, south: 46.95, east: 8.1, west: 7.9 },
+  };
+  const country: CommunityMapMarker = {
+    ...locality,
+    communityKey: "country",
+    scope: "country",
+    pinVisible: true,
+    borderBox: { north: 47.8, south: 45.8, east: 10.5, west: 6 },
+  };
+  const zooms = (shown: (zoom: number) => boolean) =>
+    Array.from({ length: 19 }, (_, zoom) => zoom).filter(shown);
+
+  it("goes from a dot to the area by the size of the border, not of the circle", () => {
+    const dots = zooms((zoom) => shouldShowCommunityDot(town, zoom));
+    const areas = zooms((zoom) => shouldShowCommunityArea(town, zoom));
+    expect(shouldShowCommunityDot(locality, 8)).toBe(true);
+    expect(areas[0]).toBe(8);
+    expect(dots.at(-1)).toBe(7);
+  });
+
+  it("ends the area once it is much larger than any screen, without a dot in its place", () => {
+    const last = zooms((zoom) => shouldShowCommunityArea(town, zoom)).at(-1)!;
+    expect(last).toBe(13);
+    expect(shouldShowCommunityDot(town, last + 1)).toBe(false);
+  });
+
+  it("leaves the taps to the map where the area fills most of it", () => {
+    expect(isCommunityAreaClickable(town, 10)).toBe(true);
+    expect(isCommunityAreaClickable(town, 13)).toBe(false);
+  });
+
+  it("shows a country as an area only together with its pin", () => {
+    expect(shouldShowCommunityArea(country, 5)).toBe(true);
+    expect(shouldShowCommunityArea(country, 12)).toBe(false);
+    expect(shouldShowCommunityArea({ ...country, pinVisible: false }, 5)).toBe(false);
+    expect(shouldShowCommunityArea({ ...country, borderBox: undefined }, 5)).toBe(false);
+  });
+
+  it("keeps the pin of a town on top of its border", () => {
+    const pin = { ...town, pinVisible: true, showAreaPresence: true };
+    expect(zooms((zoom) => shouldShowCommunityPin(pin, zoom))).toHaveLength(19);
+  });
+
+  it("draws the border of a town once when a part of it is a community too", () => {
+    const part = { ...town, communityKey: "part", radiusM: 300 };
+    const neighbour = {
+      ...town,
+      communityKey: "neighbour",
+      borderBox: { ...town.borderBox!, east: 8.2 },
+    };
+    expect(
+      communitiesWithArea([town, part, neighbour, country], 9).map(
+        ({ communityKey }) => communityKey,
+      ),
+    ).toEqual(["test-community", "neighbour", "country"]);
+  });
+
+  it("measures a country on both sides of the date line by its real width", () => {
+    const fiji = {
+      ...country,
+      center: { lat: -17, lng: 179 },
+      borderBox: { north: -12.4, south: -20.7, east: -178.2, west: 176.9 },
+    };
+    expect(shouldShowCommunityArea(fiji, 6)).toBe(true);
+    expect(shouldShowCommunityArea(fiji, 12)).toBe(false);
   });
 });

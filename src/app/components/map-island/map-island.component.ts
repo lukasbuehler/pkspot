@@ -13,6 +13,7 @@ import { MatIconModule } from "@angular/material/icon";
 import { MatTooltipModule } from "@angular/material/tooltip";
 import { Event as PkEvent } from "../../../db/models/Event";
 import { LocaleCode } from "../../../db/models/Interfaces";
+import type { CommunityBorderSchema } from "../../../db/schemas/CommunityPageSchema";
 import {
   eventImageDisplaySrc,
   eventStatusLabel,
@@ -37,7 +38,7 @@ export interface MapIslandCommunity {
   imageUrl?: string;
   boundsCenter?: [number, number];
   boundsRadiusM?: number;
-  googleMapsPlaceId?: string;
+  borderBox?: CommunityBorderSchema["box"];
 }
 
 /**

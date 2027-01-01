@@ -102,7 +102,8 @@ export interface CommunityLandingPageData {
   boundsRadiusM?: CommunityPageSchema["bounds_radius_m"];
   /** Towns whose joined border is the area of this community. */
   towns?: CommunityPageSchema["towns"];
-  googleMapsPlaceId?: CommunityPageSchema["google_maps_place_id"];
+  /** The coarse copy of that border, at hand before the exact one has loaded. */
+  border?: CommunityPageSchema["border"];
   notFound?: boolean;
 }
 
@@ -293,7 +294,7 @@ export class LandingPagesService {
       boundsCenter: pageDoc.bounds_center,
       boundsRadiusM: pageDoc.bounds_radius_m,
       towns: this._communityTowns(pageDoc),
-      googleMapsPlaceId: pageDoc.google_maps_place_id,
+      border: pageDoc.border,
     };
   }
 

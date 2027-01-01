@@ -51,10 +51,10 @@ pages without scripts stay dark. Check every visual change in both themes.
   `dark-theme-only` and `light-theme-only`, and load lazily.
 - Publishing a map style in the Google Cloud Console changes every released app
   at once. The satellite view has no dark version: it always uses the light
-  style of the map ID, also in dark mode. The dark style takes its Country
-  layer, the outlines of country pages, from the light one too. So never
-  restyle the light slot of `environment.mapId`; the light theme has its own
-  map ID. Check roadmap and satellite in both themes before publishing.
+  style of the map ID, also in dark mode. So never restyle the light slot of
+  `environment.mapId`; the light theme has its own map ID. Check roadmap and
+  satellite in both themes before publishing. Keep the Country layer of that map
+  ID switched on: apps up to 1.3.3 draw the outlines of country pages with it.
 - Code that needs a colour value (map features, canvas) reads it with
   `ThemeService.colorAsHex()` inside an effect or computed. A Google map takes
   its style only when it is created, so `google-map-2d` rebuilds the map on a

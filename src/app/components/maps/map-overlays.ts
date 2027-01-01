@@ -27,12 +27,3 @@ export interface MapPolygonOverlay {
   paths: google.maps.LatLngLiteral[] | google.maps.LatLngLiteral[][];
   options?: google.maps.PolygonOptions;
 }
-
-export interface MapFeatureBoundaryOverlay {
-  id: string;
-  featureType: "COUNTRY";
-  placeId?: string;
-  query?: string;
-  region?: string;
-  options?: google.maps.FeatureStyleOptions;
-}

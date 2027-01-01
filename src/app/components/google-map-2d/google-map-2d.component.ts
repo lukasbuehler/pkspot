@@ -93,7 +93,6 @@ import { SpotPreviewMarkerComponent } from "../spot-preview-marker/spot-preview-
 import {
   MapBoundsOverlay,
   MapCircleOverlay,
-  MapFeatureBoundaryOverlay,
   MapPolygonOverlay,
   MapPointMarker,
 } from "../maps/map-overlays";
@@ -299,8 +298,7 @@ export interface PickedSpotMarker {
  * Google draws the satellite view with the light style of a map ID, also in
  * dark mode, so a light style on the shared ID would change the satellite view
  * of every released version. Google draws its default light style for an ID it
- * does not know, and advanced markers work. Such a map has no country boundary
- * layer; see `activeAreaCircleOverlays` in SpotMapComponent.
+ * does not know, and advanced markers work.
  */
 const LIGHT_MAP_ID = "PKSPOT_LIGHT";
 
@@ -1850,7 +1848,7 @@ export class GoogleMap2dComponent
    * Google Maps' own required attribution.
    */
   readonly showOsmAttribution = input(false);
-  /** Sources of the community border that is drawn. */
+  /** Sources of the community borders that are drawn. */
   readonly borderSources = input<readonly BorderSource[]>([]);
   readonly dataCredits = computed(() =>
     mapDataCredits(this.borderSources(), this.showOsmAttribution()),
@@ -1862,15 +1860,11 @@ export class GoogleMap2dComponent
   readonly circleOverlays = input<MapCircleOverlay[]>([]);
   readonly boundsOverlays = input<MapBoundsOverlay[]>([]);
   readonly polygonOverlays = input<MapPolygonOverlay[]>([]);
-  readonly featureBoundaryOverlay = input<MapFeatureBoundaryOverlay | null>(null);
   readonly pointMarkerClick = output<MapPointMarker>();
   readonly communityMarkerClick = output<string>();
   readonly circleOverlayClick = output<MapCircleOverlay>();
   readonly boundsOverlayClick = output<MapBoundsOverlay>();
   readonly polygonOverlayClick = output<MapPolygonOverlay>();
-  private _featureBoundaryLayer: google.maps.FeatureLayer | null = null;
-  private _featureBoundaryRequestVersion = 0;
-  private _featureBoundaryPlaceIdCache = new Map<string, string | null>();
   private _markerCollisionLayoutCache: MarkerCollisionLayoutCache | null = null;
   private _visibleRegularSpotMarkersCache: VisibleRegularSpotMarkersCache | null =
     null;
@@ -2431,7 +2425,6 @@ export class GoogleMap2dComponent
     this._watchMapCanvasContextLoss();
     this._removeMapDiagnostics?.();
     this._removeMapDiagnostics = this._mapProfiler.registerMap(this.googleMap.googleMap!);
-    void this._updateFeatureBoundaryStyle();
 
     if (this.isDebug()) {
       this._startFpsLoop();
@@ -2654,10 +2647,6 @@ export class GoogleMap2dComponent
       this._applyFitBounds();
     }
 
-    if (changes["featureBoundaryOverlay"]) {
-      void this._updateFeatureBoundaryStyle();
-    }
-
     if (changes["showGeolocation"]) {
       this._ensurePassiveGeolocationWatch();
     }
@@ -2690,8 +2679,6 @@ export class GoogleMap2dComponent
       this.isApiLoadedSubscription.unsubscribe();
     if (this.consentSubscription) this.consentSubscription.unsubscribe();
     this._releaseNativeMapListeners();
-    this._featureBoundaryRequestVersion++;
-    this._clearFeatureBoundaryStyle();
     this._clearInvalidCameraRecoveryTimeout();
     this._clearCameraRecoveryVerificationTimeout();
     this._clearWebGlContextRecoveryTimeout();
@@ -2699,157 +2686,6 @@ export class GoogleMap2dComponent
     this._clearPendingCameraOperation();
     this._clearCameraIdleWatchdog();
     this._stopFpsLoop();
-  }
-
-  private async _updateFeatureBoundaryStyle(): Promise<void> {
-    const requestVersion = ++this._featureBoundaryRequestVersion;
-    this._clearFeatureBoundaryStyle();
-
-    const boundary = this.featureBoundaryOverlay();
-    const map = this.googleMap?.googleMap;
-    if (!boundary || !map || typeof google === "undefined") {
-      return;
-    }
-    if (!this._appSettings.enableVectorMaps() || map.getRenderingType() !== "VECTOR") {
-      this._mapProfiler.recordThrottled(
-        "google-map-2d:feature-boundary-skipped-raster",
-        { featureType: boundary.featureType },
-        2_000,
-      );
-      return;
-    }
-
-    const capabilities = map.getMapCapabilities();
-    if (!capabilities.isDataDrivenStylingAvailable) {
-      console.warn(
-        "Google Maps data-driven styling is not available for this map yet.",
-        capabilities,
-      );
-      return;
-    }
-
-    const featureType = await this._getFeatureBoundaryFeatureType(
-      boundary.featureType,
-    );
-    if (requestVersion !== this._featureBoundaryRequestVersion || map.getRenderingType() !== "VECTOR") {
-      return;
-    }
-    if (!featureType) {
-      console.warn("Google Maps boundary feature types are not available.");
-      return;
-    }
-
-    const layer = map.getFeatureLayer(featureType);
-    if (!layer.isAvailable) {
-      console.warn(
-        "Google Maps COUNTRY boundary layer is not available for this map ID. Enable data-driven styling for COUNTRY boundaries in the Google Cloud map style.",
-      );
-      return;
-    }
-
-    const placeId =
-      boundary.placeId || (await this._resolveFeatureBoundaryPlaceId(boundary));
-    if (requestVersion !== this._featureBoundaryRequestVersion || !placeId) {
-      return;
-    }
-
-    const style = boundary.options ?? this._getFeatureBoundaryStyle();
-    layer.style = ({ feature }) => {
-      const placeFeature = feature as google.maps.PlaceFeature;
-      return placeFeature.placeId === placeId ? style : undefined;
-    };
-
-    this._featureBoundaryLayer = layer;
-  }
-
-  private _clearFeatureBoundaryStyle(): void {
-    if (this._featureBoundaryLayer) {
-      this._featureBoundaryLayer.style = null;
-      this._featureBoundaryLayer = null;
-    }
-  }
-
-  private async _getFeatureBoundaryFeatureType(
-    featureType: "COUNTRY",
-  ): Promise<google.maps.FeatureType | null> {
-    const mapsApi = this._getGoogleMapsApi() as
-      | ((typeof google)["maps"] & {
-          importLibrary?: (libraryName: string) => Promise<{
-            FeatureType?: typeof google.maps.FeatureType;
-          }>;
-        })
-      | null;
-    if (!mapsApi) {
-      return null;
-    }
-
-    if (mapsApi.FeatureType?.[featureType]) {
-      return mapsApi.FeatureType[featureType];
-    }
-
-    if (typeof mapsApi.importLibrary !== "function") {
-      return null;
-    }
-
-    try {
-      const mapsLibrary = (await mapsApi.importLibrary("maps")) as {
-        FeatureType?: typeof google.maps.FeatureType;
-      };
-      return mapsLibrary.FeatureType?.[featureType] ?? null;
-    } catch (error) {
-      console.warn("Failed to load Google Maps feature types:", error);
-      return null;
-    }
-  }
-
-  private async _resolveFeatureBoundaryPlaceId(boundary: {
-    query?: string;
-    region?: string;
-  }): Promise<string | null> {
-    const query = boundary.query?.trim();
-    if (!query || typeof google === "undefined") {
-      return null;
-    }
-
-    const cacheKey = `${boundary.region ?? ""}:${query}`.toLowerCase();
-    if (this._featureBoundaryPlaceIdCache.has(cacheKey)) {
-      return this._featureBoundaryPlaceIdCache.get(cacheKey) ?? null;
-    }
-
-    try {
-      const { Place } = (await google.maps.importLibrary(
-        "places",
-      )) as google.maps.PlacesLibrary;
-      const { places } = await Place.searchByText({
-        textQuery: query,
-        fields: ["id"],
-        includedType: "country",
-        maxResultCount: 1,
-        region: boundary.region,
-        useStrictTypeFiltering: true,
-      });
-      const placeId = places[0]?.id ?? null;
-      if (!placeId) {
-        console.warn("No Google boundary Place ID found for community:", query);
-      }
-      this._featureBoundaryPlaceIdCache.set(cacheKey, placeId);
-      return placeId;
-    } catch (error) {
-      console.warn("Failed to resolve community boundary Place ID:", error);
-      this._featureBoundaryPlaceIdCache.set(cacheKey, null);
-      return null;
-    }
-  }
-
-  private _getFeatureBoundaryStyle(): google.maps.FeatureStyleOptions {
-    const color = this.theme.colorAsHex("--mat-sys-primary", "#0036ba");
-    return {
-      fillColor: color,
-      strokeColor: color,
-      fillOpacity: 0.06,
-      strokeOpacity: 0.72,
-      strokeWeight: 2,
-    };
   }
 
   private _subscribeToCameraEvents(): void {
@@ -3123,7 +2959,6 @@ export class GoogleMap2dComponent
       "mapcapabilities_changed",
       () => {
         this._recordMapProfile("capabilities-changed");
-        void this._updateFeatureBoundaryStyle();
       },
     );
   }
@@ -3646,7 +3481,6 @@ export class GoogleMap2dComponent
       // no movement.
       this._isRecoveringInvalidCamera = false;
     }
-    this._featureBoundaryRequestVersion++;
     this._mapProfiler.record("google-map-2d:recreate-native-map", {
       fallback,
       reason,

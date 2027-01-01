@@ -69,6 +69,8 @@ import {
   pickRegionOverrideForLocality,
 } from "../../src/scripts/CommunityRegionOverrideHelpers";
 import { computeTileCoordinates } from "../../src/scripts/TileCoordinateHelpers";
+import { communityBorderQuery } from "../../src/db/utils/community-border";
+import { communityBorderSecrets, loadCommunityBorder } from "./communityBorder";
 import { isDrySpotCandidate } from "../../src/scripts/SpotLandingHelpers";
 import {
   getSpotCountryDisplayName,
@@ -1174,6 +1176,17 @@ const buildCommunityPageDoc = async (
     spot.data.landing?.isDry === true || isDrySpotCandidate(spot.data)
   );
   const canonicalPath = buildCommunityLandingPath(preferredSlug);
+  // Always a list, so that no town of an earlier rebuild stays behind.
+  const towns =
+    candidate.scope === "locality" ? computeCommunityTowns(spots.map((spot) => spot.data)) : undefined;
+  const border = await loadCommunityBorder(
+    communityBorderQuery({
+      scope: candidate.scope,
+      countryCode: candidate.geography.countryCode,
+      towns,
+    }),
+    existingPage?.border
+  );
   const countryPagePath =
     candidate.scope === "locality"
       ? await getCountryPagePath(
@@ -1297,11 +1310,8 @@ const buildCommunityPageDoc = async (
     sourceMaxUpdatedAt: sourceMaxUpdatedAt ?? undefined,
     bounds_center: communityBounds?.bounds_center,
     bounds_radius_m: communityBounds?.bounds_radius_m,
-    // Always a list, so that no town of an earlier rebuild stays behind.
-    towns:
-      candidate.scope === "locality"
-        ? computeCommunityTowns(sourceSpots)
-        : undefined,
+    towns,
+    border,
     tile_coordinates: communityBounds?.bounds_center
       ? computeTileCoordinates(
           communityBounds.bounds_center[0],
@@ -1728,7 +1738,7 @@ export const syncPublicImportProvenanceForImport = async (
 };
 
 export const rebuildCommunityPagesOnImportWrite = onDocumentWritten(
-  { document: "imports/{importId}" },
+  { document: "imports/{importId}", secrets: communityBorderSecrets },
   async (event) => {
     const importId = String(event.params.importId ?? "").trim();
     if (!importId) {
@@ -2425,6 +2435,7 @@ export const patchCommunityPageOnWrite = onDocumentWritten(
     document: "community_pages/{communityKey}",
     timeoutSeconds: 540,
     memory: "1GiB",
+    secrets: communityBorderSecrets,
   },
   async (event) => {
     const source_community_key = String(event.params.communityKey ?? "");
@@ -2650,6 +2661,7 @@ export const runCommunityRebuildRequest = onDocumentCreated(
     timeoutSeconds: 540,
     memory: "1GiB",
     retry: true,
+    secrets: communityBorderSecrets,
   },
   async (event) => {
     const db = admin.firestore();
@@ -2669,7 +2681,12 @@ export const runCommunityRebuildRequest = onDocumentCreated(
 
 export const rebuildAllCommunityPages = onDocumentCreated(
   // Full rebuilds load the Spot inventory; the default 256 MiB cannot hold it.
-  { document: MANUAL_REBUILD_DOC, timeoutSeconds: 540, memory: "1GiB" },
+  {
+    document: MANUAL_REBUILD_DOC,
+    timeoutSeconds: 540,
+    memory: "1GiB",
+    secrets: communityBorderSecrets,
+  },
   async (event) => {
     const db = admin.firestore();
     const request = event.data;

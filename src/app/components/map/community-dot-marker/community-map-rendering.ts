@@ -5,6 +5,15 @@ import {
 
 export const COMMUNITY_DOT_SIZE_PX = 8;
 export const COMMUNITY_DOTS_PER_TILE = 10;
+/** A town shows its border from this size on. Below that it is a dot. */
+const TOWN_BORDER_MIN_PX = 24;
+/**
+ * A border much larger than the screen only tints everything, and the coarse
+ * line is visibly off the real one.
+ */
+const BORDER_MAX_PX = 2_000;
+/** An area up to this size can be tapped. Above it the tap belongs to the map. */
+const COMMUNITY_AREA_CLICK_MAX_PX = 320;
 
 export function limitCommunityDotsPerTile(
   communities: readonly CommunityMapMarker[],
@@ -34,13 +43,20 @@ export function shouldShowCommunityAreaPresence(
   return !community.pinVisible || community.showAreaPresence === true;
 }
 
-/** Full locality pins yield once their geographic circle is larger than the pin. */
+/**
+ * A full pin stays on top of the border of its town. A circle has no shape that
+ * anyone would know, so there the pin yields once the circle is larger.
+ */
 export function shouldShowCommunityPin(
   community: CommunityMapMarker,
   zoom: number,
 ): boolean {
   if (!community.pinVisible) return false;
-  if (community.scope !== "locality" || !shouldShowCommunityAreaPresence(community)) {
+  if (
+    community.scope !== "locality" ||
+    community.borderBox ||
+    !shouldShowCommunityAreaPresence(community)
+  ) {
     return true;
   }
 
@@ -54,7 +70,64 @@ export function shouldShowCommunityDot(
 ): boolean {
   if (community.scope !== "locality") return false;
 
-  return communityCircleDiameterPx(community, zoom) <= COMMUNITY_DOT_SIZE_PX;
+  return community.borderBox
+    ? communityAreaPx(community, zoom) < TOWN_BORDER_MIN_PX
+    : communityCircleDiameterPx(community, zoom) <= COMMUNITY_DOT_SIZE_PX;
+}
+
+/** Whether the map draws the border of a community, or its circle without one. */
+export function shouldShowCommunityArea(
+  community: CommunityMapMarker,
+  zoom: number,
+): boolean {
+  if (community.borderBox && communityAreaPx(community, zoom) > BORDER_MAX_PX) {
+    return false;
+  }
+  if (community.scope === "country") {
+    return !!community.pinVisible && !!community.borderBox;
+  }
+  return (
+    community.scope === "locality" &&
+    shouldShowCommunityAreaPresence(community) &&
+    !shouldShowCommunityDot(community, zoom)
+  );
+}
+
+/**
+ * The communities that the map draws as an area. A part of a town can be a
+ * community with the border of the whole town: only the first of them, the one
+ * with the most Spots, draws it.
+ */
+export function communitiesWithArea(
+  communities: readonly CommunityMapMarker[],
+  zoom: number,
+): CommunityMapMarker[] {
+  const borders = new Set<string>();
+  return communities.filter((community) => {
+    if (!shouldShowCommunityArea(community, zoom)) return false;
+    const box = community.borderBox;
+    if (!box) return true;
+    const border = [box.north, box.south, box.east, box.west].join();
+    if (borders.has(border)) return false;
+    borders.add(border);
+    return true;
+  });
+}
+
+export function isCommunityAreaClickable(
+  community: CommunityMapMarker,
+  zoom: number,
+): boolean {
+  return communityAreaPx(community, zoom) <= COMMUNITY_AREA_CLICK_MAX_PX;
+}
+
+/** The longer side of the border on the screen, or the width of the circle. */
+function communityAreaPx(community: CommunityMapMarker, zoom: number): number {
+  const box = community.borderBox;
+  if (!box) return communityCircleDiameterPx(community, zoom);
+  const width = (box.east - box.west + 360) % 360;
+  return (Math.max(box.north - box.south, width * Math.cos((community.center.lat * Math.PI) / 180)) * 111_320) /
+    metersPerPixelAtLatitude(community.center.lat, zoom);
 }
 
 export function communityCircleDiameterPx(

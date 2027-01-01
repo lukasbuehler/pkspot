@@ -1,6 +1,8 @@
-import type { CommunityOutline } from "../../services/community-outline.service";
+import {
+  CommunityOutlineService,
+  type CommunityOutline,
+} from "../../services/community-outline.service";
 import { inject as injectFeatureTelemetry } from "@angular/core";
-import { AppSettingsService } from "../../services/app-settings.service";
 import { ThemeService } from "../../services/theme.service";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
 import {
@@ -49,7 +51,10 @@ import {
 } from "../google-map-2d/google-map-2d.component";
 import { CommunityMapMarker } from "../map/community-dot-marker/community-dot-marker.component";
 import {
+  communitiesWithArea,
+  isCommunityAreaClickable,
   limitCommunityDotsPerTile,
+  shouldShowCommunityArea,
   shouldShowCommunityAreaPresence,
   shouldShowCommunityDot,
   shouldShowCommunityPin,
@@ -58,7 +63,6 @@ import { VisibleViewport } from "../maps/map-base";
 import {
   MapBoundsOverlay,
   MapCircleOverlay,
-  MapFeatureBoundaryOverlay,
   MapPolygonOverlay,
   MapPointMarker,
 } from "../maps/map-overlays";
@@ -117,14 +121,10 @@ import {
 export interface CommunityAreaOverlay {
   center: { lat: number; lng: number };
   radiusM: number;
-  googleBoundary?: {
-    featureType: "COUNTRY";
-    placeId?: string;
-    query?: string;
-    region?: string;
-  };
-  /** The border of the community's towns. Drawn in place of the circle. */
+  /** The border of the community. Drawn in place of the circle. */
   outline?: CommunityOutline | null;
+  /** The border may still come, so the map draws no circle yet. */
+  outlineLoading?: boolean;
 }
 
 interface MarkerClickPayload {
@@ -157,8 +157,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
 
   private _router = inject(Router);
   private _mapProfiler = inject(MapPerformanceProfilerService);
-  private _appSettings = inject(AppSettingsService);
   private readonly _theme = inject(ThemeService);
+  private readonly _communityOutlines = inject(CommunityOutlineService);
 
   private _isDestroyed = false;
   private readonly _pendingTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -422,37 +422,12 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     ...this.communityCircleOverlays(),
   ]);
 
-  /**
-   * Google draws boundaries only on vector maps (data-driven styling), and not
-   * for the light map ID. Raster maps, the Android app's default, show the
-   * circle instead.
-   */
-  private readonly _hasGoogleBoundaries = computed(
-    () =>
-      this._appSettings.enableVectorMaps() &&
-      !usesLightMapId(this._theme.theme(), this.mapStyle()),
-  );
-
-  readonly featureBoundaryOverlay = computed<MapFeatureBoundaryOverlay | null>(
-    () => {
-      const boundary = this.communityArea()?.googleBoundary;
-      if (!boundary || !this._hasGoogleBoundaries()) return null;
-
-      return {
-        id: "active-area-boundary",
-        ...boundary,
-      };
-    },
-  );
-
   readonly activeAreaCircleOverlays = computed<MapCircleOverlay[]>(() => {
     const communityArea = this.communityArea();
-    // Where Google draws no boundary, such as on raster maps (the Android app's
-    // default), the circle shows instead.
     if (
       !communityArea ||
       communityArea.outline ||
-      (communityArea.googleBoundary && this._hasGoogleBoundaries())
+      communityArea.outlineLoading
     ) {
       return [];
     }
@@ -469,55 +444,128 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
 
   readonly areaPolygonOverlays = computed<MapPolygonOverlay[]>(() => {
     const paths = this.communityArea()?.outline?.paths;
-    return paths
-      ? [
-          ...this.polygonOverlays(),
-          {
-            id: "active-area-outline",
-            paths,
-            options: this._activeAreaStyle(),
-          },
-        ]
-      : this.polygonOverlays();
+    return [
+      ...this.polygonOverlays(),
+      ...this.communityBorderOverlays(),
+      ...(paths
+        ? [{ id: "active-area-outline", paths, options: this._activeAreaStyle() }]
+        : []),
+    ];
   });
 
-  /** Sources to credit on the map while a border is drawn. */
-  readonly borderSources = computed(
-    () => this.communityArea()?.outline?.sources ?? [],
+  /** Sources to credit on the map while borders are drawn. */
+  readonly borderSources = computed(() => [
+    ...new Set(
+      [
+        this.communityArea()?.outline,
+        ...this._communityAreas().map(({ outline }) => outline),
+      ].flatMap((outline) => outline?.sources ?? []),
+    ),
+  ]);
+
+  /** The road map in light mode. The dark map and satellite need light lines. */
+  private readonly _isLightMap = computed(() =>
+    usesLightMapId(this._theme.theme(), this.mapStyle()),
   );
 
-  private _activeAreaStyle() {
-    return {
+  private readonly _activeAreaStyle = computed<google.maps.PolygonOptions>(
+    () => ({
       fillColor: this._theme.colorAsHex("--mat-sys-primary-fixed", "#dbe1ff"),
-      strokeColor: this._theme.colorAsHex(
-        "--mat-sys-on-primary-fixed-variant",
-        "#001a67",
-      ),
+      strokeColor: this._areaLineColor(),
       fillOpacity: 0.04,
       strokeOpacity: 0.8,
       strokeWeight: 2,
       clickable: false,
       draggable: false,
-      zIndex: 1,
+      zIndex: 2,
+    }),
+  );
+
+  private readonly _areaLineColor = computed(() =>
+    this._isLightMap()
+      ? this._theme.colorAsHex("--mat-sys-on-primary-fixed-variant", "#001a67")
+      : this._theme.colorAsHex("--mat-sys-primary-fixed-dim", "#b6c4ff"),
+  );
+
+  /**
+   * The looks of borders on the overview. They only change with the colours, so
+   * that moving the map does not draw every border again.
+   */
+  private readonly _communityBorderStyles = computed(() => {
+    const color = this._areaLineColor();
+    const style = (
+      fillOpacity: number,
+      strokeOpacity: number,
+      zIndex: number,
+      clickable: boolean,
+    ): google.maps.PolygonOptions => ({
+      fillColor: color,
+      strokeColor: color,
+      fillOpacity,
+      strokeOpacity,
+      strokeWeight: 1,
+      clickable,
+      draggable: false,
+      zIndex,
+    });
+    return {
+      country: style(0.16, 0.6, 0, true),
+      countryClose: style(0.08, 0.6, 0, false),
+      town: style(0.2, 0.8, 1, true),
+      townClose: style(0.04, 0.5, 1, false),
     };
-  }
+  });
 
-  private _shouldShowCommunityCenterDot(
-    community: CommunityMapMarker,
-  ): boolean {
-    return shouldShowCommunityDot(community, this.mapZoom());
-  }
+  /** The communities drawn as an area. The outline is undefined while it loads. */
+  private readonly _communityAreas = computed(() =>
+    communitiesWithArea(this.availableCommunities(), this.mapZoom()).map(
+      (community) => ({
+        community,
+        outline: community.borderBox
+          ? this._communityOutlines.coarse(community.communityKey)
+          : null,
+      }),
+    ),
+  );
 
-  readonly communityDotMarkers = computed<CommunityMapMarker[]>(() =>
-    limitCommunityDotsPerTile(
+  readonly communityBorderOverlays = computed<MapPolygonOverlay[]>(() => {
+    const styles = this._communityBorderStyles();
+    return this._communityAreas().flatMap(({ community, outline }) => {
+      if (!outline) return [];
+      const clickable = isCommunityAreaClickable(community, this.mapZoom());
+      return [
+        {
+          id: `community:${community.communityKey}`,
+          paths: outline.paths,
+          options:
+            community.scope === "country"
+              ? styles[clickable ? "country" : "countryClose"]
+              : styles[clickable ? "town" : "townClose"],
+        },
+      ];
+    });
+  });
+
+  readonly communityDotMarkers = computed<CommunityMapMarker[]>(() => {
+    // A town stays a dot until its area is there.
+    const areas = new Set(
+      this._communityAreas()
+        .filter(({ outline }) => outline !== undefined)
+        .map(({ community }) => community.communityKey),
+    );
+    const zoom = this.mapZoom();
+    return limitCommunityDotsPerTile(
       this.availableCommunities().filter(
         (community) =>
           shouldShowCommunityAreaPresence(community) &&
-          this._shouldShowCommunityCenterDot(community),
+          (shouldShowCommunityDot(community, zoom) ||
+            (community.scope === "locality" &&
+              shouldShowCommunityArea(community, zoom) &&
+              !areas.has(community.communityKey))),
       ),
-      this.mapZoom(),
-    ),
-  );
+      zoom,
+    );
+  });
 
   readonly communityPointMarkers = computed<MapPointMarker[]>(() =>
     this.availableCommunities()
@@ -541,15 +589,11 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       })),
   );
 
+  /** Towns without a border. */
   readonly communityCircleOverlays = computed<MapCircleOverlay[]>(() =>
-    this.availableCommunities()
-      .filter(
-        (community) =>
-          shouldShowCommunityAreaPresence(community) &&
-          community.scope === "locality" &&
-          !this._shouldShowCommunityCenterDot(community),
-      )
-      .map((community) => ({
+    this._communityAreas()
+      .filter(({ outline }) => outline === null)
+      .map(({ community }) => ({
         id: `community:${community.communityKey}`,
         center: community.center,
         radiusM: community.radiusM,
@@ -588,6 +632,20 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     private notificationOptIn: NotificationOptInService,
     private spotEditsService: SpotEditsService,
   ) {
+    effect(() => {
+      // One zoom level ahead, so most borders are there when the map needs them.
+      const zoom = this.mapZoom() + 1;
+      const keys = this.availableCommunities()
+        .filter(
+          (community) =>
+            community.borderBox &&
+            (shouldShowCommunityArea(community, zoom) ||
+              shouldShowCommunityArea(community, zoom - 1)),
+        )
+        .map((community) => community.communityKey);
+      void this._communityOutlines.loadCoarse(keys);
+    });
+
     // Track the previous spot to detect actual changes
     let previousSpotKey: string | null = null;
 
@@ -967,11 +1025,11 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     this._emitWhileAlive(this.markerClickEvent, { marker });
   }
 
-  onCircleOverlayClick(circle: MapCircleOverlay): void {
-    if (circle.id.startsWith("community:")) {
+  onAreaOverlayClick({ id }: MapCircleOverlay | MapPolygonOverlay): void {
+    if (id.startsWith("community:")) {
       this._emitWhileAlive(
         this.communityMarkerClick,
-        circle.id.replace(/^community:/u, ""),
+        id.replace(/^community:/u, ""),
       );
     }
   }

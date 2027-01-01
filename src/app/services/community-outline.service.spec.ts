@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CommunityOutlineService,
   communityViewBounds,
-  type CommunityOutline,
 } from "./community-outline.service";
 import { ConsentService } from "./consent.service";
+import { SearchService } from "./search.service";
+import type { CommunityBorderSchema } from "../../db/schemas/CommunityPageSchema";
+import { encodeRing } from "../../db/utils/community-border";
 
 vi.mock("../../environments/environment.default", () => ({
   environment: { geo: { url: "https://geo.test" } },
@@ -19,6 +21,7 @@ const towns = [
 
 describe("CommunityOutlineService", () => {
   const request = vi.fn();
+  const getCommunityBorders = vi.fn();
   const hasConsent = signal(true);
   const answer = (outline: unknown, ok = true) => ({
     ok,
@@ -30,30 +33,80 @@ describe("CommunityOutlineService", () => {
     vi.stubGlobal("fetch", request);
     hasConsent.set(true);
     TestBed.configureTestingModule({
-      providers: [{ provide: ConsentService, useValue: { hasConsent } }],
+      providers: [
+        { provide: ConsentService, useValue: { hasConsent } },
+        { provide: SearchService, useValue: { getCommunityBorders } },
+      ],
     });
   });
   afterEach(() => {
     vi.unstubAllGlobals();
     request.mockReset();
+    getCommunityBorders.mockReset();
     vi.restoreAllMocks();
   });
 
   it("asks for all towns of a community at once, in the same order every time", () => {
     const service = TestBed.inject(CommunityOutlineService);
     const query = "town=2618425,55.7,12.6&town=2621710,55.7,12.5";
-    expect(service.query(towns)).toBe(query);
-    expect(service.query([...towns].reverse())).toBe(query);
-    expect(service.query([])).toBeNull();
-    expect(service.query(undefined)).toBeNull();
+    const scope = "locality";
+    expect(service.query({ scope, towns })).toBe(query);
+    expect(service.query({ scope, towns: [...towns].reverse() })).toBe(query);
+    expect(service.query({ scope, towns: [] })).toBeNull();
+    expect(service.query({ scope })).toBeNull();
+    expect(service.query({ scope: "country", countryCode: "ch" })).toBe("country=CH");
   });
 
-  it("has nothing to load until the visitor agrees", () => {
+  const border: CommunityBorderSchema = {
+    box: { north: 2, south: 1, east: 4, west: 3 },
+    rings: [encodeRing([1, 3, 2, 3, 2, 4])],
+    sources: ["osm"],
+    query: "town=1,1,3",
+  };
+  const coarse = {
+    bounds: border.box,
+    paths: [[{ lat: 1, lng: 3 }, { lat: 2, lng: 3 }, { lat: 2, lng: 4 }]],
+    sources: ["osm"],
+  };
+
+  it("loads the coarse border of every community once", async () => {
+    getCommunityBorders.mockResolvedValue(new Map([["zurich", border]]));
+    const service = TestBed.inject(CommunityOutlineService);
+    expect(service.coarse("zurich")).toBeUndefined();
+    await service.loadCoarse(["zurich", "sydney"]);
+    expect(service.coarse("zurich")).toEqual(coarse);
+    expect(service.coarse("sydney")).toBeNull();
+    await service.loadCoarse(["sydney", "zurich"]);
+    expect(getCommunityBorders).toHaveBeenCalledTimes(1);
+    await service.loadCoarse(["zurich", "bern"]);
+    expect(getCommunityBorders).toHaveBeenLastCalledWith(["bern"]);
+  });
+
+  it("asks again for the coarse borders after a failure and keeps the circles until then", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    getCommunityBorders.mockRejectedValueOnce(new TypeError("offline"));
+    const service = TestBed.inject(CommunityOutlineService);
+    await service.loadCoarse(["zurich"]);
+    expect(service.coarse("zurich")).toBeNull();
+    getCommunityBorders.mockResolvedValueOnce(new Map([["zurich", border]]));
+    await service.loadCoarse(["zurich"]);
+    expect(service.coarse("zurich")).toEqual(coarse);
+  });
+
+  it("gives the same object for the same stored border, so the map does not draw it again", () => {
+    const service = TestBed.inject(CommunityOutlineService);
+    expect(service.decode(border)).toEqual(coarse);
+    expect(service.decode(border)).toBe(service.decode(border));
+  });
+
+  it("has nothing to load until the visitor agrees", async () => {
     hasConsent.set(false);
     const service = TestBed.inject(CommunityOutlineService);
-    expect(service.query(towns)).toBeNull();
+    expect(service.query({ scope: "locality", towns })).toBeNull();
+    await service.loadCoarse(["zurich"]);
+    expect(getCommunityBorders).not.toHaveBeenCalled();
     hasConsent.set(true);
-    expect(service.query(towns)).not.toBeNull();
+    expect(service.query({ scope: "locality", towns })).not.toBeNull();
   });
 
   it("turns the answer into rings for the map and asks only once", async () => {
@@ -136,12 +189,8 @@ describe("CommunityOutlineService", () => {
 describe("communityViewBounds", () => {
   const center = { lat: 0, lng: 0 };
   /** A circle of 10 km reaches about 0.09 degrees in every direction. */
-  const view = (bounds: google.maps.LatLngBoundsLiteral | null) =>
-    communityViewBounds(
-      center,
-      10_000,
-      bounds && { bounds, paths: [], sources: ["osm"] },
-    );
+  const view = (box: google.maps.LatLngBoundsLiteral | null, scope = "locality") =>
+    communityViewBounds({ scope, center, radiusM: 10_000 }, box);
 
   it("shows the whole border when it is not much larger than the area with Spots", () => {
     const border = { north: 0.2, south: -0.05, east: 0.1, west: -0.2 };
@@ -153,6 +202,11 @@ describe("communityViewBounds", () => {
     expect([south, east]).toEqual([-0.05, 0.1]);
     expect(north).toBeCloseTo(0.27, 2);
     expect(west).toBeCloseTo(-0.27, 2);
+  });
+
+  it("shows a whole country, also where its Spots are all in one corner", () => {
+    const border = { north: 5, south: -0.05, east: 0.1, west: -5 };
+    expect(view(border, "country")).toEqual(border);
   });
 
   it("shows the circle without a border, or when the border is somewhere else", () => {
