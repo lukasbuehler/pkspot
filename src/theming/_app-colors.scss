@@ -49,6 +49,9 @@ $light-theme: '*:is(html[data-bs-theme="light"])';
   // The OpenStreetMap credit, in the style of Google's own one.
   --app-map-attribution-background: rgb(0 0 0 / 70%);
   --app-map-attribution-text: white;
+  // "Google Maps" next to results of Google's place search. Google allows
+  // white and these two greys only.
+  --app-google-maps-credit: white;
 
   --app-access-off-limits: var(--mat-sys-error);
   --app-access-private: rgb(250, 238, 79);
@@ -104,6 +107,7 @@ $light-theme: '*:is(html[data-bs-theme="light"])';
   --app-map-background: #f5f3f3;
   --app-map-attribution-background: rgb(255 255 255 / 70%);
   --app-map-attribution-text: #1b1b1f;
+  --app-google-maps-credit: #5e5e5e;
 
   --app-access-private: #7a6400;
 

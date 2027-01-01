@@ -2,7 +2,7 @@ import { LocalLegendService, type LocalLegendState } from "../../services/local-
 import { MatSnackBar } from "@angular/material/snack-bar";
 import { take } from "rxjs";
 import { SessionRecordsService } from '../../services/firebase/firestore/session-records.service';
-import { PLATFORM_ID, signal } from "@angular/core";
+import { PLATFORM_ID, computed, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { MatDialog } from "@angular/material/dialog";
 import { BehaviorSubject } from "rxjs";
@@ -14,6 +14,7 @@ import { RecoveryPausesService } from "../../services/firebase/firestore/recover
 import { SeriesService } from "../../services/firebase/firestore/series.service";
 import { GeolocationService } from "../../services/geolocation.service";
 import { TownLookupService } from "../../services/town-lookup.service";
+import { TrainingAreaService, type TrainingArea } from "../../services/training-area.service";
 import { LocationAccessService } from "../../services/location-access.service";
 import {
   EventDiscoverySearchResult,
@@ -121,7 +122,8 @@ describe("TrainPageComponent", () => {
 
     expect(locationAccess.startWatchingIfEnabled).toHaveBeenCalledOnce();
     expect(search.searchTopSpotPreviewsNearLocation).toHaveBeenCalledWith(
-      { lat: 47.3769, lng: 8.5417 },
+      // Rounded to about 100 m before it leaves the device.
+      { lat: 47.377, lng: 8.542 },
       25,
       12,
       "none",
@@ -438,6 +440,92 @@ describe("TrainPageComponent", () => {
     ]);
     expect(component.comingUp().map((item) => item.id)).not.toContain("zurich-jam");
   });
+
+  describe("training area", () => {
+    const bern = { displayName: "Bern", communityKey: "locality:ch:be:bern", boundsCenter: [46.95, 7.44] as [number, number], boundsRadiusM: 30_000 };
+    const withoutLocation = () => ({
+      geolocation: { currentLocation: signal<unknown>(null), error: signal<unknown>(null), checkPermissions: vi.fn(), startWatching: vi.fn() },
+      locationAccess: { enabled: signal(false), startWatchingIfEnabled: vi.fn().mockResolvedValue(false) },
+      search: { searchEventDiscovery: vi.fn().mockResolvedValue(eventResult), searchTopSpotPreviewsNearLocation: vi.fn().mockResolvedValue([]) },
+      series: { getSeriesByIds: vi.fn().mockResolvedValue({}) },
+    });
+
+    it("asks where to train once, and only when nothing says it", async () => {
+      const page = withoutLocation();
+      const component = createComponent(page);
+      expect(component.needsTrainingArea()).toBe(false);
+      await vi.waitFor(() => expect(component.loading()).toBe(false));
+      expect(component.needsTrainingArea()).toBe(true);
+      expect(page.search.searchTopSpotPreviewsNearLocation).not.toHaveBeenCalled();
+
+      component.chooseTrainingArea({ kind: "community", community: bern as never });
+      expect(component.needsTrainingArea()).toBe(false);
+      await vi.waitFor(() => expect(component.loading()).toBe(false));
+      expect(page.search.searchTopSpotPreviewsNearLocation).toHaveBeenCalledWith(
+        { lat: 46.95, lng: 7.44 }, 30, 12, "none",
+      );
+    });
+
+    it("waits for a place from an earlier visit instead of asking again", async () => {
+      const page = withoutLocation();
+      const component = createComponent({ ...page, trainingArea: trainingAreaStub(bern, true) });
+      await vi.waitFor(() => expect(page.search.searchTopSpotPreviewsNearLocation).toHaveBeenCalledOnce());
+      expect(component.needsTrainingArea()).toBe(false);
+      expect(component.area()?.displayName).toBe("Bern");
+    });
+
+    it("loads the Spots when a position arrives late", async () => {
+      const page = withoutLocation();
+      const component = createComponent(page);
+      await vi.waitFor(() => expect(component.loading()).toBe(false));
+      expect(component.needsTrainingArea()).toBe(true);
+      page.locationAccess.enabled.set(true);
+      page.geolocation.currentLocation.set({ location: { lat: 47.3769, lng: 8.5417 }, accuracy: 20 });
+      TestBed.tick();
+      await vi.waitFor(() => expect(page.search.searchTopSpotPreviewsNearLocation).toHaveBeenCalledOnce());
+      expect(component.needsTrainingArea()).toBe(false);
+    });
+
+    it("loads again when the borders of a saved community have changed", async () => {
+      const page = withoutLocation();
+      const trainingArea = trainingAreaStub(bern);
+      trainingArea.resume.mockImplementation(async () =>
+        trainingArea.area.set({ ...bern, displayName: "Berne", boundsRadiusM: 40_000 }));
+      const component = createComponent({ ...page, trainingArea });
+      await vi.waitFor(() => expect(page.search.searchTopSpotPreviewsNearLocation)
+        .toHaveBeenLastCalledWith({ lat: 46.95, lng: 7.44 }, 40, 12, "none"));
+      expect(component.area()?.displayName).toBe("Berne");
+    });
+
+    it("offers to retry or forget a saved place that Google does not return", async () => {
+      const page = withoutLocation();
+      const trainingArea = trainingAreaStub(null, true);
+      const component = createComponent({ ...page, trainingArea });
+      await vi.waitFor(() => expect(component.savedPlaceUnavailable()).toBe(true));
+      trainingArea.resume.mockImplementation(async () => trainingArea.area.set(bern));
+      await component.retryTrainingArea();
+      expect(component.savedPlaceUnavailable()).toBe(false);
+      expect(page.search.searchTopSpotPreviewsNearLocation).toHaveBeenCalledOnce();
+    });
+
+    it("also says it while the device's location stands in", async () => {
+      const page = { ...withoutLocation(), geolocation: nearZurich() };
+      page.locationAccess.enabled.set(true);
+      const component = createComponent({ ...page, trainingArea: trainingAreaStub(null, true) });
+      await vi.waitFor(() => expect(component.savedPlaceUnavailable()).toBe(true));
+      expect(component.needsTrainingArea()).toBe(false);
+    });
+
+    it("says so when a place cannot be loaded", async () => {
+      const component = createComponent(withoutLocation());
+      await vi.waitFor(() => expect(component.loading()).toBe(false));
+      snackbar.open.mockClear();
+      component.chooseTrainingArea({ kind: "google-place", placeId: "place-1", name: "Oerlikon" });
+      await vi.waitFor(() => expect(snackbar.open).toHaveBeenCalledOnce());
+      expect(component.locating()).toBe(false);
+      expect(component.needsTrainingArea()).toBe(true);
+    });
+  });
 });
 
 function createComponent({
@@ -460,6 +548,7 @@ function createComponent({
     }),
   },
   legendState = "unavailable",
+  trainingArea = trainingAreaStub(),
   myEvents = {
     goingEventIds: signal<string[]>([]),
     savedEventIds: signal<string[]>([]),
@@ -468,6 +557,7 @@ function createComponent({
 }: {
   authUser?: { uid: string } | null;
   legendState?: LocalLegendState;
+  trainingArea?: ReturnType<typeof trainingAreaStub>;
   follows?: { listMine: ReturnType<typeof vi.fn> };
   logs?: { listMine: ReturnType<typeof vi.fn> };
   sessions?: { listMine: ReturnType<typeof vi.fn> };
@@ -521,6 +611,7 @@ function createComponent({
       { provide: GeolocationService, useValue: geolocation },
       { provide: TownLookupService, useValue: { getTownName: vi.fn().mockResolvedValue("Zürich") } },
       { provide: LocationAccessService, useValue: locationAccess },
+      { provide: TrainingAreaService, useValue: trainingArea },
       { provide: SearchService, useValue: search },
       { provide: SeriesService, useValue: series },
       { provide: MatDialog, useValue: { open: vi.fn() } },
@@ -532,6 +623,19 @@ function createComponent({
   });
 
   return TestBed.runInInjectionContext(() => new TrainPageComponent());
+}
+
+/** `stored` is a choice from an earlier visit whose position must be looked up. */
+function trainingAreaStub(chosen: TrainingArea | null = null, stored = false) {
+  const area = signal<TrainingArea | null>(stored ? null : chosen);
+  return {
+    area,
+    needsLookUp: computed(() => stored && !area()),
+    resume: vi.fn(async () => area.set(chosen)),
+    chooseCommunity: vi.fn((community: TrainingArea) => area.set(community)),
+    chooseGooglePlace: vi.fn().mockResolvedValue(false),
+    clear: vi.fn(() => area.set(null)),
+  };
 }
 
 const snackbar = {

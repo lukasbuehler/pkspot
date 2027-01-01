@@ -17,23 +17,10 @@
 </header>
 
 <mat-dialog-content>
-  <p class="context-dialog__intro" i18n="@@train.context.intro">
-    Use your location for nearby ideas, or search for a community to plan a session somewhere else.
-  </p>
-
-  <button matButton="filled" type="button" (click)="useLocation()">
-    <mat-icon>my_location</mat-icon>
-    <span i18n="@@train.useLocation">Use my location</span>
-  </button>
-
-  <div class="context-dialog__divider" aria-hidden="true"><span></span><em i18n="@@common.or">or</em><span></span></div>
-
-  <app-search-field
-    appearance="outline"
-    [onlyCommunities]="true"
-    [contextLabel]="data.area?.displayName ?? null"
-    (spotSelected)="selectArea($event)"
-    (contextClear)="clearArea()"
+  <app-training-area-picker
+    [areaName]="data.area?.displayName ?? null"
+    (chosen)="choose($event)"
+    (cleared)="clearArea()"
   />
 
   @if (data.area) {

@@ -1,4 +1,4 @@
-import type { CommunitySearchPreview } from "../../services/search.service";
+import type { TrainingArea } from "../../services/training-area.service";
 
 interface TrainingLocation {
   lat: number;
@@ -6,7 +6,7 @@ interface TrainingLocation {
 }
 
 export function resolveTrainingCenter(
-  area: CommunitySearchPreview | null,
+  area: TrainingArea | null,
   location: TrainingLocation | null | undefined,
 ): [number, number] | undefined {
   if (area?.boundsCenter) return area.boundsCenter;
@@ -14,7 +14,7 @@ export function resolveTrainingCenter(
 }
 
 export function resolveTrainingSpotRadiusKm(
-  area: CommunitySearchPreview | null,
+  area: TrainingArea | null,
   fallbackRadiusKm = 25,
 ): number {
   const areaRadiusM = area?.boundsRadiusM;

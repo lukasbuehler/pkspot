@@ -46,6 +46,9 @@ interface RouteVisualCase {
   liveEventFixture?: boolean;
   myEventsDialogFixture?: boolean;
   trainFixture?: boolean;
+  /** Nobody said where they train: no device location and no chosen area. */
+  trainWithoutArea?: boolean;
+  trainStormFixture?: boolean;
   /** Gives the first Train fixture Spot a photo. */
   trainSpotPhoto?: boolean;
   /** Moves the first nearby fixture event so it is live at the fixed time. */
@@ -191,6 +194,28 @@ const routeVisualCases: RouteVisualCase[] = [
     trainFixture: true,
     fixedTime: "2026-08-20T12:00:00.000Z",
     fullPage: true,
+    maxDiffPixels: 2_000,
+  },
+  ...([["desktop", desktopViewport], ["mobile", mobileViewport]] as const).map(
+    ([device, viewport]): RouteVisualCase => ({
+      name: `train-without-area-${device}`,
+      path: "/train",
+      viewport,
+      trainFixture: true,
+      trainWithoutArea: true,
+      fixedTime: "2026-08-20T12:00:00.000Z",
+      maxDiffPixels: 2_000,
+    }),
+  ),
+  {
+    name: "train-storm-mobile",
+    path: "/train",
+    viewport: mobileViewport,
+    signedIn: true,
+    trainFixture: true,
+    trainStormFixture: true,
+    trainingLogFixture: true,
+    fixedTime: "2026-08-20T12:00:00.000Z",
     maxDiffPixels: 2_000,
   },
   {
@@ -805,6 +830,7 @@ const lightRouteVisualCases = [
   "events-compact-calendar",
   "event-detail",
   "train",
+  "train-storm-mobile",
   "training-log-mobile",
   "profile-own-mobile",
   "notifications-mobile",
@@ -1245,8 +1271,13 @@ test.describe("Route visual regression @visual", () => {
         ).toHaveCount(0);
         await expect(page.locator(".looking-back app-training-activity-contribution-graph")).toBeVisible();
         await expect(page.locator(".looking-back a[href$='/train/log']")).toHaveClass(/mat-mdc-button-base/);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth))
-          .toBeLessThanOrEqual((route.viewport ?? desktopViewport).width);
+      }
+
+      if (route.path.startsWith("/train")) {
+        // The app shell clips sideways overflow, so measure the page itself.
+        const overflow = await page.locator(".train-page, .log-page")
+          .evaluateAll((pages) => pages.map((element) => element.scrollWidth - element.clientWidth));
+        expect(Math.max(0, ...overflow)).toBe(0);
       }
 
       if (route.name === "train-now") {
@@ -1260,6 +1291,20 @@ test.describe("Route visual regression @visual", () => {
       if (route.name === "train-signed-out") {
         await expect(page.locator(".looking-back")).toHaveCount(0);
         await expect(page.locator(".train-rail a[href$='/sign-in']")).toBeVisible();
+      }
+
+      if (route.trainWithoutArea) {
+        // One question with two answers, and nothing that needs the area yet.
+        await expect(page.locator("app-training-area-picker")).toHaveCount(1);
+        await expect(page.locator(".train-page mat-chip-option")).toHaveCount(0);
+        await expect(page.locator(".train-context")).toHaveCount(0);
+      }
+
+      if (route.trainStormFixture) {
+        const warning = page.locator("app-weather-warning-card");
+        await expect(warning).toContainText("Starker Wind");
+        await expect(warning).toContainText("MeteoSchweiz");
+        await expect(page.locator(".training-weather-button")).toContainText("Starker Wind");
       }
 
       if (route.name === "events-community-europe") {
@@ -1856,6 +1901,8 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
       publicProfile,
       signedIn,
       trainFixture,
+      trainWithoutArea,
+      trainStormFixture,
       trainSpotPhoto,
       trainLiveEventFixture,
       trainingLogFixture,
@@ -1901,10 +1948,12 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
       localStorage.setItem("mapStyle", "roadmap");
 
       if (trainFixture) {
-        localStorage.setItem(
-          "pkspot_location_access",
-          JSON.stringify({ mode: "on" }),
-        );
+        if (!trainWithoutArea) {
+          localStorage.setItem(
+            "pkspot_location_access",
+            JSON.stringify({ mode: "on" }),
+          );
+        }
         (
           window as typeof window & {
             __PKSPOT_SCREENSHOT_TRAIN_PAGE__?: unknown;
@@ -2081,7 +2130,19 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
             precipitationMm,
             precipitationProbabilityPercent: precipitationMm > 0 ? 70 : 10,
             isDay: index < 8,
+            ...(trainStormFixture && index < 5 ? { windSpeedKmh: 48 + index * 3 } : {}),
           })),
+          ...(trainStormFixture
+            ? {
+                alerts: [{
+                  id: "visual-storm", type: "WIND", title: "Starker Wind, Stufe 3: Böen von 90 bis 110 km/h",
+                  severity: "severe", certainty: "likely", urgency: "expected", areaName: "Zürich",
+                  startsAt: "2026-08-20T09:00:00Z", expiresAt: "2026-08-20T18:00:00Z",
+                  instructions: [], safetyRecommendations: [],
+                  source: { name: "MeteoSchweiz", url: "https://www.meteoschweiz.admin.ch" },
+                }],
+              }
+            : {}),
           insights: {
             summary: "Rain expected later",
             rainStartsAt: "2026-08-20T15:00:00Z",
@@ -2837,6 +2898,8 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
       publicProfile: route.publicProfile === true,
       signedIn: route.signedIn === true,
       trainFixture: route.trainFixture === true,
+      trainWithoutArea: route.trainWithoutArea === true,
+      trainStormFixture: route.trainStormFixture === true,
       trainSpotPhoto: route.trainSpotPhoto === true,
       trainLiveEventFixture: route.trainLiveEventFixture === true,
       trainingLogFixture: route.trainingLogFixture === true,

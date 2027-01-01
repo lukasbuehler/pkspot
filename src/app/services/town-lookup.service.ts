@@ -5,7 +5,16 @@ import { GEO_URL } from "./geo-worker";
 
 /** The answer of `POST /v1/reverse`, see geo/src/reverse.ts. */
 interface ReverseResponse {
-  match: { town: { name: string | null; nameEn: string | null } } | null;
+  match: {
+    town: { name: string | null; nameEn: string | null; countryCode?: string };
+  } | null;
+}
+
+export interface FoundTown {
+  /** In this language. Null where our data has no name for the place. */
+  name: string | null;
+  /** Uppercase ISO code. */
+  countryCode: string | null;
 }
 
 /** All languages of the app use the Latin script. */
@@ -15,17 +24,25 @@ const LATIN_LETTERS_ONLY = /^[\p{Script=Latin}\P{Letter}]+$/u;
 @Injectable({ providedIn: "root" })
 export class TownLookupService extends ConsentAwareService {
   private readonly _english = inject(LOCALE_ID).startsWith("en");
-  private readonly _resolved = new Map<string, string | null>();
-  private readonly _inFlight = new Map<string, Promise<string | null>>();
+  private readonly _resolved = new Map<string, FoundTown | null>();
+  private readonly _inFlight = new Map<string, Promise<FoundTown | null>>();
 
-  /**
-   * The town's name in this language, or null. Callers round the position before
-   * they ask: it leaves the device. The answer is kept for this session.
-   */
-  getTownName(
+  /** Only the name of `getTown`. */
+  async getTownName(
     location: google.maps.LatLngLiteral,
     abortSignal?: AbortSignal,
   ): Promise<string | null> {
+    return (await this.getTown(location, abortSignal))?.name ?? null;
+  }
+
+  /**
+   * The town at a position, or null. Callers round the position before they
+   * ask: it leaves the device. The answer is kept for this session.
+   */
+  getTown(
+    location: google.maps.LatLngLiteral,
+    abortSignal?: AbortSignal,
+  ): Promise<FoundTown | null> {
     if (
       !GEO_URL ||
       !this.hasConsent() ||
@@ -47,9 +64,9 @@ export class TownLookupService extends ConsentAwareService {
         })
         .catch(() => null);
     }
-    let name = this._inFlight.get(key);
-    if (!name) {
-      name = this._fetch(location)
+    let town = this._inFlight.get(key);
+    if (!town) {
+      town = this._fetch(location)
         .then((result) => {
           this._cacheResolved(key, result);
           return result;
@@ -58,12 +75,12 @@ export class TownLookupService extends ConsentAwareService {
         .finally(() => {
           this._inFlight.delete(key);
         });
-      this._inFlight.set(key, name);
+      this._inFlight.set(key, town);
     }
-    return name;
+    return town;
   }
 
-  private _cacheResolved(key: string, value: string | null): void {
+  private _cacheResolved(key: string, value: FoundTown | null): void {
     if (this._resolved.size >= 50) this._resolved.clear();
     this._resolved.set(key, value);
   }
@@ -71,7 +88,7 @@ export class TownLookupService extends ConsentAwareService {
   private async _fetch(
     { lat, lng }: google.maps.LatLngLiteral,
     abortSignal?: AbortSignal,
-  ): Promise<string | null> {
+  ): Promise<FoundTown | null> {
     const timeout = AbortSignal.timeout(10_000);
     const signal = abortSignal ? AbortSignal.any([abortSignal, timeout]) : timeout;
     const response = await fetch(`${GEO_URL}/v1/reverse`, {
@@ -83,9 +100,13 @@ export class TownLookupService extends ConsentAwareService {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const { match } = (await response.json()) as ReverseResponse;
     if (!match) return null;
-    const { name, nameEn } = match.town;
-    return !this._english && name && LATIN_LETTERS_ONLY.test(name)
-      ? name
-      : (nameEn ?? name);
+    const { name, nameEn, countryCode } = match.town;
+    return {
+      name:
+        !this._english && name && LATIN_LETTERS_ONLY.test(name)
+          ? name
+          : (nameEn ?? name),
+      countryCode: countryCode || null,
+    };
   }
 }

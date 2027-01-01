@@ -1,0 +1,23 @@
+<div class="picker">
+  <button
+    matButton="filled"
+    type="button"
+    class="picker__location"
+    [disabled]="disabled()"
+    (click)="chosen.emit({ kind: 'use-location' })"
+  >
+    <mat-icon>my_location</mat-icon>
+    <span i18n="@@train.useLocation">Use my location</span>
+  </button>
+
+  <div class="picker__divider" aria-hidden="true"><em i18n="@@common.or">or</em></div>
+
+  <app-search-field
+    appearance="outline"
+    class="picker__search"
+    [onlyAreas]="true"
+    [contextLabel]="areaName()"
+    (spotSelected)="select($event)"
+    (contextClear)="cleared.emit()"
+  />
+</div>

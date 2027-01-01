@@ -56,6 +56,11 @@ describe("TownLookupService", () => {
     expect(await create(locale).getTownName({ lat: 1, lng: 2 })).toBe(shown);
   });
 
+  it("knows the country, also where the place has no name", async () => {
+    request.mockResolvedValue(answer({ name: null, nameEn: null, countryCode: "CH" }));
+    expect(await create("de").getTown({ lat: 1, lng: 2 })).toEqual({ name: null, countryCode: "CH" });
+  });
+
   it("shows nothing when the lookup fails, and tries again the next time", async () => {
     request.mockResolvedValueOnce({ ok: false, status: 429 });
     request.mockResolvedValue(answer({ name: "Zürich", nameEn: "Zurich" }));

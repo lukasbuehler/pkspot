@@ -10734,6 +10734,30 @@
         <target>Évite les structures exposées tant que des orages sont possibles.</target>
       </segment>
     </unit>
+    <unit id="weather.warning.time_from">
+      <segment state="translated">
+        <source>From about <ph id="0" equiv="start" disp="this.formatTime(start)"/></source>
+        <target>À partir de <ph id="0" equiv="start" disp="this.formatTime(start)"/> environ</target>
+      </segment>
+    </unit>
+    <unit id="weather.warning.time_next_hours">
+      <segment state="translated">
+        <source>For the next hours</source>
+        <target>Pour les prochaines heures</target>
+      </segment>
+    </unit>
+    <unit id="weather.warning.time_range">
+      <segment state="translated">
+        <source>About <ph id="0" equiv="start" disp="this.formatTime(start)"/> to <ph id="1" equiv="end" disp="this.formatTime(end)"/></source>
+        <target>De <ph id="0" equiv="start" disp="this.formatTime(start)"/> à <ph id="1" equiv="end" disp="this.formatTime(end)"/> environ</target>
+      </segment>
+    </unit>
+    <unit id="weather.warning.time_until">
+      <segment state="translated">
+        <source>Until about <ph id="0" equiv="end" disp="this.formatTime(end)"/></source>
+        <target>Jusqu’à <ph id="0" equiv="end" disp="this.formatTime(end)"/> environ</target>
+      </segment>
+    </unit>
     <unit id="weather.warning.wet_surface.label">
       <segment state="initial">
         <source>Wet surfaces</source>
@@ -10744,6 +10768,12 @@
       <segment state="initial">
         <source>Training surfaces are likely to be wet or slippery.</source>
         <target>Les surfaces d&apos;entraînement sont probablement mouillées ou glissantes.</target>
+      </segment>
+    </unit>
+    <unit id="weather.warning.wind_speed">
+      <segment state="translated">
+        <source>Up to <ph id="0" equiv="speed" disp="speed"/> km/h</source>
+        <target>Jusqu’à <ph id="0" equiv="speed" disp="speed"/> km/h</target>
       </segment>
     </unit>
     <unit id="welcomeDialogAboutButton">
@@ -20572,6 +20602,30 @@
         <target>Tous les événements</target>
       </segment>
     </unit>
+    <unit id="train.area.intro">
+      <segment state="translated">
+        <source>See Spots, the weather and events for that area.</source>
+        <target>Vois les Spots, la météo et les événements de cette zone.</target>
+      </segment>
+    </unit>
+    <unit id="train.area.locationFailed">
+      <segment state="translated">
+        <source>Your location could not be found. Allow it in your device&apos;s settings, or search for an area.</source>
+        <target>Ta position est introuvable. Autorise-la dans les réglages de ton appareil ou cherche une zone.</target>
+      </segment>
+    </unit>
+    <unit id="train.area.placeFailed">
+      <segment state="translated">
+        <source>This place could not be loaded. Try again, or search for a town.</source>
+        <target>Ce lieu n’a pas pu être chargé. Réessaie ou cherche une ville.</target>
+      </segment>
+    </unit>
+    <unit id="train.area.title">
+      <segment state="translated">
+        <source>Where do you want to train?</source>
+        <target>Où veux-tu t’entraîner ?</target>
+      </segment>
+    </unit>
     <unit id="train.nav">
       <notes>
         <note category="description">A very short label for training planning</note>
@@ -20702,12 +20756,6 @@
         <target>Spots pour s&apos;entraîner</target>
       </segment>
     </unit>
-    <unit id="train.spotsNeedArea">
-      <segment state="translated">
-        <source>Choose a training area to see nearby Spots.</source>
-        <target>Choisis une zone d’entraînement pour voir les Spots à proximité.</target>
-      </segment>
-    </unit>
     <unit id="train.useLocation">
       <segment state="initial">
         <source>Use my location</source>
@@ -20798,12 +20846,6 @@
         <target>Changer de zone d&apos;entraînement</target>
       </segment>
     </unit>
-    <unit id="train.context.chooseAction">
-      <segment state="translated">
-        <source> Choose area </source>
-        <target> Choisir une zone </target>
-      </segment>
-    </unit>
     <unit id="train.context.clearArea">
       <segment state="translated">
         <source>Clear training area</source>
@@ -20826,12 +20868,6 @@
       <segment state="translated">
         <source>Training area and weather</source>
         <target>Zone d&apos;entraînement et météo</target>
-      </segment>
-    </unit>
-    <unit id="train.context.intro">
-      <segment state="translated">
-        <source> Use your location for nearby ideas, or search for a community to plan a session somewhere else. </source>
-        <target> Utilise ta position pour trouver des idées à proximité, ou cherche une communauté pour planifier une session ailleurs. </target>
       </segment>
     </unit>
     <unit id="train.context.title">
@@ -23219,16 +23255,16 @@
         <target>Ouvert sur GitHub</target>
       </segment>
     </unit>
+    <unit id="search_field_area_placeholder">
+      <segment state="translated">
+        <source>Search for a town or address</source>
+        <target>Chercher une ville ou une adresse</target>
+      </segment>
+    </unit>
     <unit id="search_field_clear_context">
       <segment state="initial">
         <source>Clear search filters</source>
         <target>Effacer les filtres de recherche</target>
-      </segment>
-    </unit>
-    <unit id="search_field_community_placeholder">
-      <segment state="translated">
-        <source>Search for a community</source>
-        <target>Rechercher une communauté</target>
       </segment>
     </unit>
     <unit id="search_field_default_placeholder">

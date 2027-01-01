@@ -15,6 +15,21 @@ export interface WeatherPresentationContext {
   covered?: boolean;
 }
 
+const STRONG_WIND_KMH = 40;
+
+/** Warnings that a single point of the forecast causes, so they have a time. */
+const TIMED_WARNINGS: Partial<
+  Record<WeatherWarning, (point: WeatherPoint) => boolean>
+> = {
+  thunderstorm: (point) => point.condition === "thunderstorm",
+  hail: (point) => point.condition === "hail",
+  "heavy-rain": (point) => point.condition === "heavy-rain",
+  "ice-risk": (point) =>
+    point.condition === "freezing-rain" ||
+    ((point.temperatureC ?? Infinity) <= 0 && (point.precipitationMm ?? 0) > 0),
+  "strong-wind": (point) => (point.windSpeedKmh ?? 0) >= STRONG_WIND_KMH,
+};
+
 const ATTENTION_WARNINGS = new Set<WeatherWarning>([
   "heavy-rain",
   "thunderstorm",
@@ -35,25 +50,15 @@ export function getWeatherWarnings(
   const points = [response.current, ...(response.forecast ?? [])].filter(
     (point): point is WeatherPoint => point !== undefined,
   );
-  const conditions = new Set(
-    points.map((point) => point.condition ?? "unknown"),
-  );
+  const isExpected = (warning: WeatherWarning) =>
+    points.some((point) => TIMED_WARNINGS[warning]?.(point));
   const current = response.current ?? response.forecast?.[0];
 
-  if (conditions.has("thunderstorm")) warnings.add("thunderstorm");
-  if (conditions.has("hail")) warnings.add("hail");
+  if (isExpected("thunderstorm")) warnings.add("thunderstorm");
+  if (isExpected("hail")) warnings.add("hail");
   if (!context.covered) {
-    if (conditions.has("heavy-rain")) warnings.add("heavy-rain");
-    if (
-      conditions.has("freezing-rain") ||
-      points.some(
-        (point) =>
-          (point.temperatureC ?? Infinity) <= 0 &&
-          (point.precipitationMm ?? 0) > 0,
-      )
-    ) {
-      warnings.add("ice-risk");
-    }
+    if (isExpected("heavy-rain")) warnings.add("heavy-rain");
+    if (isExpected("ice-risk")) warnings.add("ice-risk");
     if (
       current?.isDay === true &&
       response.insights.sunExposure === "harsh"
@@ -66,9 +71,7 @@ export function getWeatherWarnings(
       warnings.add("high-uv");
     }
   }
-  if (points.some((point) => (point.windSpeedKmh ?? 0) >= 40)) {
-    warnings.add("strong-wind");
-  }
+  if (isExpected("strong-wind")) warnings.add("strong-wind");
   if (
     current &&
     Math.max(
@@ -84,6 +87,48 @@ export function getWeatherWarnings(
   }
 
   return [...warnings];
+}
+
+export interface WeatherWarningPeriod {
+  /** Missing when it has already begun. */
+  startsAt?: string;
+  /** Missing when it lasts until the end of the forecast. */
+  endsAt?: string;
+  /** For strong wind. */
+  maxWindSpeedKmh?: number;
+}
+
+/** When a warning applies, or null for one that does not depend on the hour. */
+export function getWeatherWarningPeriod(
+  response: WeatherResponse,
+  warning: WeatherWarning,
+): WeatherWarningPeriod | null {
+  const applies = TIMED_WARNINGS[warning];
+  const { current, forecast = [] } = response;
+  if (!applies) return null;
+  // The current conditions replace the hour that is already running.
+  const points = current
+    ? [
+        current,
+        ...forecast.filter(
+          (point) => Date.parse(point.time) > Date.parse(current.time),
+        ),
+      ]
+    : forecast;
+  const affected = points.filter(applies);
+  if (affected.length === 0) return null;
+  const end = points[points.indexOf(affected[affected.length - 1]) + 1];
+  return {
+    ...(affected[0] !== points[0] ? { startsAt: affected[0].time } : {}),
+    ...(end ? { endsAt: end.time } : {}),
+    ...(warning === "strong-wind"
+      ? {
+          maxWindSpeedKmh: Math.round(
+            Math.max(...affected.map((point) => point.windSpeedKmh ?? 0)),
+          ),
+        }
+      : {}),
+  };
 }
 
 export function getWeatherVisualStatus(

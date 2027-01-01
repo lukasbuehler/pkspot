@@ -12771,6 +12771,26 @@
         <source>All events</source>
       </segment>
     </unit>
+    <unit id="train.area.intro">
+      <segment>
+        <source>See Spots, the weather and events for that area.</source>
+      </segment>
+    </unit>
+    <unit id="train.area.locationFailed">
+      <segment>
+        <source>Your location could not be found. Allow it in your device&apos;s settings, or search for an area.</source>
+      </segment>
+    </unit>
+    <unit id="train.area.placeFailed">
+      <segment>
+        <source>This place could not be loaded. Try again, or search for a town.</source>
+      </segment>
+    </unit>
+    <unit id="train.area.title">
+      <segment>
+        <source>Where do you want to train?</source>
+      </segment>
+    </unit>
     <unit id="train.history.allLogs">
       <segment>
         <source>View all logs</source>
@@ -12885,11 +12905,6 @@
         <source>Spots to train at</source>
       </segment>
     </unit>
-    <unit id="train.spotsNeedArea">
-      <segment>
-        <source>Choose a training area to see nearby Spots.</source>
-      </segment>
-    </unit>
     <unit id="train.useLocation">
       <segment>
         <source>Use my location</source>
@@ -12965,11 +12980,6 @@
         <source>Change training area</source>
       </segment>
     </unit>
-    <unit id="train.context.chooseAction">
-      <segment>
-        <source> Choose area </source>
-      </segment>
-    </unit>
     <unit id="train.context.clearArea">
       <segment>
         <source>Clear training area</source>
@@ -12988,11 +12998,6 @@
     <unit id="train.context.group">
       <segment>
         <source>Training area and weather</source>
-      </segment>
-    </unit>
-    <unit id="train.context.intro">
-      <segment>
-        <source> Use your location for nearby ideas, or search for a community to plan a session somewhere else. </source>
       </segment>
     </unit>
     <unit id="train.context.title">
@@ -18139,6 +18144,26 @@
         <source>Avoid exposed structures while thunderstorms are possible.</source>
       </segment>
     </unit>
+    <unit id="weather.warning.time_from">
+      <segment>
+        <source>From about <ph id="0" equiv="start" disp="this.formatTime(start)"/></source>
+      </segment>
+    </unit>
+    <unit id="weather.warning.time_next_hours">
+      <segment>
+        <source>For the next hours</source>
+      </segment>
+    </unit>
+    <unit id="weather.warning.time_range">
+      <segment>
+        <source>About <ph id="0" equiv="start" disp="this.formatTime(start)"/> to <ph id="1" equiv="end" disp="this.formatTime(end)"/></source>
+      </segment>
+    </unit>
+    <unit id="weather.warning.time_until">
+      <segment>
+        <source>Until about <ph id="0" equiv="end" disp="this.formatTime(end)"/></source>
+      </segment>
+    </unit>
     <unit id="weather.warning.wet_surface.label">
       <segment>
         <source>Wet surfaces</source>
@@ -18147,6 +18172,11 @@
     <unit id="weather.warning.wet_surface.message">
       <segment>
         <source>Training surfaces are likely to be wet or slippery.</source>
+      </segment>
+    </unit>
+    <unit id="weather.warning.wind_speed">
+      <segment>
+        <source>Up to <ph id="0" equiv="speed" disp="speed"/> km/h</source>
       </segment>
     </unit>
     <unit id="welcomeDialogAboutButton">
@@ -20621,14 +20651,14 @@
         <source>Access is unclear for this spot. Check locally before training.</source>
       </segment>
     </unit>
+    <unit id="search_field_area_placeholder">
+      <segment>
+        <source>Search for a town or address</source>
+      </segment>
+    </unit>
     <unit id="search_field_clear_context">
       <segment>
         <source>Clear search filters</source>
-      </segment>
-    </unit>
-    <unit id="search_field_community_placeholder">
-      <segment>
-        <source>Search for a community</source>
       </segment>
     </unit>
     <unit id="search_field_default_placeholder">

@@ -24,27 +24,6 @@ mat-dialog-content {
   padding-top: 16px;
 }
 
-.context-dialog__intro {
-  margin: 0;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.context-dialog__divider {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 10px;
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-label-medium);
-
-  span {
-    height: 1px;
-    background: var(--mat-sys-outline-variant);
-  }
-
-  em { font-style: normal; }
-}
-
 .weather-summary {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;

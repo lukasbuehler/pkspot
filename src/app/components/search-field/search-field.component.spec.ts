@@ -29,6 +29,7 @@ describe("SearchFieldComponent", () => {
             searchCommunities: vi.fn().mockResolvedValue([]),
             searchEvents: vi.fn().mockResolvedValue([]),
             searchPlaces: vi.fn().mockResolvedValue([]),
+            searchAreaPlaces: vi.fn().mockResolvedValue([]),
             searchSpots: vi.fn().mockResolvedValue({ hits: [], found: 0 }),
           },
         },
@@ -58,22 +59,40 @@ describe("SearchFieldComponent", () => {
     expect(fixture.debugElement.query(By.css("button"))).toBeNull();
   });
 
-  it("searches only communities in community mode", async () => {
+  it("searches communities and Google places to choose an area", async () => {
     vi.useFakeTimers();
     try {
-      fixture.componentRef.setInput("onlyCommunities", true);
+      fixture.componentRef.setInput("onlyAreas", true);
       fixture.detectChanges();
       const input = fixture.debugElement.query(By.css("input")).nativeElement as HTMLInputElement;
-      expect(input.placeholder).toBe("Search for a community");
+      expect(input.placeholder).toBe("Search for a town or address");
+      const search = TestBed.inject(SearchService) as unknown as Record<string, ReturnType<typeof vi.fn>>;
+      search["searchCommunities"].mockResolvedValue([
+        { id: "zurich", communityKey: "locality:ch:zurich", slug: "zurich", displayName: "Zürich", countryCode: "ch", totalSpots: 80, boundsCenter: [47.37, 8.54] },
+        // Without a position there is nothing to search around.
+        { id: "nowhere", communityKey: "region:ch:zh", slug: "zurich-region", displayName: "Zürich region", totalSpots: 90 },
+      ]);
+      const place = (id: string, name: string, country = "Switzerland") => ({
+        place_id: id,
+        description: `${name}, ${country}`,
+        structured_formatting: { main_text: name },
+        types: ["geocode"],
+      });
+      search["searchAreaPlaces"].mockResolvedValue([
+        place("town", "Zurich"),
+        place("quarter", "Zurich Oerlikon"),
+        place("namesake", "Zurich", "Netherlands"),
+      ]);
 
       fixture.componentInstance.spotSearchControl.setValue("zurich");
       await vi.advanceTimersByTimeAsync(300);
 
-      const search = TestBed.inject(SearchService) as unknown as Record<string, ReturnType<typeof vi.fn>>;
-      expect(search["searchCommunities"]).toHaveBeenCalledWith("zurich");
       expect(search["searchSpots"]).not.toHaveBeenCalled();
       expect(search["searchEvents"]).not.toHaveBeenCalled();
-      expect(search["searchPlaces"]).not.toHaveBeenCalled();
+      const results = fixture.componentInstance.spotAndPlaceSearchResults$.value!;
+      // The town is listed once, as our community; its quarters and namesakes stay.
+      expect(results.communities.map(({ displayName }) => displayName)).toEqual(["Zürich"]);
+      expect(results.displayedPlaces.map(({ place_id }) => place_id)).toEqual(["quarter", "namesake"]);
     } finally {
       vi.useRealTimers();
     }
@@ -144,7 +163,7 @@ describe("SearchFieldComponent", () => {
       eventsLoaded: true,
       events: [],
       placesLoaded: true,
-      displayedPlace: null,
+      displayedPlaces: [],
       displayedPlacePlacement: "top",
       previewCommunity: null,
       spotsLoaded: true,
@@ -184,7 +203,7 @@ describe("SearchFieldComponent", () => {
       eventsLoaded: true,
       events: [],
       placesLoaded: true,
-      displayedPlace: null,
+      displayedPlaces: [],
       displayedPlacePlacement: "top",
       previewCommunity: null,
       spotsLoaded: true,

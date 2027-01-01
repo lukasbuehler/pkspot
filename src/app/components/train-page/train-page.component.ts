@@ -6,9 +6,11 @@ import {
   LOCALE_ID,
   PLATFORM_ID,
   computed,
+  effect,
   inject,
   resource,
   signal,
+  untracked,
 } from "@angular/core";
 import { isPlatformBrowser } from "@angular/common";
 import { Router, RouterLink } from "@angular/router";
@@ -45,7 +47,7 @@ import {
   type TrainingRanksSchema,
   type TrainingMonthSchema,
 } from "../../../db/schemas/TrainingSummarySchema";
-import { shiftMonth, summarizeTrainingPeriod } from "../../../db/utils/training-summary";
+import { shiftMonth } from "../../../db/utils/training-summary";
 import { TrainingSummaryService } from "../../services/firebase/firestore/training-summary.service";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { CommunityFollowsService } from "../../services/firebase/firestore/community-follows.service";
@@ -70,6 +72,12 @@ import { formatTemperature } from "../../weather/weather-temperature";
 import type { WeatherResponse } from "../../weather/weather.models";
 import { WeatherService } from "../../weather/weather.service";
 import { AccountPreferencesService } from "../../services/account-preferences.service";
+import { TrainingAreaService } from "../../services/training-area.service";
+import { listWeatherWarnings } from "../../weather/weather-warning-list";
+import { TrainingAreaCardComponent } from "../training-area-card/training-area-card.component";
+import type { TrainingAreaChoice } from "../training-area-picker/training-area-picker.component";
+import { TrainingMonthCardComponent } from "../training-month-card/training-month-card.component";
+import { WeatherWarningCardComponent } from "../weather-warning-card/weather-warning-card.component";
 import { CheckInLogPromptComponent } from "../check-in-log-prompt/check-in-log-prompt.component";
 import {
   FabMenuComponent,
@@ -165,7 +173,8 @@ export interface TopRankView {
 
 export interface RecentEntryView {
   id: string;
-  weekday: string;
+  month: string;
+  day: string;
   title: string;
   detail: string;
 }
@@ -186,7 +195,10 @@ export interface RecentEntryView {
     RouterLink,
     SpotPreviewCardComponent,
     TrainingActivityContributionGraphComponent,
+    TrainingAreaCardComponent,
+    TrainingMonthCardComponent,
     SpotRankIconComponent,
+    WeatherWarningCardComponent,
   ],
   templateUrl: "./train-page.component.html",
   styleUrl: "./train-page.component.scss",
@@ -199,6 +211,7 @@ export class TrainPageComponent {
   private readonly geolocation = inject(GeolocationService);
   private readonly townLookup = inject(TownLookupService);
   private readonly locationAccess = inject(LocationAccessService);
+  private readonly trainingArea = inject(TrainingAreaService);
   private readonly dialog = inject(MatDialog);
   readonly localLegend = inject(LocalLegendService);
   /** Joining must be discoverable before any check-in can count. */
@@ -229,16 +242,19 @@ export class TrainPageComponent {
   private weatherGeneration = 0;
   private historyGeneration = 0;
   private plannedGeneration = 0;
+  private areaResumed?: Promise<void>;
 
   /** Ticks once a minute so "starts in" labels and the now card stay current. */
   readonly now = signal(Date.now());
   readonly signedIn = signal(false);
   readonly locating = signal(false);
-  readonly area = signal<CommunitySearchPreview | null>(null);
+  /** Chosen by hand; wins over the device's location and survives a reload. */
+  readonly area = this.trainingArea.area;
 
   readonly eventsLoading = signal(true);
   readonly eventsFailed = signal(false);
   readonly spotsLoading = signal(true);
+  private readonly loadedWithoutArea = signal(false);
   readonly weatherLoading = signal(true);
   readonly loading = computed(
     () => this.eventsLoading() || this.spotsLoading() || this.weatherLoading(),
@@ -296,6 +312,18 @@ export class TrainPageComponent {
         !!this.geolocation.currentLocation()?.location) ||
       !!this.area(),
   );
+  /** True when nothing tells the page where the person is, and nothing will. */
+  readonly needsTrainingArea = computed(
+    () => !this.hasTrainingArea() && !this.locating() && !this.spotsLoading(),
+  );
+  /**
+   * The place from an earlier visit is still chosen, but Google did not answer.
+   * Also said while the device's location stands in for it.
+   */
+  readonly savedPlaceUnavailable = computed(
+    () =>
+      this.trainingArea.needsLookUp() && !this.locating() && !this.spotsLoading(),
+  );
 
   readonly rhythmWeeks = RHYTHM_WEEKS;
   /** Recent weeks only; the full history lives in the training log. */
@@ -318,7 +346,9 @@ export class TrainPageComponent {
     const condition = current?.condition ?? "unknown";
     const unit = this.accountPreferences.temperatureUnit(weather.countryCode);
     const outlook = trainingRainOutlook(weather);
+    const [warning] = listWeatherWarnings(weather);
     return {
+      warning: warning ? { icon: warning.icon, label: warning.label } : null,
       icon: getWeatherStateIcon(condition, current?.isDay),
       temperature:
         current?.temperatureC === undefined
@@ -340,9 +370,9 @@ export class TrainPageComponent {
     const summary = this.weatherSummary();
     return summary
       ? {
-          icon: summary.icon,
+          icon: summary.warning?.icon ?? summary.icon,
           temperature: summary.temperature,
-          summary: [summary.condition, summary.outlook].filter(Boolean).join(" · "),
+          summary: [summary.warning?.label, summary.condition, summary.outlook].filter(Boolean).join(" · "),
         }
       : null;
   });
@@ -445,28 +475,6 @@ export class TrainPageComponent {
     activityDaysFromMonths(this.trainingMonths()),
   );
   private readonly currentMonthKey = computed(() => monthKey(this.now()));
-  readonly monthStats = computed(() =>
-    summarizeTrainingPeriod(this.trainingMonths(), new Set([this.currentMonthKey()])),
-  );
-  private readonly previousMonthStats = computed(() =>
-    summarizeTrainingPeriod(
-      this.trainingMonths(),
-      new Set([shiftMonth(this.currentMonthKey(), -1)]),
-    ),
-  );
-  readonly monthSessionDelta = computed(
-    () => this.monthStats().sessions - this.previousMonthStats().sessions,
-  );
-  readonly monthDeltaLabel = computed(() => {
-    const delta = this.monthSessionDelta();
-    const signed = new Intl.NumberFormat(this.locale, {
-      signDisplay: "exceptZero",
-    }).format(delta);
-    return $localize`:@@train.reflection.vsLastMonth:${signed}:delta: vs last month`;
-  });
-  readonly monthName = computed(() =>
-    this.dateTime.format(new Date(this.now()), { month: "long" }),
-  );
   readonly streaks = computed(() =>
     summarizeTrainingStreaks(
       this.trainingActivityDays(),
@@ -549,6 +557,11 @@ export class TrainPageComponent {
       this.signedIn.set(!!user?.uid);
       void this.initialize();
     });
+    // A position can arrive after the page stopped waiting for it.
+    effect(() => {
+      if (!this.loadedWithoutArea() || !this.hasTrainingArea() || this.locating()) return;
+      untracked(() => void this.loadForArea());
+    });
   }
 
   openContext(): void {
@@ -596,6 +609,21 @@ export class TrainPageComponent {
     if (action === "session") void this.router.navigateByUrl("/events/session/new");
   }
 
+  chooseTrainingArea(choice: TrainingAreaChoice): void {
+    switch (choice.kind) {
+      case "use-location":
+        void this.useMyLocation();
+        return;
+      case "community":
+        this.trainingArea.chooseCommunity(choice.community);
+        void this.loadForArea();
+        return;
+      case "google-place":
+        void this.chooseGooglePlace(choice.placeId, choice.name);
+        return;
+    }
+  }
+
   async useMyLocation(): Promise<void> {
     if (!this.locationAccess.enabled()) {
       this.dialog
@@ -612,28 +640,50 @@ export class TrainPageComponent {
 
     this.locating.set(true);
     try {
-      if (!(await this.locationAccess.startWatchingIfEnabled({ requestPermission: true }))) return;
+      await this.locationAccess.startWatchingIfEnabled({ requestPermission: true });
       const timeoutAt = Date.now() + 10_000;
-      while (!this.geolocation.currentLocation() && Date.now() < timeoutAt) {
+      while (
+        !this.geolocation.currentLocation() &&
+        !this.geolocation.error() &&
+        Date.now() < timeoutAt
+      ) {
         await new Promise((resolve) => setTimeout(resolve, 150));
       }
-      if (this.geolocation.currentLocation()) {
-        this.area.set(null);
+      if (!this.geolocation.currentLocation()) {
+        this.snackbar.open(
+          $localize`:@@train.area.locationFailed:Your location could not be found. Allow it in your device's settings, or search for an area.`,
+          undefined,
+          { duration: 8_000 },
+        );
+        return;
       }
-      await this.load();
+      this.trainingArea.clear();
+      await this.loadForArea();
     } finally {
       this.locating.set(false);
     }
   }
 
-  chooseArea(area: CommunitySearchPreview): void {
-    this.area.set(area);
-    void this.load();
+  private async chooseGooglePlace(placeId: string, name: string): Promise<void> {
+    this.locating.set(true);
+    try {
+      if (await this.trainingArea.chooseGooglePlace(placeId, name)) {
+        await this.loadForArea();
+      } else {
+        this.snackbar.open(
+          $localize`:@@train.area.placeFailed:This place could not be loaded. Try again, or search for a town.`,
+          undefined,
+          { duration: 8_000 },
+        );
+      }
+    } finally {
+      this.locating.set(false);
+    }
   }
 
   clearTrainingArea(): void {
-    this.area.set(null);
-    void this.load();
+    this.trainingArea.clear();
+    void this.loadForArea();
   }
 
   setSpotFilter(value: string): void {
@@ -644,10 +694,6 @@ export class TrainPageComponent {
 
   retryEvents(): void {
     void this.loadEvents();
-  }
-
-  trainingDurationLabel(minutes: number): string {
-    return formatDuration(minutes);
   }
 
   /**
@@ -736,17 +782,56 @@ export class TrainPageComponent {
   }
 
   private async initialize(): Promise<void> {
-    await this.useAvailableLocation();
-    await this.load();
+    await Promise.allSettled([
+      this.resumeTrainingArea()
+        .then(() => this.useAvailableLocation())
+        .then(() => this.loadForArea()),
+      // These do not depend on where the person is, so they do not wait for it.
+      this.loadTrainingHistory(),
+      this.loadPlannedSessions(),
+    ]);
   }
 
-  private async load(): Promise<void> {
+  /** Looks up the place from an earlier visit once more. */
+  async retryTrainingArea(): Promise<void> {
+    this.areaResumed = undefined;
+    await this.resumeTrainingArea();
+    await this.loadForArea();
+  }
+
+  private async resumeTrainingArea(): Promise<void> {
+    if (!this.isBrowser) return;
+    const resumed = (this.areaResumed ??= this.trainingArea.resume());
+    // A place has to be looked up first. A community is already here; only when
+    // its borders have changed is there something to load again.
+    if (!this.trainingArea.needsLookUp()) {
+      const before = this.area();
+      void resumed.then(() => {
+        const now = this.area();
+        if (
+          before && now && before.communityKey === now.communityKey &&
+          JSON.stringify([before.boundsCenter, before.boundsRadiusM]) !==
+            JSON.stringify([now.boundsCenter, now.boundsRadiusM])
+        ) {
+          void this.loadForArea();
+        }
+      });
+      return;
+    }
+    this.locating.set(true);
+    try {
+      await resumed;
+    } finally {
+      this.locating.set(false);
+    }
+  }
+
+  /** What depends on where the person trains. */
+  private async loadForArea(): Promise<void> {
     await Promise.allSettled([
       this.loadSpots(),
       this.loadWeather(),
       this.loadEvents(),
-      this.loadTrainingHistory(),
-      this.loadPlannedSessions(),
     ]);
   }
 
@@ -853,9 +938,11 @@ export class TrainPageComponent {
   private async loadSpots(): Promise<void> {
     const generation = ++this.spotsGeneration;
     const center = this.center();
+    this.loadedWithoutArea.set(!center);
     if (!center) {
       this.spots.set([]);
-      this.spotsLoading.set(false);
+      // The server cannot know the area, so it leaves the question open.
+      this.spotsLoading.set(!this.isBrowser);
       return;
     }
     this.spotsLoading.set(true);
@@ -863,7 +950,9 @@ export class TrainPageComponent {
       const filterMode = getFilterModeFromUrlParam(this.selectedSpotFilter());
       const radiusKm = resolveTrainingSpotRadiusKm(this.area());
       const candidates = await this.search.searchTopSpotPreviewsNearLocation(
-        { lat: center[0], lng: center[1] },
+        // About 100 m: this can be someone's position or home address. The
+        // distances below are computed here, with the exact position.
+        { lat: Number(center[0].toFixed(3)), lng: Number(center[1].toFixed(3)) },
         radiusKm,
         12,
         filterMode,
@@ -937,18 +1026,14 @@ export class TrainPageComponent {
   private handleContextAction(action: TrainContextDialogAction | undefined): void {
     if (!action) return;
     switch (action.kind) {
-      case "use-location":
-        void this.useMyLocation();
-        return;
-      case "choose-area":
-        this.chooseArea(action.area);
-        return;
       case "clear-area":
         this.clearTrainingArea();
         return;
       case "show-weather":
         this.openWeatherForecast();
         return;
+      default:
+        this.chooseTrainingArea(action);
     }
   }
 
@@ -1085,10 +1170,11 @@ export class TrainPageComponent {
     const note = entry.note.trim().split("\n")[0];
     return {
       id: entry.id,
-      weekday: this.dateTime.format(date, { weekday: "short" }),
+      month: this.dateTime.format(date, { month: "short" }),
+      day: this.dateTime.format(date, { day: "numeric" }),
       title: note || $localize`:@@train.reflection.untitledEntry:Training session`,
       detail: [
-        this.dateTime.format(date, { day: "numeric", month: "short" }),
+        this.dateTime.format(date, { weekday: "long" }),
         minutes > 0 ? formatDuration(minutes) : null,
         spotCount > 0
           ? spotCount === 1

@@ -1,0 +1,32 @@
+<mat-card
+  appearance="outlined"
+  class="warning-card"
+  [class.is-serious]="serious()"
+  role="status"
+>
+  <ul class="warning-card__list">
+    @for (warning of warnings(); track warning.key) {
+      <li class="warning-card__item">
+        <span class="warning-card__icon" aria-hidden="true">
+          <mat-icon>{{ warning.icon }}</mat-icon>
+        </span>
+        <div class="warning-card__copy">
+          <h2 class="warning-card__title">{{ warning.label }}</h2>
+          @if (warning.facts) {
+            <p class="mat-label-large">{{ warning.facts }}</p>
+          }
+          @if (warning.message) {
+            <p class="mat-body-medium">{{ warning.message }}</p>
+          }
+        </div>
+      </li>
+    }
+  </ul>
+  <button
+    matButton
+    type="button"
+    class="warning-card__action"
+    (click)="forecastRequested.emit()"
+    i18n="@@train.conditions.forecast"
+  >Forecast</button>
+</mat-card>

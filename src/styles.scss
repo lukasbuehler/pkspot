@@ -127,6 +127,35 @@ html:not([data-bs-theme="light"]) .light-theme-only,
   display: none !important;
 }
 
+// Rows of a list in a card: Material rounds the hovered or focused row like a
+// pill, which then sticks out of the card's corners.
+.mat-mdc-card .mat-mdc-nav-list,
+.mat-mdc-card .mat-mdc-action-list {
+  --mat-list-active-indicator-shape: 12px;
+}
+
+// An icon at the end of such a row. Material lays this slot out for a line of
+// small text, which would clip an icon and push it to the top.
+.mat-mdc-card .mat-mdc-list-item .list-row-icon.mdc-list-item__end {
+  align-self: center;
+  margin-top: 0;
+  color: var(--mat-sys-on-surface-variant);
+  line-height: 0;
+
+  &::before {
+    display: none;
+  }
+}
+
+// The credit Google asks for where its places are shown without its map: the
+// plain words "Google Maps", with `translate="no"` in the template.
+.google-maps-credit {
+  color: var(--app-google-maps-credit);
+  font: 400 12px / 1.4 Roboto, sans-serif;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+
 // Shared treatment for card-like surfaces that are not Angular Material cards.
 // Material card shapes consume --app-card-radius in the theme configuration.
 .app-card,

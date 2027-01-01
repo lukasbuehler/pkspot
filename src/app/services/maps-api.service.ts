@@ -14,8 +14,11 @@ import {
   Observable,
   BehaviorSubject,
   catchError,
+  filter,
+  firstValueFrom,
   map,
   of,
+  timeout,
 } from "rxjs";
 import { ExternalImage } from "../../db/models/Media";
 import { ConsentAwareService } from "./consent-aware.service";
@@ -48,11 +51,17 @@ type StreetViewMetadataStatus = "OK" | "ZERO_RESULTS" | "UNKNOWN";
 
 import { AnalyticsService } from "./analytics.service";
 
-export type GooglePlaceFieldSet = "location" | "card";
+const GOOGLE_MAPS_LOAD_TIMEOUT_MS = 10_000;
+
+export type GooglePlaceFieldSet = "location" | "named" | "card";
 
 const GOOGLE_PLACE_FIELDS: Record<GooglePlaceFieldSet, readonly string[]> = {
   // These fields stay within Place Details Essentials.
   location: ["location", "types", "viewport"],
+  // For a place known by its ID only. The name makes this Place Details Pro,
+  // so use it once per visit and not for a place picked from a search, whose
+  // name is already there.
+  named: ["displayName", "location", "viewport"],
   // The Spot card's Google place preview stays within Place Details Pro:
   // displayName, businessStatus and googleMapsURI are Pro, the rest cheaper.
   // Never add rating, userRatingCount, regularOpeningHours or websiteURI:
@@ -263,6 +272,22 @@ export class MapsApiService extends ConsentAwareService {
     };
   }
 
+  /**
+   * Loads the API for a page without a map, which needs the place search only.
+   * False without consent, or when the download fails or takes too long.
+   */
+  async ensureGoogleMapsApi(): Promise<boolean> {
+    this.loadGoogleMapsApi();
+    await firstValueFrom(
+      this._isLoading$.pipe(
+        filter((loading) => !loading),
+        // A script that never answers must not keep a page waiting.
+        timeout({ first: GOOGLE_MAPS_LOAD_TIMEOUT_MS, with: () => of(false) }),
+      ),
+    );
+    return this.isApiLoaded();
+  }
+
   private _handleGoogleMapsScriptError(): void {
     this._isLoading$.next(false);
     this._loadingProgress$.next(0);
@@ -464,6 +489,8 @@ export class MapsApiService extends ConsentAwareService {
     types?: string[],
     biasRect?: google.maps.LatLngBoundsLiteral,
     origin?: google.maps.LatLngLiteral,
+    /** Kinds of places that Google may return, at most five of them. */
+    includedPrimaryTypes?: readonly string[],
   ): Promise<google.maps.places.AutocompletePrediction[]> {
     if (!input || input.length === 0) return Promise.resolve([]);
 
@@ -495,9 +522,12 @@ export class MapsApiService extends ConsentAwareService {
           // Include origin so Google can return distanceMeters in predictions.
           request.origin = origin;
         }
+        if (includedPrimaryTypes) {
+          request.includedPrimaryTypes = [...includedPrimaryTypes];
+        }
 
-        // Note: The new API doesn't support type filtering in the same way.
-        // We'll filter results client-side after fetching suggestions.
+        // `types` has no effect with this API. Callers that need a kind of
+        // place pass `includedPrimaryTypes`.
 
         const { suggestions } =
           await AutocompleteSuggestion.fetchAutocompleteSuggestions(

@@ -1,0 +1,29 @@
+<mat-card appearance="outlined" class="month-card">
+  <h3 class="month-card__title">{{ name() }}</h3>
+  <div class="month-card__headline">
+    <strong>{{ stats().sessions }}</strong>
+    <span i18n="@@trainingLog.summary.sessions">sessions</span>
+  </div>
+  <p class="month-card__delta mat-label-medium" [class.is-up]="sessionDelta() > 0">{{ deltaLabel() }}</p>
+  <dl class="month-card__metrics">
+    <div>
+      <dt i18n="@@trainingLog.summary.trainingTime">training time</dt>
+      <dd>{{ trainingTime() }}</dd>
+    </div>
+    <div>
+      <dt i18n="@@trainingLog.summary.spots">Spots visited</dt>
+      <dd>{{ stats().spots.length }}</dd>
+    </div>
+    <div>
+      <dt i18n="@@trainingLog.summary.days">active days</dt>
+      <dd>{{ stats().activeDays }}</dd>
+    </div>
+    <div>
+      <dt i18n="@@train.reflection.longestStreak">longest daily streak</dt>
+      <dd>
+        <mat-icon aria-hidden="true">star</mat-icon>
+        {{ longestStreak() }}
+      </dd>
+    </div>
+  </dl>
+</mat-card>

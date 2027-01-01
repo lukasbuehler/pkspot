@@ -9,12 +9,14 @@ import {
   MatDialogTitle,
 } from "@angular/material/dialog";
 import { MatIconModule } from "@angular/material/icon";
-import type { CommunitySearchPreview } from "../../services/search.service";
-import type { SearchSelection } from "../search-field/search-field.component";
-import { SearchFieldComponent } from "../search-field/search-field.component";
+import type { TrainingArea } from "../../services/training-area.service";
+import {
+  TrainingAreaPickerComponent,
+  type TrainingAreaChoice,
+} from "../training-area-picker/training-area-picker.component";
 
 export interface TrainContextDialogData {
-  area: CommunitySearchPreview | null;
+  area: TrainingArea | null;
   weather: {
     icon: string;
     summary: string;
@@ -23,8 +25,7 @@ export interface TrainContextDialogData {
 }
 
 export type TrainContextDialogAction =
-  | { kind: "use-location" }
-  | { kind: "choose-area"; area: CommunitySearchPreview }
+  | TrainingAreaChoice
   | { kind: "clear-area" }
   | { kind: "show-weather" };
 
@@ -37,7 +38,7 @@ export type TrainContextDialogAction =
     MatDialogContent,
     MatDialogTitle,
     MatIconModule,
-    SearchFieldComponent,
+    TrainingAreaPickerComponent,
   ],
   templateUrl: "./train-context-dialog.component.html",
   styleUrl: "./train-context-dialog.component.scss",
@@ -49,17 +50,12 @@ export class TrainContextDialogComponent {
     MatDialogRef<TrainContextDialogComponent, TrainContextDialogAction>
   >(MatDialogRef);
 
-  selectArea(selection: SearchSelection): void {
-    if (!selection.community) return;
-    this.dialogRef.close({ kind: "choose-area", area: selection.community });
+  choose(choice: TrainingAreaChoice): void {
+    this.dialogRef.close(choice);
   }
 
   clearArea(): void {
     this.dialogRef.close({ kind: "clear-area" });
-  }
-
-  useLocation(): void {
-    this.dialogRef.close({ kind: "use-location" });
   }
 
   showWeather(): void {

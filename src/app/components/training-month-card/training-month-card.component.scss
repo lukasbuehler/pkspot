@@ -1,0 +1,75 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.month-card {
+  display: grid;
+  gap: 4px;
+  padding: 16px 20px;
+}
+
+.month-card__title {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-title-small);
+}
+
+.month-card__headline {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+
+  strong {
+    font: var(--mat-sys-display-small);
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.month-card__delta {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+
+  &.is-up {
+    color: var(--mat-sys-primary);
+  }
+}
+
+.month-card__metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+
+  > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-label-small);
+  }
+
+  dd {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    font: var(--mat-sys-title-medium);
+    font-variant-numeric: tabular-nums;
+
+    mat-icon {
+      width: 18px;
+      height: 18px;
+      color: var(--mat-sys-primary);
+      font-size: 18px;
+    }
+  }
+}

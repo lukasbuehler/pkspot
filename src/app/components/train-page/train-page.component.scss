@@ -53,6 +53,15 @@ h2 {
   white-space: nowrap;
 }
 
+.training-weather-button.has-warning {
+  --mat-button-outlined-label-text-color: var(--mat-sys-error);
+  --mat-button-outlined-outline-color: var(--mat-sys-error);
+}
+
+.train-context .google-maps-credit {
+  align-self: center;
+}
+
 // Layout: main column with a context rail on wide screens -----------------------
 
 .train-layout {
@@ -92,6 +101,8 @@ h2 {
 
 .train-section {
   display: grid;
+  // Long titles in the lists shorten instead of widening the page.
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   min-width: 0;
 }
@@ -135,12 +146,16 @@ h2 {
   color: var(--mat-sys-on-secondary-container);
 }
 
-.moment-card__icon {
+.moment-card__icon,
+.empty--context > mat-icon {
   display: grid;
   width: 40px;
   height: 40px;
   place-items: center;
   border-radius: 13px;
+}
+
+.moment-card__icon {
   color: var(--mat-sys-on-secondary);
   background: var(--mat-sys-secondary);
 }
@@ -220,8 +235,7 @@ h2 {
 
 // Coming up -----------------------------------------------------------------
 
-.coming-up__card,
-.recent-card {
+.coming-up__card {
   overflow: hidden;
 }
 
@@ -234,7 +248,7 @@ h2 {
   --mat-list-list-item-two-line-container-height: 76px;
   --mat-list-list-item-three-line-container-height: 92px;
 
-  padding-block: 4px;
+  padding: 8px;
 }
 
 .date-badge {
@@ -255,10 +269,6 @@ h2 {
 .date-badge__day {
   font: var(--mat-sys-title-medium);
   font-variant-numeric: tabular-nums;
-}
-
-.date-badge__day--small {
-  font: var(--mat-sys-label-large);
 }
 
 .coming-up__community,
@@ -403,10 +413,6 @@ h2 {
   font: var(--mat-sys-body-small);
 }
 
-.rhythm-card__action {
-  justify-self: stretch;
-}
-
 // Looking back ----------------------------------------------------------------
 
 .looking-back {
@@ -420,82 +426,16 @@ h2 {
   gap: 16px;
 }
 
-.month-card {
-  display: grid;
-  gap: 4px;
-  padding: 16px 20px;
-}
-
-.month-card__title {
-  margin: 0;
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-title-small);
-}
-
-.month-card__headline {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-
-  strong {
-    font: var(--mat-sys-display-small);
-    font-variant-numeric: tabular-nums;
-  }
-
-  span {
-    color: var(--mat-sys-on-surface-variant);
-  }
-}
-
-.month-card__delta {
-  margin: 0;
-  color: var(--mat-sys-on-surface-variant);
-
-  &.is-up {
-    color: var(--mat-sys-primary);
-  }
-}
-
-.month-card__metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin: 12px 0 0;
-
-  > div {
-    display: flex;
-    flex-direction: column-reverse;
-    justify-content: flex-end;
-    min-width: 0;
-  }
-
-  dt {
-    color: var(--mat-sys-on-surface-variant);
-    font: var(--mat-sys-label-small);
-  }
-
-  dd {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    margin: 0;
-    font: var(--mat-sys-title-medium);
-    font-variant-numeric: tabular-nums;
-
-    mat-icon {
-      width: 18px;
-      height: 18px;
-      color: var(--mat-sys-primary);
-      font-size: 18px;
-    }
-  }
-}
-
 .recent-card {
   margin-top: 4px;
 }
 
 // Empty states ------------------------------------------------------------------
+
+.empty--context > mat-icon {
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+}
 
 .empty {
   display: grid;
@@ -508,16 +448,6 @@ h2 {
   p {
     margin: 0;
   }
-}
-
-.empty--context > mat-icon {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  place-items: center;
-  border-radius: 13px;
-  color: var(--mat-sys-on-primary-container);
-  background: var(--mat-sys-primary-container);
 }
 
 // Responsive --------------------------------------------------------------------

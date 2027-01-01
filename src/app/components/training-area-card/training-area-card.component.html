@@ -1,0 +1,20 @@
+@if (placeUnavailable()) {
+  <div class="area-unavailable" role="status">
+    <span i18n="@@train.area.placeFailed">This place could not be loaded. Try again, or search for a town.</span>
+    <button matButton type="button" (click)="retried.emit()" i18n="@@notification_center.retry">Retry</button>
+    <button matButton type="button" (click)="cleared.emit()" i18n="@@train.context.clearArea">Clear training area</button>
+  </div>
+}
+
+@if (asks()) {
+  <mat-card appearance="outlined" class="area-card">
+    <div class="area-card__header">
+      <span class="area-card__icon" aria-hidden="true"><mat-icon>location_on</mat-icon></span>
+      <div>
+        <h2 i18n="@@train.area.title">Where do you want to train?</h2>
+        <p class="mat-body-medium" i18n="@@train.area.intro">See Spots, the weather and events for that area.</p>
+      </div>
+    </div>
+    <app-training-area-picker (chosen)="chosen.emit($event)" />
+  </mat-card>
+}

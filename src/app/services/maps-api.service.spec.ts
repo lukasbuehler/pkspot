@@ -204,6 +204,31 @@ describe("MapsApiService library loading", () => {
     await service.getGooglePlaceById("other", "location");
     expect(directFetchFields).toHaveBeenCalledOnce();
   });
+
+  it("waits for the API on a page without a map, but not forever", async () => {
+    vi.useFakeTimers();
+    try {
+      const loading = new BehaviorSubject(true);
+      let loaded = false;
+      const service = createService({
+        loadGoogleMapsApi: vi.fn(),
+        _isLoading$: loading,
+        isApiLoaded: () => loaded,
+      }) as MapsApiService;
+      const ready = service.ensureGoogleMapsApi();
+      loaded = true;
+      loading.next(false);
+      await expect(ready).resolves.toBe(true);
+
+      loaded = false;
+      loading.next(true);
+      const stalled = service.ensureGoogleMapsApi();
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(stalled).resolves.toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("MapsApiService App Check", () => {

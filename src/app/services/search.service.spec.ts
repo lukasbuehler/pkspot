@@ -53,7 +53,10 @@ vi.mock("../../environments/environment", () => ({
 
 describe("SearchService", () => {
   let service: SearchService;
-  let mapsApiServiceSpy: { autocompletePlaceSearch: ReturnType<typeof vi.fn> };
+  let mapsApiServiceSpy: {
+    autocompletePlaceSearch: ReturnType<typeof vi.fn>;
+    ensureGoogleMapsApi: ReturnType<typeof vi.fn>;
+  };
   let platformServiceSpy: { isNative: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
@@ -71,6 +74,7 @@ describe("SearchService", () => {
 
     mapsApiServiceSpy = {
       autocompletePlaceSearch: vi.fn().mockResolvedValue([]),
+      ensureGoogleMapsApi: vi.fn().mockResolvedValue(true),
     };
     platformServiceSpy = {
       isNative: vi.fn().mockReturnValue(false),
@@ -1015,6 +1019,34 @@ describe("SearchService", () => {
 
       expect(results.places).toEqual(places);
       expect((results.spots as any).hits).toEqual([]);
+    });
+  });
+
+  describe("searchAreaPlaces", () => {
+    const kinds = () =>
+      mapsApiServiceSpy.autocompletePlaceSearch.mock.calls.map((call) => call[4]);
+
+    it("asks Google for areas only, so that no company is offered", async () => {
+      mapsApiServiceSpy.autocompletePlaceSearch.mockResolvedValue([{ place_id: "a" }]);
+      expect(await service.searchAreaPlaces("Oerlikon")).toHaveLength(1);
+      await service.searchAreaPlaces("8050");
+      expect(kinds()).toEqual([["(regions)"], ["(regions)"]]);
+    });
+
+    it("looks for addresses when the query has a house number or no area fits", async () => {
+      mapsApiServiceSpy.autocompletePlaceSearch.mockResolvedValue([{ place_id: "a" }]);
+      await service.searchAreaPlaces("Langstrasse 20 Zürich");
+      expect(kinds()).toEqual([expect.arrayContaining(["street_address", "route"])]);
+      mapsApiServiceSpy.autocompletePlaceSearch.mockClear();
+      mapsApiServiceSpy.autocompletePlaceSearch.mockResolvedValueOnce([]);
+      expect(await service.searchAreaPlaces("Langstrasse")).toHaveLength(1);
+      expect(kinds()).toEqual([["(regions)"], expect.arrayContaining(["route"])]);
+    });
+
+    it("finds nothing without Google Maps", async () => {
+      mapsApiServiceSpy.ensureGoogleMapsApi.mockResolvedValue(false);
+      expect(await service.searchAreaPlaces("Bern")).toEqual([]);
+      expect(mapsApiServiceSpy.autocompletePlaceSearch).not.toHaveBeenCalled();
     });
   });
 

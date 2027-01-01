@@ -10896,6 +10896,30 @@
         <target>Vermijd blootgestelde constructies zolang onweer mogelijk is.</target>
       </segment>
     </unit>
+    <unit id="weather.warning.time_from">
+      <segment state="translated">
+        <source>From about <ph id="0" equiv="start" disp="this.formatTime(start)"/></source>
+        <target>Vanaf ongeveer <ph id="0" equiv="start" disp="this.formatTime(start)"/></target>
+      </segment>
+    </unit>
+    <unit id="weather.warning.time_next_hours">
+      <segment state="translated">
+        <source>For the next hours</source>
+        <target>De komende uren</target>
+      </segment>
+    </unit>
+    <unit id="weather.warning.time_range">
+      <segment state="translated">
+        <source>About <ph id="0" equiv="start" disp="this.formatTime(start)"/> to <ph id="1" equiv="end" disp="this.formatTime(end)"/></source>
+        <target>Ongeveer <ph id="0" equiv="start" disp="this.formatTime(start)"/> tot <ph id="1" equiv="end" disp="this.formatTime(end)"/></target>
+      </segment>
+    </unit>
+    <unit id="weather.warning.time_until">
+      <segment state="translated">
+        <source>Until about <ph id="0" equiv="end" disp="this.formatTime(end)"/></source>
+        <target>Tot ongeveer <ph id="0" equiv="end" disp="this.formatTime(end)"/></target>
+      </segment>
+    </unit>
     <unit id="weather.warning.wet_surface.label">
       <segment state="initial">
         <source>Wet surfaces</source>
@@ -10906,6 +10930,12 @@
       <segment state="initial">
         <source>Training surfaces are likely to be wet or slippery.</source>
         <target>Trainingsoppervlakken zijn waarschijnlijk nat of glad.</target>
+      </segment>
+    </unit>
+    <unit id="weather.warning.wind_speed">
+      <segment state="translated">
+        <source>Up to <ph id="0" equiv="speed" disp="speed"/> km/h</source>
+        <target>Tot <ph id="0" equiv="speed" disp="speed"/> km/u</target>
       </segment>
     </unit>
     <unit id="welcomeDialogAboutButton">
@@ -20818,6 +20848,30 @@
         <target>Alle evenementen</target>
       </segment>
     </unit>
+    <unit id="train.area.intro">
+      <segment state="translated">
+        <source>See Spots, the weather and events for that area.</source>
+        <target>Bekijk Spots, het weer en evenementen voor dat gebied.</target>
+      </segment>
+    </unit>
+    <unit id="train.area.locationFailed">
+      <segment state="translated">
+        <source>Your location could not be found. Allow it in your device&apos;s settings, or search for an area.</source>
+        <target>Je locatie is niet gevonden. Sta deze toe in de instellingen van je apparaat of zoek een gebied.</target>
+      </segment>
+    </unit>
+    <unit id="train.area.placeFailed">
+      <segment state="translated">
+        <source>This place could not be loaded. Try again, or search for a town.</source>
+        <target>Deze plek kon niet worden geladen. Probeer het opnieuw of zoek een stad.</target>
+      </segment>
+    </unit>
+    <unit id="train.area.title">
+      <segment state="translated">
+        <source>Where do you want to train?</source>
+        <target>Waar wil je trainen?</target>
+      </segment>
+    </unit>
     <unit id="train.nav">
       <notes>
         <note category="description">A very short label for training planning</note>
@@ -20948,12 +21002,6 @@
         <target>Spots om te trainen</target>
       </segment>
     </unit>
-    <unit id="train.spotsNeedArea">
-      <segment state="translated">
-        <source>Choose a training area to see nearby Spots.</source>
-        <target>Kies een trainingsgebied om Spots in de buurt te zien.</target>
-      </segment>
-    </unit>
     <unit id="train.useLocation">
       <segment state="initial">
         <source>Use my location</source>
@@ -21044,12 +21092,6 @@
         <target>Trainingsgebied wijzigen</target>
       </segment>
     </unit>
-    <unit id="train.context.chooseAction">
-      <segment state="translated">
-        <source> Choose area </source>
-        <target> Gebied kiezen </target>
-      </segment>
-    </unit>
     <unit id="train.context.clearArea">
       <segment state="translated">
         <source>Clear training area</source>
@@ -21072,12 +21114,6 @@
       <segment state="translated">
         <source>Training area and weather</source>
         <target>Trainingsgebied en weer</target>
-      </segment>
-    </unit>
-    <unit id="train.context.intro">
-      <segment state="translated">
-        <source> Use your location for nearby ideas, or search for a community to plan a session somewhere else. </source>
-        <target> Gebruik je locatie voor ideeën in de buurt, of zoek een community om ergens anders een sessie te plannen. </target>
       </segment>
     </unit>
     <unit id="train.context.title">
@@ -23219,16 +23255,16 @@
         <target>Open op GitHub</target>
       </segment>
     </unit>
+    <unit id="search_field_area_placeholder">
+      <segment state="translated">
+        <source>Search for a town or address</source>
+        <target>Zoek een plaats of adres</target>
+      </segment>
+    </unit>
     <unit id="search_field_clear_context">
       <segment state="initial">
         <source>Clear search filters</source>
         <target>Zoekfilters wissen</target>
-      </segment>
-    </unit>
-    <unit id="search_field_community_placeholder">
-      <segment state="translated">
-        <source>Search for a community</source>
-        <target>Zoek een community</target>
       </segment>
     </unit>
     <unit id="search_field_default_placeholder">

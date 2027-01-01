@@ -235,12 +235,13 @@
               }
             }
             @case ("places") {
-              @if (!results.placesLoaded || results.displayedPlace) {
+              @if (!results.placesLoaded || results.displayedPlaces.length > 0) {
                 <div>
                   <p
                     class="mat-label-medium ps-3 pt-1 mb-1 d-flex flex-row align-items-center gap-2"
                   >
-                    <span>Google Place</span>
+                    <!-- The credit that Google asks for, unchanged and untranslated. -->
+                    <span class="google-maps-credit" translate="no">Google Maps</span>
                     @if (!results.placesLoaded) {
                       <mat-progress-spinner
                         mode="indeterminate"
@@ -257,25 +258,29 @@
                     >
                   </mat-option>
                 }
-                @if (results.displayedPlace) {
+                @for (
+                  place of results.displayedPlaces;
+                  track place.place_id
+                ) {
                   <mat-option
                     class="spotAutocompleteOption"
                     [value]="{
                       type: 'place',
-                      id: results.displayedPlace.place_id,
+                      id: place.place_id,
+                      placeName: place.structured_formatting.main_text,
                     }"
                   >
                     <div class="d-flex flex-row align-items-center p-1 gap-2">
                       <div
-                        class="rounded border d-flex justify-content-center align-items-center"
+                        class="rounded border d-flex flex-shrink-0 justify-content-center align-items-center"
                         style="width: 50px; height: 50px"
                       >
                         <mat-icon>{{
-                          getPlaceIcon(results.displayedPlace.types)
+                          getPlaceIcon(place.types)
                         }}</mat-icon>
                       </div>
                       <span class="mat-body-large text-truncate p-1">{{
-                        results.displayedPlace.description
+                        place.description
                       }}</span>
                     </div>
                   </mat-option>

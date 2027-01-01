@@ -18,9 +18,8 @@ describe("TrainContextDialogComponent", () => {
       () => new TrainContextDialogComponent(),
     );
 
-    component.selectArea({
-      type: "community",
-      id: "country-ch",
+    component.choose({
+      kind: "community",
       community: {
         id: "country-ch",
         communityKey: "country:ch",
@@ -31,8 +30,8 @@ describe("TrainContextDialogComponent", () => {
     });
 
     expect(close).toHaveBeenCalledWith({
-      kind: "choose-area",
-      area: expect.objectContaining({ communityKey: "country:ch" }),
+      kind: "community",
+      community: expect.objectContaining({ communityKey: "country:ch" }),
     });
   });
 });

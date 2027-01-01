@@ -70,6 +70,17 @@ import {
 export const MAP_SPOT_PRESENCE_LIMIT = 1000;
 /** Keeps the address of the request short enough. */
 const COMMUNITY_BORDERS_PER_REQUEST = 50;
+
+/** Google's own group of towns, quarters, postal codes, regions and countries. */
+const REGION_PLACE_TYPES: readonly string[] = ["(regions)"];
+/** A new request may name at most five types, and no group beside them. */
+const ADDRESS_PLACE_TYPES: readonly string[] = [
+  "street_address",
+  "premise",
+  "route",
+  "neighborhood",
+  "locality",
+];
 /** Server renders give up on Typesense after this long. */
 export const SSR_TYPESENSE_TIMEOUT_MS = 3000;
 
@@ -677,11 +688,42 @@ export class SearchService {
 
   public async searchPlaces(query: string) {
     try {
+      // Pages without a map load the API with their first search.
+      if (!(await this._mapsService.ensureGoogleMapsApi())) return [];
       return await this._mapsService.autocompletePlaceSearch(query, [
         "geocode",
       ]);
     } catch (error) {
       console.error("google maps places autocomplete API error:", error);
+      return [];
+    }
+  }
+
+  /**
+   * Google places that describe an area: towns, quarters, regions and postal
+   * codes, never a business. Streets and addresses are asked for when the query
+   * looks like one ("Langstrasse 20") or when no area has that name.
+   */
+  public async searchAreaPlaces(
+    query: string,
+  ): Promise<google.maps.places.AutocompletePrediction[]> {
+    try {
+      if (!(await this._mapsService.ensureGoogleMapsApi())) return [];
+      const find = (kinds: readonly string[]) =>
+        this._mapsService.autocompletePlaceSearch(
+          query,
+          undefined,
+          undefined,
+          undefined,
+          kinds,
+        );
+      const looksLikeAddress = /\p{L}{2}/u.test(query) && /\d/.test(query);
+      const first = looksLikeAddress ? ADDRESS_PLACE_TYPES : REGION_PLACE_TYPES;
+      const second = looksLikeAddress ? REGION_PLACE_TYPES : ADDRESS_PLACE_TYPES;
+      const places = await find(first);
+      return places.length > 0 ? places : await find(second);
+    } catch (error) {
+      console.error("google maps area autocomplete error:", error);
       return [];
     }
   }

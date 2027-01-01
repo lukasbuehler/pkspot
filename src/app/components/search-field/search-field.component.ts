@@ -76,6 +76,8 @@ import { MatSnackBar } from "@angular/material/snack-bar";
 export interface SearchSelection {
   type: "place" | "spot" | "community" | "event" | "map-link";
   id: string;
+  /** The name of a Google place, as shown in the results. */
+  placeName?: string;
   community?: CommunitySearchPreview;
   spot?: SearchSpotPreview;
   event?: EventSearchPreview;
@@ -128,7 +130,7 @@ interface SearchFieldResults {
   eventsLoaded: boolean;
   events: EventSearchPreview[];
   placesLoaded: boolean;
-  displayedPlace: google.maps.places.AutocompletePrediction | null;
+  displayedPlaces: google.maps.places.AutocompletePrediction[];
   displayedPlacePlacement: "top" | "bottom";
   previewCommunity: CommunitySearchPreview | null;
   spotsLoaded: boolean;
@@ -143,6 +145,14 @@ interface NamedSearchResultLike {
 }
 
 import { LocalizedPlacePipe } from "../../pipes/localized-place.pipe";
+/** A country as Google's English place descriptions end with it. */
+function googleCountryName(code: string | undefined): string {
+  const country = code?.toUpperCase();
+  if (!country || !/^[A-Z]{2}$/u.test(country)) return "";
+  if (country === "GB") return "UK";
+  return new Intl.DisplayNames("en", { type: "region" }).of(country) ?? "";
+}
+
 @Component({
   selector: "app-search-field",
   imports: [
@@ -223,20 +233,20 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
   );
 
   onlySpots = input(false);
-  /** Search communities only, for example to choose a training area. */
-  onlyCommunities = input(false);
-  /** Map links and Google Places need the full search. */
-  private readonly fullSearch = computed(() => !this.onlySpots() && !this.onlyCommunities());
+  /** Search communities and Google places only, for example to choose a training area. */
+  onlyAreas = input(false);
+  /** Map links need the full search. */
+  private readonly fullSearch = computed(() => !this.onlySpots() && !this.onlyAreas());
   readonly defaultPlaceholder = $localize`:@@search_field_default_placeholder:Find spots and more`;
-  private readonly communityPlaceholder = $localize`:@@search_field_community_placeholder:Search for a community`;
+  private readonly areaPlaceholder = $localize`:@@search_field_area_placeholder:Search for a town or address`;
   private readonly spotPlaceholder = $localize`:@@search_field_spot_placeholder:Search for a Spot`;
   readonly clearContextLabel = $localize`:@@search_field_clear_context:Clear search filters`;
   readonly openingMapLinkLabel = $localize`:@@searchField.openingMapsLink:Opening Maps link...`;
   protected readonly mapLinkLoading = signal(false);
   readonly placeholderText = computed(
     () => this.contextLabel() ||
-      (this.onlyCommunities()
-        ? this.communityPlaceholder
+      (this.onlyAreas()
+        ? this.areaPlaceholder
         : this.onlySpots()
           ? this.spotPlaceholder
           : this.defaultPlaceholder)
@@ -264,8 +274,7 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
           }
 
           const onlySpots = this.onlySpots();
-          const onlyCommunities = this.onlyCommunities();
-          const skipPlacesAndEvents = onlySpots || onlyCommunities;
+          const onlyAreas = this.onlyAreas();
 
           const communities$ = onlySpots
             ? of<{ kind: "communities"; data: CommunitySearchPreview[] }>({
@@ -273,13 +282,19 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
                 data: [],
               })
             : from(this._searchService.searchCommunities(query)).pipe(
-                map((data) => ({ kind: "communities" as const, data })),
+                map((data) => ({
+                  kind: "communities" as const,
+                  // An area needs a position to search around.
+                  data: onlyAreas
+                    ? data.filter(({ boundsCenter }) => !!boundsCenter)
+                    : data,
+                })),
                 catchError(() =>
                   of({ kind: "communities" as const, data: [] })
                 )
               );
 
-          const events$ = skipPlacesAndEvents
+          const events$ = onlySpots || onlyAreas
             ? of<{ kind: "events"; data: EventSearchPreview[] }>({
                 kind: "events",
                 data: [],
@@ -289,7 +304,7 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
                 catchError(() => of({ kind: "events" as const, data: [] }))
               );
 
-          const spots$ = onlyCommunities
+          const spots$ = onlyAreas
             ? of({ kind: "spots" as const, data: { hits: [], found: 0 } as SearchSpotResults })
             : from(this._searchService.searchSpots(query)).pipe(
                 map((data) => ({ kind: "spots" as const, data })),
@@ -301,12 +316,16 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
                 )
               );
 
-          const places$ = skipPlacesAndEvents
+          const places$ = onlySpots
             ? of<{
                 kind: "places";
                 data: google.maps.places.AutocompletePrediction[];
               }>({ kind: "places", data: [] })
-            : from(this._searchService.searchPlaces(query)).pipe(
+            : from(
+                onlyAreas
+                  ? this._searchService.searchAreaPlaces(query)
+                  : this._searchService.searchPlaces(query),
+              ).pipe(
                 map((data) => ({ kind: "places" as const, data })),
                 catchError(() => of({ kind: "places" as const, data: [] }))
               );
@@ -336,11 +355,11 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
             query,
             communitiesLoaded: onlySpots,
             communities: [],
-            eventsLoaded: skipPlacesAndEvents,
+            eventsLoaded: onlySpots || onlyAreas,
             events: [],
-            spotsLoaded: onlyCommunities,
+            spotsLoaded: onlyAreas,
             spots: null,
-            placesLoaded: skipPlacesAndEvents,
+            placesLoaded: onlySpots,
             places: [],
           };
 
@@ -398,7 +417,7 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
       eventsLoaded: true,
       events: [],
       placesLoaded: true,
-      displayedPlace: null,
+      displayedPlaces: [],
       displayedPlacePlacement: "top",
       previewCommunity: null,
       spotsLoaded: true,
@@ -425,9 +444,12 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
     // Suppress Google Place row if a community matched. While communities
     // are still loading, show places immediately so slow Typesense responses
     // do not make the results pane feel empty.
-    const placeAllowed = !hasCommunityHits;
-    const rawDisplayedPlace = placeAllowed ? (state.places[0] ?? null) : null;
-    const displayedPlace = rawDisplayedPlace;
+    const displayedPlaces = this.onlyAreas()
+      ? this.placesBesideCommunities(state.places, communities)
+      : hasCommunityHits
+        ? []
+        : state.places.slice(0, 1);
+    const displayedPlace = displayedPlaces[0] ?? null;
 
     const rawSpotHits = state.spots?.hits ?? [];
     const spotResults: SearchSpotResults | null = state.spots
@@ -515,13 +537,34 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
       eventsLoaded: state.eventsLoaded,
       events,
       placesLoaded: state.placesLoaded,
-      displayedPlace,
+      displayedPlaces,
       displayedPlacePlacement,
       previewCommunity,
       spotsLoaded: state.spotsLoaded,
       spots: spotResults,
       sectionOrder,
     };
+  }
+
+  /**
+   * An area can be a quarter or an address of a town that is found as well, so
+   * only the town itself is left out. A town of the same name in another country
+   * stays.
+   */
+  private placesBesideCommunities(
+    places: google.maps.places.AutocompletePrediction[],
+    communities: CommunitySearchPreview[],
+  ): google.maps.places.AutocompletePrediction[] {
+    const listed = new Set(
+      communities.map(({ displayName, countryCode }) =>
+        this.normalizeSearchText(`${displayName}, ${googleCountryName(countryCode)}`),
+      ),
+    );
+    return places
+      .filter(
+        ({ description }) => !listed.has(this.normalizeSearchText(description)),
+      )
+      .slice(0, 3);
   }
 
   ngOnDestroy(): void {
@@ -616,7 +659,7 @@ export class SearchFieldComponent implements OnInit, OnDestroy {
       results.communities.length > 0 ||
       results.events.length > 0 ||
       (results.spots?.hits?.length ?? 0) > 0 ||
-      !!results.displayedPlace
+      results.displayedPlaces.length > 0
     );
   }
 

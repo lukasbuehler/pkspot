@@ -2,55 +2,68 @@
   <header class="train-header">
     <h1 i18n="@@train.title">Find your next session</h1>
 
-    <div class="train-context" role="group" aria-label="Training area and weather" i18n-aria-label="@@train.context.group">
-      <button
-        matButton="tonal"
-        type="button"
-        class="training-context-button"
-        [disabled]="locating()"
-        (click)="openContext()"
-        aria-label="Change training area"
-        i18n-aria-label="@@train.context.area"
-      >
-        <mat-icon>location_on</mat-icon>
-        @if (area()?.displayName; as areaLabel) {
-          <span class="training-context-button__area">{{ areaLabel }}</span>
-        } @else {
-          <span class="training-context-button__area">
-            <span i18n="@@train.nearYou">Near you</span>
-            @if (nearbyLocality.value(); as locality) { <span> ({{ locality }})</span> }
-          </span>
-        }
-      </button>
-
-      @if (weatherSummary(); as weather) {
+    @if (!needsTrainingArea()) {
+      <div class="train-context" role="group" aria-label="Training area and weather" i18n-aria-label="@@train.context.group">
         <button
-          matButton="outlined"
+          matButton="tonal"
           type="button"
-          class="training-weather-button"
-          (click)="openWeatherForecast()"
-          aria-label="Show weather forecast"
-          i18n-aria-label="@@train.context.weather"
+          class="training-context-button"
+          [disabled]="locating()"
+          (click)="openContext()"
+          aria-label="Change training area"
+          i18n-aria-label="@@train.context.area"
         >
-          <mat-icon>{{ weather.icon }}</mat-icon>
-          <span class="training-weather-button__label">
-            @if (weather.temperature) {
-              {{ weather.temperature }} ·
-            }
-            {{ weather.outlook }}
-          </span>
+          <mat-icon>location_on</mat-icon>
+          @if (area()?.displayName; as areaLabel) {
+            <span class="training-context-button__area">{{ areaLabel }}</span>
+          } @else {
+            <span class="training-context-button__area">
+              <span i18n="@@train.nearYou">Near you</span>
+              @if (nearbyLocality.value(); as locality) { <span> ({{ locality }})</span> }
+            </span>
+          }
         </button>
-      } @else if (hasTrainingArea() && !weatherLoading()) {
-        <button matButton="outlined" type="button" class="training-weather-button" disabled>
-          <mat-icon>cloud_off</mat-icon>
-          <span i18n="@@train.context.weatherUnavailable">Weather unavailable</span>
-        </button>
-      }
-    </div>
+
+        @if (area()?.googlePlaceId) {
+          <span class="google-maps-credit" translate="no">Google Maps</span>
+        }
+
+        @if (weatherSummary(); as weather) {
+          <button
+            matButton="outlined"
+            type="button"
+            class="training-weather-button"
+            [class.has-warning]="weather.warning"
+            (click)="openWeatherForecast()"
+            aria-label="Show weather forecast"
+            i18n-aria-label="@@train.context.weather"
+          >
+            <mat-icon>{{ weather.warning?.icon ?? weather.icon }}</mat-icon>
+            <span class="training-weather-button__label">
+              @if (weather.temperature) {
+                {{ weather.temperature }} ·
+              }
+              {{ weather.warning?.label ?? weather.outlook }}
+            </span>
+          </button>
+        } @else if (hasTrainingArea() && !weatherLoading()) {
+          <button matButton="outlined" type="button" class="training-weather-button" disabled>
+            <mat-icon>cloud_off</mat-icon>
+            <span i18n="@@train.context.weatherUnavailable">Weather unavailable</span>
+          </button>
+        }
+      </div>
+    }
   </header>
 
   <div class="train-layout">
     <div class="train-main">
+      @if (weather(); as response) {
+        @if (weatherSummary()?.warning) {
+          <app-weather-warning-card [response]="response" (forecastRequested)="openWeatherForecast()" />
+        }
+      }
+
       @if (momentViews().length > 0) {
         <section class="train-now" aria-label="Happening now" i18n-aria-label="@@train.now.label">
           @for (moment of momentViews(); track moment.key) {
@@ -94,65 +107,71 @@
         <app-check-in-log-prompt [sessions]="promptSessions()" [logs]="trainingLogs()" />
       }
 
-      <section class="train-section train-spots" aria-labelledby="train-spots-title">
-        <div class="section-heading">
-          <h2 id="train-spots-title" i18n="@@train.spots.title">Spots to train at</h2>
-          <a matButton routerLink="/map" i18n="@@train.openMap">Open map</a>
-        </div>
+      @if (needsTrainingArea() || savedPlaceUnavailable()) {
+        <app-training-area-card
+          [asks]="needsTrainingArea()"
+          [placeUnavailable]="savedPlaceUnavailable()"
+          (chosen)="chooseTrainingArea($event)"
+          (retried)="retryTrainingArea()"
+          (cleared)="clearTrainingArea()"
+        />
+      }
 
-        <div class="spot-filter-row">
-          <app-filter-chips-bar
-            appearance="solid"
-            [selectedFilter]="selectedSpotFilter()"
-            [showFiltersChip]="false"
-            [showClearChip]="false"
-            ariaLabel="Spot filters"
-            i18n-ariaLabel="@@train.spotFilters"
-            (filterChange)="setSpotFilter($event)"
-          />
-        </div>
-        @if (weatherFilterActive()) {
-          <p class="weather-filter-note mat-label-medium">
-            <mat-icon aria-hidden="true">rainy</mat-icon>
-            <span i18n="@@train.weatherDryFilter">Dry Spots are prioritised for the forecast.</span>
-          </p>
-        }
+      @if (!needsTrainingArea()) {
+        <section class="train-section train-spots" aria-labelledby="train-spots-title">
+          <div class="section-heading">
+            <h2 id="train-spots-title" i18n="@@train.spots.title">Spots to train at</h2>
+            <a matButton routerLink="/map" i18n="@@train.openMap">Open map</a>
+          </div>
 
-        @if (spotsLoading() && bestSpots().length === 0) {
-          <mat-progress-bar mode="indeterminate" class="section-progress" />
-        } @else if (bestSpots().length) {
-          @for (group of bestSpotGroups(); track group.withPhoto) {
-            <div [class]="group.withPhoto ? 'spot-preview-grid' : 'flat-spot-grid'">
-              @for (item of group.spots; track item.spot.id) {
-                <a
-                  class="spot-preview-link"
-                  [routerLink]="['/map', 'spots', item.spot.slug ?? item.spot.id]"
-                >
-                  <app-spot-preview-card
-                    [spotData]="item.spot"
-                    [distanceKm]="item.distanceKm"
-                    [forcePlaceholderContainer]="true"
-                    [compactMissingMedia]="true"
-                    [infoOnly]="true"
-                    [clickable]="true"
-                    [loadingPriority]="$index < 2"
-                  />
-                </a>
-              }
+          @if (hasTrainingArea()) {
+            <div class="spot-filter-row">
+              <app-filter-chips-bar
+                appearance="solid"
+                [selectedFilter]="selectedSpotFilter()"
+                [showFiltersChip]="false"
+                [showClearChip]="false"
+                ariaLabel="Spot filters"
+                i18n-ariaLabel="@@train.spotFilters"
+                (filterChange)="setSpotFilter($event)"
+              />
             </div>
           }
-        } @else if (!hasTrainingArea()) {
-          <div class="empty empty--context">
-            <mat-icon>location_on</mat-icon>
-            <p i18n="@@train.spotsNeedArea">Choose a training area to see nearby Spots.</p>
-            <button matButton="tonal" type="button" (click)="openContext()" i18n="@@train.context.chooseAction">
-              Choose area
-            </button>
-          </div>
-        } @else {
-          <p class="empty" i18n="@@train.noSpots">No Spots found in this area yet.</p>
-        }
-      </section>
+          @if (weatherFilterActive()) {
+            <p class="weather-filter-note mat-label-medium">
+              <mat-icon aria-hidden="true">rainy</mat-icon>
+              <span i18n="@@train.weatherDryFilter">Dry Spots are prioritised for the forecast.</span>
+            </p>
+          }
+
+          @if ((spotsLoading() || locating()) && bestSpots().length === 0) {
+            <mat-progress-bar mode="indeterminate" class="section-progress" />
+          } @else if (bestSpots().length) {
+            @for (group of bestSpotGroups(); track group.withPhoto) {
+              <div [class]="group.withPhoto ? 'spot-preview-grid' : 'flat-spot-grid'">
+                @for (item of group.spots; track item.spot.id) {
+                  <a
+                    class="spot-preview-link"
+                    [routerLink]="['/map', 'spots', item.spot.slug ?? item.spot.id]"
+                  >
+                    <app-spot-preview-card
+                      [spotData]="item.spot"
+                      [distanceKm]="item.distanceKm"
+                      [forcePlaceholderContainer]="true"
+                      [compactMissingMedia]="true"
+                      [infoOnly]="true"
+                      [clickable]="true"
+                      [loadingPriority]="$index < 2"
+                    />
+                  </a>
+                }
+              </div>
+            }
+          } @else {
+            <p class="empty" i18n="@@train.noSpots">No Spots found in this area yet.</p>
+          }
+        </section>
+      }
 
       @if (eventsLoading() || eventsFailed() || comingUp().length > 0) {
         <section class="train-section coming-up" aria-labelledby="train-coming-up-title">
@@ -298,7 +317,7 @@
                 <p class="rhythm-card__note" i18n="@@spotRank.note">Ranks update at the end of each day. Only you can see yours.</p>
               </div>
             }
-            <a matButton="filled" routerLink="/train/log/new" class="rhythm-card__action">
+            <a matButton="filled" routerLink="/train/log/new">
               <mat-icon>add</mat-icon>
               <span i18n="@@train.fab.text">Log training</span>
             </a>
@@ -310,7 +329,7 @@
           <p class="mat-body-medium rail-card__text" i18n="@@train.teaser.body">
             Track where and how often you train, keep notes on what you practised, and see your consistency grow.
           </p>
-          <a matButton="filled" routerLink="/sign-in" class="rhythm-card__action">
+          <a matButton="filled" routerLink="/sign-in">
             <mat-icon>login</mat-icon>
             <span i18n="@@train.teaser.signIn">Sign in to start</span>
           </a>
@@ -344,35 +363,11 @@
               [interactive]="false"
             />
 
-            <mat-card appearance="outlined" class="month-card">
-              <h3 class="month-card__title">{{ monthName() }}</h3>
-              <div class="month-card__headline">
-                <strong>{{ monthStats().sessions }}</strong>
-                <span i18n="@@trainingLog.summary.sessions">sessions</span>
-              </div>
-              <p class="month-card__delta mat-label-medium" [class.is-up]="monthSessionDelta() > 0">{{ monthDeltaLabel() }}</p>
-              <dl class="month-card__metrics">
-                <div>
-                  <dt i18n="@@trainingLog.summary.trainingTime">training time</dt>
-                  <dd>{{ trainingDurationLabel(monthStats().minutes) }}</dd>
-                </div>
-                <div>
-                  <dt i18n="@@trainingLog.summary.spots">Spots visited</dt>
-                  <dd>{{ monthStats().spots.length }}</dd>
-                </div>
-                <div>
-                  <dt i18n="@@trainingLog.summary.days">active days</dt>
-                  <dd>{{ monthStats().activeDays }}</dd>
-                </div>
-                <div>
-                  <dt i18n="@@train.reflection.longestStreak">longest daily streak</dt>
-                  <dd>
-                    <mat-icon aria-hidden="true">star</mat-icon>
-                    {{ streaks().longestDays }}
-                  </dd>
-                </div>
-              </dl>
-            </mat-card>
+            <app-training-month-card
+              [months]="trainingMonths()"
+              [now]="now()"
+              [longestStreak]="streaks().longestDays"
+            />
           </div>
 
           @if (recentEntries().length > 0) {
@@ -381,10 +376,12 @@
                 @for (entry of recentEntries(); track entry.id) {
                   <a mat-list-item [routerLink]="['/train/log', entry.id]">
                     <span matListItemAvatar class="date-badge" aria-hidden="true">
-                      <span class="date-badge__day date-badge__day--small">{{ entry.weekday }}</span>
+                      <span class="date-badge__month">{{ entry.month }}</span>
+                      <span class="date-badge__day">{{ entry.day }}</span>
                     </span>
                     <span matListItemTitle>{{ entry.title }}</span>
                     <span matListItemLine>{{ entry.detail }}</span>
+                    <span matListItemMeta class="list-row-icon"><mat-icon>chevron_right</mat-icon></span>
                   </a>
                 }
               </mat-nav-list>

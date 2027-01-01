@@ -5,7 +5,7 @@ export interface WeatherAlertDisplay {
   label: string;
 }
 
-type WeatherAlertCategory =
+export type WeatherAlertCategory =
   | "cold"
   | "coastal"
   | "dangerous-waters"
@@ -92,16 +92,22 @@ const EVENT_CATEGORIES: Readonly<Record<string, WeatherAlertCategory>> = {
   WINTER_STORM: "snow-ice",
 };
 
+export function getWeatherAlertCategory(
+  alert: Pick<WeatherAlert, "type">,
+): WeatherAlertCategory | undefined {
+  return EVENT_CATEGORIES[alert.type.toUpperCase()];
+}
+
 export function isHeatWeatherAlert(
   alert: Pick<WeatherAlert, "type">,
 ): boolean {
-  return EVENT_CATEGORIES[alert.type.toUpperCase()] === "heat";
+  return getWeatherAlertCategory(alert) === "heat";
 }
 
 export function getWeatherAlertDisplay(
   alert: Pick<WeatherAlert, "severity" | "title" | "type">,
 ): WeatherAlertDisplay {
-  const category = EVENT_CATEGORIES[alert.type.toUpperCase()];
+  const category = getWeatherAlertCategory(alert);
   if (!category) {
     return {
       icon: "warning",

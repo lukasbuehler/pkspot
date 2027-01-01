@@ -1,0 +1,56 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.picker {
+  display: grid;
+  gap: 12px;
+}
+
+.picker__location {
+  height: 48px;
+}
+
+.picker__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+
+  &::before,
+  &::after {
+    flex: 1;
+    height: 1px;
+    background: var(--mat-sys-outline-variant);
+    content: "";
+  }
+
+  em {
+    font-style: normal;
+  }
+}
+
+.picker__search {
+  display: block;
+  min-width: 0;
+}
+
+// Side by side where the search field keeps enough room for its text.
+@container (min-width: 600px) {
+  .picker {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+  }
+
+  .picker__location {
+    height: 56px;
+  }
+
+  .picker__divider::before,
+  .picker__divider::after {
+    display: none;
+  }
+}
