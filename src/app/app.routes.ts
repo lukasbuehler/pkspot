@@ -817,6 +817,15 @@ export const routes: Routes = [
     resolve: { content: contentResolver },
     data: { routeName: "Impressum", acceptanceFree: true },
   },
+  {
+    path: "data-sources",
+    loadComponent: () =>
+      import("./components/data-sources/data-sources.component").then(
+        (m) => m.DataSourcesComponent,
+      ),
+    resolve: { content: contentResolver },
+    data: { routeName: "Data sources", acceptanceFree: true },
+  },
 
   // Secret leaderboard page (no nav button)
   {

@@ -60,6 +60,8 @@ export interface SpotAddressSchema {
   sublocalityLocal?: string;
   locality?: string;
   localityLocal?: string;
+  /** Number of the town at GeoNames. Set by the server together with the locality. */
+  geonames_id?: number;
   region?: {
     code?: string;
     name: string;

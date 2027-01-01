@@ -2,7 +2,8 @@ import { FieldValue, GeoPoint, FieldPath } from "firebase-admin/firestore";
 import * as admin from "firebase-admin";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 
-import { googleAPIKey } from "./secrets";
+import { geoServerKey, googleAPIKey } from "./secrets";
+import { lookUpTownNumber } from "./townNumber";
 import { SpotSchema } from "./spotHelpers";
 import { LocaleCode } from "../../src/db/models/Interfaces";
 
@@ -10,7 +11,8 @@ const isEmulatorEnvironment =
   process.env.FUNCTIONS_EMULATOR === "true" ||
   !!process.env.FIRESTORE_EMULATOR_HOST;
 
-const geocodeTriggerSecrets = isEmulatorEnvironment ? [] : [googleAPIKey];
+/** Secrets of every Function that looks up the address of a Spot. */
+export const spotAddressSecrets = isEmulatorEnvironment ? [] : [googleAPIKey, geoServerKey];
 const MAINTENANCE_COLLECTION = "maintenance";
 const RUN_UPDATE_ADDRESSES_DOC = `${MAINTENANCE_COLLECTION}/run-update-addresses`;
 
@@ -19,6 +21,7 @@ type AddressType = {
   sublocalityLocal?: string;
   locality?: string;
   localityLocal?: string;
+  geonames_id?: number;
   region?: {
     code?: string;
     name: string;
@@ -162,6 +165,7 @@ const EMULATOR_MOCK_ADDRESS_DATA: Array<{
     english: {
       formatted: "Zurich, Zurich, Switzerland",
       locality: "Zurich",
+      geonames_id: 2657896,
       region: { code: "ZH", name: "Zurich" },
       country: { code: "CH", name: "Switzerland" },
     },
@@ -178,6 +182,7 @@ const EMULATOR_MOCK_ADDRESS_DATA: Array<{
     english: {
       formatted: "Pfaffikon, Zurich, Switzerland",
       locality: "Pfaffikon",
+      geonames_id: 2659219,
       region: { code: "ZH", name: "Zurich" },
       country: { code: "CH", name: "Switzerland" },
     },
@@ -428,8 +433,7 @@ const mergeEnglishAndLocalAddress = (
 };
 
 export const getAddressAndLocaleFromGeopoint = async (
-  location: GeoPoint,
-  apiKey: string
+  location: GeoPoint
 ): Promise<[AddressType, LocaleCode[]]> => {
   const lat = location?.latitude;
   const lng = location?.longitude;
@@ -440,10 +444,18 @@ export const getAddressAndLocaleFromGeopoint = async (
   if (isEmulatorEnvironment) {
     return getMockAddressAndLocalesFromGeopoint(location);
   }
+  const apiKey = googleAPIKey.value();
   if (!apiKey) {
     return Promise.reject("Google API Key is missing");
   }
 
+  // A Spot never waits for its number: without one, the backfill adds it later.
+  const townNumber = lookUpTownNumber({ lat, lng }, geoServerKey.value()).catch(
+    (err) => {
+      console.warn("Town lookup failed", err instanceof Error ? err.message : "unknown");
+      return undefined;
+    }
+  );
   const englishData = await fetchReverseGeocodeResponse(location, apiKey, "en");
   const englishAddress = extractAddressFromGeocodeResponse(englishData);
   const localAddress = await fetchReverseGeocodeResponse(location, apiKey).then(
@@ -467,6 +479,10 @@ export const getAddressAndLocaleFromGeopoint = async (
     );
   }
 
+  // Next to the locality it belongs to, so that both change together.
+  const geonamesId = await townNumber;
+  if (geonamesId) address.geonames_id = geonamesId;
+
   return [address, []];
 };
 
@@ -476,11 +492,10 @@ export const getAddressAndLocaleFromGeopoint = async (
 export const updateAllSpotAddresses = onDocumentCreated(
   {
     document: RUN_UPDATE_ADDRESSES_DOC,
-    secrets: geocodeTriggerSecrets,
+    secrets: spotAddressSecrets,
     timeoutSeconds: 540,
   },
   async (event) => {
-    const apiKey: string = isEmulatorEnvironment ? "" : googleAPIKey.value();
     let updatedCount = 0;
     let skippedCount = 0;
     let failedCount = 0;
@@ -519,7 +534,7 @@ export const updateAllSpotAddresses = onDocumentCreated(
         }
 
         try {
-          const [address] = await getAddressAndLocaleFromGeopoint(location, apiKey);
+          const [address] = await getAddressAndLocaleFromGeopoint(location);
           if (hasAddressData(address)) {
             await spot.ref.update({ address: removeUndefinedValues(address) });
             updatedCount += 1;

@@ -23,31 +23,39 @@
   @include attribution-insets;
 }
 
-.osm-attribution,
+.data-attribution,
 .dropped-location-actions,
 :host ::ng-deep div:has(> .gm-style-cc):not(.gmnoprint),
 :host ::ng-deep div.gm-logo {
   @include attribution-insets;
 }
 
-.osm-attribution {
-  align-items: center;
-  background: rgba(0, 0, 0, 0.7);
+// Next to Google's logo and, even with two rows, below the map buttons.
+.data-attribution {
   bottom: calc(var(--map-attribution-bottom) + 14px);
-  color: #fff;
-  display: inline-flex;
-  font-size: 10px;
-  line-height: 16px;
-  padding: 0 6px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: calc(100% - var(--map-attribution-left) - var(--map-attribution-right) - 72px);
+  pointer-events: none;
   position: absolute;
   right: var(--map-attribution-right);
-  text-decoration: none;
   z-index: 2;
 
-  &:hover,
-  &:focus-visible {
-    color: var(--mat-sys-primary);
-    text-decoration: underline;
+  a {
+    background: rgba(0, 0, 0, 0.7);
+    color: #fff;
+    font-size: 10px;
+    line-height: 13px;
+    padding: 0 6px;
+    pointer-events: auto;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--mat-sys-primary);
+      text-decoration: underline;
+    }
   }
 }
 

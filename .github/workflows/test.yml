@@ -54,8 +54,14 @@ jobs:
       - name: Install Functions dependencies
         run: npm ci --ignore-scripts --prefix functions
 
+      - name: Install geo Worker dependencies
+        run: npm ci --ignore-scripts --prefix geo
+
       - name: Run unit tests
         run: npm run test:unit
+
+      - name: Check and test geo Worker
+        run: npm --prefix geo run check && npm --prefix geo test
 
       - name: Check architecture diagrams are current
         run: npm run architecture:check

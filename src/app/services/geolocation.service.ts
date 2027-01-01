@@ -54,6 +54,7 @@ export class GeolocationService {
   private lastFastMovementAt = 0;
   private lastNativePosition: Position | null = null;
   private restartingNativeWatch = false;
+  private watchSession = 0;
   public currentLocation: WritableSignal<GeoLocationState | null> =
     signal(null);
   public error: WritableSignal<any | null> = signal(null);
@@ -114,11 +115,13 @@ export class GeolocationService {
   async startWatching(): Promise<void> {
     if (this.watchId || this.restartingNativeWatch || this.browserWatchId !== null) return;
 
+    const session = ++this.watchSession;
     this.loading.set(true);
     this.error.set(null);
 
     try {
       const hasPermission = await this.requestPermissions();
+      if (session !== this.watchSession) return;
       if (!hasPermission) {
         const error = new Error("Location permission denied");
         this.error.set(error);
@@ -130,6 +133,7 @@ export class GeolocationService {
       if (!this._platformService.isNative()) {
         this.browserWatchId = navigator.geolocation.watchPosition(
           (position) => {
+            if (session !== this.watchSession) return;
             this.currentLocation.set({
               location: {
                 lat: position.coords.latitude,
@@ -141,6 +145,7 @@ export class GeolocationService {
             this.loading.set(false);
           },
           (err) => {
+            if (session !== this.watchSession) return;
             // specific error handling
             if (err.code === 1) {
               // PERMISSION_DENIED
@@ -163,9 +168,10 @@ export class GeolocationService {
           }
         );
       } else {
-        await this.startNativeWatch();
+        await this.startNativeWatch(session);
       }
     } catch (e) {
+      if (session !== this.watchSession) return;
       console.error("Error starting watch", e);
       this.error.set(e);
       this.loading.set(false);
@@ -173,7 +179,8 @@ export class GeolocationService {
   }
 
   async stopWatching(): Promise<void> {
-    await this.clearNativeWatch();
+    this.watchSession++;
+    this.restartingNativeWatch = false;
     this.fastUpdates = false;
     this.lastNativePosition = null;
     if (this.browserWatchId !== null) {
@@ -182,12 +189,14 @@ export class GeolocationService {
     }
     this.currentLocation.set(null);
     this.loading.set(false);
+    await this.clearNativeWatch();
   }
 
-  private async startNativeWatch(): Promise<void> {
-    this.watchId = await Geolocation.watchPosition(
+  private async startNativeWatch(session: number): Promise<void> {
+    const id = await Geolocation.watchPosition(
       nativeWatchOptions(this.fastUpdates),
       (position: Position | null, err?: unknown) => {
+        if (session !== this.watchSession) return;
         if (err) {
           this.handleNativeWatchError(err);
           return;
@@ -205,6 +214,11 @@ export class GeolocationService {
         this.adaptUpdateRate(position);
       },
     );
+    if (session !== this.watchSession) {
+      await Geolocation.clearWatch({ id }).catch(() => undefined);
+      return;
+    }
+    this.watchId = id;
   }
 
   private async clearNativeWatch(): Promise<void> {
@@ -235,14 +249,18 @@ export class GeolocationService {
 
   private async restartNativeWatch(): Promise<void> {
     if (this.restartingNativeWatch || !this.watchId) return;
+    const session = this.watchSession;
     this.restartingNativeWatch = true;
     try {
       await this.clearNativeWatch();
-      await this.startNativeWatch();
+      if (session !== this.watchSession) return;
+      await this.startNativeWatch(session);
     } catch (e) {
       console.warn("Could not restart the location watch", e);
     } finally {
-      this.restartingNativeWatch = false;
+      if (session === this.watchSession) {
+        this.restartingNativeWatch = false;
+      }
     }
   }
 

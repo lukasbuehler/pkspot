@@ -234,6 +234,7 @@ describe("contentResolver", () => {
     ["u/:userID", { userID: "someone" }, "user"],
     ["about", {}, "static"],
     ["privacy-policy", {}, "static"],
+    ["data-sources", {}, "static"],
     ["organizations/:slugOrId", { slugOrId: "club" }, "map"],
     ["moderation/activity", {}, "map"],
     // Substrings of another route name no longer match it.

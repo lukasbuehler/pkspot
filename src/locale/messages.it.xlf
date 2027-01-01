@@ -1292,6 +1292,12 @@
         <target>Chi siamo</target>
       </segment>
     </unit>
+    <unit id="seo.dataSources.description">
+      <segment state="translated">
+        <source>The open data behind the map, place names and town borders on PK Spot, with licences and downloads.</source>
+        <target>I dati aperti dietro la mappa, i nomi dei luoghi e i confini delle città su PK Spot, con licenze e download.</target>
+      </segment>
+    </unit>
     <unit id="seo.event.title">
       <segment state="translated">
         <source>Event</source>
@@ -4404,6 +4410,12 @@
       <segment state="initial">
         <source>Dry</source>
         <target>Asciutto</target>
+      </segment>
+    </unit>
+    <unit id="dataSources.title">
+      <segment state="translated">
+        <source>Data sources</source>
+        <target>Fonti dei dati</target>
       </segment>
     </unit>
     <unit id="datepicker.calendar">

@@ -12,6 +12,7 @@
 - [Privacy Policy](https://pkspot.app/en/privacy-policy): Data handling and privacy commitments.
 - [Terms of Service](https://pkspot.app/en/terms-of-service): Terms for using PK Spot.
 - [Impressum](https://pkspot.app/en/impressum): Legal notice and responsible party.
+- [Data sources](https://pkspot.app/en/data-sources): Open data behind the map, place names and town borders, with licences and downloads.
 
 ## Machine-Readable Discovery
 

@@ -1,5 +1,5 @@
 import { communityCopy, communityPickTitle } from "../../../localization/community-copy";
-import { localizedPlaceName, localizedCommunityRegion } from "../../../../scripts/CommunityPlaceNames";
+import { currentPlaceLocalization, localizedPlaceName, localizedCommunityRegion } from "../../../../scripts/CommunityPlaceNames";
 import { Injectable, inject, LOCALE_ID } from "@angular/core";
 import { Event as PkEvent } from "../../../../db/models/Event";
 import {
@@ -99,6 +99,8 @@ export interface CommunityLandingPageData {
   sourceMaxUpdatedAt?: CommunityPageSchema["sourceMaxUpdatedAt"];
   boundsCenter?: CommunityPageSchema["bounds_center"];
   boundsRadiusM?: CommunityPageSchema["bounds_radius_m"];
+  /** Towns whose joined border is the area of this community. */
+  towns?: CommunityPageSchema["towns"];
   googleMapsPlaceId?: CommunityPageSchema["google_maps_place_id"];
   notFound?: boolean;
 }
@@ -289,8 +291,26 @@ export class LandingPagesService {
       sourceMaxUpdatedAt: pageDoc.sourceMaxUpdatedAt,
       boundsCenter: pageDoc.bounds_center,
       boundsRadiusM: pageDoc.bounds_radius_m,
+      towns: this._communityTowns(pageDoc),
       googleMapsPlaceId: pageDoc.google_maps_place_id,
     };
+  }
+
+  /**
+   * Pages whose Spots have no town numbers yet still know the number of their
+   * own town. With merged communities that would be only a part of the area, so
+   * those keep the circle.
+   */
+  private _communityTowns(
+    pageDoc: CommunityPageDocument,
+  ): CommunityPageSchema["towns"] {
+    if (pageDoc.scope !== "locality") return undefined;
+    if (pageDoc.towns?.length) return pageDoc.towns;
+    const town = currentPlaceLocalization(pageDoc);
+    if (!town?.center || pageDoc.merged_community_keys?.length) return undefined;
+    const roughly = (degrees: number) => Math.round(degrees * 10) / 10;
+    const [lat, lng] = town.center;
+    return [{ geonames_id: town.geonamesId, near: [roughly(lat), roughly(lng)] }];
   }
 
   async getCommunityPrivateInfoCards(
