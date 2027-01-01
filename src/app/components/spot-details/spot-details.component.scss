@@ -386,35 +386,6 @@ div.google-img-container {
   color: var(--mat-sys-primary);
 }
 
-.spot-verification-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-  // Sized to its content: a shield alone stays a plain icon button, a shield
-  // with a logo widens to fit both.
-  width: auto !important;
-  min-width: 40px;
-  padding-inline: 4px !important;
-  overflow: hidden;
-
-  mat-icon {
-    width: 24px;
-    flex-shrink: 0;
-  }
-}
-
-.spot-verification-logo {
-  box-sizing: border-box;
-  width: 24px;
-  height: 24px;
-  padding: 3px;
-  border-radius: 50%;
-  object-fit: contain;
-  background: var(--mat-sys-surface);
-  flex-shrink: 0;
-}
-
 .reporter-report-state {
   align-items: center;
   background: var(--mat-sys-primary-container);

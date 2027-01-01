@@ -6,6 +6,7 @@ import {
   inferRegionFromTimeZone,
   regionalizeLocale,
   resolveHourCycle,
+  resolveWeekStart,
 } from "./date-time-format.service";
 import { AppSettingsService } from "./app-settings.service";
 
@@ -74,6 +75,29 @@ describe("DateTimeFormatService", () => {
 
     settings.timeFormat.set("12-hour");
     expect(service.preferences().hourCycle).toBe("h12");
+  });
+
+  it("starts the week as the region does", () => {
+    expect(resolveWeekStart("de-CH", "Europe/Zurich")).toBe(1);
+    expect(resolveWeekStart("en-GB", "Europe/London")).toBe(1);
+    expect(resolveWeekStart("en-US", "America/New_York")).toBe(0);
+    expect(resolveWeekStart("ar-EG", "Africa/Cairo")).toBe(6);
+  });
+
+  it("starts the week on Monday for a browser in en-US in Europe", () => {
+    expect(resolveWeekStart("en-US", "Europe/Zurich")).toBe(1);
+  });
+
+  it("renders the server's week start first, then the person's choice", async () => {
+    TestBed.inject(AppSettingsService).weekStart.set("sunday");
+    const service = TestBed.inject(DateTimeFormatService);
+    expect(service.weekStart()).toBe(1);
+
+    TestBed.tick();
+    expect(service.weekStart()).toBe(0);
+
+    TestBed.inject(AppSettingsService).weekStart.set("monday");
+    expect(service.weekStart()).toBe(1);
   });
 
   it("uses the regional locale for date order", () => {

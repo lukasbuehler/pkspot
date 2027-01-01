@@ -19,8 +19,9 @@ import {
 
 const defaultLanguage = "en";
 const indexNowKeyFile = "82fdb2d7e4c14ed3b16a03f9fe6d3295.txt";
-const sitemapUrl =
-  "https://storage.googleapis.com/parkour-base-project.appspot.com/sitemap.xml";
+const sitemapBucketUrl =
+  "https://storage.googleapis.com/parkour-base-project.appspot.com";
+const sitemapUrl = `${sitemapBucketUrl}/sitemap.xml`;
 const serverExpressApps = {};
 const localizedBrowserFileExtensions = new Set([
   ".css",
@@ -248,6 +249,11 @@ function run() {
 
   server.get(["/sitemap.xml", "/assets/sitemap.xml"], (_req, res) => {
     res.redirect(301, sitemapUrl);
+  });
+
+  // The files the index lists, such as /sitemap-spots-1.xml.
+  server.get(/^\/sitemap-[a-z]+-\d+\.xml$/u, (req, res) => {
+    res.redirect(301, `${sitemapBucketUrl}${req.path}`);
   });
 
   server.get("/:lang/assets/sitemap.xml", (req, res, next) => {

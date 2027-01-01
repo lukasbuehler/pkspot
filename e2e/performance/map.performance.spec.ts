@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { googleMapsMode } from "../fixtures/google-maps";
+import { expect, test } from "../fixtures/test-base";
 import type { Page } from "@playwright/test";
 import { MapPage } from "../pages/map.page";
 
@@ -16,6 +17,7 @@ type FrameMetrics = {
 };
 
 type MapPerformanceMetrics = FrameMetrics & {
+  googleMaps: typeof googleMapsMode;
   mapReadyMs: number;
   markerCount: number;
   longTaskCount: number;
@@ -150,6 +152,7 @@ async function collectMapPerformanceMetrics(
 
   return {
     ...frameAndLongTaskMetrics,
+    googleMaps: googleMapsMode,
     mapReadyMs,
     markerCount,
     clusterLikeRequestCount: requestCounts.clusterLike,
@@ -233,7 +236,7 @@ test.describe("@perf Map performance", () => {
       clusterLikeUrls: Array.from(clusterLikeUrls),
     };
 
-    await testInfo.attach("map-performance.json", {
+    await testInfo.attach(`map-performance-${googleMapsMode}.json`, {
       body: JSON.stringify(report, null, 2),
       contentType: "application/json",
     });

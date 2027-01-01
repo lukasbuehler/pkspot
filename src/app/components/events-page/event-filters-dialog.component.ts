@@ -4,11 +4,13 @@ import { MatChipsModule } from "@angular/material/chips";
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from "@angular/material/dialog";
 import type { EventListingTier, EventRegionKey } from "../../../db/schemas/EventSchema";
 import type {
-  EventCountryFilterOption,
   EventListingTierFilterOption,
-  EventRegionFilterOption,
   EventSeriesFilterOption,
 } from "./event-discovery-toolbar.component";
+import type {
+  EventCountryFilterOption,
+  EventRegionFilterOption,
+} from "./event-place-chip.component";
 import { EVENT_DATE_RANGES, eventDateRangeLabel, type EventDateRange } from "./event-date-range";
 
 export interface EventFiltersDialogData {

@@ -171,20 +171,19 @@ export class ContactPageComponent implements OnInit {
     this.submitError.set("");
 
     try {
-      const messageId =
-        await this._contactMessagesService.submitContactMessage({
-          message: value.message,
-          contactInfo: value.contactInfo,
-          topic: this.topic(),
-          analytics: this._analyticsService.getCurrentAnalyticsContext(),
-          locale: this._locale,
-          sourcePath,
-          userAgent: this._userAgent(),
-        });
+      // No analytics IDs here or message ID in analytics: either would tie an
+      // anonymous visit to the person who wrote the message.
+      await this._contactMessagesService.submitContactMessage({
+        message: value.message,
+        contactInfo: value.contactInfo,
+        topic: this.topic(),
+        locale: this._locale,
+        sourcePath,
+        userAgent: this._userAgent(),
+      });
       this._analyticsService.trackEvent("Contact Sent", {
         topic: this.topic(),
         source_path: sourcePath,
-        contact_message_id: messageId,
       });
       this.submitted.set(true);
       this.contactForm.reset({

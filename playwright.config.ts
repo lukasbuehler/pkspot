@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { dirname } from "node:path";
+import { googleMapsLaunchArgs } from "./e2e/fixtures/google-maps";
 
 const nodeBinDirectory =
   process.env["PKSPOT_HOST_NODE_BIN_DIRECTORY"] ?? dirname(process.execPath);
@@ -46,6 +47,17 @@ export default defineConfig({
   use: {
     /* Base URL for navigation - the SSR test server */
     baseURL: testServerUrl,
+
+    /* Google Maps is billed per load; tests use a stub (e2e/fixtures/google-maps.ts). */
+    launchOptions: { args: [...googleMapsLaunchArgs] },
+
+    /*
+     * Playwright emulates a light colour scheme unless told otherwise. The
+     * visual baselines show the dark theme, so pin it; a test that checks the
+     * light theme emulates it itself (see the `emulate` step in
+     * routes.visual.spec.ts).
+     */
+    colorScheme: "dark",
 
     /* Collect trace when retrying the failed test */
     trace: "on-first-retry",

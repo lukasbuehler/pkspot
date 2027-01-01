@@ -1,4 +1,12 @@
 :host {
+  // One solid tonal colour per event, strong enough to tell regions apart while
+  // the text on it keeps a contrast of about 7:1.
+  --event-container: color-mix(
+    in srgb,
+    var(--event-region-color) 40%,
+    var(--mat-sys-surface)
+  );
+
   z-index: 2;
   min-width: 0;
   padding: 2px 3px;
@@ -11,12 +19,11 @@
   align-items: center;
   gap: 0.35rem;
   min-width: 0;
-  padding: 0.25rem 0.4rem;
+  padding: 0.3rem 0.45rem;
   overflow: hidden;
-  border: 1px solid var(--mat-sys-primary);
   border-radius: 8px;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--event-container);
+  color: var(--mat-sys-on-surface);
   text-decoration: none;
 }
 
@@ -31,22 +38,18 @@
 }
 
 .calendar-event.is-live {
-  border-color: var(--mat-sys-secondary);
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
 }
 
 .calendar-event.is-past {
-  border-color: var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface-variant);
 }
 
 .calendar-event.is-cancelled {
-  border-color: var(--mat-sys-error);
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
-  text-decoration: line-through;
 }
 
 .continues-before {
@@ -70,8 +73,42 @@
   overflow: hidden;
   font: var(--mat-sys-label-medium);
   font-weight: 650;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.is-cancelled .event-title {
+  text-decoration: line-through;
+}
+
+// The state shows only when the whole name fits next to it. Otherwise the two
+// wrap: the name moves to the top line and the state to a second one, which is
+// cut off. The bar's colour still shows the state then.
+.event-name,
+.calendar-bar__name {
+  display: flex;
+  height: 1lh;
+  flex-wrap: wrap-reverse;
+  align-content: flex-end;
+  min-width: 0;
+}
+
+.event-state {
+  margin-inline-end: 0.3em;
+}
+
+.event-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.event-flag {
+  flex: 0 0 auto;
+  // Not bold with the event name.
+  display: inline-block;
+  font-weight: 400;
+  // Flag emoji are drawn a little above the middle of the line.
+  translate: 0 0.04em;
 }
 
 .event-rsvp {
@@ -111,11 +148,13 @@
   height: 16px;
   align-items: center;
   min-width: 0;
-  padding: 0 4px;
+  // Capitals sit above the middle of their line; 1px at the top centres them.
+  padding: 1px 4px 0;
+  box-sizing: border-box;
   overflow: hidden;
   border-radius: 4px;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--event-container);
+  color: var(--mat-sys-on-surface);
 }
 
 .calendar-bar__name {
@@ -125,13 +164,13 @@
   line-height: 16px;
   font-weight: 600;
   letter-spacing: 0;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.calendar-bar.is-community {
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+.calendar-bar .event-flag {
+  margin-inline-end: 3px;
+  font-size: 10px;
+  line-height: 16px;
 }
 
 // Green only while an event is happening.
@@ -146,8 +185,8 @@
 }
 
 .calendar-bar.is-cancelled {
-  text-decoration: line-through;
-  opacity: 0.7;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
 }
 
 .calendar-bar.continues-before {

@@ -11,6 +11,9 @@ const VELOCITY_WINDOW_MS = 100;
 /** A finger that has not moved for this long was resting when it lifted. */
 const REST_BEFORE_RELEASE_MS = 80;
 
+/** Moves further apart than this mean dropped frames, not a slow screen. */
+const SPARSE_MOVES_MS = 24;
+
 /**
  * A change of direction shorter than this, in px, is the jitter of a lifting
  * finger and not a decision to go back.
@@ -38,6 +41,20 @@ const SHORTEST_SNAP_MS = 200;
 
 /** Below this speed, in px per ms, a release is a drag and not a flick. */
 export const FLICK_VELOCITY_THRESHOLD = 0.5;
+
+/**
+ * When the finger did what `event` reports, on the performance.now() clock.
+ *
+ * Not the time the handler runs: while a Spot renders, events wait in line,
+ * and a quick flick measured by its handlers looks like a slow drag or like
+ * a finger that rested before it lifted.
+ */
+export function eventTime(event: Event): number {
+  const now = performance.now();
+  // A clock that disagrees by this much is not the same clock.
+  const plausible = event.timeStamp > 0 && Math.abs(now - event.timeStamp) < 10_000;
+  return plausible ? event.timeStamp : now;
+}
 
 /** Measures the vertical speed of a pointer just before it is released. */
 export class ReleaseVelocityTracker {
@@ -77,7 +94,15 @@ export class ReleaseVelocityTracker {
 
     const first = samples[firstIndex];
     const elapsed = releaseTime - first.time;
-    return elapsed > 0 ? (last.y - first.y) / elapsed : 0;
+    // The finger lifts somewhere between two moves, and that rest counts as a
+    // short pause. With a move per frame it is small, and the glide below is
+    // tuned with it. When a busy page gets only every other move, it is as
+    // long as the movement itself: a steady swipe would measure at half its
+    // speed and the sheet would fall back. Then the usual gap is no pause.
+    const moved = last.time - first.time;
+    const interval = moved / Math.max(samples.length - 1 - firstIndex, 1);
+    const usualGap = interval > SPARSE_MOVES_MS ? Math.min(interval, releaseTime - last.time) : 0;
+    return elapsed > 0 ? (last.y - first.y) / (elapsed - usualGap) : 0;
   }
 }
 

@@ -1,5 +1,6 @@
 import { Injector } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
+import { Timestamp } from "firebase/firestore";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ExternalImage } from "../../../db/models/Media";
 import { LocalSpot, Spot } from "../../../db/models/Spot";
@@ -140,4 +141,23 @@ describe("Spot save payload contracts", () => {
       expect(draft.recent_activity_min_30d).toBe(state === "refreshed activity" ? 25 : 5);
     },
   );
+
+  it("sends no edit for a verified Spot whose other data did not change", async () => {
+    // The editor saves organizations itself and then hands over the Spot.
+    const draft = new Spot("existing-spot", {
+      ...initialData(),
+      stewardship: {
+        organization_ids: ["org-1"],
+        organizations: { "org-1": { organization_id: "org-1", stewarded_at: Timestamp.now() } },
+      },
+    } as unknown as SpotSchema, "en");
+    const unedited = draft.clone();
+
+    await expect(manager.saveSpot(draft, unedited)).resolves.toMatchObject({ spotId: "existing-spot" });
+    expect(addDocument).not.toHaveBeenCalled();
+
+    draft.setName("Edited Spot", "en");
+    await manager.saveSpot(draft, unedited);
+    expect(Object.keys(addDocument.mock.calls[0][1].data)).toEqual(["name"]);
+  });
 });

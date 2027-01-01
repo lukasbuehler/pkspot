@@ -1,4 +1,7 @@
-import { expect, test, type Frame, type Page } from "@playwright/test";
+import type { Frame, Page } from "@playwright/test";
+import { googleMapsLaunchArgs } from "../fixtures/google-maps";
+import { expect, test } from "../fixtures/test-base";
+import { CURRENT_TERMS_VERSION } from "../../src/app/services/consent-version";
 
 // A framed PK Spot page asks before it loads anything (src/app/shared/embed-consent.ts).
 // The embedding site is faked with a routed origin, so its storage is its own.
@@ -10,7 +13,7 @@ test.use({
   // The fake site is served by Playwright, so Chromium would treat it as a
   // public page and block its frame from loading the local server.
   launchOptions: {
-    args: ["--disable-features=BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessForNavigations,PrivateNetworkAccessForIframes,LocalNetworkAccessChecks"],
+    args: [...googleMapsLaunchArgs, "--disable-features=BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessForNavigations,PrivateNetworkAccessForIframes,LocalNetworkAccessChecks"],
   },
 });
 test.skip(({ browserName }) => browserName !== "chromium", "Uses Chromium flags for the local frame.");
@@ -28,10 +31,6 @@ async function openFramed(page: Page, path: string, baseURL: string): Promise<{ 
       body: `<!doctype html><body style="margin:0"><iframe src="${baseURL}${path}" style="border:0;width:402px;height:874px"></iframe></body>`,
     }),
   );
-  // With production App Check on localhost, reCAPTCHA fails after loading.
-  await page.addLocatorHandler(page.frameLocator("iframe").locator("app-app-check-error-dialog"), async (dialog) => {
-    await dialog.locator("[mat-dialog-close]").first().click();
-  });
   await page.goto(`${SITE}/`);
   const frame = page.frames().find((candidate) => candidate.url().startsWith(baseURL));
   if (!frame) throw new Error("PK Spot frame not found");
@@ -104,13 +103,19 @@ test("the choice is kept for that site and can be withdrawn under Privacy", asyn
   await expect(reloaded.locator("app-embed-consent-gate")).toHaveCount(0);
 
   await reloaded.getByRole("button", { name: "Datenschutz" }).click();
+  // The dialog can show before the frame reloads, and until then the loaded page
+  // may still send requests. The reloaded page starts none, so count from the
+  // navigation event itself: a later line could miss its first requests.
+  let requestsBeforeReload: number | undefined;
+  page.on("framenavigated", (navigated) => {
+    if (navigated === reloaded) requestsBeforeReload ??= external.length;
+  });
   await reloaded.getByRole("button", { name: "Externe Inhalte nicht mehr laden" }).click();
+  await expect.poll(() => requestsBeforeReload).toBeDefined();
   await expect(reloaded.locator("app-embed-consent-gate")).toBeVisible();
   await expect(reloaded.locator("app-embedded-events-page")).toHaveCount(0);
-  // Requests the loaded page had in flight may still finish; the dialog page starts none.
-  const requestsAtDialog = external.length;
   await page.waitForTimeout(3000);
-  expect(external.slice(requestsAtDialog)).toEqual([]);
+  expect(external.slice(requestsBeforeReload)).toEqual([]);
 });
 
 test("another site framing a regular page sees the dialog over it first", async ({ page, baseURL }) => {
@@ -137,7 +142,8 @@ test("another site framing a regular page sees the dialog over it first", async 
   await frame.locator('a[role="button"]:visible', { hasText: "Datenschutz" }).first().click();
   await frame.getByRole("button", { name: "Externe Inhalte nicht mehr laden" }).click();
   await expect(frame.locator("app-embed-consent-gate")).toBeVisible();
-  await expect.poll(() => storedInFrame(frame)).toEqual([]);
+  // The dialog shows before the frame reloads, and reading during the reload throws.
+  await expect(async () => expect(await storedInFrame(frame)).toEqual([])).toPass({ timeout: 10_000 });
   await page.waitForTimeout(3000);
   expect(await storedInFrame(frame)).toEqual([]);
 });
@@ -157,8 +163,9 @@ test("a framed event map lets the embedding page scroll", async ({ page, baseURL
   await frame.locator("app-embed-consent-gate button").first().click();
   await expect(frame.locator("html")).toHaveClass(/map-route-active/u);
 
-  // Google Maps rejects the test server's address, so no real map can be scrolled
-  // here. "none" on the document is what kept a swipe over the map from the page.
+  // Tests use a Google Maps stub (fixtures/google-maps.ts), which cannot show how
+  // Google's map shares a swipe with the page. "none" on the document is what kept
+  // a swipe over the map from the page.
   await expect.poll(() => overscroll(frame)).toEqual(["auto", "auto"]);
 
   // On PK Spot itself the map still keeps the page from bouncing.
@@ -190,6 +197,44 @@ test("a page whose bundles were missing during a deploy recovers by itself", asy
   expect(external).toEqual([]);
 });
 
+test("the event calendar embed shows a month when the snippet asks for it", async ({ page, baseURL }) => {
+  await page.addInitScript((version) => {
+    // Only for PK Spot itself: in the frame below, the visitor still decides.
+    if (window.self === window.top) localStorage.setItem("acceptedVersion", version);
+  }, CURRENT_TERMS_VERSION);
+  await page.goto("/de/embed?embedType=events");
+  await expect(page.locator(".embed-preview iframe")).toHaveAttribute("src", /\/embedded\/events\?view=calendar$/u);
+  await expect(async () => {
+    await page.locator("app-embed-page app-event-discovery-view-toggle").getByRole("radio", { name: "Listenansicht" }).click();
+    await expect(page.locator(".embed-preview iframe")).toHaveAttribute("src", /\/embedded\/events$/u, { timeout: 1_000 });
+  }).toPass();
+
+  const start = Date.UTC(2031, 2, 8, 12) / 1000;
+  await page.route("https://search.pkspot.app/collections/events_v1/documents/search?**", (route) =>
+    route.fulfill({
+      json: {
+        found: 1, page: 1, facet_counts: [],
+        hits: [{
+          document: {
+            id: "fixture-jam", slug: "fixture-jam", name: "Fixture Jam", published: true,
+            venue_string: "Park", locality_string: "Basel, CH", community_keys: ["country:ch"],
+            start_seconds: start, end_seconds: start + 3600, time_zone: "Europe/Zurich",
+            listing_tier: "formal", event_categories: ["jam"], lifecycle_status: "planned",
+          },
+        }],
+      },
+    }));
+  const { frame } = await openFramed(page, "/de/embedded/events?view=calendar", baseURL!);
+  await frame.locator("app-embed-consent-gate button").first().click();
+  const calendar = frame.locator("app-event-calendar");
+  await expect(calendar).toBeVisible({ timeout: 20_000 });
+  const month = calendar.locator(".calendar-toolbar h2");
+  await expect(month).toHaveText("März 2031");
+  await expect(calendar.locator('a[href$="/events/fixture-jam"]')).toHaveAttribute("target", "_blank");
+  await calendar.getByRole("button", { name: "Nächster Monat" }).click();
+  await expect(month).toHaveText("April 2031");
+});
+
 test("the frame bar opens PK Spot in a new tab and its Privacy dialog stays narrow", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 1000, height: 700 });
   const { frame } = await openFramed(page, "/de/embedded/map", baseURL!);
@@ -201,8 +246,8 @@ test("the frame bar opens PK Spot in a new tab and its Privacy dialog stays narr
     Math.round((await frame.locator("mat-dialog-container").boundingBox())?.width ?? 0)).toBe(440);
 });
 
-test("the embed page offers a map without options that have no effect", async ({ page }) => {
-  await page.goto("/de/embed?embedType=map");
+test("the embed page starts with the map and offers no options that have no effect", async ({ page }) => {
+  await page.goto("/de/embed");
   await expect(page.locator(".embed-preview iframe")).toHaveAttribute("src", /\/embedded\/map$/u);
   await expect(page.locator("app-embed-page mat-slide-toggle")).toHaveCount(0);
 });

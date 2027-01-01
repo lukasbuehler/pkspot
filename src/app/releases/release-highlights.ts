@@ -5,6 +5,7 @@ import { ReleaseIconTone } from "./release-notes";
  * matches `name` in `release-notes.ts`; the README uses that one.
  */
 export const RELEASE_NAMES: Readonly<Record<string, string>> = {
+  "1.3.3": $localize`:@@release.1_3_3.name:Smooth Start`,
   "1.3.2": $localize`:@@release.1_3_2.name:Embedded Map Fixes`,
   "1.3.1": $localize`:@@release.1_3_1.name:Download Page & Fixes`,
   "1.3": $localize`:@@release.1_3.name:December Update`,
@@ -40,6 +41,24 @@ export interface ReleaseHighlight {
  * translations carry over.
  */
 export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly ReleaseHighlight[]>> = {
+  "1.3.3": [
+    {
+      icon: "rocket_launch",
+      tone: "primary",
+      title: $localize`:@@release.1_3_3.start.title:Apps that start faster`,
+      body: $localize`:@@release.1_3_3.start.body:The iPhone and Android apps open faster, and a Spot's details follow every swipe.`,
+    },
+    {
+      icon: "calendar_month",
+      title: $localize`:@@release.1_3_3.events.title:A calendar for events`,
+      body: $localize`:@@release.1_3_3.events.body:The Events page now shows a calendar, with a colour for each region.`,
+    },
+    {
+      icon: "code",
+      title: $localize`:@@release.1_3_3.embeds.title:Maps for your website`,
+      body: $localize`:@@release.1_3_3.embeds.body:Embed a map of an area, a community or the Spots an organization verified.`,
+    },
+  ],
   "1.3.2": [
     {
       icon: "map",

@@ -67,11 +67,22 @@ hold the details; read the ones your task touches before you start.
   - `npm run architecture` when you change Cloud Functions, callable calls,
     Firestore or Storage paths, secrets or native plugins. It redraws the
     diagrams in `architecture/`; CI fails when they are out of date.
-- GitHub CI runs the full suite on every PR from a branch in this repository
-  and on every push to `development` and `main`. Merge only when it is green.
-  `npm run test:all` runs everything locally when you need it.
+- GitHub CI runs the full suite on every push to `development` and `main` and
+  on every PR into `main`. PRs into `development` skip the Firebase emulator
+  suites that their changes cannot affect; the rules are in
+  `scripts/ci/emulator-plan.mjs`, and `node scripts/ci/emulator-plan.mjs --base
+  origin/development` shows the plan for a branch. PRs from forks run only the
+  unit tests, lint and the contribution checks, without secrets.
+  Merge only when it is green. `npm run test:all` runs everything locally when
+  you need it.
 - Do not report work as done while a test you ran or the build fails. Fix it or
   name the blocker.
+- Before you commit a change that goes into a PR, have the newest GPT Astra
+  review it locally and fix what is valid:
+  `codex review --uncommitted -c model=gpt-6.3-astra -c model_reasoning_effort=high`,
+  or a delegated review with the same model. Review fixes the same way. This
+  saves CodeRabbit's limited free reviews: every push to a PR uses one, so
+  push once with all fixes instead of after each finding.
 - Match review depth to what can go wrong. Changes to privacy, age checks,
   legal texts, payments or native platform APIs get an independent review of
   the code against the plan and the platform docs, at least as thorough as

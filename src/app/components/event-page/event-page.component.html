@@ -149,7 +149,7 @@
 
             <app-event-summary-meta
               [event]="event"
-              [showDirections]="!!eventLocationMarker()"
+              [showDirections]="!!directionsMarker()"
               (directionsRequested)="openVenueDirections()"
             ></app-event-summary-meta>
             <!-- The "Parkour event in <place>" phrase titles the description
@@ -323,7 +323,7 @@
             </a>
           }
         }
-        @if (eventLocationMarker(); as marker) {
+        @if (directionsMarker(); as marker) {
           <button
             mat-stroked-button
             type="button"

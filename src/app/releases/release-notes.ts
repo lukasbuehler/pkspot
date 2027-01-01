@@ -72,6 +72,41 @@ export interface Release {
 /** Newest first. */
 export const RELEASES: readonly Release[] = [
   {
+    version: "1.3.3",
+    name: "Smooth Start",
+    date: "2027-01-01",
+    hero: {
+      icons: [
+        { icon: "calendar_month" },
+        { icon: "map" },
+        { icon: "code" },
+        { icon: "verified" },
+      ],
+      centerpiece: { icon: "rocket_launch" },
+    },
+    notes: [
+      "The iPhone and Android apps start faster",
+      "The sheet with a Spot's details follows every swipe and keeps moving while the Spot loads",
+      "The Events page now shows a calendar with a colour for each region and country flags, and you can filter it by region or country",
+      "Events say when their venue is still to be announced",
+      "Choose the first day of the week for all calendars in Settings",
+      "Embed a map of an area, a community or the Spots an organization verified on your website; tapping a Spot there shows its details first",
+      "Embedded event calendars can show a whole month",
+      "Several organizations can verify the same Spot, and each of them can review its edits",
+      "Spot pages link to the Spot's own website",
+      {
+        text: "Fixes:",
+        items: [
+          "Changing a Spot and its organizations at the same time saves everything",
+          "Toilets, drinking water and other places on the map no longer flicker while you zoom",
+          "On Android, suggestion menus stay at their field when the keyboard opens",
+          "Links to a community open the map there and not on the whole country",
+        ],
+      },
+      "PK Spot is run by LMB Technologies GmbH. The Terms of Service, the Privacy Policy and the Impressum have the details",
+    ],
+  },
+  {
     version: "1.3.2",
     name: "Embedded Map Fixes",
     date: "2026-12-28",
@@ -95,7 +130,7 @@ export const RELEASES: readonly Release[] = [
   {
     version: "1.3.1",
     name: "Download Page & Fixes",
-    date: "2026-12-21",
+    date: "2026-12-22",
     platforms: ["web"],
     hero: {
       icons: [

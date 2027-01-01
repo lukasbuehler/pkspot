@@ -1,10 +1,11 @@
-import { Injectable, Provider } from "@angular/core";
+import { inject, Injectable, Provider } from "@angular/core";
 import {
   DateAdapter,
   MAT_DATE_FORMATS,
   MAT_NATIVE_DATE_FORMATS,
   NativeDateAdapter,
 } from "@angular/material/core";
+import { DateTimeFormatService } from "../services/date-time-format.service";
 
 type DatePart = "day" | "month" | "year";
 
@@ -18,6 +19,12 @@ const NUMERIC_DATE = /^\s*(\d{1,4})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{1,4})\s*\.
  */
 @Injectable()
 export class LocaleDateAdapter extends NativeDateAdapter {
+  private readonly dateTime = inject(DateTimeFormatService);
+
+  override getFirstDayOfWeek(): number {
+    return this.dateTime.weekStart();
+  }
+
   override parse(value: unknown, parseFormat?: unknown): Date | null {
     if (typeof value === "string") {
       const match = NUMERIC_DATE.exec(value);

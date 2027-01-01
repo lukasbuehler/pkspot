@@ -1,10 +1,45 @@
-<div class="w-100 h-100">
-  <app-spot-map
-    #spotMap
-    id="spotMap"
-    gestureHandling="cooperative"
-    [isClickable]="true"
-    [showSatelliteToggle]="showSatelliteToggle()"
-    [showGeolocation]="showGeolocation()"
-  ></app-spot-map>
+<div class="w-100 h-100 position-relative">
+  @if (isWholeMap()) {
+    <app-spot-map
+      #map
+      id="spotMap"
+      gestureHandling="cooperative"
+      [showSpotPreview]="true"
+      [focusOffsetY]="spotCardOffsetY"
+      [delegateSpotOpening]="true"
+      (spotDotClick)="card.openDot($event)"
+      (spotOpenRequested)="card.open($event)"
+      (mapClickEvent)="card.close()"
+      [showSatelliteToggle]="showSatelliteToggle()"
+      [showGeolocation]="showGeolocation()"
+    ></app-spot-map>
+    <app-embedded-spot-card #card (closed)="map.forgetPickedSpot()" />
+  } @else if (loadedView(); as view) {
+    <app-spot-map
+      #map
+      id="spotMap"
+      gestureHandling="cooperative"
+      [startBounds]="view.bounds"
+      [fitPadding]="view.fitPadding ?? null"
+      [boundRestriction]="restriction()"
+      [focusedSpotPreviews]="view.spots"
+      [communityArea]="view.communityArea"
+      [showSpotPreview]="true"
+      [focusOffsetY]="spotCardOffsetY"
+      [delegateSpotOpening]="true"
+      (spotDotClick)="card.openDot($event)"
+      (spotOpenRequested)="card.open($event)"
+      (mapClickEvent)="card.close()"
+      [showSatelliteToggle]="showSatelliteToggle()"
+      [showGeolocation]="showGeolocation()"
+    ></app-spot-map>
+    <app-embedded-spot-card #card (closed)="map.forgetPickedSpot()" />
+  } @else if (content.isLoading()) {
+    <p class="p-4" role="status" i18n="@@embedded_map.loading">Loading the map…</p>
+  } @else {
+    <div class="p-4">
+      <p role="status" i18n>No public content is available for this selection.</p>
+      <button mat-button (click)="content.reload()" i18n>Retry</button>
+    </div>
+  }
 </div>

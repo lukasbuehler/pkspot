@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "../fixtures/test-base";
 import { acceptCurrentTerms } from "../fixtures/consent";
 
 test.describe("Marker Visual Regression @visual", () => {

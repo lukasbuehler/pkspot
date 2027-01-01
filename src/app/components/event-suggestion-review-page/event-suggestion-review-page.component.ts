@@ -80,7 +80,7 @@ export class EventSuggestionReviewPageComponent {
         this.queue.update((current) => current ? {...current, items: current.items.filter((entry) => entry.id !== item.id)} : current);
       }
       this.snackbar.open(outcome === "approved"
-        ? $localize`:@@event_suggestions.approved_notice:Suggestion approved and published.`
+        ? $localize`:@@event_suggestions.draft_notice:Suggestion approved. Open the draft under Approved to add its location and publish it.`
         : $localize`:@@event_suggestions.rejected_notice:Suggestion rejected.`, undefined, {duration: 4000});
     } catch {
       this.showError();

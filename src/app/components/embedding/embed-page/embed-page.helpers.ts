@@ -1,5 +1,7 @@
 import { ParamMap } from "@angular/router";
 import { isCommunityKey } from "../../../../db/schemas/EventCommunities";
+import type { EventsDiscoveryView } from "../../events-page/event-discovery-view-toggle.component";
+import { coerceMapEmbedContent, type MapEmbedContent } from "../../../shared/map-embed";
 import {
   type EventCalendarFilters,
   eventCalendarFilterParams,
@@ -10,8 +12,7 @@ export type EmbedType =
   | "event"
   | "event-map"
   | "events"
-  | "spot"
-  | "community";
+  | "spot";
 
 export type SupportedEmbedLanguage =
   | "en"
@@ -29,7 +30,7 @@ export interface EmbedCreditText {
   dataByLabel: string;
 }
 
-export const defaultEmbedType: EmbedType = "event";
+export const defaultEmbedType: EmbedType = "map";
 
 export const supportedEmbedLanguageCodes: SupportedEmbedLanguage[] = [
   "en",
@@ -82,8 +83,7 @@ export function coerceEmbedType(value: string | null): EmbedType | null {
     value === "event" ||
     value === "event-map" ||
     value === "events" ||
-    value === "spot" ||
-    value === "community"
+    value === "spot"
   ) {
     return value;
   }
@@ -118,13 +118,48 @@ export function embedCreditTextForLanguage(
   return embedCreditTextByLanguage[normalizeEmbedLanguage(value)];
 }
 
+/**
+ * First line of every embed snippet. It keeps a pointer to the Embedding
+ * Terms (Terms of Service, section 17) in the source of the website that
+ * uses the code, on the same site the frame comes from.
+ */
+export function embedTermsComment(iframeUrl: string): string {
+  let origin = "https://pkspot.app";
+  try {
+    const url = new URL(iframeUrl);
+    // The apps run on capacitor://, whose origin is not a public address.
+    if (url.protocol === "https:" || url.protocol === "http:") {
+      origin = url.origin;
+    }
+  } catch {
+    // A relative or broken address keeps the production link.
+  }
+  return `<!-- PK Spot embed. By using this code you accept the Embedding Terms: ${origin}/terms-of-service#embedding -->`;
+}
+
 export function readEmbedPageEventId(paramMap: ParamMap): string | null {
   const eventId = paramMap.get("eventId")?.trim();
   return eventId || null;
 }
 
 export function readEmbedPageType(paramMap: ParamMap): EmbedType | null {
-  return coerceEmbedType(paramMap.get("embedType") ?? paramMap.get("type"));
+  const value = paramMap.get("embedType") ?? paramMap.get("type");
+  // Addresses from before the community card became a map of the community.
+  if (value === "community") return "map";
+  // An address with only an event is about that event.
+  return coerceEmbedType(value) ?? (readEmbedPageEventId(paramMap) ? "event" : null);
+}
+
+export function readEmbedPageMapContent(paramMap: ParamMap): MapEmbedContent {
+  const type = paramMap.get("embedType") ?? paramMap.get("type");
+  return type === "community"
+    ? "community"
+    : coerceMapEmbedContent(paramMap.get("mapContent"));
+}
+
+/** The embed page starts with the calendar; the embed itself with the list. */
+export function readEmbedPageEventView(paramMap: ParamMap): EventsDiscoveryView {
+  return paramMap.get("view") === "list" ? "list" : "calendar";
 }
 
 export function readEmbedPageLanguage(
@@ -135,6 +170,26 @@ export function readEmbedPageLanguage(
   );
 }
 
+export interface MapEmbedSettings {
+  content: MapEmbedContent;
+  /** Public slug of the community. */
+  community: string;
+  /** Slug or ID of the verifying organization. */
+  organization: string;
+  /** `south,west,north,east`, see `parseMapEmbedArea`. */
+  area: string;
+}
+
+/**
+ * The query of `/embedded/map` for these settings, or null while the part that
+ * the chosen content needs is still missing.
+ */
+export function mapEmbedContentParams(map: MapEmbedSettings): Record<string, string> | null {
+  if (map.content === "all") return {};
+  const value = map[map.content];
+  return value ? { [map.content]: value } : null;
+}
+
 export function buildEmbedPageQueryParams(input: {
   eventId: string;
   embedType: EmbedType;
@@ -143,9 +198,15 @@ export function buildEmbedPageQueryParams(input: {
   communityId?: string;
   communitySlug?: string;
   showMap?: boolean;
+  /** What the map shows; only used by the `map` embed type. */
+  map?: MapEmbedSettings;
   /** Event calendar filters; only used by the `events` embed type. */
   eventFilters?: EventCalendarFilters;
   showSubscribe?: boolean;
+  /** How the `events` embed shows the events; the calendar is the default. */
+  eventView?: EventsDiscoveryView;
+  /** Only the `event-map` embed has a header to show. */
+  showEventHeader?: boolean;
   safeArea?: SafeAreaInsets;
 }): Record<string, string | null> {
   const eventId = input.eventId.trim();
@@ -157,11 +218,26 @@ export function buildEmbedPageQueryParams(input: {
     ...(input.embedType === "events" && input.showSubscribe === false
       ? { showSubscribe: "false" }
       : {}),
+    ...(input.embedType === "events" && input.eventView === "list"
+      ? { view: "list" }
+      : {}),
+    ...(input.embedType === "event-map" && input.showEventHeader
+      ? { showHeader: "true" }
+      : {}),
     eventId: eventId || null,
     ...(input.spotIds?.length ? { spotIds: input.spotIds.join(",") } : {}),
     ...(input.communityId ? { communityId: input.communityId } : {}),
     ...(input.communitySlug ? { communitySlug: input.communitySlug } : {}),
     ...(input.showMap === false ? { showMap: "false" } : {}),
+    ...(input.embedType === "map" && input.map && input.map.content !== "all"
+      ? {
+          mapContent: input.map.content,
+          ...(input.map.content === "area" && input.map.area ? { area: input.map.area } : {}),
+          ...(input.map.content === "organization" && input.map.organization
+            ? { organization: input.map.organization }
+            : {}),
+        }
+      : {}),
     embedType: input.embedType,
     language: input.language === "auto" ? null : input.language,
     ...(input.safeArea && formatSafeAreaInsets(input.safeArea)

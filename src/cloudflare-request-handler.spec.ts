@@ -108,6 +108,10 @@ describe("Cloudflare request routing", () => {
     ["/en/map/imax?x=1", "/en/map/spots/imax?x=1"],
     ["/en/map/events/swissjam25", "/en/events/swissjam25"],
     ["/en/map/spots/imax/index.html", "/en/map/spots/imax"],
+    ...["sitemap.xml", "sitemap-pages-1.xml", "sitemap-spots-12.xml"].map((file) => [
+      `/${file}`,
+      `https://storage.googleapis.com/parkour-base-project.appspot.com/${file}`,
+    ]),
   ])("keeps the permanent redirect for %s", async (path, target) => {
     const response = await setup().request(path);
     expect(response.status).toBe(301);

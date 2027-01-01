@@ -126,6 +126,16 @@ export class EventCreatePageComponent implements OnInit {
       );
       return;
     }
+    const location = patch.location_raw;
+    const draft = patch.published === false;
+    if (!location && !draft) {
+      this._snackbar.open(
+        $localize`:@@event_edit.location_required:Add the town and a point on the map before you publish the event.`,
+        $localize`:@@common.dismiss:Dismiss`,
+        { duration: 5_000 },
+      );
+      return;
+    }
     this.saving.set(true);
     try {
       const created = await this._authoring.createFormalEvent({
@@ -135,6 +145,9 @@ export class EventCreatePageComponent implements OnInit {
           ? { description: englishDescription(patch.description_i18n) }
           : {}),
         ...(patch.locality_string ? { locality: patch.locality_string } : {}),
+        ...(location ? { location } : {}),
+        ...(draft ? { draft } : {}),
+        ...(patch.timing?.mode === "date_only" ? { dateOnly: true } : {}),
         startsAt: start,
         endsAt: end,
         ...(patch.time_zone ? { timeZone: patch.time_zone } : {}),

@@ -4,13 +4,12 @@
 
 .calendar-toolbar {
   display: flex;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 0.75rem;
 }
 
-.calendar-toolbar h2,
 .calendar-toolbar p,
 .day-agenda h3 {
   margin: 0;
@@ -25,6 +24,14 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.jump-actions {
+  flex-shrink: 0;
+}
+
+.date-jump span {
+  white-space: nowrap;
 }
 
 .date-jump input {
@@ -131,6 +138,9 @@
 }
 
 .day-cell.is-selected {
+  // Browsers that know this open the server-rendered calendar at the selected
+  // day; without it the grid shows earlier months until the app has started.
+  scroll-initial-target: nearest;
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
 }
@@ -199,6 +209,10 @@
 
 .day-agenda h3 {
   margin-bottom: 0.75rem;
+}
+
+.empty-day + h3 {
+  margin-top: 1.25rem;
 }
 
 .empty-day {

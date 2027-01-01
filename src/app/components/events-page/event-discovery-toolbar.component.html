@@ -1,5 +1,5 @@
 <section class="discovery-toolbar" aria-label="Event discovery controls" i18n-aria-label>
-  <div class="secondary-controls" [class.without-period]="view() !== 'list'">
+  <div class="secondary-controls" [class.without-period]="view() !== 'list'" [class.with-clear]="showsClearButton()">
     @if (view() === "list") {
       <mat-button-toggle-group
         [value]="period()"
@@ -10,23 +10,11 @@
         <mat-button-toggle value="upcoming" i18n>Upcoming</mat-button-toggle>
         <mat-button-toggle value="past" i18n>Past</mat-button-toggle>
       </mat-button-toggle-group>
+      <!-- Ends the period row; the chips below take their own line. Without
+           the period toggle it comes last, on screen and for the keyboard. -->
+      <ng-container [ngTemplateOutlet]="subscribeButton" />
     }
 
-    <!-- Ends the period row; the chips below take their own line. Without
-         the period toggle it moves to the end of the chip row instead. -->
-    <button
-      mat-button
-      type="button"
-      class="subscribe-button"
-      aria-label="Subscribe"
-      i18n-aria-label
-      (click)="subscribeRequested.emit()"
-    >
-      <mat-icon>event_repeat</mat-icon>
-      <span class="subscribe-label" i18n>Subscribe</span>
-    </button>
-
-    @if (detailChips().length > 0 || hasDialogFilters()) {
       <!-- These lists shrink to the selected chips while hydrating; reusing the server chips scrambled their order. -->
       <app-filter-chips-bar
         ngSkipHydration
@@ -41,14 +29,42 @@
         ariaLabel="Filters"
         i18n-ariaLabel="@@filters_chip_label"
         (filterToggled)="toggleDetail($event)"
-      />
-    }
+      >
+        <app-event-place-chip
+          leadingChip
+          [regions]="placeRegionOptions()"
+          [countries]="placeCountryOptions()"
+          [total]="placeTotal()"
+          [selectedRegions]="selectedRegions()"
+          [selectedCountries]="selectedCountries()"
+          [communityLabel]="communityLabel()"
+          (placeSelected)="placeSelected.emit($event)"
+        />
+      </app-filter-chips-bar>
 
-    @if (showClearFilters() && hasFilters()) {
+    @if (showsClearButton()) {
       <button mat-button type="button" (click)="filtersCleared.emit()">
         <mat-icon>filter_alt_off</mat-icon>
         <span i18n>Clear filters</span>
       </button>
     }
+
+    @if (view() !== "list") {
+      <ng-container [ngTemplateOutlet]="subscribeButton" />
+    }
   </div>
 </section>
+
+<ng-template #subscribeButton>
+  <button
+    mat-button
+    type="button"
+    class="subscribe-button"
+    aria-label="Subscribe"
+    i18n-aria-label
+    (click)="subscribeRequested.emit()"
+  >
+    <mat-icon>calendar_add_on</mat-icon>
+    <span class="subscribe-label" i18n>Subscribe</span>
+  </button>
+</ng-template>

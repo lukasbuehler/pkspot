@@ -192,6 +192,10 @@ import {
   type WeatherForecastDialogData,
 } from "../weather-forecast-dialog/weather-forecast-dialog.component";
 import { SpotEditorComponent } from "../spot-editor/spot-editor.component";
+import {
+  SpotVerificationBadgeComponent,
+  type SpotBadgeOrganization,
+} from "../spot-verification-badge/spot-verification-badge.component";
 import { SpotActivitySummaryComponent } from "../spot-activity-summary/spot-activity-summary.component";
 
 @Pipe({ name: "reverse" })
@@ -259,6 +263,7 @@ export class AsRatingKeyPipe implements PipeTransform {
     ]),
   ],
   imports: [
+    SpotVerificationBadgeComponent,
     ResizeObserverDirective,
     CommunityLinksComponent,
     SpotPersonalStatsComponent,
@@ -508,6 +513,14 @@ export class SpotDetailsComponent
       : null;
   });
 
+  trackWebsiteClick(): void {
+    const spot = this.spot();
+    this._analyticsService.trackEvent("click_spot_link", {
+      spot_id: spot instanceof Spot ? spot.id : undefined,
+      link_kind: "website",
+    });
+  }
+
   onGooglePlacePhotoChange(photo: GooglePlacePhoto | null): void {
     this._googlePlacePhoto.set(photo);
   }
@@ -719,6 +732,11 @@ export class SpotDetailsComponent
    * edits) would silently be dropped from the saved diff.
    */
   private _snapshotHeldDuringEdit: Spot | null = null;
+  /**
+   * The same snapshot, kept through the save for its organizations: the editor
+   * saves those directly, so the draft does not know about them.
+   */
+  private _organizationsDuringEdit: Pick<Spot, "id" | "stewardship" | "management"> | null = null;
   /** Media sources in the last published version of the Spot. */
   private _publishedMediaSrcs = new Set<string>();
   private _privateDataSub: Subscription | null = null;
@@ -1666,14 +1684,13 @@ export class SpotDetailsComponent
 
   trackVerificationBadgeClick(
     relationship: "managed" | "stewarded",
-    organizationId: string,
-    organizationName: string,
+    organization: SpotBadgeOrganization,
   ): void {
     const spot = this.spot();
     this._analyticsService.trackEvent("spot_verification_badge_clicked", {
       spot_id: spot instanceof Spot ? spot.id : null,
-      organization_id: organizationId,
-      organization_name: organizationName,
+      organization_id: organization.organization_id,
+      organization_name: organization.organization.name,
       relationship,
     });
   }
@@ -1787,6 +1804,7 @@ export class SpotDetailsComponent
               current.googlePlaceId.set(incoming.googlePlaceId());
             }
             this._snapshotHeldDuringEdit = incoming;
+            this._organizationsDuringEdit = incoming;
             return;
           }
           this._publishedMediaSrcs = mediaSrcs(incoming);
@@ -1818,15 +1836,25 @@ export class SpotDetailsComponent
   /** Shows the snapshot held back during editing, once editing has ended. */
   private _applySnapshotHeldDuringEdit(): void {
     const held = this._snapshotHeldDuringEdit;
+    const organizations = this._organizationsDuringEdit;
     this._snapshotHeldDuringEdit = null;
+    this._organizationsDuringEdit = null;
     const current = this.spot();
-    if (held && current instanceof Spot && current.id === held.id) {
+    if (!(current instanceof Spot)) return;
+    if (held && current.id === held.id) {
       this.spot.set(held);
+    } else if (organizations && current.id === organizations.id && !sameOrganizations(current, organizations)) {
+      // A new instance, so everything that shows the organizations updates.
+      const saved = current.clone();
+      saved.stewardship = organizations.stewardship;
+      saved.management = organizations.management;
+      this.spot.set(saved);
     }
   }
 
   private _unsubscribeFromLiveSpot() {
     this._snapshotHeldDuringEdit = null;
+    this._organizationsDuringEdit = null;
     if (this._spotSnapshotSub) {
       this._spotSnapshotSub.unsubscribe();
       this._spotSnapshotSub = null;
@@ -1904,4 +1932,16 @@ export class SpotDetailsComponent
 
 function mediaSrcs(spot: Spot): Set<string> {
   return new Set(spot.userMedia().map((media) => media.baseSrc));
+}
+
+/** Whether two versions of a Spot name the same managing and verifying organizations. */
+function sameOrganizations(
+  a: Pick<Spot, "stewardship" | "management">,
+  b: Pick<Spot, "stewardship" | "management">,
+): boolean {
+  const ids = (spot: typeof a) => JSON.stringify([
+    spot.management?.organization_id ?? null,
+    [...(spot.stewardship?.organization_ids ?? [])].sort(),
+  ]);
+  return ids(a) === ids(b);
 }

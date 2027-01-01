@@ -138,6 +138,12 @@ const POINT_MARKER_FULL_COLLISION_SIZE_PX = 48;
 // so pills under them collapse into presence dots instead of hiding behind.
 const FOCUS_PIN_COLLISION_WIDTH_PX = 48;
 const FOCUS_PIN_COLLISION_HEIGHT_PX = 56;
+// An amenity marker with one icon, and the room each further icon takes; see
+// `.amenity-marker` in marker.component.scss.
+const AMENITY_MARKER_COLLISION_SIZE_PX = 36;
+const AMENITY_MARKER_EXTRA_ICON_PX = 22;
+// A Spot's pill with a rating and an icon.
+const SPOT_MARKER_DRAWN_WIDTH_PX = 72;
 const MAP_PROFILE_FULL_SNAPSHOT_INTERVAL_MS = 1_000;
 
 interface MarkerCollisionLayoutCache {
@@ -147,6 +153,22 @@ interface MarkerCollisionLayoutCache {
   zoom: number;
   focusPinsKey: string;
   layout: MapMarkerCollisionLayout;
+  candidates: readonly MapMarkerCollisionCandidate[];
+}
+
+/** An additional marker with its place in the `markers` input. */
+interface IndexedMarker {
+  marker: MarkerSchema;
+  index: number;
+}
+
+interface VisibleMarkersCache {
+  markers: MarkerSchema[];
+  priorityMarkers: MarkerSchema[];
+  layout: MapMarkerCollisionLayout;
+  showAllPins: boolean;
+  zoom: number;
+  visibleMarkers: IndexedMarker[];
 }
 
 interface VisibleRegularSpotMarkersCache {
@@ -338,6 +360,11 @@ export class GoogleMap2dComponent
     null;
   private _pendingCameraOperation: PendingCameraOperation | null = null;
   private _pendingCameraOperationFrameId: number | null = null;
+  /** The area to show once Google's map exists, unless the camera is set after it. */
+  private _areaForNewMap: {
+    bounds: google.maps.LatLngBounds;
+    padding?: google.maps.Padding;
+  } | null = null;
 
   // @ViewChildren(MapPolygon) spotPolygons: QueryList<MapPolygon> | undefined;
   // @ViewChildren(MapPolygon, { read: ElementRef })
@@ -496,6 +523,7 @@ export class GoogleMap2dComponent
 
     const nativeMap = this.googleMap?.googleMap;
     if (!nativeMap) {
+      this._areaForNewMap = null;
       this.zoomChange.emit(this._zoom());
       return;
     }
@@ -844,8 +872,10 @@ export class GoogleMap2dComponent
     const dot = this._presenceDotLayer?.dotAt(latLng);
     if (!dot) return false;
     const target = dot.target;
-    if (target.kind === "spot") this.spotClick.emit(target.spot);
-    else this.pointMarkerClick.emit(target.marker);
+    if (target.kind === "spot") {
+      this.spotDotClick.emit(target.spot);
+      this.spotClick.emit(target.spot);
+    } else this.pointMarkerClick.emit(target.marker);
     return true;
   }
 
@@ -917,6 +947,8 @@ export class GoogleMap2dComponent
     placeId: string;
 }>();
   readonly spotClick = output<LocalSpot | Spot | SpotPreviewData | SpotId>();
+  /** Just before `spotClick`, when the Spot was a dot, which shows no card on hover. */
+  readonly spotDotClick = output<LocalSpot | Spot | SpotPreviewData>();
   readonly polygonChanged = output<{
     spotId: string;
     path: google.maps.LatLngLiteral[][];
@@ -1043,6 +1075,95 @@ export class GoogleMap2dComponent
     return this._getPointMarkerCollisionPartition(layout, zoom)
       .collapsedCommunityMarkers;
   }
+
+  /**
+   * The additional markers, such as amenities, that have room on the map.
+   *
+   * Everything else on the map comes first, then their own priority decides,
+   * then their id. They are laid out for whole zoom levels, so the choice stays
+   * the same while the map is panned or zoomed within a level.
+   */
+  getVisibleMarkers(): IndexedMarker[] {
+    const markers = this.markers();
+    const priorityMarkers = this.priorityMarkers();
+    const showAllPins = this.showAllHighlightedSpotPins();
+    const zoom = Math.floor(this.zoom);
+    const layout = this._getMarkerCollisionLayout();
+    const cached = this._visibleMarkersCache;
+    if (
+      cached?.markers === markers &&
+      cached.priorityMarkers === priorityMarkers &&
+      cached.layout === layout &&
+      cached.showAllPins === showAllPins &&
+      cached.zoom === zoom
+    ) {
+      return cached.visibleMarkers;
+    }
+
+    const alwaysShown = (marker: MarkerSchema) =>
+      marker.priority === "required" || marker.ignoreCollisions === true;
+    const candidateOf = (marker: MarkerSchema, id: string): MapMarkerCollisionCandidate => {
+      const isAmenity = marker.presentation === "amenity";
+      const extraIcons = Math.max((marker.icons?.length ?? 1) - 1, 0);
+      return {
+        id,
+        kind: "point",
+        location: marker.location,
+        priority: getMapMarkerPriority(marker),
+        widthPx: isAmenity
+          ? AMENITY_MARKER_COLLISION_SIZE_PX + extraIcons * AMENITY_MARKER_EXTRA_ICON_PX
+          : FOCUS_PIN_COLLISION_WIDTH_PX,
+        heightPx: isAmenity ? AMENITY_MARKER_COLLISION_SIZE_PX : FOCUS_PIN_COLLISION_HEIGHT_PX,
+        // The amenity marker has no pointer and sits centred on its place.
+        anchor: isAmenity ? "center" : "bottom-center",
+      };
+    };
+
+    const indexed = markers.map((marker, index) => ({
+      marker,
+      index,
+      id: marker.id ?? this.trackMarker(index, marker),
+    }));
+    const hiddenIds = [layout.hiddenEventIds, layout.hiddenCommunityIds, layout.hiddenPointIds];
+    if (!showAllPins) hiddenIds.push(layout.hiddenSpotIds);
+    const fixed = [
+      ...(this._markerCollisionLayoutCache?.candidates ?? [])
+        .filter((candidate) => !hiddenIds.some((ids) => ids.has(candidate.id)))
+        // The layout of Spots keeps generous space between them; an amenity
+        // only has to stay clear of what is drawn.
+        .map((candidate) => ({
+          ...candidate,
+          widthPx: Math.min(candidate.widthPx, SPOT_MARKER_DRAWN_WIDTH_PX),
+        })),
+      ...[...priorityMarkers, ...this.pointMarkers().filter(alwaysShown)].map((marker, index) =>
+        candidateOf(marker, `fixed:${index}`),
+      ),
+      ...indexed
+        .filter(({ marker }) => alwaysShown(marker))
+        .map(({ marker, id }) => candidateOf(marker, id)),
+    ];
+    const { hiddenPointIds } = filterEventSpotCollisions(
+      indexed
+        .filter(({ marker }) => !alwaysShown(marker))
+        .map(({ marker, id }) => candidateOf(marker, id)),
+      zoom,
+      fixed,
+    );
+    const visibleMarkers = indexed
+      .filter(({ id }) => !hiddenPointIds.has(id))
+      .map(({ marker, index }) => ({ marker, index }));
+    this._visibleMarkersCache = {
+      markers,
+      priorityMarkers,
+      layout,
+      showAllPins,
+      zoom,
+      visibleMarkers,
+    };
+    return visibleMarkers;
+  }
+
+  private _visibleMarkersCache: VisibleMarkersCache | null = null;
 
   private _getHighlightedSpotCollisionPartition(
     spots: SpotPreviewData[],
@@ -1296,6 +1417,7 @@ export class GoogleMap2dComponent
       zoom,
       focusPinsKey,
       layout,
+      candidates,
     };
     this._recordCollisionProfile({
       durationMs,
@@ -2257,6 +2379,7 @@ export class GoogleMap2dComponent
       this.googleMap.googleMap?.setOptions({ minZoom: minZoom });
     }
     this._applyFitBounds();
+    this._showAreaForNewMap();
 
     this.positionGoogleMapsLogo();
     this._enforceTwoDimensionalCamera("map-ready");
@@ -3538,10 +3661,13 @@ export class GoogleMap2dComponent
    * without it Google leaves its default margin on every side.
    */
   fitBounds(bounds: google.maps.LatLngBounds, padding?: google.maps.Padding) {
-    if (!this.googleMap) return;
     const boundsDebug = bounds?.toJSON();
     if (!isFiniteLatLngBounds(bounds)) {
       reportInvalidMapCoordinate("Ignoring invalid fitBounds request", boundsDebug);
+      return;
+    }
+    if (!this.googleMap?.googleMap) {
+      this._areaForNewMap = { bounds, padding };
       return;
     }
 
@@ -3553,6 +3679,13 @@ export class GoogleMap2dComponent
     this._runWhenMapViewportReady("fit-bounds", () => {
       this.googleMap?.fitBounds(bounds, padding);
     });
+  }
+
+  private _showAreaForNewMap(): void {
+    const area = this._areaForNewMap;
+    if (!area || !this.googleMap?.googleMap) return;
+    this._areaForNewMap = null;
+    this.fitBounds(area.bounds, area.padding);
   }
 
   /** Where the edited Spot's pin is while it is being dragged. */
@@ -4094,9 +4227,8 @@ export class GoogleMap2dComponent
    * Track function for custom markers
    */
   trackMarker(index: number, marker: MarkerSchema): string {
-    // If marker has a unique ID (e.g. spot ID), use it
-    // For now fall back to index if no unique ID is apparent, or combine properties
-    // Using name and location as unique key
+    if (marker.id) return marker.id;
+    // Without an id, the name and location identify the marker.
     if (marker.name)
       return `${marker.name}_${marker.location.lat}_${marker.location.lng}`;
     return `${index}_${marker.location.lat}_${marker.location.lng}`;

@@ -1,3 +1,4 @@
+import { BundledAssetPipe } from "../../pipes/bundled-asset.pipe";
 import { youtubeVideoId } from "../../../db/utils/youtube-video";
 import { inject as injectFeatureTelemetry } from "@angular/core";
 import { FeatureTelemetryService } from "../../services/feature-telemetry.service";
@@ -31,6 +32,7 @@ import {
   MatAutocompleteModule,
   MatAutocompleteSelectedEvent,
 } from "@angular/material/autocomplete";
+import { AutocompleteOverlayRepositionDirective } from "../../directives/autocomplete-overlay-reposition.directive";
 import { MatSlideToggleModule } from "@angular/material/slide-toggle";
 import { MatCheckboxModule } from "@angular/material/checkbox";
 import { MatChipsModule } from "@angular/material/chips";
@@ -52,6 +54,7 @@ import { MatInputModule } from "@angular/material/input";
 import { MatSelectModule } from "@angular/material/select";
 import { MatTimepickerModule } from "@angular/material/timepicker";
 import { Timestamp } from "firebase/firestore";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { firstValueFrom } from "rxjs";
 import { Event as PkEvent } from "../../../db/models/Event";
 import {
@@ -361,10 +364,12 @@ export type EventEditPatch = Omit<
 @Component({
   selector: "app-event-edit-form",
   imports: [
+    BundledAssetPipe,
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
     MatAutocompleteModule,
+    AutocompleteOverlayRepositionDirective,
     MatButtonModule,
     MatCheckboxModule,
     MatSlideToggleModule,
@@ -607,6 +612,8 @@ export class EventEditFormComponent {
   programPlans = signal<EditableProgramPlan[]>([]);
   activeProgramPlanId = signal<string>("");
   seriesMemberships = signal<EditableSeriesMembership[]>([]);
+  /** Set when the event could not be saved because it has no map point. */
+  readonly locationRequired = signal(false);
   locationSearchResults = signal<EventLocationSearchOption[]>([]);
   locationSearchLoading = signal<boolean>(false);
   communitySearchQuery = signal<string>("");
@@ -782,6 +789,16 @@ export class EventEditFormComponent {
   }
 
   constructor() {
+    // A draft needs no place, so its errors must not keep the save button off.
+    this.form.controls["published"].valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        for (const name of ["location_lat", "location_lng", "locality_string"] as const) {
+          this.form.controls[name].updateValueAndValidity();
+        }
+        this.locationRequired.set(false);
+      });
+
     // Sync the form to the input event whenever it changes (or arrives).
     effect(() => {
       const e = this.event();
@@ -2217,9 +2234,26 @@ export class EventEditFormComponent {
       (formLat !== undefined && formLng !== undefined
         ? { lat: formLat, lng: formLng }
         : null);
-    if (this.isSessionPlanner() && !location) {
-      this.form.controls["location_lat"].setErrors({ required: true });
-      this.form.controls["location_lng"].setErrors({ required: true });
+    // Only drafts may miss the place. Without it an event is not on the map,
+    // and search engines reject its structured data.
+    const publishing = this.isSessionPlanner() || v.published === true;
+    const missingTown =
+      !this.isSessionPlanner() && !trimOrUndefined(v.locality_string);
+    if (publishing && (!location || missingTown)) {
+      if (!location) {
+        this.form.controls["location_lat"].setErrors({ required: true });
+        this.form.controls["location_lng"].setErrors({ required: true });
+      }
+      if (missingTown) {
+        this.form.controls["locality_string"].setErrors({ required: true });
+        this.form.controls["locality_string"].markAsTouched();
+      }
+      this.locationRequired.set(true);
+      this.snackbar.open(
+        $localize`:@@event_edit.location_required:Add the town and a point on the map before you publish the event.`,
+        $localize`:@@common.dismiss:Dismiss`,
+        { duration: 5_000 },
+      );
       return;
     }
     if (

@@ -1,8 +1,8 @@
+import type { WeekStart } from "../../services/date-time-format.service";
 import type { EventDiscoveryItem } from "../../services/search.service";
 
 const DAY_MS = 86_400_000;
 export const CALENDAR_VISIBLE_LANES = 3;
-export const CALENDAR_COMPACT_ICON_LIMIT = 2;
 
 export interface EventCalendarDay {
   key: string;
@@ -12,8 +12,6 @@ export interface EventCalendarDay {
   isToday: boolean;
   isPast: boolean;
   events: EventDiscoveryItem[];
-  indicatorEvents: EventDiscoveryItem[];
-  allEventsPast: boolean;
   hiddenEventCount: number;
 }
 
@@ -121,19 +119,18 @@ function dateKeysBetween(startKey: string, endKey: string): string[] {
 
 export function buildEventCalendarMonth(
   monthKey: string,
-  locale: string,
+  weekStart: WeekStart,
   events: readonly EventDiscoveryItem[],
   now: Date = new Date(),
 ): EventCalendarMonth {
   const [year, month] = parseMonthKey(monthKey);
   const monthStart = new Date(Date.UTC(year, month - 1, 1, 12));
   const monthEnd = new Date(Date.UTC(year, month, 0, 12));
-  const weekStart = localeWeekStart(locale);
   const leadingDays = (monthStart.getUTCDay() - weekStart + 7) % 7;
   const firstDay = addDays(monthStart, -leadingDays);
   const trailingDays = (weekStart + 6 - monthEnd.getUTCDay() + 7) % 7;
   const lastDay = addDays(monthEnd, trailingDays);
-  const todayKey = currentLocalDateKey(now);
+  const todayKey = localDateKey(now);
   const nowSeconds = now.getTime() / 1000;
   const eventDays = new Map<string, EventDiscoveryItem[]>();
 
@@ -162,12 +159,6 @@ export function buildEventCalendarMonth(
       isToday: key === todayKey,
       isPast: key < todayKey,
       events: eventsForDay,
-      indicatorEvents: [...eventsForDay]
-        .sort((left, right) => compareIndicatorEvents(left, right, key))
-        .slice(0, CALENDAR_COMPACT_ICON_LIMIT),
-      allEventsPast:
-        eventsForDay.length > 0 &&
-        eventsForDay.every((event) => event.endSeconds < nowSeconds),
       hiddenEventCount: 0,
     });
   }
@@ -215,13 +206,13 @@ export function buildEventCalendarMonth(
 
 export function calendarWeekdayLabels(
   locale: string,
+  weekStart: WeekStart,
   dateStyle: "short" | "narrow" = "short",
 ): string[] {
-  const start = localeWeekStart(locale);
   const sunday = new Date(Date.UTC(2026, 0, 4, 12));
   const formatter = new Intl.DateTimeFormat(locale, { weekday: dateStyle });
   return Array.from({ length: 7 }, (_, index) =>
-    formatter.format(addDays(sunday, (start + index) % 7)),
+    formatter.format(addDays(sunday, (weekStart + index) % 7)),
   );
 }
 
@@ -274,23 +265,8 @@ function buildWeekSegments(
   });
 }
 
-function localeWeekStart(locale: string): number {
-  try {
-    const localeWithWeekInfo = new Intl.Locale(locale) as Intl.Locale & {
-      getWeekInfo?: () => { firstDay: number };
-      weekInfo?: { firstDay: number };
-    };
-    const firstDay =
-      localeWithWeekInfo.getWeekInfo?.().firstDay ??
-      localeWithWeekInfo.weekInfo?.firstDay;
-    if (typeof firstDay === "number") return firstDay % 7;
-  } catch {
-    // Fall through to the common Monday default.
-  }
-  return 1;
-}
-
-function currentLocalDateKey(date: Date): string {
+/** The day of `date` on this device. */
+export function localDateKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
@@ -305,42 +281,6 @@ function compareEvents(
     left.startSeconds - right.startSeconds ||
     left.name.localeCompare(right.name)
   );
-}
-
-function compareIndicatorEvents(
-  left: EventDiscoveryItem,
-  right: EventDiscoveryItem,
-  dayKey: string,
-): number {
-  const cancelledDelta =
-    Number(left.lifecycleStatus === "cancelled") -
-    Number(right.lifecycleStatus === "cancelled");
-  if (cancelledDelta !== 0) return cancelledDelta;
-
-  const startsTodayDelta =
-    Number(eventStartDateKey(right) === dayKey) -
-    Number(eventStartDateKey(left) === dayKey);
-  if (startsTodayDelta !== 0) return startsTodayDelta;
-
-  const sponsoredDelta =
-    Number(right.isSponsored) - Number(left.isSponsored);
-  if (sponsoredDelta !== 0) return sponsoredDelta;
-
-  const rsvpDelta = relevantRsvpCount(right) - relevantRsvpCount(left);
-  return rsvpDelta || compareEvents(left, right);
-}
-
-function eventStartDateKey(event: EventDiscoveryItem): string {
-  if (event.timing) return event.timing.start_date;
-  if (!event.timeZone) return "";
-  return eventLocalDateKey(
-    new Date(event.startSeconds * 1000),
-    event.timeZone,
-  );
-}
-
-function relevantRsvpCount(event: EventDiscoveryItem): number {
-  return event.rsvpCounts.going + event.rsvpCounts.interested;
 }
 
 function parseMonthKey(monthKey: string): [number, number] {

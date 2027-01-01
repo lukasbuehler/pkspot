@@ -19,8 +19,8 @@
       <mat-form-field appearance="outline"><mat-label i18n>Organizer</mat-label><input matInput formControlName="organizerName" /></mat-form-field>
       <mat-form-field appearance="outline"><mat-label i18n>Description</mat-label><textarea matInput formControlName="description" rows="4"></textarea></mat-form-field>
       <div class="form-grid">
-        <mat-form-field appearance="outline"><mat-label i18n>City</mat-label><input matInput formControlName="locality" /></mat-form-field>
-        <mat-form-field appearance="outline"><mat-label i18n>Country</mat-label><mat-select formControlName="countryCode"><mat-option value="" i18n>Not specified</mat-option>@for (country of countries; track country.code) {<mat-option [value]="country.code">{{ country.label }}</mat-option>}</mat-select></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label i18n>City</mat-label><input matInput formControlName="locality" required /></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label i18n>Country</mat-label><mat-select formControlName="countryCode" required>@for (country of countries; track country.code) {<mat-option [value]="country.code">{{ country.label }}</mat-option>}</mat-select></mat-form-field>
       </div>
       <div class="form-grid">
         <mat-form-field appearance="outline"><mat-label i18n>Starts</mat-label><input matInput type="datetime-local" formControlName="startsAt" required /></mat-form-field>

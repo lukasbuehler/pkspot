@@ -1,0 +1,75 @@
+:host {
+  display: inline-flex;
+  flex-shrink: 0;
+
+  // Colour behind the badge; the gap between stacked logos is cut out in it.
+  --badge-surface: var(--mat-sys-surface-container-low);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  // Sized to its content: a shield alone stays a plain icon button, a shield
+  // with logos widens to fit them.
+  width: auto !important;
+  min-width: 40px;
+  padding-inline: 4px !important;
+
+  mat-icon {
+    width: 24px;
+    flex-shrink: 0;
+  }
+}
+
+.logos {
+  display: inline-flex;
+  // Keeps the z-order of the logos to themselves.
+  isolation: isolate;
+
+  &.is-stacked {
+    margin-inline-start: 2px;
+  }
+}
+
+.logo {
+  display: inline-flex;
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+
+  img {
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    padding: 3px;
+    border-radius: 50%;
+    object-fit: contain;
+  }
+}
+
+// The first logo lies on top, the next ones follow to the right behind it. A
+// disc under every logo keeps transparent ones from showing the logo behind.
+.is-stacked .logo {
+  background: var(--mat-sys-surface-container-highest);
+  box-shadow: 0 0 0 2px var(--badge-surface);
+
+  & + .logo {
+    margin-inline-start: -6px;
+  }
+}
+
+.more {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.menu-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.menu-icon {
+  margin: 0;
+}

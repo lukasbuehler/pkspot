@@ -12,7 +12,7 @@ import {
   relativeImports,
   resolveModule,
 } from "./drift-compare.mjs";
-import { assertRenderedPage, CheckError, metaContent, onOrigin, pagesFromSitemap, runChecks } from "./smoke.mjs";
+import { assertRenderedPage, CheckError, filesFromSitemapIndex, metaContent, onOrigin, pagesFromSitemap, runChecks } from "./smoke.mjs";
 
 test("rules match ignores line endings and trailing whitespace only", () => {
   const live = "rules_version = '2';\nservice cloud.firestore {}\n";
@@ -143,6 +143,17 @@ test("smoke test picks Spot and event pages from the sitemap and moves them to t
     onOrigin("https://pkspot.app/en/events/swissjam25?x=1", "https://test.pkspot.app"),
     "https://test.pkspot.app/en/events/swissjam25?x=1",
   );
+});
+
+test("smoke test follows a sitemap index to its files", () => {
+  const index = `<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <sitemap><loc>https://pkspot.app/sitemap-pages-1.xml</loc></sitemap>
+    <sitemap><loc>https://pkspot.app/sitemap-spots-1.xml</loc></sitemap></sitemapindex>`;
+  assert.deepEqual(filesFromSitemapIndex(index), [
+    "https://pkspot.app/sitemap-pages-1.xml",
+    "https://pkspot.app/sitemap-spots-1.xml",
+  ]);
+  assert.deepEqual(filesFromSitemapIndex("<urlset><url><loc>https://pkspot.app/en/map</loc></url></urlset>"), []);
 });
 
 test("a rendered page needs a title, a heading and og:title", () => {

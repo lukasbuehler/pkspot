@@ -100,7 +100,7 @@
     </div>
 
     <mat-menu #menu="matMenu">
-      @if (eventLocationMarker(); as marker) {
+      @if (directionsMarker(); as marker) {
         <button
           mat-menu-item
           (click)="mapsApiService.openDirectionsInMaps(marker.location)"

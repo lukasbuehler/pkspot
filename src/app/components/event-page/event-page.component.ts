@@ -83,6 +83,7 @@ import {
   eventImageDisplaySrc,
   eventScheduleLabel,
   eventStatusLabel,
+  isEventVenuePending,
   type EventStatus,
 } from "../event-display/event-display.helpers";
 import { isBot } from "../../../scripts/Helpers";
@@ -653,7 +654,7 @@ export class EventInfoPageComponent implements OnInit, OnDestroy {
       : this._eventPageData.spotPreviewMarkers(this.spots()),
   );
   openVenueDirections(): void {
-    const marker = this.eventLocationMarker();
+    const marker = this.directionsMarker();
     if (marker) {
       this.mapsApiService.openDirectionsInMaps(marker.location);
     }
@@ -662,6 +663,13 @@ export class EventInfoPageComponent implements OnInit, OnDestroy {
   readonly eventLocationMarker = computed<MarkerSchema | null>(() =>
     this._eventPageData.eventLocationMarker(this.event()),
   );
+  /** Directions to the middle of a town would send people to the wrong place. */
+  readonly directionsMarker = computed(() => {
+    const event = this.event();
+    return event && !isEventVenuePending(event)
+      ? this.eventLocationMarker()
+      : null;
+  });
   readonly mapPreviewBounds = computed(() => {
     const event = this.event();
     return event
@@ -1284,20 +1292,25 @@ export class EventInfoPageComponent implements OnInit, OnDestroy {
     const offerFallbackUrl =
       this._safeExternalUrl(event.url ?? event.externalSource?.url) ?? eventUrl;
 
-    const structuredLocation = event.location
+    const { locality } = eventPlaceCopy(event, this._locale);
+    // Google rejects an event without a location, so the town or country alone
+    // still describes the place when no map point is stored.
+    const structuredLocation = event.location || locality || event.countryCode
       ? {
           "@type": "Place",
           name: event.venueString || event.localityString || event.name,
           address: {
             "@type": "PostalAddress",
-            addressLocality: eventPlaceCopy(event, this._locale).locality || undefined,
+            addressLocality: locality || undefined,
             addressCountry: event.countryCode || undefined,
           },
-          geo: {
-            "@type": "GeoCoordinates",
-            latitude: event.location.lat,
-            longitude: event.location.lng,
-          },
+          geo: event.location && !isEventVenuePending(event)
+            ? {
+                "@type": "GeoCoordinates",
+                latitude: event.location.lat,
+                longitude: event.location.lng,
+              }
+            : undefined,
         }
       : undefined;
     return {
@@ -1312,7 +1325,7 @@ export class EventInfoPageComponent implements OnInit, OnDestroy {
           : event.timing && !event.timing.end_time
             ? (event.timing.end_date ?? event.timing.start_date)
             : event.end.toISOString(),
-      eventAttendanceMode: event.location
+      eventAttendanceMode: structuredLocation
         ? "https://schema.org/OfflineEventAttendanceMode"
         : "https://schema.org/MixedEventAttendanceMode",
       eventStatus: event.lifecycleStatus === "cancelled"

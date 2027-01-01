@@ -48,6 +48,8 @@ export interface SpotEditSchema
   blocked_reason?: string;
   processed_at?: Timestamp;
   decision_at?: Timestamp;
+  /** Written by the server together with the Spot's data. */
+  applied_at?: Timestamp;
   decision_source?:
     | "automatic_immediate"
     | "community_vote"

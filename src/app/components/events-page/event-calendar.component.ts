@@ -17,7 +17,6 @@ import {
   type EventCalendarMonth,
 } from "./event-calendar.model";
 import { EventCalendarItemComponent } from "./event-calendar-item.component";
-import { EventCalendarThumbnailComponent } from "./event-calendar-thumbnail.component";
 import { EventDiscoveryListComponent } from "./event-discovery-list.component";
 
 @Component({
@@ -26,7 +25,6 @@ import { EventDiscoveryListComponent } from "./event-discovery-list.component";
     MatButtonModule,
     MatIconModule,
     EventCalendarItemComponent,
-    EventCalendarThumbnailComponent,
     EventDiscoveryListComponent,
   ],
   templateUrl: "./event-calendar.component.html",
@@ -41,13 +39,18 @@ export class EventCalendarComponent {
   readonly selectedDay = input.required<string>();
   readonly wide = input(false);
   readonly seriesById = input<Record<string, SeriesDocument>>({});
+  /** The month's events are still on their way, so days without any say nothing yet. */
+  readonly loading = input(false);
+  readonly linkTarget = input<"_blank" | null>(null);
 
   readonly previousMonth = output<void>();
   readonly nextMonth = output<void>();
   readonly today = output<void>();
   readonly daySelected = output<string>();
 
-  readonly weekdayLabels = calendarWeekdayLabels(this._locale);
+  readonly weekdayLabels = computed(() =>
+    calendarWeekdayLabels(this._locale, this._dateTime.weekStart()),
+  );
   readonly monthLabel = computed(() =>
     this._dateTime.format(
       new Date(`${this.calendar().monthKey}-01T12:00:00.000Z`),
@@ -79,6 +82,7 @@ export class EventCalendarComponent {
       dateStyle: "full",
       timeZone: "UTC",
     });
+    if (this.loading()) return date;
     return `${date}, ${this.eventCountLabel(day.events.length)}`;
   }
 

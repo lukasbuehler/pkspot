@@ -1,3 +1,4 @@
+import type { WeekStart } from "../../services/date-time-format.service";
 import type { EventDiscoveryItem } from "../../services/search.service";
 import {
   buildEventCalendarMonth,
@@ -58,7 +59,7 @@ export function appendCalendarMonths(
 
 export function buildContinuousEventCalendar(
   monthKeys: readonly string[],
-  locale: string,
+  weekStart: WeekStart,
   events: readonly EventDiscoveryItem[],
   now: Date = new Date(),
 ): ContinuousEventCalendar {
@@ -68,7 +69,7 @@ export function buildContinuousEventCalendar(
   const months = (
     normalizedMonths.length > 0 ? normalizedMonths : [currentMonthKey(now)]
   ).map((monthKey) =>
-    buildEventCalendarMonth(monthKey, locale, events, now),
+    buildEventCalendarMonth(monthKey, weekStart, events, now),
   );
   const weeksByKey = new Map<string, EventCalendarWeek>();
 

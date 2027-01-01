@@ -48,14 +48,24 @@ export function getSpotMarkerCollisionDimensions(zoom: number): {
   };
 }
 
+/**
+ * Decides which markers give way where they overlap.
+ *
+ * `fixed` markers are on the map in any case, also where they overlap each
+ * other: every candidate gives way to them, and they are never reported.
+ */
 export function filterEventSpotCollisions(
   candidates: readonly MapMarkerCollisionCandidate[],
   zoom: number,
+  fixed: readonly MapMarkerCollisionCandidate[] = [],
 ): MapMarkerCollisionLayout {
   const projectedCandidates = candidates.map((candidate, originalIndex) =>
     projectCollisionCandidate(candidate, zoom, originalIndex),
   );
   const collisionGrid = createCollisionGrid(zoom);
+  fixed.forEach((marker, index) =>
+    addToCollisionGrid(collisionGrid, projectCollisionCandidate(marker, zoom, index)),
+  );
   const hiddenEventIds = new Set<string>();
   const hiddenSpotIds = new Set<string>();
   const hiddenCommunityIds = new Set<string>();

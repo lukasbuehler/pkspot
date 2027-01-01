@@ -212,6 +212,33 @@ describe("SearchFieldComponent", () => {
     );
   });
 
+  it.each([
+    { onlySpots: false, focused: false },
+    { onlySpots: true, focused: true },
+  ])("leaves the field after a choice, except to pick several Spots (%o)", ({ onlySpots, focused }) => {
+    vi.useFakeTimers();
+    try {
+      fixture.componentRef.setInput("onlySpots", onlySpots);
+      fixture.detectChanges();
+      document.body.appendChild(fixture.nativeElement);
+      const input = fixture.debugElement.query(By.css("input"))
+        .nativeElement as HTMLInputElement;
+      input.focus();
+
+      fixture.componentInstance.optionSelected({
+        option: { value: { type: "place", id: "place" } },
+      } as Parameters<SearchFieldComponent["optionSelected"]>[0]);
+      // Material puts the focus back on the input after the event.
+      input.focus();
+      vi.runAllTimers();
+
+      expect(document.activeElement === input).toBe(focused);
+    } finally {
+      fixture.nativeElement.remove();
+      vi.useRealTimers();
+    }
+  });
+
   it("opens a supported Maps link directly from paste without searching the URL", async () => {
     const mapLink = {
       provider: "google" as const,

@@ -123,7 +123,11 @@ import { RouteContentData } from "../../resolvers/content.resolver";
 import { BreakpointObserver, Breakpoints } from "@angular/cdk/layout";
 import { Timestamp } from "firebase/firestore";
 import { SpotEdit } from "../../../db/models/SpotEdit";
-import { SpotEditsService } from "../../services/firebase/firestore/spot-edits.service";
+import {
+  spotEditIsOpen,
+  SpotEditsService,
+  spotReviewOrganizationIds,
+} from "../../services/firebase/firestore/spot-edits.service";
 import {
   MatDrawerContainer,
   MatSidenavModule,
@@ -371,8 +375,21 @@ export class MapPageComponent
     "pkspot.eventPromoDismissals.v1";
   private _searchSelectionRequestId = 0;
 
-  @ViewChild("spotMap", { static: false }) spotMap: SpotMapComponent | null =
-    null;
+  private _spotMap: SpotMapComponent | null = null;
+  @ViewChild("spotMap", { static: false })
+  set spotMap(value: SpotMapComponent | null | undefined) {
+    const next = value ?? null;
+    if (this._spotMap === next) return;
+    this._spotMap = next;
+    if (next && isPlatformBrowser(this.platformId) && !this.mapReady()) {
+      this.mapReady.set(true);
+      this._recordMapProfile("spot-map-ready");
+      this._focusCommunityFromQueryParam();
+    }
+  }
+  get spotMap(): SpotMapComponent | null {
+    return this._spotMap;
+  }
   @ViewChild("drawerContainer") drawerContainer?: MatDrawerContainer;
   private readonly _hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   private _panelLayoutSwitchTimer?: ReturnType<typeof setTimeout>;
@@ -3006,7 +3023,7 @@ export class MapPageComponent
       if (showEditHistory && spot instanceof Spot) {
         // Load edits for this spot
         const spotEditsSub = this._spotEditsService
-          .getSpotEditsBySpotId$(spot.id)
+          .getSpotEditsBySpotId$(spot.id, spotReviewOrganizationIds(spot))
           .subscribe({
             next: (editsWithIds) => {
               // Convert to SpotEdit instances with proper IDs
@@ -3030,7 +3047,6 @@ export class MapPageComponent
                 return timeB - timeA;
               });
               this.spotEdits.set(spotEdits);
-              console.log("Loaded spot edits:", spotEdits);
             },
             error: (err) => {
               console.error("Error loading spot edits:", err);
@@ -3058,11 +3074,11 @@ export class MapPageComponent
       }
 
       const pendingSub = this._spotEditsService
-        .getSpotEditsBySpotId$(spot.id)
+        .getSpotEditsBySpotId$(spot.id, spotReviewOrganizationIds(spot))
         .subscribe({
           next: (editsWithIds) => {
-            const pendingCount = editsWithIds.filter(
-              (item) => item.schema.approved !== true,
+            const pendingCount = editsWithIds.filter((item) =>
+              spotEditIsOpen(item.schema),
             ).length;
             this.pendingSpotEditsCount.set(pendingCount);
           },
@@ -3481,21 +3497,10 @@ export class MapPageComponent
   }
 
   ngAfterViewInit() {
-    // The spotMap is inside a @defer block, so it won't be available immediately.
-    // Only poll for spotMap in the browser (not during SSR).
-    if (isPlatformBrowser(this.platformId)) {
-      const checkSpotMapAvailable = () => {
-        if (this.spotMap) {
-          console.debug("spotMap is now available, setting mapReady");
-          this.mapReady.set(true);
-          this._recordMapProfile("spot-map-ready");
-          this._focusCommunityFromQueryParam();
-        } else {
-          // Keep polling every 50ms until spotMap is available
-          setTimeout(checkSpotMapAvailable, 50);
-        }
-      };
-      checkSpotMapAvailable();
+    if (isPlatformBrowser(this.platformId) && this.spotMap && !this.mapReady()) {
+      this.mapReady.set(true);
+      this._recordMapProfile("spot-map-ready");
+      this._focusCommunityFromQueryParam();
     }
 
     if (isPlatformBrowser(this.platformId)) {

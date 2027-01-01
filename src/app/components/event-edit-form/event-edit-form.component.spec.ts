@@ -352,7 +352,7 @@ describe("EventEditFormComponent", () => {
     );
   });
 
-  it("creates a public date-only event with no venue, location, or time zone", async () => {
+  it("creates a public date-only event with no venue or time zone", async () => {
     const fixture = await setup();
     const component = fixture.componentInstance;
     const saveSpy = vi.fn();
@@ -365,7 +365,9 @@ describe("EventEditFormComponent", () => {
       owner_type: "user",
       owner_user_id: "owner-1",
       venue_string: "",
-      locality_string: "",
+      locality_string: "Lublin",
+      location_lat: 51.25,
+      location_lng: 22.57,
       time_zone: "",
       published: true,
     });
@@ -378,17 +380,48 @@ describe("EventEditFormComponent", () => {
       expect.objectContaining({
         timing: { start_date: "2026-09-12", mode: "date_only" },
         venue_string: null,
-        locality_string: null,
+        locality_string: "Lublin",
+        location_raw: { lat: 51.25, lng: 22.57 },
         time_zone: undefined,
       }),
     );
-    expect(patch).not.toHaveProperty("location_raw");
     expect(patch.start.toDate().toISOString()).toBe(
       "2026-09-12T00:00:00.000Z",
     );
     expect(patch.end.toDate().toISOString()).toBe(
       "2026-09-12T23:59:59.999Z",
     );
+  });
+
+  it.each([
+    { locality_string: "Lublin", location_lat: null, location_lng: null },
+    { locality_string: " ", location_lat: 51.25, location_lng: 22.57 },
+  ])("publishes only with a town and a map point, and still saves drafts (%o)", async (place) => {
+    const fixture = await setup();
+    const component = fixture.componentInstance;
+    const saveSpy = vi.fn();
+    component.save.subscribe(saveSpy);
+    fixture.detectChanges();
+    component.form.patchValue({
+      name: "Placeless jam",
+      start_date: new Date(2026, 8, 12),
+      timing_mode: "date_only",
+      owner_type: "user",
+      owner_user_id: "owner-1",
+      published: true,
+      ...place,
+    });
+
+    await component.onSubmit();
+    expect(saveSpy).not.toHaveBeenCalled();
+    expect(component.locationRequired()).toBe(true);
+    expect(component.form.invalid).toBe(true);
+
+    component.form.controls["published"].setValue(false);
+    expect(component.form.invalid).toBe(false);
+    expect(component.locationRequired()).toBe(false);
+    await component.onSubmit();
+    expect(saveSpy).toHaveBeenCalledOnce();
   });
 
   it("uses the operational cutoff as the compatibility end for an open session", async () => {

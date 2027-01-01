@@ -31,26 +31,6 @@ describe("SpotDetailsComponent organization relationship saving", () => {
     expect(template).toContain("managedOrganization()");
   });
 
-  it("does not emit a normal spot save after organization-only relationship changes", () => {
-    const source = readFileSync(editorPath, "utf8");
-    const saveButtonClick = source.match(
-      /async saveButtonClick\(\)[\s\S]*?\n  discardButtonClick/
-    )?.[0];
-
-    expect(source).toContain(
-      'type OrganizationRelationshipSaveResult = "unchanged" | "changed" | "failed"'
-    );
-    expect(saveButtonClick).toContain(
-      'if (relationshipSaveResult === "changed")'
-    );
-    expect(saveButtonClick).toContain("this.organizationsSaved.emit()");
-    expect(saveButtonClick).toContain("return;");
-    expect(saveButtonClick).toContain("this.save.emit(spot)");
-    expect(
-      readFileSync(componentPath.replace(/\.ts$/, ".html"), "utf8")
-    ).toContain('(organizationsSaved)="isEditing.set(false)"');
-  });
-
   it("guards the organization save before its first await", () => {
     const source = readFileSync(editorPath, "utf8");
     const saveButtonClick = source.match(
@@ -80,9 +60,8 @@ describe("SpotDetailsComponent organization relationship saving", () => {
     );
 
     expect(badgeHeader).toContain("stewardedOrganizations()");
-    expect(badgeHeader).toContain("Verified by {{ steward.organization.name }}");
+    expect(badgeHeader).toContain("app-spot-verification-badge");
     expect(badgeHeader).not.toContain("isAdmin()");
-    expect(template.indexOf("spot-verification-badge")).toBeGreaterThan(-1);
     // The admin-only panel lives in the editor, away from the public badge.
     expect(template).not.toContain("spot-org-admin-panel");
     expect(editorTemplate).toContain("spot-org-admin-panel");

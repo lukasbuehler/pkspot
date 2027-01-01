@@ -1,0 +1,97 @@
+:host {
+  display: block;
+  flex: none;
+}
+
+// Same shape as the other solid chips in the row.
+.place-chip {
+  overflow: hidden;
+  border-radius: 8px;
+  clip-path: inset(0 round 8px);
+  cursor: pointer;
+  touch-action: pan-x;
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
+  }
+
+  &.is-active ::ng-deep {
+    .mdc-evolution-chip__action--primary {
+      background-color: var(--mat-sys-primary-container) !important;
+    }
+
+    .mdc-evolution-chip__text-label,
+    .mat-icon {
+      color: var(--mat-sys-on-primary-container) !important;
+    }
+  }
+}
+
+.chip-label {
+  display: inline-flex;
+  align-items: center;
+
+  .mat-icon {
+    width: 20px;
+    height: 20px;
+    margin-inline-end: -6px;
+    font-size: 20px;
+  }
+}
+
+.chip-dot,
+.menu-dot {
+  display: inline-block;
+  flex: none;
+  border-radius: 4px;
+  background: var(--region-color);
+}
+
+// Twice the class, to win over Material's round 24px avatar.
+.chip-dot.chip-dot {
+  width: 14px;
+  height: 14px;
+  margin-inline: 3px;
+  border-radius: 4px;
+}
+
+// Takes the space of a menu icon, so the labels line up with "Everywhere".
+.menu-dot {
+  width: 14px;
+  height: 14px;
+  margin-inline: 5px 17px;
+}
+
+.place-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.place-count {
+  color: var(--mat-sys-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.is-empty .place-option {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.is-empty .menu-dot {
+  opacity: 0.6;
+}
+
+.is-selected {
+  background: var(--mat-sys-primary-container);
+
+  .place-option,
+  .place-count {
+    color: var(--mat-sys-on-primary-container);
+  }
+}
+
+.country-teaser {
+  margin-inline-end: 0.5rem;
+}

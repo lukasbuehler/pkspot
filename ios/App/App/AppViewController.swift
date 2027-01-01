@@ -14,6 +14,39 @@ class AppViewController: CAPBridgeViewController {
         primaryAction: UIAction { [weak self] _ in self?.webView?.goBack() }
     )
 
+    /// Opens the matching localized bundle directly on cold launch so WebKit
+    /// skips loading the root redirect HTML and avoids a second document load.
+    override func instanceDescriptor() -> InstanceDescriptor {
+        let descriptor = super.instanceDescriptor()
+        if descriptor.appStartPath == nil && descriptor.serverURL == nil {
+            let locale = Self.resolveInitialLocale()
+            let candidate = "\(locale)/index.html"
+            if FileManager.default.fileExists(
+                atPath: descriptor.appLocation.appendingPathComponent(candidate).path
+            ) {
+                descriptor.appStartPath = candidate
+            }
+        }
+        return descriptor
+    }
+
+    private static func resolveInitialLocale() -> String {
+        let supported = DateTimePreferencesPlugin.supportedLocales
+        if let saved = UserDefaults.standard.string(
+            forKey: DateTimePreferencesPlugin.preferredLocaleDefaultsKey
+        )?.lowercased(),
+           supported.contains(saved) {
+            return saved
+        }
+        for preferred in Locale.preferredLanguages {
+            let base = preferred.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? ""
+            if supported.contains(base) {
+                return base
+            }
+        }
+        return "en"
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         if #available(iOS 27.1, *) {

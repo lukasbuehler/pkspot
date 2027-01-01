@@ -3,7 +3,7 @@
 
 @mixin color($theme) {
   div.nav-rail {
-    background-color: mat.get-theme-color($theme, surface-container);
+    background-color: var(--mat-sys-surface-container);
   }
 }
 

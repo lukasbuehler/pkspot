@@ -1,42 +1,26 @@
 import * as admin from "firebase-admin";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 
-import { SpotReviewSchema } from "../../src/db/schemas/SpotReviewSchema";
+import { summarizeSpotRatings } from "./spotRatingSummary";
 
 export const computeRatingOnWrite = onDocumentWritten(
   "spots/{spotId}/reviews/{reviewId}",
   async (event) => {
-    const spotId = event.params.spotId;
+    const db = admin.firestore();
+    const spotRef = db.collection("spots").doc(event.params.spotId);
 
-    const spotRef = admin.firestore().collection("spots").doc(spotId);
-
-    return spotRef
-      .collection("reviews")
-      .get()
-      .then((snapshot) => {
-        let ratingSum = 0;
-        let ratingHistogram = {
-          1: 0,
-          2: 0,
-          3: 0,
-          4: 0,
-          5: 0,
-        };
-
-        snapshot.forEach((doc) => {
-          const rating: 1 | 2 | 3 | 4 | 5 = (doc.data() as SpotReviewSchema)
-            .rating as 1 | 2 | 3 | 4 | 5;
-          ratingSum += rating;
-          ratingHistogram[rating]++;
-        });
-
-        const rating = ratingSum / snapshot.size;
-
-        return spotRef.update({
-          rating: rating, // value between 1 and 5
-          num_reviews: snapshot.size,
-          rating_histogram: ratingHistogram,
-        });
+    // Two reviews at the same moment start two invocations. The transaction
+    // keeps the one that read fewer reviews from writing last.
+    await db.runTransaction(async (transaction) => {
+      const [spot, reviews] = await Promise.all([
+        transaction.get(spotRef),
+        transaction.get(spotRef.collection("reviews")),
+      ]);
+      // Reviews can outlive a deleted Spot; there is nothing left to rate.
+      if (!spot.exists) return;
+      transaction.update(spotRef, {
+        ...summarizeSpotRatings(reviews.docs.map((review) => review.data())),
       });
+    });
   }
 );

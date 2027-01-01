@@ -804,6 +804,15 @@ runWithEmulator("CommunityEditsService emulator integration", () => {
         user: { uid, display_name: "Legacy Editor" },
         data: { description: { en: "After migration" } },
       }),
+      // No `data`, so the edit trigger leaves these two alone.
+      adminDb().doc(`spots/without-visibility-${suffix}/edits/approved`).set({
+        type: "UPDATE",
+        approved: true,
+      }),
+      adminDb().doc(`spots/without-visibility-${suffix}/edits/undecided`).set({
+        type: "UPDATE",
+        approved: false,
+      }),
       adminDb().doc(`events/${eventId}/edits/edit-1`).set({
         type: "UPDATE",
         approved: true,
@@ -851,6 +860,15 @@ runWithEmulator("CommunityEditsService emulator integration", () => {
       dryRun: false,
       migrateLegacyCommunitySuggestions: true,
     });
+
+    const [approvedEdit, undecidedEdit] = await Promise.all(
+      ["approved", "undecided"].map((id) =>
+        adminDb().doc(`spots/without-visibility-${suffix}/edits/${id}`).get(),
+      ),
+    );
+    expect(approvedEdit.data()?.["visibility"]).toBe("public");
+    expect(undecidedEdit.data()?.["target_type"]).toBe("spot");
+    expect(undecidedEdit.data()?.["visibility"]).toBeUndefined();
 
     expect(result.ok).toBe(true);
     expect(result.updatedEdits).toBeGreaterThanOrEqual(2);

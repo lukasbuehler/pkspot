@@ -1,6 +1,6 @@
 <section id="privacy-policy" class="p-5">
   <h1>PK Spot - Privacy Policy</h1>
-  <p><em>Last Updated: 15 December 2026</em></p>
+  <p><em>Last Updated: 1 January 2027</em></p>
   <p>
     <em>In the app, this page can be older than on the website. The current
     version is at https://pkspot.app/privacy-policy.</em>
@@ -18,39 +18,24 @@
   <p>
     The controller responsible for processing personal data through the PK Spot
     website, applications, and related services is the operator of PK Spot:
-  </p>
-  <ul>
-    <li>
-      until the change date: <strong>Lukas Bühler</strong>, Hurdnerwäldlistrasse
-      17, 8808 Pfäffikon SZ, Switzerland;
-    </li>
-    <li>
-      from the change date: <strong>LMB Technologies GmbH</strong>,
-      Hurdnerwäldlistrasse 17, 8808 Pfäffikon SZ, Switzerland.
-    </li>
-  </ul>
-  <p>
-    LMB Technologies GmbH is a Swiss company that Lukas Bühler founded to run PK
-    Spot. When this policy was last updated, it was in formation and not yet
-    entered in the commercial register. The change date is 1 January 2027. If
-    the company has not been entered in the commercial register by then, the
-    change date is a later date, which we show on our Impressum page at
-    https://pkspot.app/impressum. If the company is entered in the commercial
-    register under a different name, what we say here about LMB Technologies
-    GmbH applies to that company, and the Impressum page shows its name.
+    <strong>LMB Technologies GmbH</strong>, Hurdnerwäldlistrasse 17, 8808
+    Pfäffikon SZ, Switzerland, entered in the commercial register of the
+    Canton of Schwyz (CHE-329.185.821).
   </p>
   <p>
-    On the change date, Lukas Bühler hands PK Spot over to LMB Technologies
-    GmbH, including your account and the personal data described in this
-    policy. What we use your data for, the legal grounds, the service providers
-    and your rights stay the same. We make this handover because we have a
-    legitimate interest in running PK Spot through a company. Consents you have
-    given stay in place, and you can withdraw them at any time in Settings. If
-    you do not want your data to move to the company, you can delete your
-    account at any time.
+    Until 31 December 2026 the controller was Lukas Bühler, who ran PK Spot as
+    a private individual at the same address. On 1 January 2027 he handed PK
+    Spot over to LMB Technologies GmbH, the company he founded to run it,
+    including the accounts and the personal data described in this policy.
+    What we use your data for, the legal grounds, the service providers and
+    your rights stayed the same. We made this handover because we have a
+    legitimate interest in running PK Spot through a company. Consents you
+    gave stay in place, and you can withdraw them at any time in Settings. If
+    you do not want the company to hold your data, you can delete your account
+    at any time.
   </p>
   <p>
-    You can reach both at
+    You can reach us at
     <a href="mailto:support@pkspot.app">support&#64;pkspot.app</a>. Full contact
     details required under data protection law are on our
     <a routerLink="/impressum">Impressum</a> page.
@@ -135,7 +120,10 @@
       limited network, device, authentication, and App Check information to
       protect the channel from spam and malicious reports. Reporter identity
       and contact details are private and available only to authorised
-      moderators and service providers needed to operate the case process.
+      moderators and service providers needed to operate the case process. To
+      alert our moderators, we send each new report and contact form message,
+      with its text, the accounts concerned and the sender's name and contact
+      details, to a private staff channel on Discord (Discord Inc., USA).
     </li>
     <li>
       <strong>When you interact with specific features:</strong> Services like
@@ -188,6 +176,25 @@
       advertising or profiling, and does not override a map position you have
       already saved in your browser.
     </li>
+    <li>
+      <strong>When you call us:</strong> If you call our phone number, our
+      phone provider Twilio connects the call and, during our office hours,
+      forwards it to a mobile phone of a person who answers calls for PK
+      Spot. Our hosting provider Cloudflare runs the small program that tells
+      Twilio where to forward the call; it receives your phone number for that
+      moment and does not store it. We process your phone number, the country
+      it belongs to (to choose German or English for announcements) and the
+      time and length of the call, to answer you and to protect the line from
+      misuse, based on our legitimate interests (Art. 6(1)(f) EU GDPR and UK
+      GDPR). We do not record calls. That mobile phone and its network may
+      receive your number, as with any phone call. Twilio keeps a record of
+      each call in our account; we delete these records at the latest 13
+      months after the call. Twilio also uses call details under its own
+      responsibility to run its phone service, for billing and to prevent
+      misuse, as described in the
+      <a href="https://www.twilio.com/en-us/legal/privacy" target="_blank" rel="noopener noreferrer">Twilio Privacy Notice</a>.
+      Twilio and Cloudflare may process data in the USA.
+    </li>
   </ul>
 
   <h2>3. Legal Basis for Processing</h2>
@@ -220,11 +227,13 @@
       privacy-friendly settings: we use the EU data center (eu.i.posthog.com),
       and by default analytics store nothing on your device. Identifiers are
       kept in memory for the current page load only, so a visit cannot be
-      linked to earlier visits or to your account. We disable analytics
-      completely when the browser signals Global Privacy Control (GPC). You can
-      object to processing based on legitimate interests at any time by
-      contacting us (see Impressum). If your browser or device blocks analytics
-      or has strict tracking prevention enabled, we respect that.
+      linked to earlier visits or to your account. PostHog works out the
+      country, region and city from your IP address and then discards the IP
+      address. We disable analytics completely when the browser signals Global
+      Privacy Control (GPC). You can object to processing based on legitimate
+      interests at any time by contacting us (see Impressum). If your browser or
+      device blocks analytics or has strict tracking prevention enabled, we
+      respect that.
     </li>
     <li>
       <strong>Consent:</strong> For specific optional processing where we ask
@@ -366,6 +375,23 @@
       </tr>
       <tr>
         <td style="border: 1px solid #ddd; padding: 8px">
+          <strong>Database, photos and files</strong>
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          Cloud Firestore and Firebase Cloud Storage (Google)
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          PK Spot's database and file storage run on Google's servers. Spots,
+          events, communities, accounts and contributions are stored there, and
+          photos and videos uploaded to PK Spot load from Google's storage
+          servers. To deliver them, Google receives your IP address and the
+          request. For these photos and some public page content, such as event
+          series, this also happens on pages you open before you accept our
+          terms.
+        </td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #ddd; padding: 8px">
           <strong>Search</strong>
         </td>
         <td style="border: 1px solid #ddd; padding: 8px">
@@ -373,9 +399,11 @@
           reached through Cloudflare
         </td>
         <td style="border: 1px solid #ddd; padding: 8px">
-          When you search for Spots or events, your search request is sent to
-          our Typesense search cluster in Zurich. Typesense processes it on our
-          behalf and keeps technical access logs (time, IP address and
+          When you search for Spots, events, communities or public user
+          profiles, or open a page that loads them through search, the request
+          is sent to our Typesense search cluster in Zurich. This also happens
+          on pages you open before you accept our terms. Typesense processes it
+          on our behalf and keeps technical access logs (time, IP address and
           requested path, without your search terms) for up to 90 days.
           Typesense may access data from the USA for support and operations.
         </td>
@@ -474,6 +502,38 @@
           used solely to authenticate you.
         </td>
       </tr>
+      <tr>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          <strong>Phone calls to PK Spot</strong>
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          Twilio (Twilio Ireland Limited, Ireland, and Twilio Inc., USA) and
+          Cloudflare
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          If you call our phone number, Twilio connects the call and forwards
+          it to a mobile phone, and Cloudflare runs the forwarding program.
+          They process your phone number and the time and length of the call.
+          Calls are not recorded. Using the website or the apps sends nothing
+          to Twilio. Details are in section 2.
+        </td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          <strong>E-mails from PK Spot</strong>
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          Resend (Plus Five Five, Inc., USA)
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          We send these e-mails through Resend: receipts for contact messages,
+          notices about your account such as a suspension for age reasons,
+          service announcements such as a change of operator, and alerts to our
+          moderators about contact messages, reports and event suggestions.
+          Resend processes the recipient's e-mail address and the content of
+          the e-mail on our behalf.
+        </td>
+      </tr>
     </tbody>
   </table>
   <p class="mt-3">
@@ -535,18 +595,32 @@
 
   <h2>5. Data Sharing</h2>
   <p>
-    We do not sell your personal data. We only share data with the essential
-    third-party service providers listed above to operate our website.
+    We do not sell your personal data. We share personal data only with the
+    service providers named in this policy, as far as they need it to run the
+    website, the apps and our phone line for us, and where the law requires
+    us to.
   </p>
 
   <h2>6. International Data Transfers</h2>
   <p>
-    Our service providers (PostHog, Google, Typesense) may process data
-    outside of Switzerland, the EEA, or the United Kingdom. PostHog is
-    configured to use servers in the EU (eu.i.posthog.com). Our search cluster
-    at Typesense, Inc. (USA) is located in Zurich; transfers to Typesense rely
-    on the EU standard contractual clauses, with the UK Addendum and the
-    adaptations required by the Swiss FADP. Where personal data is transferred
+    Our service providers (PostHog, Google, Typesense, Cloudflare, Twilio,
+    Resend, Discord) may process data outside of Switzerland, the EEA, or the
+    United Kingdom.
+    PostHog is configured to use servers in the EU (eu.i.posthog.com). Our
+    search cluster at Typesense, Inc. (USA) is located in Zurich; transfers to
+    Typesense and to our e-mail provider Resend (Plus Five Five, Inc., USA)
+    rely on the EU standard contractual clauses, with the UK Addendum and the
+    adaptations required by the Swiss FADP. Transfers to our
+    hosting provider Cloudflare, Inc. (USA) and, for calls to our phone
+    number, to Twilio Inc. (USA) rely on the EU-U.S. Data Privacy Framework,
+    its UK Extension and the Swiss-U.S. Data Privacy Framework, under which
+    both companies are certified according to their data processing terms. If
+    a certification ends, the EU standard contractual clauses apply, for
+    Twilio after its binding corporate rules, each with the additions required
+    for the United Kingdom and Switzerland. Discord Inc. (USA) receives the
+    staff alerts described in section 2 and handles them under its own privacy
+    policy; according to that policy it takes part in the same three
+    frameworks. Where personal data is transferred
     internationally, we use a lawful transfer mechanism applicable to the
     transfer, such as an adequacy decision or regulation, the Swiss-U.S. Data
     Privacy Framework or UK Extension to the EU-U.S. Data Privacy Framework

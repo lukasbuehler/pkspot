@@ -175,7 +175,7 @@ CPU, timeout, and instance limits.
 | Notifications | deterministic `notification_intents/{intentId}` | `users/{uid}/notifications/{intentId}` plus FCM delivery | The intent is durable/cancelable. The user feed is a projection; FCM acceptance is not proof of display. |
 | Safety case | `safety_cases/{caseId}` plus private intake/events | projections from legacy reports/actions, outbox and hold docs | Case actions can deliberately mutate or hold the reported target; inspect the case event trail before repairing target data. |
 | Development-only support shop | server-owned `support_orders/{orderId}` | Stripe Checkout Session, signed webhook receipt in `support_shop_webhook_events/{eventId}` | Prices, customer data, payment status, and shipping addresses are server-owned. Customer history is returned only through the App-Check-protected callable and never includes address or email. |
-| Sitemap | Firestore sources at generation time | public Storage `sitemap.xml` and IndexNow submissions | The file is a snapshot, regenerated nightly or by the manual HTTP handler. |
+| Sitemap | Firestore sources at generation time | public Storage `sitemap.xml` index with its `sitemap-*.xml` files, and IndexNow submissions | The file is a snapshot, regenerated nightly or by the manual HTTP handler. |
 | Weather/OSM | upstream APIs | bounded Firestore cache docs | Cache documents are disposable. A cache hit avoids the upstream request, not the initial cache document read. |
 | Search | Firestore documents selected by the installed extension | Typesense collections | The extension's live configuration is external to this repo; JSON schemas and alignment tests are the checked-in field contract, but the deployed source collection must be verified separately. |
 
@@ -383,7 +383,7 @@ transition from not-qualified to qualified.
 
 ### Review, challenge, and organization cascades
 
-- Review write: `V_s R + 1 W` to rebuild `rating`, `num_reviews`, and histogram.
+- Review write: `(V_s + 1) R + 1 W` to rebuild `rating`, `num_reviews`, and histogram.
   The resulting Spot write then runs the normal Spot fan-out above.
 - Challenge write: `H_s R + 1 W` to store count and at most three released,
   media-bearing challenges, ordered by completion and post count. It then runs
@@ -434,7 +434,10 @@ Every canonical event write invokes `syncEventDiscoveryOnEventWrite`:
 - legacy timestamp-shaped maps are converted back to Firestore `Timestamp`s;
 - the projection copies only `EVENT_DISCOVERY_FIELDS`, including `rsvp_counts`.
 
-Cost: `1 W` or `1 D` per canonical event write. The projection is disposable and
+The function reads the current event in the same transaction that writes the
+entry, because triggers can run out of order.
+
+Cost: `1 R + 1 W` or `1 R + 1 D` per canonical event write. The projection is disposable and
 must never become a write source.
 
 ### Worked RSVP cascade
@@ -989,8 +992,11 @@ all Spots + opted-in public user profiles + all community pages
 ```
 
 That is `N_spots + N_public_users + N_communities + N_discovery_events` document
-reads, followed by one Storage object write/make-public operation and batched
-IndexNow network submissions. It emits only the canonical `pkspot.app` host from
+reads, followed by one write/make-public operation per sitemap file and batched
+IndexNow network submissions. Pages go into `sitemap-pages-<n>.xml` and Spots
+into `sitemap-spots-<n>.xml`, each below the protocol limits; `sitemap.xml` is
+their index and is written last. The web redirects all of them to Storage, so
+its release goes live before a generator that adds a new file name pattern. It emits only the canonical `pkspot.app` host from
 the sitemap helper constants; `origin.pkspot.app` is not a data source.
 
 ## 13. Maintenance and debugging rules
@@ -1047,7 +1053,7 @@ before invoking an administrator or maintenance callable.
 | `auditReservedSpotSlugs` | create `maintenance/run-audit-reserved-slugs` | One point read per reserved slug, one `in` Spot query, one status write. |
 | `detectDuplicateSpots` | create `maintenance/run-detect-duplicate-spots` | Paged full Spot scan; nine tile queries per geolocated Spot; one Spot write per runtime Spot; state start/end and trigger delete. |
 | `updateAllSpotAddresses` | create address maintenance doc | Reads all Spots, may call geocoder and write each; writes progress/result and cleans trigger as implemented. |
-| `computeRatingOnWrite` | write `spots/{spotId}/reviews/{reviewId}` | `V_s R + 1 Spot W`. |
+| `computeRatingOnWrite` | write `spots/{spotId}/reviews/{reviewId}` | Transaction: `(V_s + 1) R + 1 Spot W`; stores rating 0 when no review is left, and skips a deleted Spot. |
 | `setTopChallengesForSpotOnWrite` | write `spots/{spotId}/challenges/{challengeId}` | `H_s R + 1 Spot W`; embeds at most three. |
 | `syncVerifiedSpotOrganizationSnapshots` | update `organizations/{organizationId}` | Two Spot queries; two writes per linked relationship. |
 | `previewSpotDuplicateResolution` | admin callable | Reads report/source/candidate Spot and related metadata; dry preview only. |
@@ -1068,8 +1074,9 @@ Source modules: [`spotFunctions.ts`](functions/src/spotFunctions.ts),
 | `recordSpotCreateGuardBlock` | authenticated callable | Transaction reads/writes claim and writes one hourly metric. |
 | `getSpotCreationDiagnostics` | admin callable | Reads hourly metrics plus two bounded claim queries. |
 | `cleanupSpotCreateSubmissions` | daily schedule | Reads at most 400 expired claims and 100 metrics; deletes all results. |
-| `applySpotEditOnCreate` | create `spots/{spotId}/edits/{editId}` | Validates/applies eligible create/update edits, writes Spot/edit/user statistics/metrics as needed; source- and review-policy-dependent. Never lets an edit change `source_posts` (admin-written Instagram post links), and keeps the stored credit fields (`attribution`, `source_page_url`, `attribution_text`) of every media item an edit keeps. |
-| `reviewVerifiedSpotEdit` | organization/admin callable | Reads edit/Spot/reviewer relationship and writes decision plus applied Spot changes where approved. |
+| `applySpotEditOnCreate` | create `spots/{spotId}/edits/{editId}` | Validates/applies eligible create/update edits, writes Spot/edit/user statistics/metrics as needed; source- and review-policy-dependent. Never lets an edit change `source_posts` (admin-written Instagram post links), and keeps the stored credit fields (`attribution`, `source_page_url`, `attribution_text`) of every media item an edit keeps. Every applied edit stamps `time_updated`, which the sitemap and community pages read; ratings and other background writes do not touch it. |
+| `reviewVerifiedSpotEdit` | organization/admin callable | Reads edit/Spot/reviewer relationship and writes decision plus applied Spot changes where approved. Refuses (`aborted`) an approval that would overwrite a field changed after the edit was written. |
+| `listOrganizationSpotEdits` | organization/admin callable | Reads the pending edits of one organization, or the pending and rejected edits of one Spot, that the caller may review. Firestore rules cannot allow this list for every organization in `review_organization_ids`. |
 | `setSpotOrganizationRelationship` | organization/admin callable | Transactionally updates Spot relationship and organization index documents. |
 | `evaluateSpotEditVotesOnVoteWrite` | write edit vote | Reads edit/votes/eligibility as needed; finalizes and may apply the Spot edit. |
 | `evaluatePendingSpotEditVotesOnSchedule` | hourly schedule | Reads pending vote-eligible edits and evaluates each with the same policy. |
@@ -1085,7 +1092,7 @@ Source modules: [`spotCreationFunctions.ts`](functions/src/spotCreationFunctions
 | Export | Trigger/interface | Primary interaction and cost shape |
 | --- | --- | --- |
 | `updateEventFieldsOnWrite` | write `events/{eventId}` | Normalizes canonical/compatibility/search fields and refreshes a stale organizer organization snapshot; 0..1 organization read; 0..1 Event write. |
-| `syncEventDiscoveryOnEventWrite` | write `events/{eventId}` | One discovery set/delete. |
+| `syncEventDiscoveryOnEventWrite` | write `events/{eventId}` | One event read and one discovery set/delete. |
 | `countEventRsvpsOnWrite` | write `events/{eventId}/rsvps/{uid}` | `R_e R + 1 Event W`. |
 | `syncSpotUpcomingEventsOnEventWrite` | write `event_discovery/{eventId}` | `S * (1 + E_s) R + 0..S Spot W`. |
 | `backfillSpotUpcomingEvents` | create maintenance doc | `E R + sum(1 + E_s) R + 0..S W + 1 D`. |

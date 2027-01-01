@@ -13,6 +13,10 @@ mat-button-toggle {
   justify-content: center;
 }
 
+mat-icon {
+  margin-inline-end: 8px;
+}
+
 @media (max-width: 599.98px) {
   mat-button-toggle-group {
     display: flex;

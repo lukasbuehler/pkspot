@@ -1,8 +1,5 @@
 import { NavigationProgressComponent } from "./components/navigation-progress/navigation-progress.component";
-import {NativePhotoShareService} from "./media-ingestion/native-photo-share.service";
-import {NativeMapShareService} from "./services/native-map-share.service";
 import { FabMenuComponent, type FabMenuAction } from "./components/fab-menu/fab-menu.component";
-import { StoreReviewService } from "./reviews/store-review.service";
 import { EmbedConsentGateComponent } from "./components/embedding/embed-consent-gate/embed-consent-gate.component";
 import {
   afterNextRender,
@@ -102,6 +99,8 @@ import {
   SystemBarType,
   SystemBarsStyle,
 } from "@capacitor/core";
+import { App } from "@capacitor/app";
+import { SplashScreen } from "@capacitor/splash-screen";
 import { BackHandlingService } from "./services/back-handling.service";
 import { CheckInService } from "./services/check-in.service";
 import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
@@ -109,10 +108,6 @@ import { CheckInFlowService } from "./services/check-in-flow.service";
 import { SpotId } from "../db/schemas/SpotSchema";
 import { MetaTagService } from "./services/meta-tag.service";
 import { KeyboardService } from "./services/keyboard.service";
-import { AgeAssuranceService } from "./services/age-assurance.service";
-import { AgeEligibilityService } from "./services/age-eligibility.service";
-import { AgeDeclarationPromptService } from "./services/age-declaration-prompt.service";
-import { AccountLocaleService } from "./services/account-locale.service";
 import { AppUpdateService } from "./services/app-update.service";
 import { AppUpdateRequiredComponent } from "./components/app-update-required/app-update-required.component";
 import type { ContentType } from "./resolvers/content.resolver";
@@ -123,7 +118,6 @@ import { MapPerformanceProfilerService } from "./services/map-performance-profil
 import { AppSettingsService } from "./services/app-settings.service";
 import { UiLanguageService } from "./services/ui-language.service";
 import { AppCheckFailureWarningService } from "./services/firebase/app-check-failure-warning.service";
-import { PushNotificationsService } from "./services/push-notifications.service";
 import { trainingFeatureEnabled } from "./features/training-feature";
 import { supportShopFeatureEnabled } from "./features/support-shop-feature";
 import {
@@ -278,19 +272,12 @@ export class AppComponent implements OnInit, AfterViewInit {
 
   private _backHandlingService = inject(BackHandlingService);
   private _keyboardService = inject(KeyboardService);
-  private _ageAssuranceService = inject(AgeAssuranceService);
-  private _ageEligibility = inject(AgeEligibilityService);
-  /** Asks for a missing age range once per sign-in. */
-  private readonly _agePrompt = inject(AgeDeclarationPromptService);
-  // Saves the app language on the account for emails; starts with the app.
-  private readonly _accountLocale = inject(AccountLocaleService);
   /** Native builds only: newer-version notice and the minimum supported build. */
   readonly appUpdate = inject(AppUpdateService);
   private _appSettings = inject(AppSettingsService);
   private _mapProfiler = inject(MapPerformanceProfilerService);
   private _appCheckFailureWarning = inject(AppCheckFailureWarningService);
   private readonly earlyWelcomeContext = inject(EARLY_WELCOME_CONTEXT, { optional: true });
-  private _pushNotifications = inject(PushNotificationsService);
   public checkInService = inject(CheckInService);
   readonly myEventContext = inject(MyEventContextService);
   private readonly _notificationCenter = inject(NotificationCenterService);
@@ -302,6 +289,12 @@ export class AppComponent implements OnInit, AfterViewInit {
   private _desktopNavigationFooter?: HTMLElement;
   private _desktopNavigationLayoutObserver?: ResizeObserver;
   private _desktopNavigationMeasurementFrame?: number;
+  private _destroyed = false;
+  private _deferredBackgroundServicesStarted = false;
+  private _resolveAnalyticsReady!: () => void;
+  private readonly _analyticsReadyPromise = new Promise<void>((resolve) => {
+    this._resolveAnalyticsReady = resolve;
+  });
 
   @ViewChild("desktopNavigationRail", { read: ElementRef })
   set desktopNavigationRail(element: ElementRef<HTMLElement> | undefined) {
@@ -329,6 +322,7 @@ export class AppComponent implements OnInit, AfterViewInit {
     afterNextRender(() => this._embedHydrated.set(true));
 
     this._destroyRef.onDestroy(() => {
+      this._destroyed = true;
       this._desktopNavigationLayoutObserver?.disconnect();
       if (
         this._desktopNavigationMeasurementFrame !== undefined &&
@@ -470,111 +464,15 @@ export class AppComponent implements OnInit, AfterViewInit {
   async ngAfterViewInit() {
     await this.waitForInitialRenderState();
     await this.waitForNextPaint();
-    await this.waitForNextPaint();
     await this.hideSplashScreens();
   }
 
-  private readonly storeReview = inject(StoreReviewService);
-
-  async ngOnInit() {
-    // Wire initial layout-affecting state before any awaited startup work.
+  ngOnInit() {
+    // Wire initial layout-affecting state before any deferred startup work.
     if (typeof window !== "undefined") {
       this.setEmbeddedStateFromUrl(window.location.pathname);
     } else {
       this.isEmbedded.set(false);
-    }
-
-    this._keyboardService.init();
-    this._mapProfiler.ensureInstalled();
-    void this._injector.get(NativeMapShareService).initialize();
-    void this._injector.get(NativePhotoShareService).initialize().catch(() => console.warn("Photo sharing initialization failed"));
-    this.appUpdate.start();
-    this.installNavigationPerformanceLogging();
-
-    this.router.events
-      .pipe(filter((event) => event instanceof NavigationEnd))
-      .subscribe((event: NavigationEnd) => {
-        this.setEmbeddedStateFromUrl(event.url);
-      });
-
-    // Setup auth state listener immediately for session restoration
-    // (This is now safe - only reCAPTCHA-triggering operations like sign-up require consent)
-    this.setupAuthStateListener();
-    void this._pushNotifications.initialize().catch((error) => {
-      console.warn("Push notification initialization failed", error);
-    });
-    this.authService.authState$.subscribe((authUser) => {
-      // Sign-in or web session start: fresh region evidence for 18+ access.
-      this._ageEligibility.refreshOnSignIn();
-      if (authUser?.uid) {
-        void this._ageAssuranceService.syncNativeAgePolicyForCurrentUser();
-      }
-    });
-
-    this.maybeOpenInitialWelcomeDialog();
-
-    // Initialize analytics
-    await this._analyticsService.init();
-
-    // Handle Deep Links (Universal Links/App Links)
-    if (typeof window !== "undefined") {
-      import("@capacitor/app").then(({ App }) => {
-        App.addListener("appUrlOpen", (event: any) => {
-          // Normalize the URL
-          const url = new URL(event.url);
-          // Get the path and query params (everything after domain)
-          let path = url.pathname;
-
-          // Check for OAuth callback from Chrome Custom Tabs
-          if (path === "/oauth/callback" || path.endsWith("/oauth/callback")) {
-            // OAuth callback - extract ID token from URL fragment
-            const hashParams = new URLSearchParams(url.hash.substring(1));
-            const idToken = hashParams.get("id_token");
-
-            if (idToken) {
-              console.log("OAuth callback received, processing ID token...");
-              this._injector.get(NgZone).run(() => {
-                // Import Browser to close the Custom Tab
-                import("@capacitor/browser").then(({ Browser }) => {
-                  this._authService
-                    .handleOAuthCallback(idToken)
-                    .then(() => {
-                      Browser.close(); // Close the browser
-                      this.router.navigateByUrl("/map");
-                    })
-                    .catch((err) => {
-                      console.error("OAuth callback error:", err);
-                      Browser.close();
-                    });
-                });
-              });
-              return; // Don't process as regular deep link
-            }
-          }
-
-          // Strip locale prefix if present (e.g. /fr/map -> /map)
-          // The app might be running in a specific locale or default,
-          // but the router likely expects paths without the *other* locale prefixes
-          // unless fully configured for i18n routing in the same app instance.
-          // For Capacitor, we usually want to just navigate to the content.
-          const segments = path.split("/");
-          if (segments.length > 1 && isKnownUiLocalePrefix(segments[1])) {
-            // Remove the locale segment
-            segments.splice(1, 1);
-            path = segments.join("/");
-          }
-
-          const slug = path + url.search;
-
-          // If the link is a "login" link with returnUrl, we might want to preserve that
-          // But usually just navigating to the slug is enough as Angular Router handles the rest
-          if (slug) {
-            this._injector.get(NgZone).run(() => {
-              this.router.navigateByUrl(slug);
-            });
-          }
-        });
-      });
     }
 
     if (this.isNativePlatform && typeof window !== "undefined") {
@@ -583,7 +481,6 @@ export class AppComponent implements OnInit, AfterViewInit {
       document.documentElement.classList.add(`platform-${platform}`);
 
       // Detect if running on macOS (iOS app via "Designed for iPad" / Mac Catalyst)
-      // navigator.platform is deprecated but still works and is useful here
       const isMacOSOrIPad =
         navigator.platform?.toLowerCase().includes("mac") ||
         navigator.userAgent?.toLowerCase().includes("macintosh") ||
@@ -591,10 +488,6 @@ export class AppComponent implements OnInit, AfterViewInit {
       if (isMacOSOrIPad) {
         document.documentElement.classList.add("running-on-macos-or-ipad");
       }
-
-      console.log(
-        `[Platform] Native: ${platform}, isMacOSOrIPad: ${isMacOSOrIPad}`,
-      );
 
       // Set system bar style to use light icons on Android edge-to-edge layouts.
       SystemBars.setStyle({ style: SystemBarsStyle.Dark }).catch((error) => {
@@ -615,16 +508,91 @@ export class AppComponent implements OnInit, AfterViewInit {
           this.updateSystemBarsVisibility();
         });
       }
+    }
 
-      // Listen for hardware back button
-      import("@capacitor/app").then(({ App }) => {
-        App.addListener("backButton", () => {
+    this._keyboardService.init();
+    this._mapProfiler.ensureInstalled();
+    // Start required-update checks immediately on native (async, never blocks
+    // splash) so a cached minimum-build block engages right away.
+    this.appUpdate.start();
+    this.installNavigationPerformanceLogging();
+
+    this.router.events
+      .pipe(filter((event) => event instanceof NavigationEnd))
+      .subscribe((event: NavigationEnd) => {
+        this.setEmbeddedStateFromUrl(event.url);
+      });
+
+    // Setup auth state listener immediately for session restoration
+    // (This is now safe - only reCAPTCHA-triggering operations like sign-up require consent)
+    this.setupAuthStateListener();
+
+    this.maybeOpenInitialWelcomeDialog();
+
+    // Register Universal Links / App Links and Android hardware back button
+    // immediately so cold-start deep links and early back presses are never missed.
+    if (typeof window !== "undefined") {
+      void App.addListener("appUrlOpen", (event: any) => {
+        const url = new URL(event.url);
+        let path = url.pathname;
+
+        // Check for OAuth callback from Chrome Custom Tabs
+        if (path === "/oauth/callback" || path.endsWith("/oauth/callback")) {
+          const hashParams = new URLSearchParams(url.hash.substring(1));
+          const idToken = hashParams.get("id_token");
+
+          if (idToken) {
+            console.log("OAuth callback received, processing ID token...");
+            this._injector.get(NgZone).run(() => {
+              import("@capacitor/browser").then(({ Browser }) => {
+                this._authService
+                  .handleOAuthCallback(idToken)
+                  .then(() => {
+                    Browser.close();
+                    this.router.navigateByUrl("/map");
+                  })
+                  .catch((err) => {
+                    console.error("OAuth callback error:", err);
+                    Browser.close();
+                  });
+              });
+            });
+            return;
+          }
+        }
+
+        // Strip locale prefix if present (e.g. /fr/map -> /map)
+        const segments = path.split("/");
+        if (segments.length > 1 && isKnownUiLocalePrefix(segments[1])) {
+          segments.splice(1, 1);
+          path = segments.join("/");
+        }
+
+        const slug = path + url.search;
+
+        if (slug) {
           this._injector.get(NgZone).run(() => {
-            console.log("Hardware back button pressed");
+            this.router.navigateByUrl(slug);
+          });
+        }
+      });
+
+      if (this.isNativePlatform) {
+        void App.addListener("backButton", () => {
+          this._injector.get(NgZone).run(() => {
             this._backHandlingService.handleBack();
           });
         });
+      }
+
+      // Defer analytics, push notifications, share ingestion, and age/review
+      // background services until after the first frame paints so they never
+      // compete with initial JS parsing, layout, or map tile loading.
+      this._scheduleAfterFirstPaint(() => {
+        this._startDeferredBackgroundServices();
       });
+    } else {
+      this._resolveAnalyticsReady();
     }
 
 
@@ -644,15 +612,20 @@ export class AppComponent implements OnInit, AfterViewInit {
 
           // set person + super-properties for consent so future events are labeled
           const version = this._consentService.CURRENT_TERMS_VERSION;
-          this._analyticsService.setConsentProperties(true, version);
-
           if (consentChangedToGranted) {
-            this._analyticsService.trackEvent("Consent Granted", {
-              source: "welcome_dialog_or_flow",
-              accepted_version: version,
-              is_user_action: false,
-            });
+            this._startDeferredBackgroundServices();
           }
+          void this._analyticsReadyPromise.then(() => {
+            if (this._destroyed) return;
+            this._analyticsService.setConsentProperties(true, version);
+            if (consentChangedToGranted) {
+              this._analyticsService.trackEvent("Consent Granted", {
+                source: "welcome_dialog_or_flow",
+                accepted_version: version,
+                is_user_action: false,
+              });
+            }
+          });
 
           // If we're currently tracking engagement for a page, start sending pings
           if (this._engagement) {
@@ -666,8 +639,11 @@ export class AppComponent implements OnInit, AfterViewInit {
 
     this.earlyWelcomeContext?.ready(() => {
       this._consentService.grantConsent();
-      this._analyticsService.trackEvent("Visitor Agreed to Terms", {
-        version: this._consentService.CURRENT_TERMS_VERSION, method: "welcome_dialog",
+      void this._analyticsReadyPromise.then(() => {
+        if (this._destroyed) return;
+        this._analyticsService.trackEvent("Visitor Agreed to Terms", {
+          version: this._consentService.CURRENT_TERMS_VERSION, method: "welcome_dialog",
+        });
       });
     });
 
@@ -807,22 +783,27 @@ export class AppComponent implements OnInit, AfterViewInit {
           // finalize previous page's engagement before starting new
           this._engagement.finalizeAndSend();
 
-          // Emit manual pageview using PostHog's standard $pageview event
-
+          // Emit manual pageview using PostHog's standard $pageview event once
+          // analytics finishes its deferred init, so the landing pageview, UTM
+          // attribution, and QR sticker scans are never dropped or stripped early.
           if (!this.isNativePlatform) {
-            const attribution =
-              this._analyticsService.getCurrentAttributionProperties();
-            this._analyticsService.trackEvent("$pageview", {
-              path: nav.urlAfterRedirects,
-              current_url: url,
-              ...attribution,
-              authenticated: authenticated,
-              consent_granted: consentGranted,
-              accepted_version: acceptedVersion,
-              source: "manual",
+            const pathAfterRedirects = nav.urlAfterRedirects;
+            void this._analyticsReadyPromise.then(() => {
+              if (this._destroyed) return;
+              const attribution =
+                this._analyticsService.getCurrentAttributionProperties();
+              this._analyticsService.trackEvent("$pageview", {
+                path: pathAfterRedirects,
+                current_url: url,
+                ...attribution,
+                authenticated: authenticated,
+                consent_granted: consentGranted,
+                accepted_version: acceptedVersion,
+                source: "manual",
+              });
+              this._analyticsService.trackStickerScanFromCurrentUrl();
+              this._analyticsService.cleanCurrentUtmParametersFromUrl();
             });
-            this._analyticsService.trackStickerScanFromCurrentUrl();
-            this._analyticsService.cleanCurrentUtmParametersFromUrl();
           }
 
           if (this.shouldSyncCanonicalFromNavigation()) {
@@ -1057,21 +1038,32 @@ export class AppComponent implements OnInit, AfterViewInit {
   private async waitForInitialRenderState() {
     if (typeof window === "undefined") return;
 
+    // Wait for the initial route and layout signals, NOT `appRef.isStable`:
+    // background Firestore/Functions/AppCheck requests register PendingTasks
+    // that otherwise pin `isStable` to false until the full timeout expires.
+    const navTimeoutMs = this.isNativePlatform ? 500 : 1500;
+    const authTimeoutMs = this.isNativePlatform ? 250 : 1500;
+    const layoutTimeoutMs = this.isNativePlatform ? 300 : 1500;
+
     await Promise.all([
-      this.withTimeout(this.waitForAppStable(), 3000),
+      this.withTimeout(this.waitForInitialNavigation(), navTimeoutMs),
       this.withTimeout(
-        this.waitUntil(() => this.authService.initialAuthStateResolved()),
-        3000,
+        this.waitUntilSignal(() => this.authService.initialAuthStateResolved()),
+        authTimeoutMs,
       ),
       this.withTimeout(
-        this.waitUntil(() => this.responsive.isInitialized()),
-        3000,
+        this.waitUntilSignal(() => this.responsive.isInitialized()),
+        layoutTimeoutMs,
       ),
       this.withTimeout(
-        this.waitUntil(() => this.isEmbedded() !== null),
-        3000,
+        this.waitUntilSignal(() => this.isEmbedded() !== null),
+        layoutTimeoutMs,
       ),
     ]);
+  }
+
+  private async waitForInitialNavigation(): Promise<void> {
+    await firstValueFrom(completedNavigations(this.router));
   }
 
   private async waitForAppStable() {
@@ -1080,20 +1072,25 @@ export class AppComponent implements OnInit, AfterViewInit {
     );
   }
 
-  private waitUntil(predicate: () => boolean): Promise<void> {
+  private waitUntilSignal(predicate: () => boolean): Promise<void> {
     if (predicate()) {
       return Promise.resolve();
     }
 
     return new Promise((resolve) => {
-      const check = () => {
-        if (predicate()) {
-          resolve();
-          return;
-        }
-        requestAnimationFrame(check);
-      };
-      requestAnimationFrame(check);
+      const ref = effect(
+        () => {
+          if (predicate()) {
+            ref.destroy();
+            resolve();
+          }
+        },
+        { injector: this._injector },
+      );
+      this._destroyRef.onDestroy(() => {
+        ref.destroy();
+        resolve();
+      });
     });
   }
 
@@ -1175,20 +1172,31 @@ html.pkspot-roboto-loaded body {
   }
 
   private async hideSplashScreens() {
-    if (this.isNativePlatform) {
-      const { SplashScreen } = await import("@capacitor/splash-screen");
-      await SplashScreen.hide();
+    if (typeof document !== "undefined") {
+      const splash = document.getElementById("app-splash-screen");
+      if (splash) {
+        if (this.isNativePlatform) {
+          // The native splash screen already covers the WebView; remove the
+          // HTML splash immediately so it never plays a second fade-out.
+          splash.remove();
+        } else {
+          splash.classList.add("splash-fade-out");
+          setTimeout(() => {
+            splash.remove();
+          }, 300);
+        }
+      }
     }
 
-    if (typeof document === "undefined") return;
-
-    const splash = document.getElementById("app-splash-screen");
-    if (!splash) return;
-
-    splash.classList.add("splash-fade-out");
-    setTimeout(() => {
-      splash.remove();
-    }, 300);
+    if (this.isNativePlatform) {
+      // Android 12+ ignores `fadeOutDuration` on `hide()` and logs a warning;
+      // it reads `launchFadeOutDuration` from capacitor.config.ts instead.
+      if (Capacitor.getPlatform() === "ios") {
+        await SplashScreen.hide({ fadeOutDuration: 150 });
+      } else {
+        await SplashScreen.hide();
+      }
+    }
   }
 
   private setupAuthStateListener() {
@@ -1243,11 +1251,14 @@ html.pkspot-roboto-loaded body {
 
         const currentAuthUid = user?.uid ?? null;
         if (currentAuthUid && this._lastTrackedAuthUid !== currentAuthUid) {
-          this._analyticsService.trackEvent("User Authenticated", {
-            authenticated: true,
-            is_user_action: false,
-          });
           this._lastTrackedAuthUid = currentAuthUid;
+          void this._analyticsReadyPromise.then(() => {
+            if (this._destroyed) return;
+            this._analyticsService.trackEvent("User Authenticated", {
+              authenticated: true,
+              is_user_action: false,
+            });
+          });
         }
       },
       (error) => {
@@ -1315,8 +1326,119 @@ html.pkspot-roboto-loaded body {
     );
   });
 
+  private _scheduleAfterFirstPaint(task: () => void): void {
+    let cancelled = false;
+    let frameId: number | undefined;
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+    this._destroyRef.onDestroy(() => {
+      cancelled = true;
+      if (frameId !== undefined) cancelAnimationFrame(frameId);
+      if (timerId !== undefined) clearTimeout(timerId);
+    });
+
+    const run = () => {
+      if (cancelled) return;
+      timerId = setTimeout(() => {
+        if (!cancelled) task();
+      }, 0);
+    };
+
+    if (typeof requestAnimationFrame === "function") {
+      frameId = requestAnimationFrame(run);
+    } else {
+      run();
+    }
+  }
+
+  private _startDeferredBackgroundServices(): void {
+    if (this._destroyed || this._deferredBackgroundServicesStarted) return;
+    // Framed pages must not touch storage or external origins before consent.
+    if (this._consentService.isEmbedded && !this._consentService.hasConsent()) {
+      return;
+    }
+    this._deferredBackgroundServicesStarted = true;
+
+    void this._analyticsService
+      .init()
+      .catch((error) => {
+        console.error("Analytics initialization failed", error);
+      })
+      .finally(() => {
+        this._resolveAnalyticsReady();
+      });
+
+    if (this.isNativePlatform) {
+      void import("./services/native-map-share.service").then(
+        ({ NativeMapShareService }) => {
+          if (this._destroyed) return;
+          void this._injector.get(NativeMapShareService).initialize();
+        },
+      );
+      void import("./media-ingestion/native-photo-share.service").then(
+        ({ NativePhotoShareService }) => {
+          if (this._destroyed) return;
+          void this._injector
+            .get(NativePhotoShareService)
+            .initialize()
+            .catch(() => console.warn("Photo sharing initialization failed"));
+        },
+      );
+      void import("./reviews/store-review.service").then(
+        ({ StoreReviewService }) => {
+          if (this._destroyed) return;
+          this._injector.get(StoreReviewService);
+        },
+      );
+    }
+
+    void import("./services/push-notifications.service").then(
+      ({ PushNotificationsService }) => {
+        if (this._destroyed) return;
+        void this._injector
+          .get(PushNotificationsService)
+          .initialize()
+          .catch((error) => {
+            console.warn("Push notification initialization failed", error);
+          });
+      },
+    );
+    void import("./services/account-locale.service").then(
+      ({ AccountLocaleService }) => {
+        if (this._destroyed) return;
+        this._injector.get(AccountLocaleService);
+      },
+    );
+    void import("./services/age-declaration-prompt.service").then(
+      ({ AgeDeclarationPromptService }) => {
+        if (this._destroyed) return;
+        this._injector.get(AgeDeclarationPromptService);
+      },
+    );
+    void Promise.all([
+      import("./services/age-eligibility.service"),
+      import("./services/age-assurance.service"),
+    ]).then(([{ AgeEligibilityService }, { AgeAssuranceService }]) => {
+      if (this._destroyed) return;
+      const ageEligibility = this._injector.get(AgeEligibilityService);
+      const ageAssurance = this._injector.get(AgeAssuranceService);
+      this.authService.authState$
+        .pipe(takeUntilDestroyed(this._destroyRef))
+        .subscribe((authUser) => {
+          // Sign-in or web session start: fresh region evidence for 18+ access.
+          ageEligibility.refreshOnSignIn();
+          if (authUser?.uid) {
+            void ageAssurance.syncNativeAgePolicyForCurrentUser();
+          }
+        });
+    });
+  }
+
   private installNavigationPerformanceLogging(): void {
-    if (!this.isNativePlatform || typeof window === "undefined") {
+    if (
+      !this.isNativePlatform ||
+      typeof window === "undefined" ||
+      (environment.production && !this._appSettings.debugMode())
+    ) {
       return;
     }
 

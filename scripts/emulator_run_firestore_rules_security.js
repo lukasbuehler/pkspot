@@ -362,6 +362,24 @@ async function seedSecurityFixture() {
     review_organization_id: "pk-spot",
     review_organization_ids: ["pk-spot", "wpf"],
   });
+  batch.set(adminDb.doc("spots/verified-spot/edits/public-approved"), {
+    type: "UPDATE",
+    user: { uid: "owner" },
+    timestamp_raw_ms: 1,
+    approved: true,
+    visibility: "public",
+  });
+  // Edits from before `visibility` existed.
+  batch.set(adminDb.doc("spots/verified-spot/edits/unmarked"), {
+    type: "UPDATE",
+    user: { uid: "other" },
+    timestamp_raw_ms: 1,
+    approved: false,
+  });
+  batch.set(adminDb.doc("organizations/wpf/members/wpf-reviewer"), {
+    role: "reviewer",
+    user: { uid: "wpf-reviewer", display_name: "Second Reviewer" },
+  });
   batch.set(adminDb.doc("users/owner"), {
     display_name: "Owner",
     home_spots: ["legacy-home"],
@@ -765,6 +783,15 @@ async function testSpotWriteGuards(anon, owner, other, adminUser) {
       data: { name: { en: "Should be private" } },
     })
   );
+  await assertDenied("nobody marks their own edit as applied", () =>
+    setDoc(doc(owner.db, "spots/verified-spot/edits/forged-applied"), {
+      type: "UPDATE",
+      user: { uid: "owner" },
+      visibility: "private",
+      applied_at: Timestamp.now(),
+      data: { name: { en: "Blocks others" } },
+    })
+  );
   await assertAllowed("stewarded spot private edit create", () =>
     setDoc(doc(owner.db, "spots/verified-spot/edits/private-allowed"), {
       type: "UPDATE",
@@ -963,7 +990,15 @@ async function testOrganizationGuards(anon, owner, other, adminUser) {
   );
 }
 
-async function testPrivateOrganizationReviewEdits(anon, owner, other, adminUser) {
+async function testPrivateOrganizationReviewEdits({
+  anon,
+  owner,
+  other,
+  adminUser,
+  stranger,
+  secondReviewer,
+  orgMember,
+}) {
   await assertDenied("anonymous cannot read private org review edit", () =>
     getDoc(doc(anon.db, "spots/verified-spot/edits/private-pending"))
   );
@@ -976,6 +1011,51 @@ async function testPrivateOrganizationReviewEdits(anon, owner, other, adminUser)
   await assertAllowed("admin can read private org review edit", () =>
     getDoc(doc(adminUser.db, "spots/verified-spot/edits/private-pending"))
   );
+  await assertDenied("a stranger cannot read a private org review edit", () =>
+    getDoc(doc(stranger.db, "spots/verified-spot/edits/private-pending"))
+  );
+  await assertAllowed("a reviewer of the second verifying organization can read the edit", () =>
+    getDoc(doc(secondReviewer.db, "spots/verified-spot/edits/private-pending"))
+  );
+  await assertDenied("a plain organization member cannot read the edit", () =>
+    getDoc(doc(orgMember.db, "spots/verified-spot/edits/private-pending"))
+  );
+
+  const edits = (client) => collection(client.db, "spots/verified-spot/edits");
+  const publicOnly = where("visibility", "==", "public");
+  // A list is judged by its query, so these would also fail with no private edit.
+  for (const [label, client] of [
+    ["anonymous visitor", anon],
+    ["stranger", stranger],
+    ["submitter", other],
+    ["reviewer", owner],
+  ]) {
+    await assertDenied(`${label} cannot list every edit of a Spot`, () =>
+      getDocs(edits(client))
+    );
+    await assertDenied(`${label} cannot list private edits`, () =>
+      getDocs(query(edits(client), where("visibility", "==", "private")))
+    );
+    await assertDenied(`${label} cannot list edits by review status`, () =>
+      getDocs(query(edits(client), where("review_status", "==", "pending")))
+    );
+    const listed = await assertAllowed(`${label} lists public edits`, () =>
+      getDocs(query(edits(client), publicOnly))
+    );
+    assert.deepEqual(listed.docs.map((item) => item.id), ["public-approved"]);
+  }
+  await assertDenied("a stranger cannot list another person's edits", () =>
+    getDocs(query(edits(stranger), where("user.uid", "==", "other")))
+  );
+  await assertDenied("a stranger cannot read an edit without a visibility mark", () =>
+    getDoc(doc(stranger.db, "spots/verified-spot/edits/unmarked"))
+  );
+  const own = await assertAllowed("the submitter lists their own edits", () =>
+    getDocs(query(edits(other), where("user.uid", "==", "other")))
+  );
+  assert.deepEqual(own.docs.map((item) => item.id).sort(), ["private-pending", "unmarked"]);
+  const all = await assertAllowed("an admin lists every edit", () => getDocs(edits(adminUser)));
+  assert.ok(all.docs.some((item) => item.id === "private-pending"));
 }
 
 async function testUserPrivacyAndPrivilegeEscalation(anon, owner, other, fresh, attacker) {
@@ -3172,7 +3252,15 @@ async function main() {
   );
   await testSpotWriteGuards(anon, owner, other, adminUser);
   await testOrganizationGuards(anon, owner, other, adminUser);
-  await testPrivateOrganizationReviewEdits(anon, owner, other, adminUser);
+  await testPrivateOrganizationReviewEdits({
+    anon,
+    owner,
+    other,
+    adminUser,
+    stranger: attacker,
+    secondReviewer: await createClient("wpf-reviewer"),
+    orgMember,
+  });
   await testUserPrivacyAndPrivilegeEscalation(anon, owner, other, fresh, attacker);
   await testPublicUserProfileGuards(anon, adult, restricted, adminUser);
   await testAgeSelfDeclarationGuards(anon, owner, adminUser);

@@ -1,5 +1,7 @@
 import { financesFeatureEnabled } from "../../src/app/features/finances-feature";
-import { expect, test, type CDPSession, type Locator, type Page } from "@playwright/test";
+import type { CDPSession, Locator, Page } from "@playwright/test";
+import { alwaysStubGoogleMaps, googleMapsMode, liveGoogleMaps } from "../fixtures/google-maps";
+import { expect, test } from "../fixtures/test-base";
 import { CURRENT_TERMS_VERSION } from "../../src/app/services/consent-version";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -225,7 +227,7 @@ const routeVisualCases: RouteVisualCase[] = [
   },
   {
     name: "events-mobile-list",
-    path: "/events",
+    path: "/events?view=list",
     viewport: mobileViewport,
     fullPage: true,
     maxDiffPixels: 2_000,
@@ -253,6 +255,13 @@ const routeVisualCases: RouteVisualCase[] = [
     viewport: mobileViewport,
     fullPage: true,
     maxDiffPixels: 2_000,
+    eventIndexFixture: true,
+    fixedTime: "2026-07-20T12:00:00.000Z",
+  },
+  {
+    name: "events-mobile-calendar-filtered",
+    path: "/events?view=calendar&month=2026-08&category=jam",
+    viewport: mobileViewport,
     eventIndexFixture: true,
     fixedTime: "2026-07-20T12:00:00.000Z",
   },
@@ -749,14 +758,14 @@ const routeVisualCases: RouteVisualCase[] = [
   { name: "impressum", path: "/impressum", fullPage: true, maxDiffPixels: 1_000 },
   {
     name: "embed",
-    path: "/embed?event=visual-city-jam",
+    path: "/embed?embedType=event&eventId=visual-city-jam",
     fullPage: true,
     maxDiffPixels: 1_500,
     eventIndexFixture: true,
     fixedTime: "2026-07-20T12:00:00.000Z",
   },
   { name: "embed-spot-picker", path: "/embed?embedType=spot", viewport: mobileViewport, eventIndexFixture: true },
-  { name: "embed-community-picker", path: "/embed?embedType=community", viewport: mobileViewport, eventIndexFixture: true },
+  { name: "embed-community-picker", path: "/embed?embedType=map&mapContent=community", viewport: mobileViewport, eventIndexFixture: true },
   { name: "embed-alain", path: "/embed?embedType=spot", viewport: alainMobileViewport, eventIndexFixture: true,
     assertAlainClearance: { axis: "block", target: "app-embed-page h2" } },
   { name: "embedded-selection-event", path: "/embedded/results?refs=" + encodeURIComponent(JSON.stringify([{ kind: "event", id: "visual-city-jam" }])), viewport: mobileViewport, eventIndexFixture: true, fixedTime: "2026-07-20T12:00:00.000Z" },
@@ -947,11 +956,21 @@ test.describe("Route visual regression @visual", () => {
     await page.setViewportSize(desktopViewport);
     await page.goto("/de/embed?embedType=events&country=ch", { waitUntil: "domcontentloaded" });
     const preview = page.locator(".embed-preview iframe");
-    await expect(preview).toHaveAttribute("src", /\/embedded\/events\?country=ch$/u);
-    await expect(page.locator("app-code-block")).toContainText("/embedded/events?country=ch");
+    await expect(preview).toHaveAttribute("src", /\/embedded\/events\?country=ch&view=calendar$/u);
+    // The code appears only after the website owner accepted the Embedding Terms.
+    await expect(page.locator(".embed-code")).toHaveCount(0);
+    // A tick that lands before the page is interactive is lost, so tick until the code shows.
+    await expect(async () => {
+      await page.locator("app-embed-page mat-checkbox input").check();
+      await expect(page.locator(".embed-code")).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+    await expect(page.locator(".embed-code")).toContainText("/embedded/events?country=ch");
+    await expect(page.locator(".embed-code")).toContainText("/terms-of-service#embedding");
     await expect(page.frameLocator(".embed-preview iframe").locator("app-embedded-events-page"))
       .toContainText("Visual Santa Jam");
     await expect(page.locator("#alainMenuButton")).toHaveCount(0);
+    // Ticking the box scrolled down; the picture shows the configurator at the top, as before.
+    await page.evaluate(() => window.scrollTo(0, 0));
     // A full-page capture resizes the viewport, which briefly switches the shell to Alain mode.
     await expect(page).toHaveScreenshot("embed-event-calendar.png", { maxDiffPixels: 2_000 });
   });
@@ -963,8 +982,8 @@ test.describe("Route visual regression @visual", () => {
       viewport: mobileViewport, eventIndexFixture: true, fixedTime: "2026-07-20T12:00:00.000Z",
     });
 
-    // The community shows as a selected chip in the filter row.
-    const chip = page.locator("app-event-discovery-toolbar .detail-filters mat-chip-option", { hasText: "Basel" });
+    // The community shows in the location chip at the start of the filter row.
+    const chip = page.locator("app-event-discovery-toolbar app-event-place-chip mat-chip", { hasText: "Basel" });
     await expect(chip).toHaveCount(1);
     await expect(page.locator("app-event-discovery-toolbar")).toHaveScreenshot(
       "events-filtered-community-toolbar.png", { maxDiffPixels: 500 },
@@ -982,10 +1001,11 @@ test.describe("Route visual regression @visual", () => {
       "href", /embedType=events&area=locality(%3A|:)ch(%3A|:)bs(%3A|:)basel/u,
     );
 
-    // Removing the chip clears the community from the URL.
+    // Choosing "Everywhere" clears the community from the URL.
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await chip.click();
+    await page.getByRole("menuitemradio", { name: /Überall/u }).click();
     await expect(page).not.toHaveURL(/area=/u);
   });
 
@@ -1232,6 +1252,7 @@ test.describe("Route visual regression @visual", () => {
         await row.locator('.scroll-button.right').click();
         await expect.poll(() => row.locator('.chips-scroll-area').evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
         await row.locator('.chips-scroll-area').evaluate(element => element.scrollTo({ left: 0, behavior: 'instant' }));
+        await expect(row.locator('.scroll-button.left')).toHaveCount(0);
       }
       if (route.name === 'events-admin-drafts') {
         const header = page.locator('.drafts-section mat-expansion-panel-header');
@@ -1735,21 +1756,28 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
     request.fulfill({ contentType: "application/json", body: JSON.stringify(githubIssuesFixture) }));
   if (route.trainFixture) {
     // Keep locality labels deterministic and never geocode real locations in visual tests.
-    await page.route("https://maps.googleapis.com/maps/api/js?**", route => route.fulfill({
-      contentType: "application/javascript",
-      body: `window.google = { maps: { importLibrary: async () => ({
-        Settings: { getInstance: () => ({}) },
-        Geocoder: class { async geocode() { return { results: [{ address_components: [
-          { long_name: "Zürich", types: ["locality"] }
-        ] }] }; } }
-      }) } }; window.mapsCallback();`,
-    }));
+    await alwaysStubGoogleMaps(page);
     await page.context().grantPermissions(["geolocation"]);
     await page.context().setGeolocation({
       latitude: 47.3769,
       longitude: 8.5417,
       accuracy: 20,
     });
+  }
+  if (route.name === "embed") {
+    // The event field reads the chosen event from search.
+    const start = Date.UTC(2026, 7, 1, 10) / 1000;
+    await page.route("https://search.pkspot.app/collections/events_v1/documents/search?**", (request) =>
+      request.fulfill({
+        json: {
+          found: 1, page: 1, facet_counts: [],
+          hits: [{ document: {
+            id: "visual-city-jam", slug: "visual-city-jam", name: "City Parkour Jam", published: true,
+            venue_string: "Riverside Park", locality_string: "Basel, CH", time_zone: "Europe/Zurich",
+            start_seconds: start, end_seconds: start + 86_400, lifecycle_status: "planned",
+          } }],
+        },
+      }));
   }
   if (route.eventIndexFixture || route.communityFixture) {
     // Community names and Spot counts come from search; keep them off the network.
@@ -2953,6 +2981,8 @@ async function prepareRoute(page: Page, route: RouteVisualCase): Promise<void> {
       "src",
       /visual-city-jam/u,
     );
+    await expect(page.locator("app-embed-page mat-checkbox input")).not.toBeChecked();
+    await expect(page.locator(".embed-code")).toHaveCount(0);
   }
 
   if (route.eventMapLayout) {
@@ -3179,6 +3209,36 @@ test.describe("Mobile calendar selection @visual", () => {
     await page.goBack();
     await expect(day).toHaveClass(/is-selected/);
     await expect(calendar.locator(".day-agenda")).toContainText("Movement Weekend");
+  });
+
+  test("keeps the scroll position when filters, dates and the view change", async ({ page }) => {
+    await prepareRoute(page, {
+      name: "events-keep-scroll",
+      path: "/events?view=calendar&month=2026-08&day=2026-08-01",
+      viewport: mobileViewport,
+      signedIn: true,
+      eventIndexFixture: true,
+      liveEventFixture: true,
+      fixedTime: "2026-07-20T12:00:00.000Z",
+    });
+    await expect(page.locator(".all-events-header")).toBeVisible();
+    await expect(page.locator("[ngh]")).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 220));
+
+    const steps: [string, () => Promise<void>, RegExp][] = [
+      ["filter", () => page.locator("app-event-discovery-toolbar mat-chip-option", { hasText: "Jam" }).tap(), /category=jam/u],
+      ["date", () => page.locator(".date-jump input").fill("2026-09-19"), /day=2026-09-19/u],
+      ["today", () => page.locator(".jump-actions button").tap(), /day=2026-07-20/u],
+      ["list", () => page.locator("app-event-discovery-view-toggle").getByRole("radio", { name: "Listenansicht" }).tap(), /view=list/u],
+      ["calendar", () => page.locator("app-event-discovery-view-toggle").getByRole("radio", { name: "Kalenderansicht" }).tap(), /view=calendar/u],
+    ];
+    for (const [name, act, url] of steps) {
+      await act();
+      await expect(page, name).toHaveURL(url);
+      // The router would scroll shortly after the navigation.
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => window.scrollY), name).toBeCloseTo(220, 0);
+    }
   });
 });
 
@@ -3717,8 +3777,12 @@ function uiReviewExtraSections(): UiReviewSection[] {
   ];
 }
 
+const needsLiveMaps = "Captures with a map need the real one: set PKSPOT_E2E_LIVE_MAPS=1 (billed).";
+
 /** Waits until a Google map under `scope` shows loaded raster tiles. */
 async function mapTilesLoaded(page: Page, scope: string, timeout = 30_000): Promise<boolean> {
+  // The stub draws no tiles, and a review of an empty map is worthless.
+  if (!liveGoogleMaps) throw new Error(needsLiveMaps);
   try {
     await expect.poll(() => page.evaluate((selector) => {
       const images = [...document.querySelectorAll<HTMLImageElement>(`${selector} .gm-style img`)];
@@ -3803,6 +3867,8 @@ test.describe("UI review capture", () => {
           // Late content can grow the document; measure once more.
           await fitToDocument();
         }
+        // The steps may have opened a map on a page that started without one.
+        if (!liveGoogleMaps) expect(await page.locator(".gm-style").count(), needsLiveMaps).toBe(0);
         const restoreFloatingUi = isScreen ? null : await hideFloatingUi(page);
         await page.screenshot({
           path: `${uiReviewDir}/${section}--${label}.png`,
@@ -3852,6 +3918,8 @@ test.describe("UI review session", () => {
       JSON.stringify({
         fixture: session.fixture,
         viewport: session.viewport ?? "desktop",
+        // The stub map has no tiles; a reviewer must not report that as a fault.
+        googleMaps: googleMapsMode,
         steps: log,
         consoleErrors,
         // Writes to the live backend are blocked so a review never files real

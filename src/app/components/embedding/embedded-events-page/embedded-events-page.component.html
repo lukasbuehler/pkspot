@@ -1,17 +1,17 @@
-<section class="embedded-events" aria-label="Upcoming parkour events" i18n-aria-label>
+<section class="embedded-events" aria-label="Upcoming parkour events" i18n-aria-label appResizeObserver (resize)="onResize($event)">
   @if (showSubscribe()) {
     <div class="embedded-events__actions">
       <button mat-stroked-button type="button" (click)="openSubscribe()">
-        <mat-icon>event_repeat</mat-icon>
+        <mat-icon>calendar_add_on</mat-icon>
         <span i18n>Subscribe</span>
       </button>
     </div>
   }
 
-  @if (eventsResource.error()) {
+  @if (eventsResource.error() || calendarResource.error()) {
     <div class="embedded-events__status" role="alert">
       <p class="mat-body-medium" i18n>Events could not be loaded.</p>
-      <button mat-button type="button" (click)="eventsResource.reload()" i18n>
+      <button mat-button type="button" (click)="retry()" i18n>
         Try again
       </button>
     </div>
@@ -19,6 +19,19 @@
     <p class="embedded-events__status mat-body-medium" role="status" i18n>
       Loading events…
     </p>
+  } @else if (view() === "calendar") {
+    <app-event-calendar
+      [calendar]="calendar()"
+      [selectedDay]="selectedDay()"
+      [wide]="wideCalendar()"
+      [seriesById]="seriesById()"
+      [loading]="calendarResource.isLoading()"
+      linkTarget="_blank"
+      (previousMonth)="changeMonth(-1)"
+      (nextMonth)="changeMonth(1)"
+      (today)="goToToday()"
+      (daySelected)="selectDay($event)"
+    />
   } @else if (events().length === 0) {
     <p class="embedded-events__status mat-body-medium" role="status" i18n>
       No upcoming events right now.

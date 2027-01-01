@@ -1,6 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import { DateAdapter, MAT_DATE_LOCALE } from "@angular/material/core";
 import { describe, expect, it } from "vitest";
+import { AppSettingsService } from "../services/app-settings.service";
 import { provideLocaleDateAdapter } from "./locale-date-adapter";
 
 function adapterFor(locale: string): DateAdapter<Date> {
@@ -46,6 +47,15 @@ describe("LocaleDateAdapter", () => {
     expect(ymd(adapter.parse("1.5.98", null))).toEqual([1998, 5, 1]);
     expect(ymd(adapter.parse("1.5.19", null))).toEqual([2019, 5, 1]);
     expect(ymd(adapterFor("en").parse("5/1/98", null))).toEqual([1998, 5, 1]);
+  });
+
+  it("opens date pickers on the chosen first day of the week", () => {
+    const adapter = adapterFor("de");
+    TestBed.tick();
+    TestBed.inject(AppSettingsService).weekStart.set("sunday");
+    expect(adapter.getFirstDayOfWeek()).toBe(0);
+    TestBed.inject(AppSettingsService).weekStart.set("monday");
+    expect(adapter.getFirstDayOfWeek()).toBe(1);
   });
 
   it("leaves other input to the native parser", () => {

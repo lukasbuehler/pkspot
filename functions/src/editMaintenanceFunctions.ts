@@ -17,6 +17,10 @@ interface BackfillEditTargetMetadataResult {
   dryRun: boolean;
   scannedEdits: number;
   updatedEdits: number;
+  /** Included in `updatedEdits`. */
+  publishedSpotEdits: number;
+  /** Older Spot edits without `visibility` that were never approved. */
+  spotEditsLeftPrivate: number;
   conflictingEdits: number;
   unsupportedEditPaths: number;
   scannedLegacySuggestions: number;
@@ -131,6 +135,8 @@ const backfillEditTargetMetadataImpl = async (
   const snapshot = await db.collectionGroup("edits").get();
   const writer = dryRun ? null : db.bulkWriter();
   let updatedEdits = 0;
+  let publishedSpotEdits = 0;
+  let spotEditsLeftPrivate = 0;
   let conflictingEdits = 0;
   let unsupportedEditPaths = 0;
   let writeFailures = 0;
@@ -170,6 +176,16 @@ const backfillEditTargetMetadataImpl = async (
     if (typeof data["schema_version"] !== "number") {
       patch["schema_version"] = 1;
     }
+    // Lists only show edits marked public, and older edits have no mark.
+    // Without an approval they stay visible to their author and admins only.
+    if (target.targetType === "spot" && data["visibility"] === undefined) {
+      if (data["approved"] === true) {
+        patch["visibility"] = "public";
+        publishedSpotEdits += 1;
+      } else {
+        spotEditsLeftPrivate += 1;
+      }
+    }
     if (Object.keys(patch).length === 0) {
       continue;
     }
@@ -194,6 +210,8 @@ const backfillEditTargetMetadataImpl = async (
     dryRun,
     scannedEdits: snapshot.size,
     updatedEdits,
+    publishedSpotEdits,
+    spotEditsLeftPrivate,
     conflictingEdits,
     unsupportedEditPaths,
     scannedLegacySuggestions: legacy.scanned,
@@ -260,6 +278,8 @@ export const backfillEditTargetMetadataOnCreate = onDocumentCreated(
           result: {
             scanned_edits: result.scannedEdits,
             updated_edits: result.updatedEdits,
+            published_spot_edits: result.publishedSpotEdits,
+            spot_edits_left_private: result.spotEditsLeftPrivate,
             conflicting_edits: result.conflictingEdits,
             unsupported_edit_paths: result.unsupportedEditPaths,
             scanned_legacy_suggestions: result.scannedLegacySuggestions,

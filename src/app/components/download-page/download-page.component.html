@@ -1,4 +1,4 @@
-<ng-template #storeButtons let-ctaId="ctaId">
+<ng-template #storeButtons let-ctaId="ctaId" let-showAbout="showAbout">
   <div class="download-actions">
     <a
       class="store-badge"
@@ -18,10 +18,18 @@
     >
       <img [src]="badges.googlePlay.src" [alt]="badges.googlePlay.alt" height="48" />
     </a>
+  </div>
+  <div class="download-links">
     <a matButton routerLink="/map">
       <mat-icon aria-hidden="true">language</mat-icon>
       <span i18n="@@download.cta.web">Open in your browser</span>
     </a>
+    @if (showAbout) {
+      <a matButton routerLink="/about">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        <span i18n="@@download.about_link">About PK Spot</span>
+      </a>
+    }
   </div>
 </ng-template>
 
@@ -107,11 +115,7 @@
   @if (!isNative) {
     <section class="download-section download-closing" aria-labelledby="download-get">
       <h2 class="mat-headline-small" id="download-get" i18n="@@download.closing.heading">Get PK Spot</h2>
-      <ng-container *ngTemplateOutlet="storeButtons; context: { ctaId: 'download_footer' }" />
-      <a class="download-about-link mat-label-large" routerLink="/about">
-        <span i18n="@@download.about_link">About PK Spot</span>
-        <mat-icon aria-hidden="true">chevron_right</mat-icon>
-      </a>
+      <ng-container *ngTemplateOutlet="storeButtons; context: { ctaId: 'download_footer', showAbout: true }" />
       <p class="mat-body-small download-trademarks" i18n="@@download.trademarks">
         Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is
         a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC.

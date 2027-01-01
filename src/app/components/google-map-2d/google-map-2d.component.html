@@ -410,12 +410,13 @@
     }
     <!-- Additional Markers (amenities, custom markers, etc.) -->
     @if (zoom >= 16) {
-      @for (marker of markers(); track trackMarker($index, marker)) {
+      @for (item of getVisibleMarkers(); track trackMarker(item.index, item.marker)) {
         <app-advanced-map-marker
-          [marker]="marker"
-          [index]="$index"
+          [marker]="item.marker"
+          [index]="item.index"
           [zoom]="zoom"
           [forceFullMarker]="true"
+          [collisionsResolved]="true"
           (markerClick)="markerClick($event)"
         ></app-advanced-map-marker>
       }
@@ -468,7 +469,7 @@
     </a>
   }
   @if (allowLocationSelection() && !isEditing() && droppedLocation()) {
-    <section class="dropped-location-actions" data-location-actions (keydown.escape)="droppedLocation.set(null)" aria-label="Selected location" i18n-aria-label>
+    <section class="dropped-location-actions" data-location-actions data-sheet-lift-size (keydown.escape)="droppedLocation.set(null)" aria-label="Selected location" i18n-aria-label>
       <div class="location-heading"><strong i18n>Selected location</strong><button mat-button (click)="droppedLocation.set(null)" i18n>Close</button></div>
       <div class="location-buttons">
         <button mat-flat-button (click)="createAtDroppedLocation()" i18n>Create Spot here</button>

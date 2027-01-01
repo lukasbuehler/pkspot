@@ -31,6 +31,11 @@ export interface FormalEventAuthoringInput {
   slug?: string;
   description?: string;
   locality?: string;
+  /** Required unless the event is a draft. */
+  location?: { lat: number; lng: number };
+  draft?: boolean;
+  /** No times are known; `startsAt` and `endsAt` are the UTC day boundaries. */
+  dateOnly?: boolean;
   startsAt: string;
   endsAt: string;
   timeZone?: string;

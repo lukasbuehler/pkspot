@@ -31,7 +31,6 @@ import type { SessionRecordDocument } from "../../../db/schemas/SessionRecordSch
 import {
   activityDaysFromMonths,
   formatDuration,
-  localeFirstWeekday,
   monthKey,
   summarizeTrainingStreaks,
 } from "../../features/training-log-activity";
@@ -451,12 +450,12 @@ export class TrainPageComponent {
     summarizeTrainingStreaks(
       this.trainingActivityDays(),
       this.recoveryPauses(),
-      localeFirstWeekday(this.locale),
+      this.dateTime.weekStart(),
       new Date(this.now()),
     ),
   );
   readonly weekSessionCount = computed(() => {
-    const firstWeekday = localeFirstWeekday(this.locale);
+    const firstWeekday = this.dateTime.weekStart();
     const today = new Date(this.now());
     const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     start.setDate(start.getDate() - ((start.getDay() - firstWeekday + 7) % 7));

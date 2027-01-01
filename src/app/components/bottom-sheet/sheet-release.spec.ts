@@ -15,6 +15,30 @@ describe("ReleaseVelocityTracker", () => {
     expect(tracker.velocityAt(1000)).toBeCloseTo(-1);
   });
 
+  describe("when the finger lifts between two moves", () => {
+    /** The measured speed of a steady swipe of 0.6 px per ms. */
+    const measured = (interval: number, rest = interval) => {
+      const tracker = new ReleaseVelocityTracker();
+      tracker.reset(0, 700);
+      let time = 0;
+      while (time < 165) tracker.add((time += interval), 700 - time * 0.6);
+      return tracker.velocityAt(time + rest);
+    };
+
+    it("does not mistake the gap between sparse moves for a pause", () => {
+      expect(measured(33)).toBeCloseTo(-0.6, 5);
+    });
+
+    it("still slows down for a real pause after sparse moves", () => {
+      expect(measured(33, 66)).toBeGreaterThan(-0.4);
+    });
+
+    it("counts the short rest at a normal frame rate, as the glide is tuned for", () => {
+      // 12 moves of 8 ms in the window, then 8 ms of rest: 11/12 of the speed.
+      expect(measured(8)).toBeCloseTo(-0.6 * (88 / 96), 5);
+    });
+  });
+
   it("reports no speed when the finger rested before lifting", () => {
     const tracker = new ReleaseVelocityTracker();
     tracker.reset(0, 500);

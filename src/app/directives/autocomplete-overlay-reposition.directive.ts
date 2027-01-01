@@ -4,10 +4,12 @@ import {
   Directive,
   ElementRef,
   NgZone,
+  afterRenderEffect,
   inject,
   input,
 } from "@angular/core";
 import { MatAutocompleteTrigger } from "@angular/material/autocomplete";
+import { KeyboardService } from "../services/keyboard.service";
 
 type AutocompleteKeyboardPosition = "auto" | "preserve";
 
@@ -31,12 +33,20 @@ export class AutocompleteOverlayRepositionDirective {
   private readonly _document = inject(DOCUMENT);
   private readonly _zone = inject(NgZone);
   private readonly _destroyRef = inject(DestroyRef);
+  private readonly _keyboard = inject(KeyboardService);
 
   private _removeListeners: (() => void) | null = null;
   private _animationFrame: number | null = null;
   private _stopTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    // The Android app opens its keyboard without any resize event, so a dialog
+    // that moves up would otherwise leave the open panel behind. Only in the
+    // browser: the server has no animation frames.
+    afterRenderEffect(() => {
+      this._keyboard.keyboardHeight();
+      this.queuePositionUpdate();
+    });
     this._destroyRef.onDestroy(() => {
       this.stopTracking();
     });
@@ -120,16 +130,15 @@ export class AutocompleteOverlayRepositionDirective {
     this.resetKeyboardAwarePosition();
   }
 
-  private readonly _onScroll = (): void => {
+  private readonly _onScroll = (event: Event): void => {
+    // Scrolling the options never moves the field. Measuring again would drop
+    // the panel's limited height for a moment and lose the scroll position.
+    const panel = this._trigger.autocomplete?.panel?.nativeElement;
+    if (event.target instanceof Node && panel?.contains(event.target)) return;
     this.queuePositionUpdate();
   };
 
   private applyKeyboardAwarePosition(): void {
-    if (this.keyboardPosition() === "preserve") {
-      this.resetKeyboardAwarePosition();
-      return;
-    }
-
     const windowRef = this._document.defaultView;
     const panel = this._trigger.autocomplete?.panel?.nativeElement as
       | HTMLElement
@@ -146,6 +155,7 @@ export class AutocompleteOverlayRepositionDirective {
     this.resetKeyboardAwarePosition(pane);
 
     const keyboardGap = 8;
+    const minPanelHeight = 96;
     const panelRect = panel.getBoundingClientRect();
     const originRect = this.readOriginRect();
     const paneRect = pane.getBoundingClientRect();
@@ -159,9 +169,20 @@ export class AutocompleteOverlayRepositionDirective {
     );
     const overlapsKeyboard = panelRect.bottom > keyboardSafeBottom - keyboardGap;
     const targetBottom = originRect.top - keyboardGap;
-    const fitsAbove = targetBottom - panelRect.height >= viewportTop;
+    const fitsAbove =
+      this.keyboardPosition() === "auto" &&
+      targetBottom - panelRect.height >= viewportTop;
 
-    if (!overlapsKeyboard || !fitsAbove) return;
+    if (!overlapsKeyboard) return;
+    if (!fitsAbove) {
+      // Stay below the field and end at the keyboard, so that the last options
+      // can still be scrolled into view.
+      const available = keyboardSafeBottom - keyboardGap - panelRect.top;
+      if (available >= minPanelHeight) {
+        panel.style.maxHeight = `${Math.floor(available)}px`;
+      }
+      return;
+    }
 
     const offset = Math.max(0, Math.round(paneRect.bottom - targetBottom));
     pane.style.translate = `0 -${offset}px`;
@@ -169,13 +190,12 @@ export class AutocompleteOverlayRepositionDirective {
   }
 
   private resetKeyboardAwarePosition(pane?: HTMLElement): void {
-    const targetPane =
-      pane ??
-      (
-        this._trigger.autocomplete?.panel?.nativeElement as
-          | HTMLElement
-          | undefined
-      )?.closest<HTMLElement>(".cdk-overlay-pane");
+    const panel = this._trigger.autocomplete?.panel?.nativeElement as
+      | HTMLElement
+      | undefined;
+    if (panel) panel.style.maxHeight = "";
+
+    const targetPane = pane ?? panel?.closest<HTMLElement>(".cdk-overlay-pane");
     if (!targetPane) return;
 
     targetPane.style.translate = "";

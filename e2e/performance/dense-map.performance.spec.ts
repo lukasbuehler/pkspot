@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { googleMapsMode, stubGoogleMaps } from "../fixtures/google-maps";
+import { expect, test } from "../fixtures/test-base";
 import type { Page } from "@playwright/test";
 import { CURRENT_TERMS_VERSION } from "../../src/app/services/consent-version";
 
@@ -37,6 +38,7 @@ type DenseMapMarkerCounts = {
 type DenseMapMetrics = {
   browserDiagnostics: string[];
   counts: DenseMapMarkerCounts;
+  googleMaps: typeof googleMapsMode;
   interaction: DenseMapRuntimeMetrics;
   mapReadyMs: number;
   startup: DenseMapRuntimeMetrics;
@@ -241,6 +243,7 @@ async function runDenseMapVariant(
   return {
     browserDiagnostics,
     counts: await collectDenseMapMarkerCounts(page),
+    googleMaps: googleMapsMode,
     interaction: await readAndResetDenseMapRuntimeMetrics(page),
     mapReadyMs,
     startup,
@@ -255,6 +258,7 @@ test.describe("@perf Dense map performance", () => {
     for (const { minAngularMarkers, variant } of DENSE_MAP_VARIANTS) {
       const page = await browser.newPage();
       try {
+        await stubGoogleMaps(page.context());
         const metrics = await runDenseMapVariant(
           page,
           variant,
@@ -267,7 +271,7 @@ test.describe("@perf Dense map performance", () => {
       }
     }
 
-    await testInfo.attach("dense-map-performance.json", {
+    await testInfo.attach(`dense-map-performance-${googleMapsMode}.json`, {
       body: JSON.stringify(results, null, 2),
       contentType: "application/json",
     });

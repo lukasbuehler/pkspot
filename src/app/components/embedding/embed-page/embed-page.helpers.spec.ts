@@ -5,12 +5,16 @@ import {
   buildEmbedPageQueryParams,
   clampSafeAreaInset,
   embedCreditTextForLanguage,
+  embedTermsComment,
   eventCommunitiesAfterSelection,
   NO_SAFE_AREA,
+  mapEmbedContentParams,
   normalizeEmbedLanguage,
   parseSafeAreaInsets,
   readEmbedPageEventId,
+  readEmbedPageEventView,
   readEmbedPageLanguage,
+  readEmbedPageMapContent,
   readEmbedPageType,
   withSafeAreaQuery,
 } from "./embed-page.helpers";
@@ -91,12 +95,32 @@ describe("embed page helpers", () => {
     expect(readEmbedPageType(convertToParamMap({ embedType: "events" }))).toBe("events");
   });
 
+  it("starts with the calendar and keeps a chosen list in the address", () => {
+    const params = (embedType: "events" | "event", eventView: "list" | "calendar") =>
+      buildEmbedPageQueryParams({ eventId: "", embedType, language: "auto", eventView })["view"];
+    expect(params("events", "list")).toBe("list");
+    expect(params("events", "calendar")).toBeUndefined();
+    expect(params("event", "list")).toBeUndefined();
+    expect(readEmbedPageEventView(convertToParamMap({}))).toBe("calendar");
+    expect(readEmbedPageEventView(convertToParamMap({ view: "list" }))).toBe("list");
+  });
+
   it("normalizes locale variants for embed credit text", () => {
     expect(normalizeEmbedLanguage("fr-CH")).toBe("fr");
     expect(normalizeEmbedLanguage("pt-BR")).toBe("en");
     expect(normalizeEmbedLanguage("de-CH")).toBe("de");
     expect(embedCreditTextForLanguage("de-CH").dataByLabel).toBe(
       "Eventdaten von",
+    );
+  });
+
+  it("points the snippet to the Embedding Terms on the site the frame comes from", () => {
+    expect(embedTermsComment("https://test.pkspot.app/de/embedded/map?area=1,2,3,4")).toBe(
+      "<!-- PK Spot embed. By using this code you accept the Embedding Terms: https://test.pkspot.app/terms-of-service#embedding -->",
+    );
+    expect(embedTermsComment("/embedded/map")).toContain("https://pkspot.app/terms-of-service#embedding");
+    expect(embedTermsComment("capacitor://pkspot.app/embedded/map")).toContain(
+      " https://pkspot.app/terms-of-service#embedding",
     );
   });
 
@@ -141,5 +165,50 @@ describe("safe-area embed parameter", () => {
     expect(
       buildEmbedPageQueryParams({ eventId: "", embedType: "map", language: "auto", safeArea: NO_SAFE_AREA })["safeArea"],
     ).toBeUndefined();
+  });
+});
+
+describe("event header", () => {
+  it("is kept in the address for the event map, the only embed that has one", () => {
+    const params = (embedType: "event" | "event-map", showEventHeader: boolean) =>
+      buildEmbedPageQueryParams({ eventId: "jam", embedType, language: "auto", showEventHeader });
+    expect(params("event-map", true)).toMatchObject({ showHeader: "true" });
+    expect(params("event-map", false)).not.toHaveProperty("showHeader");
+    expect(params("event", true)).not.toHaveProperty("showHeader");
+  });
+});
+
+describe("embed page addresses from before", () => {
+  it("opens a community as a map of that community", () => {
+    const old = convertToParamMap({ embedType: "community", communitySlug: "basel" });
+    expect(readEmbedPageType(old)).toBe("map");
+    expect(readEmbedPageMapContent(old)).toBe("community");
+  });
+
+  it("opens an address with only an event on that event, and anything else on the default", () => {
+    expect(readEmbedPageType(convertToParamMap({ eventId: "swissjam25" }))).toBe("event");
+    expect(readEmbedPageType(convertToParamMap({}))).toBeNull();
+    expect(readEmbedPageType(convertToParamMap({ embedType: "events", eventId: "swissjam25" }))).toBe("events");
+  });
+});
+
+describe("map embed settings", () => {
+  const map = { content: "all", community: "basel", organization: "wpf", area: "47,7,48,8" } as const;
+
+  it("sends only what the chosen content needs", () => {
+    expect(mapEmbedContentParams(map)).toEqual({});
+    expect(mapEmbedContentParams({ ...map, content: "community" })).toEqual({ community: "basel" });
+    expect(mapEmbedContentParams({ ...map, content: "organization" })).toEqual({ organization: "wpf" });
+    expect(mapEmbedContentParams({ ...map, content: "area" })).toEqual({ area: "47,7,48,8" });
+    expect(mapEmbedContentParams({ ...map, content: "area", area: "" })).toBeNull();
+  });
+
+  it("keeps the settings in the address of the embed page, for the map only", () => {
+    const params = (embedType: "map" | "spot", content: "all" | "area") =>
+      buildEmbedPageQueryParams({ eventId: "", embedType, language: "auto", map: { ...map, content } });
+    expect(params("map", "area")).toMatchObject({ mapContent: "area", area: "47,7,48,8" });
+    expect(params("map", "area")).not.toHaveProperty("organization");
+    expect(params("map", "all")).not.toHaveProperty("mapContent");
+    expect(params("spot", "area")).not.toHaveProperty("mapContent");
   });
 });

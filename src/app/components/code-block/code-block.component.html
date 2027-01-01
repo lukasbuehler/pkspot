@@ -1,12 +1,11 @@
 <div class="code-container">
-  <pre class="flex-grow-1">{{ code() }}</pre>
-  <button
-    mat-icon-button
-    class="copy-icon-btn"
-    (click)="copy()"
-    i18n-matTooltip
-    matTooltip="Copy"
-  >
+  <pre [class.is-text]="isText()" tabindex="0">{{ code() }}</pre>
+  <button matButton="tonal" type="button" (click)="copy()">
     <mat-icon>content_copy</mat-icon>
+    @if (isText()) {
+      <ng-container i18n="@@code_block.copy_text">Copy text</ng-container>
+    } @else {
+      <ng-container i18n="@@code_block.copy_code">Copy code</ng-container>
+    }
   </button>
 </div>

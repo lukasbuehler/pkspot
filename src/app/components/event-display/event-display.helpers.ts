@@ -98,27 +98,46 @@ export function isRemoteExternalMedia(
   }
 }
 
-export function eventVenueLine(event: PkEvent): string {
+/**
+ * No venue is known yet, so the map point is only the middle of the town.
+ * Members plan community sessions on an exact meeting point.
+ */
+export function isEventVenuePending(event: PkEvent): boolean {
   return (
-    [event.venueString, eventPlaceCopy(event).label].filter(Boolean).join(", ") ||
-    $localize`:@@event.venue_tba:Venue to be announced`
+    event.listingTier !== "community" &&
+    !event.venueString &&
+    // Search results leave out inline Spots and only carry this summary.
+    !event.hasVenueSpot &&
+    event.spotIds.length === 0 &&
+    event.inlineSpots.length === 0
   );
+}
+
+export function eventVenueLine(event: PkEvent): string {
+  const place = [event.venueString, eventPlaceCopy(event).label]
+    .filter(Boolean)
+    .join(", ");
+  const announceable =
+    isEventVenuePending(event) &&
+    event.status() !== "past" &&
+    event.lifecycleStatus !== "cancelled";
+  if (place && !announceable) return place;
+  return [place, $localize`:@@event.venue_tba:Venue to be announced`]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function eventScheduleLabel(
   event: PkEvent,
   dateTime: DateTimeFormatService,
   dateStyle: "short" | "long" = "long",
-  showUnknownTime = true,
 ): string {
   if (event.timing?.mode === "date_only") {
     const start = utcNoonForDateKey(event.timing.start_date);
     const end = utcNoonForDateKey(
       event.timing.end_date ?? event.timing.start_date,
     );
-    const range = dateTime.formatDateRange(start, end, dateStyle, "UTC");
-    if (!showUnknownTime) return range;
-    return $localize`:@@event.timing.date_only_label:${range} · Time to be announced`;
+    return dateTime.formatDateRange(start, end, dateStyle, "UTC");
   }
   if (event.timing?.mode === "open_end") {
     const start = dateTime.format(event.start, {

@@ -13,6 +13,7 @@ import { RouterLink } from "@angular/router";
 import type { EventSearchPreview } from "../../services/search.service";
 import type { SeriesDocument } from "../../services/firebase/firestore/series.service";
 import { DateTimeFormatService } from "../../services/date-time-format.service";
+import { seriesBadge } from "../event-display/series-badge";
 import { AnalyticsService } from "../../services/analytics.service";
 import {
   eventCategoryIcon,
@@ -93,8 +94,7 @@ export class EventDiscoveryCardComponent {
       const end = new Date(
         `${event.timing.end_date ?? event.timing.start_date}T12:00:00.000Z`,
       );
-      const range = this._dateTime.formatDateRange(start, end, "long", "UTC");
-      return $localize`:@@event.timing.date_only_label:${range} · Time to be announced`;
+      return this._dateTime.formatDateRange(start, end, "long", "UTC");
     }
     const start = this.start();
     const end = this.end();
@@ -191,17 +191,7 @@ export class EventDiscoveryCardComponent {
     eventImageDisplaySrc(this.event().bannerSrc),
   );
   readonly seriesBadges = computed(() =>
-    this.event().seriesIds.map((id) => ({
-      id,
-      label: this.seriesById()[id]?.name ?? seriesFallbackLabel(id),
-      initials: seriesInitials(
-        this.seriesById()[id]?.name ?? seriesFallbackLabel(id),
-      ),
-      logoSrc: eventImageDisplaySrc(this.seriesById()[id]?.logo_src),
-      background:
-        this.seriesById()[id]?.logo_background_color ??
-        "var(--mat-sys-surface-container-high)",
-    })),
+    this.event().seriesIds.map((id) => seriesBadge(id, this.seriesById()[id])),
   );
   readonly locationLabel = computed(() =>
     [this.event().venueString, this.event().localityString]
@@ -224,22 +214,4 @@ export class EventDiscoveryCardComponent {
       surface: "events_discovery",
     });
   }
-}
-
-function seriesFallbackLabel(seriesId: string): string {
-  return seriesId
-    .split("-")
-    .filter(Boolean)
-    .map((word) => `${word[0]?.toUpperCase() ?? ""}${word.slice(1)}`)
-    .join(" ");
-}
-
-/** Up to two initials, so a series without a logo still fits its badge. */
-function seriesInitials(label: string): string {
-  const words = label.split(/[\s-]+/u).filter(Boolean);
-  const letters =
-    words.length > 1
-      ? words.slice(0, 2).map((word) => word[0])
-      : [...(words[0] ?? "")].slice(0, 2);
-  return letters.join("").toUpperCase();
 }

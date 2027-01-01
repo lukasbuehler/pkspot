@@ -317,6 +317,7 @@
               "sourceMap": false
             },
             "ios-dev": {
+              "browser": "src/main.mobile.ts",
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.default.ts",
@@ -338,6 +339,7 @@
               ]
             },
             "ios": {
+              "browser": "src/main.mobile.ts",
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.default.ts",
@@ -431,6 +433,7 @@
               ]
             },
             "android-dev": {
+              "browser": "src/main.mobile.ts",
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.default.ts",
@@ -452,6 +455,7 @@
               ]
             },
             "android": {
+              "browser": "src/main.mobile.ts",
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.default.ts",

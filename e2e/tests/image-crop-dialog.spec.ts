@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../fixtures/test-base";
 import {
   createEmulatorUser,
   seedDeclaredAdult,

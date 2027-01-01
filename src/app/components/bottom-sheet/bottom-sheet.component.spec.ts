@@ -18,7 +18,7 @@ describe("BottomSheetComponent touch gestures", () => {
   function touch(
     type: string,
     y: number,
-    options: { target?: HTMLElement; x?: number; cancelable?: boolean } = {},
+    options: { target?: HTMLElement; x?: number; cancelable?: boolean; time?: number } = {},
   ): TouchEvent {
     const target = options.target ?? content;
     const point = {
@@ -31,6 +31,7 @@ describe("BottomSheetComponent touch gestures", () => {
     Object.defineProperties(event, {
       touches: { value: type === "touchend" ? [] : [point] },
       changedTouches: { value: [point] },
+      timeStamp: { value: options.time ?? performance.now() },
     });
     target.dispatchEvent(event);
     return event;
@@ -306,6 +307,135 @@ describe("BottomSheetComponent touch gestures", () => {
     expect(sheet.style.transform).toBe("translateY(510px)");
   });
 
+  it("lets a swipe that starts sideways on a row still move the sheet", () => {
+    const scroller = document.createElement("div");
+    scroller.setAttribute("data-horizontal-scroll", "");
+    content.append(scroller);
+    // A thumb's arc: first sideways, so the browser pans the row and no later
+    // move can be cancelled, then clearly up.
+    touch("touchstart", 550, { target: scroller });
+    expect(touch("touchmove", 542, { target: scroller, x: 114 }).defaultPrevented).toBe(false);
+    touch("touchmove", 530, { target: scroller, x: 124, cancelable: false });
+    expect(sheet.style.transform).toBe("translateY(510px)");
+    touch("touchmove", 520, { target: scroller, x: 124, cancelable: false });
+    touch("touchmove", 420, { target: scroller, x: 126, cancelable: false });
+    // From where the sheet took over (30 px up), plus the drag threshold.
+    expect(sheet.style.transform).toBe("translateY(399px)");
+  });
+
+  it("keeps a photo swipe that drifts a little to the row", () => {
+    const scroller = document.createElement("div");
+    scroller.setAttribute("data-horizontal-scroll", "");
+    content.append(scroller);
+    touch("touchstart", 550, { target: scroller });
+    touch("touchmove", 548, { target: scroller, x: 120 });
+    touch("touchmove", 510, { target: scroller, x: 220, cancelable: false });
+    touch("touchend", 510, { target: scroller, x: 220 });
+    expect(sheet.style.transform).toBe("translateY(510px)");
+  });
+
+  it("does not take a px of sideways jitter on a row for a decision", () => {
+    const scroller = document.createElement("div");
+    scroller.setAttribute("data-horizontal-scroll", "");
+    content.append(scroller);
+    touch("touchstart", 550, { target: scroller });
+    touch("touchmove", 549, { target: scroller, x: 102 });
+    touch("touchmove", 510, { target: scroller, x: 102 });
+    expect(sheet.style.transform).toBe("translateY(470px)");
+  });
+
+  it("settles when the touched element is replaced during the drag", () => {
+    const title = document.createElement("span");
+    content.append(title);
+    touch("touchstart", 550, { target: title });
+    touch("touchmove", 500, { target: title });
+    expect(sheet.style.transform).toBe("translateY(460px)");
+    // The Spot has loaded: its title is another element now.
+    title.replaceWith(document.createElement("span"));
+    touch("touchmove", 400, { target: title });
+    expect(sheet.style.transform).toBe("translateY(360px)");
+    touch("touchcancel", 400, { target: title });
+    frame(1);
+    frame(501);
+    expect(sheet.style.transform).toBe("translateY(510px)");
+  });
+
+  it("follows on when the touched element is replaced before the drag starts", () => {
+    // The sheet cancels the touch on the element itself when a drag starts
+    // (to release a button); that must not end its own gesture. jsdom has no
+    // TouchEvent constructor, so stand in for it.
+    vi.stubGlobal("TouchEvent", class extends Event {
+      constructor(type: string, init: EventInit & { changedTouches?: unknown }) {
+        super(type, init);
+        Object.defineProperty(this, "changedTouches", { value: init.changedTouches });
+      }
+    });
+    const title = document.createElement("span");
+    content.append(title);
+    touch("touchstart", 550, { target: title });
+    title.replaceWith(document.createElement("span"));
+    touch("touchmove", 500, { target: title });
+    touch("touchmove", 400, { target: title });
+    expect(sheet.style.transform).toBe("translateY(360px)");
+    vi.unstubAllGlobals();
+  });
+
+  it("does not turn the drift of a photo swipe into a flick of the sheet", () => {
+    const scroller = document.createElement("div");
+    scroller.setAttribute("data-horizontal-scroll", "");
+    content.append(scroller);
+    touch("touchstart", 550, { target: scroller, time: 1000 });
+    touch("touchmove", 525, { target: scroller, x: 160, time: 1020 });
+    touch("touchmove", 500, { target: scroller, x: 190, time: 1040, cancelable: false });
+    // Back to where the swipe began: now it has moved further up than sideways.
+    touch("touchmove", 500, { target: scroller, x: 120, time: 1060, cancelable: false });
+    touch("touchend", 500, { target: scroller, x: 120, time: 1070 });
+    frame(1);
+    frame(501);
+    expect(sheet.style.transform).toBe("translateY(510px)");
+  });
+
+  it("publishes the resting state when a snap ends under a sideways swipe", () => {
+    const scroller = document.createElement("div");
+    scroller.setAttribute("data-horizontal-scroll", "");
+    content.append(scroller);
+    fixture.componentInstance.maximize();
+    frame(1);
+    frame(51);
+    // Catch the moving sheet on a row and swipe that row: the snap goes on.
+    touch("touchstart", 300, { target: scroller });
+    touch("touchmove", 298, { target: scroller, x: 140 });
+    frame(100);
+    frame(700);
+    expect(sheet.style.transform).toBe("translateY(0px)");
+    touch("touchend", 298, { target: scroller, x: 200 });
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.style.getPropertyValue("--sheet-open-progress")).toBe("1");
+  });
+
+  it("answers the next touch when the end of the last one was never delivered", () => {
+    touch("touchstart", 550);
+    touch("touchmove", 500);
+    // No touchend. A new finger, with the same identifier as in Chromium.
+    touch("touchstart", 520);
+    touch("touchmove", 480);
+    expect(sheet.style.transform).toBe("translateY(420px)");
+  });
+
+  it("measures a flick by when the finger moved, not by when it was handled", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    touch("touchstart", 550, { time: 1000 });
+    touch("touchmove", 532, { time: 1016 });
+    // The page is busy for 100 ms; the finger has long lifted.
+    now.mockReturnValue(1150);
+    touch("touchmove", 500, { time: 1034 });
+    now.mockReturnValue(1240);
+    touch("touchend", 480, { time: 1050 });
+    frame(1);
+    frame(501);
+    expect(sheet.style.transform).toBe("translateY(0px)");
+  });
+
   it("follows a WebKit fast flick whose first move cannot be cancelled", () => {
     // iOS sends the first move of a fast flick as non-cancelable and the rest
     // as cancelable; the sheet must not give up the gesture on that first move.
@@ -335,11 +465,29 @@ describe("BottomSheetComponent touch gestures", () => {
     expect(sheet.style.transform).toBe("translateY(0px)");
   });
 
-  it("does not cancel or take over an already native gesture", () => {
-    touch("touchstart", 550);
+  it("does not cancel or take over a list that scrolls natively in the sheet", () => {
+    const list = document.createElement("div");
+    list.style.overflowY = "auto";
+    content.append(list);
+    touch("touchstart", 550, { target: list });
     const preventDefault = vi.spyOn(Event.prototype, "preventDefault");
-    touch("touchmove", 510, { cancelable: false });
+    touch("touchmove", 510, { target: list, cancelable: false });
     expect(preventDefault).not.toHaveBeenCalled();
+    expect(sheet.style.transform).toBe("translateY(510px)");
+  });
+
+  it("follows a swipe that a busy page could not cancel in time", () => {
+    // Every move is non-cancelable when the first one was answered too late.
+    touch("touchstart", 550);
+    touch("touchmove", 510, { cancelable: false });
+    expect(sheet.style.transform).toBe("translateY(470px)");
+    touch("touchmove", 450, { cancelable: false });
+    expect(sheet.style.transform).toBe("translateY(410px)");
+  });
+
+  it("leaves an uncancellable sideways pan alone below the top", () => {
+    touch("touchstart", 550);
+    touch("touchmove", 535, { x: 160, cancelable: false });
     expect(sheet.style.transform).toBe("translateY(510px)");
   });
 
@@ -374,6 +522,7 @@ describe("BottomSheetComponent touch gestures", () => {
       Object.defineProperties(event, {
         pointerId: { value: 7 }, pointerType: { value: "mouse" }, button: { value: 0 },
         clientX: { value: 100 }, clientY: { value: y }, pageX: { value: 100 }, pageY: { value: y },
+        timeStamp: { value: performance.now() },
       });
       target.dispatchEvent(event);
     };
@@ -467,6 +616,7 @@ describe("BottomSheetComponent half stop", () => {
     Object.defineProperties(event, {
       touches: { value: type === "touchend" ? [] : [point] },
       changedTouches: { value: [point] },
+      timeStamp: { value: performance.now() },
     });
     content.dispatchEvent(event);
   }
@@ -644,6 +794,7 @@ describe("BottomSheetComponent half stop", () => {
       Object.defineProperties(event, {
         pointerId: { value: 7 }, pointerType: { value: "mouse" }, button: { value: 0 },
         clientX: { value: 100 }, clientY: { value: y }, pageX: { value: 100 }, pageY: { value: y },
+        timeStamp: { value: performance.now() },
       });
       target.dispatchEvent(event);
     };
@@ -742,6 +893,201 @@ describe("BottomSheetComponent half stop", () => {
     touch("touchend", 400);
     settle();
     expect(sheet.style.transform).toBe("translateY(270px)");
+  });
+
+  describe("with the browser's own animations", () => {
+    let animation: { startTime: number | null; cancel: ReturnType<typeof vi.fn> };
+    let animate: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      animation = { startTime: null, cancel: vi.fn() };
+      animate = vi.fn(() => animation);
+      // jsdom has no Element.animate; the sheet works without it as well.
+      Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, "animate");
+    });
+
+    it("lets the compositor draw a snap and removes it at the stop", async () => {
+      await create();
+      fixture.componentInstance.snapTo("half");
+      frame(100);
+      const [keyframes, options] = animate.mock.calls[0];
+      expect(keyframes[0].transform).toBe("translateY(510px)");
+      expect(keyframes.at(-1).transform).toBe("translateY(270px)");
+      expect(options).toEqual({ duration: 500, fill: "forwards" });
+      // The same clock as the frame loop, which counts its first frame.
+      expect(animation.startTime).toBe(84);
+      expect(animation.cancel).not.toHaveBeenCalled();
+      frame(700);
+      expect(sheet.style.transform).toBe("translateY(270px)");
+      expect(animation.cancel).toHaveBeenCalledOnce();
+    });
+
+    it("catches the sheet where it is drawn, not where the busy page left it", async () => {
+      const liftHost = document.createElement("div");
+      await create({ liftHost, liftTargets: () => [liftHost] });
+      fixture.componentInstance.snapTo("half");
+      frame(100);
+      const stale = sheet.style.transform;
+      // No frame ran for 150 ms, but the compositor has moved the sheet on.
+      vi.spyOn(performance, "now").mockReturnValue(250);
+      touch("touchstart", 400);
+      const caught = Number(sheet.style.transform.match(/[\d.]+/)![0]);
+      const progress = 1 - Math.pow(1 - (250 - 84) / 500, 3);
+      expect(sheet.style.transform).not.toBe(stale);
+      expect(caught).toBeCloseTo(510 - 240 * progress, 3);
+      // Both the sheet's and that of what rides on it.
+      expect(animation.cancel).toHaveBeenCalledTimes(2);
+      // The map controls that ride on the sheet are level with it again.
+      expect(parseFloat(liftHost.style.getPropertyValue("--sheet-lift"))).toBeCloseTo(510 - caught, 3);
+    });
+
+    it("keeps the map controls on the sheet while the page is busy", async () => {
+      const liftHost = document.createElement("div");
+      const credit = document.createElement("div");
+      // Like the map's floating controls: no box, only positioned children.
+      const controls = document.createElement("div");
+      controls.style.display = "contents";
+      const button = document.createElement("div");
+      controls.append(button);
+      document.body.append(credit, controls);
+      await create({ liftHost, liftTargets: () => [credit, controls] });
+      fixture.componentInstance.snapTo("half");
+      frame(100);
+      expect(animate.mock.contexts).toEqual([sheet, credit, button]);
+      const [sheetFrames, creditFrames, buttonFrames] = animate.mock.calls.map(([frames]) => frames);
+      expect(creditFrames).toEqual(buttonFrames);
+      // Laid out at the end of the snap, and shifted down to the sheet's edge.
+      expect(credit.style.getPropertyValue("--sheet-lift")).toBe("240px");
+      sheetFrames.forEach((sheetFrame: { transform: string }, index: number) => {
+        const edge = Number(sheetFrame.transform.match(/[\d.]+/)![0]);
+        expect(parseFloat(creditFrames[index].translate.split(" ")[1])).toBeCloseTo(edge - 270, 6);
+      });
+      frame(200);
+      expect(credit.style.getPropertyValue("--sheet-lift")).toBe("240px");
+      frame(700);
+      expect(credit.style.getPropertyValue("--sheet-lift")).toBe("");
+      expect(liftHost.style.getPropertyValue("--sheet-lift")).toBe("240px");
+      expect(animation.cancel).toHaveBeenCalledTimes(3);
+      credit.remove();
+      controls.remove();
+    });
+
+    it("gives a card whose size follows the lift the lift of every frame", async () => {
+      const liftHost = document.createElement("div");
+      const card = document.createElement("div");
+      card.setAttribute("data-sheet-lift-size", "");
+      const credit = document.createElement("div");
+      const liftTargets = vi.fn(() => [card, credit]);
+      await create({ liftHost, liftTargets });
+      fixture.componentInstance.snapTo("half");
+      frame(100);
+      expect(animate.mock.contexts).toEqual([sheet, credit]);
+      for (const time of [150, 200]) {
+        frame(time);
+        const offset = Number(sheet.style.transform.match(/[\d.]+/)![0]);
+        expect(parseFloat(card.style.getPropertyValue("--sheet-lift"))).toBeCloseTo(510 - offset, 3);
+        expect(credit.style.getPropertyValue("--sheet-lift")).toBe("240px");
+      }
+      expect(liftTargets).toHaveBeenCalledOnce();
+    });
+
+    it("stops riding when the half stop is taken away during the snap", async () => {
+      const liftHost = document.createElement("div");
+      const credit = document.createElement("div");
+      await create({ liftHost, liftTargets: () => [credit] });
+      fixture.componentInstance.snapTo("half");
+      frame(100);
+      vi.spyOn(performance, "now").mockReturnValue(150);
+      fixture.componentRef.setInput("halfStop", false);
+      await fixture.whenStable();
+      expect(credit.style.getPropertyValue("--sheet-lift")).toBe("0px");
+      expect(animation.cancel).toHaveBeenCalledTimes(2);
+      // The snap itself goes on from where it was drawn.
+      frame(700);
+      expect(sheet.style.transform).toBe("translateY(270px)");
+      expect(liftHost.style.getPropertyValue("--sheet-lift")).toBe("0px");
+    });
+
+    it("moves the controls by the new half stop when the size changes on the way to the top", async () => {
+      const liftHost = document.createElement("div");
+      const credit = document.createElement("div");
+      await create({ liftHost, liftTargets: () => [credit] });
+      fixture.componentInstance.snapTo("open");
+      frame(100);
+      const now = vi.spyOn(performance, "now").mockReturnValue(110);
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+      window.dispatchEvent(new Event("resize"));
+      expect(animation.cancel).toHaveBeenCalledTimes(2);
+      now.mockRestore();
+      frame(500);
+      // A 400px sheet hides 180px at its half stop and 310px at the peek.
+      expect(credit.style.getPropertyValue("--sheet-lift")).toBe("130px");
+      frame(700);
+      expect(sheet.style.transform).toBe("translateY(0px)");
+    });
+
+    it("leaves controls alone while the sheet covers them", async () => {
+      const liftHost = document.createElement("div");
+      await create({ liftHost, liftTargets: () => [liftHost], initialStop: "half" });
+      fixture.componentInstance.snapTo("open");
+      frame(100);
+      expect(animate).toHaveBeenCalledOnce();
+      expect(liftHost.style.getPropertyValue("--sheet-lift")).toBe("240px");
+    });
+
+    it("has the content where the caught sheet is, when it leaves the top scrolled", async () => {
+      await create({ initialStop: "open" });
+      content.scrollTop = 400;
+      fixture.componentInstance.snapTo("half");
+      frame(100);
+      const eased = (now: number) => 1 - Math.pow(1 - (now - 84) / 500, 3);
+      expect(content.scrollTop).toBeCloseTo(400 * (1 - eased(100)), 0);
+      vi.spyOn(performance, "now").mockReturnValue(250);
+      touch("touchstart", 400);
+      expect(content.scrollTop).toBeCloseTo(400 * (1 - eased(250)), 0);
+    });
+
+    it("knows that a sheet the compositor has raised is open", async () => {
+      await create();
+      fixture.componentInstance.snapTo("open");
+      frame(100);
+      const now = vi.spyOn(performance, "now").mockReturnValue(100);
+      expect(fixture.componentInstance.isOpen()).toBe(false);
+      // The Back button asks before the next frame of a busy page.
+      now.mockReturnValue(400);
+      expect(fixture.componentInstance.isOpen()).toBe(true);
+    });
+
+    it("does not jump back when a swipe on a row turns into a drag", async () => {
+      await create();
+      const scroller = document.createElement("div");
+      scroller.setAttribute("data-horizontal-scroll", "");
+      content.append(scroller);
+      const move = (type: string, x: number, y: number) => {
+        const point = { identifier: 1, target: scroller, clientX: x, clientY: y };
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperties(event, {
+          touches: { value: [point] }, changedTouches: { value: [point] }, timeStamp: { value: performance.now() },
+        });
+        scroller.dispatchEvent(event);
+      };
+      const now = vi.spyOn(performance, "now").mockReturnValue(100);
+      fixture.componentInstance.snapTo("open");
+      frame(100);
+      move("touchstart", 100, 500);
+      move("touchmove", 130, 498);
+      // The caught snap goes on under the sideways swipe.
+      frame(116);
+      now.mockReturnValue(316);
+      move("touchmove", 130, 465);
+      const offset = Number(sheet.style.transform.match(/[\d.]+/)![0]);
+      // Most of the way up by now, not back near the peek.
+      expect(offset).toBeLessThan(255);
+    });
   });
 
   it("has no half stop on a screen where it would sit below the peek", async () => {

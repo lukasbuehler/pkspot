@@ -52,19 +52,19 @@ describe("event calendar model", () => {
     expect(shiftMonthKey("2026-12", 1)).toBe("2027-01");
     expect(shiftMonthKey("2027-01", -1)).toBe("2026-12");
 
-    const month = buildEventCalendarMonth("2028-02", "de-CH", []);
+    const month = buildEventCalendarMonth("2028-02", 1, []);
     expect(month.days.some((day) => day.key === "2028-02-29")).toBe(true);
     expect(month.days).toHaveLength(35);
   });
 
   it("uses regional week starts", () => {
-    const swiss = buildEventCalendarMonth("2026-08", "de-CH", []);
-    const american = buildEventCalendarMonth("2026-08", "en-US", []);
+    const swiss = buildEventCalendarMonth("2026-08", 1, []);
+    const american = buildEventCalendarMonth("2026-08", 0, []);
 
     expect(swiss.weeks[0]?.days[0]?.key).toBe("2026-07-27");
     expect(american.weeks[0]?.days[0]?.key).toBe("2026-07-26");
-    expect(calendarWeekdayLabels("en-US")[0]).toMatch(/Sun/u);
-    expect(calendarWeekdayLabels("de-CH")[0]).toMatch(/Mo/u);
+    expect(calendarWeekdayLabels("en-US", 0)[0]).toMatch(/Sun/u);
+    expect(calendarWeekdayLabels("de-CH", 1)[0]).toMatch(/Mo/u);
   });
 
   it("places events by venue-local date when UTC is on another day", () => {
@@ -76,7 +76,7 @@ describe("event calendar model", () => {
     );
 
     expect(eventLocalDateKeys(lateNewYork)).toEqual(["2026-02-28"]);
-    const month = buildEventCalendarMonth("2026-02", "en-US", [
+    const month = buildEventCalendarMonth("2026-02", 0, [
       lateNewYork,
     ]);
     expect(
@@ -103,7 +103,7 @@ describe("event calendar model", () => {
       "2026-01-30T09:00:00.000Z",
       "2026-02-10T17:00:00.000Z",
     );
-    const month = buildEventCalendarMonth("2026-02", "de-CH", [multiDay]);
+    const month = buildEventCalendarMonth("2026-02", 1, [multiDay]);
     const segments = month.weeks.flatMap((week) =>
       week.segments.filter((segment) => segment.id === multiDay.id),
     );
@@ -137,7 +137,7 @@ describe("event calendar model", () => {
         "2026-08-12T10:00:00.000Z",
       ),
     );
-    const month = buildEventCalendarMonth("2026-08", "de-CH", events);
+    const month = buildEventCalendarMonth("2026-08", 1, events);
     const day = month.days.find((candidate) => candidate.key === "2026-08-12");
     const week = month.weeks.find((candidate) =>
       candidate.days.some((candidateDay) => candidateDay.key === day?.key),
@@ -148,39 +148,8 @@ describe("event calendar model", () => {
     expect(day?.hiddenEventCount).toBe(1);
   });
 
-  it("prioritizes compact icons for events starting that day", () => {
-    const multiDay = event(
-      "multi-day",
-      "2026-08-10T08:00:00.000Z",
-      "2026-08-14T10:00:00.000Z",
-    );
-    multiDay.rsvpCounts.going = 100;
-    const startsToday = event(
-      "starts-today",
-      "2026-08-12T08:00:00.000Z",
-      "2026-08-12T10:00:00.000Z",
-    );
-    const secondStart = event(
-      "second-start",
-      "2026-08-12T09:00:00.000Z",
-      "2026-08-12T11:00:00.000Z",
-    );
-    const month = buildEventCalendarMonth("2026-08", "de-CH", [
-      multiDay,
-      secondStart,
-      startsToday,
-    ]);
-    const day = month.days.find((candidate) => candidate.key === "2026-08-12");
-
-    expect(day?.events).toHaveLength(3);
-    expect(day?.indicatorEvents.map((candidate) => candidate.id)).toEqual([
-      "starts-today",
-      "second-start",
-    ]);
-  });
-
   it("adds a full 24-hour query buffer around the visible grid", () => {
-    const month = buildEventCalendarMonth("2026-08", "de-CH", []);
+    const month = buildEventCalendarMonth("2026-08", 1, []);
 
     expect(month.queryStartSeconds).toBe(
       Math.floor(
@@ -206,7 +175,7 @@ describe("event calendar model", () => {
     );
   });
 
-  it("marks past dates and event indicators relative to the supplied time", () => {
+  it("marks past dates relative to the supplied time", () => {
     const finished = event(
       "finished",
       "2026-08-11T08:00:00.000Z",
@@ -220,7 +189,7 @@ describe("event calendar model", () => {
     const now = new Date("2026-08-12T12:00:00.000Z");
     const month = buildEventCalendarMonth(
       "2026-08",
-      "de-CH",
+      1,
       [finished, ongoing],
       now,
     );
@@ -228,9 +197,9 @@ describe("event calendar model", () => {
     expect(month.nowSeconds).toBe(now.getTime() / 1000);
     expect(
       month.days.find((candidate) => candidate.key === "2026-08-11"),
-    ).toMatchObject({ isPast: true, allEventsPast: true });
+    ).toMatchObject({ isPast: true });
     expect(
       month.days.find((candidate) => candidate.key === "2026-08-12"),
-    ).toMatchObject({ isPast: false, allEventsPast: false });
+    ).toMatchObject({ isPast: false });
   });
 });

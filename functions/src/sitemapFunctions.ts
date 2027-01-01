@@ -1,9 +1,6 @@
-import { spotSitemapImages } from "./sitemapXml";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import * as admin from "firebase-admin";
 import { getStorage } from "firebase-admin/storage";
-import { once } from "node:events";
-import type { Writable } from "node:stream";
 import {
   buildLocalizedIndexNowUrls,
   submitUrlsToIndexNow,
@@ -14,10 +11,10 @@ import {
   SUPPORTED_LOCALES,
   buildCommunitySitemapEntry,
   buildEventSitemapEntry,
-  buildSitemapHeader,
   buildSpotSitemapEntry,
   buildUserSitemapEntry,
   generateUrlWithHreflang,
+  spotSitemapImages,
   getNowDateString,
   type CommunitySitemapData,
   type EventSitemapData,
@@ -25,34 +22,10 @@ import {
   type SpotSitemapData,
   type UserSitemapData,
 } from "./sitemapXml";
+import { SitemapFileSet, StorageXmlWriter } from "./sitemapFiles";
 import { EVENT_DISCOVERY_COLLECTION } from "../../src/db/schemas/EventDiscoverySchema";
 
 const BUCKET_NAME = "parkour-base-project.appspot.com";
-const XML_BUFFER_TARGET_BYTES = 64 * 1024;
-
-class BufferedXmlWriter {
-  private buffer = "";
-
-  constructor(private readonly writeStream: Writable) {}
-
-  async append(chunk: string): Promise<void> {
-    this.buffer += chunk;
-    if (this.buffer.length >= XML_BUFFER_TARGET_BYTES) {
-      await this.flush();
-    }
-  }
-
-  async flush(): Promise<void> {
-    if (!this.buffer) {
-      return;
-    }
-
-    if (!this.writeStream.write(this.buffer)) {
-      await once(this.writeStream, "drain");
-    }
-    this.buffer = "";
-  }
-}
 
 function toError(error: unknown): Error {
   if (error instanceof Error) {
@@ -62,7 +35,8 @@ function toError(error: unknown): Error {
 }
 
 /**
- * Streams spots and users from Firestore and streams sitemap XML to Storage.
+ * Streams pages from Firestore into sitemap files in Storage, then publishes
+ * `sitemap.xml` as the index of those files.
  */
 async function _generateAndUploadSitemap(): Promise<{
   success: boolean;
@@ -73,28 +47,15 @@ async function _generateAndUploadSitemap(): Promise<{
   staticPageCount: number;
   totalUrls: number;
   slugCount: number;
+  fileCount: number;
   url: string;
 }> {
   const db = admin.firestore();
   const storage = getStorage();
   const bucket = storage.bucket(BUCKET_NAME);
-  const file = bucket.file("sitemap.xml");
+  const sitemaps = new SitemapFileSet((name) => new StorageXmlWriter(bucket.file(name)));
   const now = getNowDateString();
   const indexNowUrls: string[] = [];
-
-  const writeStream = file.createWriteStream({
-    resumable: false,
-    metadata: {
-      contentType: "application/xml",
-      cacheControl: "public, max-age=86400", // Cache for 24 hours
-    },
-  });
-  const writer = new BufferedXmlWriter(writeStream);
-
-  const uploadCompletePromise = new Promise<void>((resolve, reject) => {
-    writeStream.on("finish", resolve);
-    writeStream.on("error", reject);
-  });
 
   let spotCount = 0;
   let userCount = 0;
@@ -104,10 +65,9 @@ async function _generateAndUploadSitemap(): Promise<{
   const staticPaths = new Set<string>(STATIC_PAGES.map((page) => page.path));
 
   try {
-    await writer.append(buildSitemapHeader());
-
     for (const page of STATIC_PAGES) {
-      await writer.append(
+      await sitemaps.addPage(
+        "pages",
         generateUrlWithHreflang(
           page.path,
           now,
@@ -118,36 +78,6 @@ async function _generateAndUploadSitemap(): Promise<{
       );
       indexNowUrls.push(...buildLocalizedIndexNowUrls(page.path));
     }
-
-    console.log("Streaming spots from Firestore...");
-    const spotsStream = db
-      .collection("spots")
-      .select("slug", "time_updated", "media")
-      .stream();
-
-    for await (const doc of spotsStream as AsyncIterable<FirebaseFirestore.QueryDocumentSnapshot>) {
-      const data = doc.data() as SpotSitemapData;
-      const entry = buildSpotSitemapEntry(doc.id, data, now);
-      const slug = data.slug?.trim();
-
-      if (slug) {
-        slugCount += 1;
-      }
-
-      spotCount += 1;
-      await writer.append(
-        generateUrlWithHreflang(
-          entry.path,
-          entry.lastmod,
-          entry.changefreq,
-          entry.priority,
-          spotSitemapImages(data)
-        )
-      );
-      indexNowUrls.push(...buildLocalizedIndexNowUrls(entry.path));
-    }
-
-    console.log(`Streamed ${spotCount} spots`);
 
     console.log("Streaming opted-in public user profiles from Firestore...");
     const usersStream = db
@@ -163,7 +93,8 @@ async function _generateAndUploadSitemap(): Promise<{
       }
 
       userCount += 1;
-      await writer.append(
+      await sitemaps.addPage(
+        "pages",
         generateUrlWithHreflang(
           entry.path,
           entry.lastmod,
@@ -196,7 +127,8 @@ async function _generateAndUploadSitemap(): Promise<{
       }
 
       communityCount += 1;
-      await writer.append(
+      await sitemaps.addPage(
+        "pages",
         generateUrlWithHreflang(
           entry.path,
           entry.lastmod,
@@ -229,7 +161,8 @@ async function _generateAndUploadSitemap(): Promise<{
       }
 
       eventCount += 1;
-      await writer.append(
+      await sitemaps.addPage(
+        "pages",
         generateUrlWithHreflang(
           entry.path,
           entry.lastmod,
@@ -241,18 +174,42 @@ async function _generateAndUploadSitemap(): Promise<{
     }
     console.log(`Streamed ${eventCount} published events`);
 
-    await writer.append("</urlset>");
-    await writer.flush();
-    writeStream.end();
-    await uploadCompletePromise;
+    console.log("Streaming spots from Firestore...");
+    const spotsStream = db
+      .collection("spots")
+      .select("slug", "time_updated", "media")
+      .stream();
+
+    for await (const doc of spotsStream as AsyncIterable<FirebaseFirestore.QueryDocumentSnapshot>) {
+      const data = doc.data() as SpotSitemapData;
+      const entry = buildSpotSitemapEntry(doc.id, data, now);
+      const slug = data.slug?.trim();
+
+      if (slug) {
+        slugCount += 1;
+      }
+
+      spotCount += 1;
+      await sitemaps.addPage(
+        "spots",
+        generateUrlWithHreflang(
+          entry.path,
+          entry.lastmod,
+          entry.changefreq,
+          entry.priority,
+          spotSitemapImages(data)
+        )
+      );
+      indexNowUrls.push(...buildLocalizedIndexNowUrls(entry.path));
+    }
+
+    console.log(`Streamed ${spotCount} spots`);
+
+    await sitemaps.finish(now);
   } catch (error) {
-    writeStream.destroy(toError(error));
-    await uploadCompletePromise.catch(() => undefined);
+    await sitemaps.abort(toError(error));
     throw error;
   }
-
-  // Make the file publicly accessible
-  await file.makePublic();
 
   const publicUrl = `https://storage.googleapis.com/${BUCKET_NAME}/sitemap.xml`;
   const stats: SitemapGenerationStats = {
@@ -273,7 +230,7 @@ async function _generateAndUploadSitemap(): Promise<{
 
   console.log(`Sitemap uploaded successfully to ${publicUrl}`);
   console.log(
-    `Total URLs in sitemap: ${stats.totalUrls} (${stats.staticPageCount} static + ` +
+    `Total URLs in ${sitemaps.files.length} sitemap files: ${stats.totalUrls} (${stats.staticPageCount} static + ` +
       `${stats.spotCount} spots (${stats.slugCount} with slugs) + ${stats.userCount} users + ` +
       `${stats.communityCount} communities + ${stats.eventCount} events) × ` +
       `${SUPPORTED_LOCALES.length} locales`
@@ -294,6 +251,7 @@ async function _generateAndUploadSitemap(): Promise<{
     eventCount: stats.eventCount,
     staticPageCount: stats.staticPageCount,
     slugCount: stats.slugCount,
+    fileCount: sitemaps.files.length,
     totalUrls: stats.totalUrls,
     url: publicUrl,
   };

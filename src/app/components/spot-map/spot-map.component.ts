@@ -111,7 +111,7 @@ import {
   SpotEditsService,
 } from "../../services/firebase/firestore/spot-edits.service";
 
-interface CommunityAreaOverlay {
+export interface CommunityAreaOverlay {
   center: { lat: number; lng: number };
   radiusM: number;
   googleBoundary?: {
@@ -241,6 +241,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     west: number;
     east: number;
 } | null>(null);
+  /** Opens the map on this area; a later change moves the map there. */
+  readonly startBounds = input<google.maps.LatLngBoundsLiteral | null>(null);
   readonly spots = input<(Spot | LocalSpot)[]>([]);
 
   /**
@@ -292,6 +294,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   readonly hightlightedSpotsChange = output<SpotPreviewData[]>();
   readonly spotPreviewsLoaded = output<void>();
   readonly spotOpenRequested = output<LocalSpot | Spot | SpotPreviewData | SpotId>();
+  /** Just before `spotOpenRequested`, when the Spot was a dot, which shows no card on hover. */
+  readonly spotDotClick = output<LocalSpot | Spot | SpotPreviewData>();
   readonly markerClickEvent = output<number | MarkerClickPayload>();
 
   readonly poiClick = output<{
@@ -698,6 +702,11 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       }
     });
 
+    effect(() => {
+      this.startBounds();
+      untracked(() => this._showStartBounds());
+    });
+
     // The template shows the map once Google Maps is loaded. Pages like the
     // embeds rely on this component to start the download.
     effect(() => {
@@ -720,6 +729,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   }
 
   isInitiated: boolean = false;
+  /** An area asked for before the map's first camera position is set. */
+  private _boundsToFocusOnStart: google.maps.LatLngBounds | null = null;
 
   ngAfterViewInit(): void {
     console.log("SpotMap: ngAfterViewInit");
@@ -837,6 +848,18 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     this.visibleMarkers.set(this.markers()); // ?????
 
     this.isInitiated = true;
+    this._showStartBounds();
+    if (this._boundsToFocusOnStart && viewport.source !== "selected-spot") {
+      this.focusBounds(this._boundsToFocusOnStart);
+    }
+    this._boundsToFocusOnStart = null;
+  }
+
+  private _showStartBounds(): void {
+    const bounds = this.startBounds();
+    if (this.isInitiated && isFiniteBoundsLiteral(bounds)) {
+      this.focusBounds(new google.maps.LatLngBounds(bounds));
+    }
   }
 
   ngOnDestroy(): void {
@@ -1353,6 +1376,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     }
 
     const targetZoom = Math.max(this.mapZoom(), zoom);
+    this._boundsToFocusOnStart = null;
 
     this._debugMapEvent("focusPoint", {
       point,
@@ -1373,6 +1397,12 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
         "Ignoring focusBounds with invalid bounds",
         boundsDebug,
       );
+      return;
+    }
+
+    if (!this.isInitiated) {
+      // The first camera position would replace it.
+      this._boundsToFocusOnStart = bounds;
       return;
     }
 
