@@ -7,6 +7,23 @@ import { environment } from "../../environments/environment.default";
 import { Capacitor } from "@capacitor/core";
 import { filter } from "rxjs/operators";
 import { version } from "../../../package.json";
+import {
+  LEGACY_UI_LOCALE_REDIRECTS,
+  SUPPORTED_UI_LOCALES,
+} from "../config/ui-locales";
+
+const ANALYTICS_LOCALE_ALTERNATION = [
+  ...SUPPORTED_UI_LOCALES,
+  ...Object.keys(LEGACY_UI_LOCALE_REDIRECTS),
+]
+  .map((locale) => locale.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"))
+  .join("|");
+const ANALYTICS_PATHNAME_LOCALE_REGEX = new RegExp(
+  `^/(${ANALYTICS_LOCALE_ALTERNATION})(/|$)`,
+);
+const ANALYTICS_URL_LOCALE_REGEX = new RegExp(
+  `^(https?://[^/]+)/(?:${ANALYTICS_LOCALE_ALTERNATION})(/|$)`,
+);
 
 /**
  * Analytics service wrapping PostHog for event tracking.
@@ -1171,14 +1188,14 @@ export class AnalyticsService {
     // Remove locale prefix from pathname
     if (event.properties && event.properties["$pathname"]) {
       event.properties["$pathname"] = event.properties["$pathname"].replace(
-        /^\/(en|de|de-CH|fr|it|es|nl)(\/|$)/,
+        ANALYTICS_PATHNAME_LOCALE_REGEX,
         "/",
       );
     }
     if (event.properties && event.properties["$current_url"]) {
       event.properties["$current_url"] = event.properties[
         "$current_url"
-      ].replace(/^(https?:\/\/[^/]+)\/(en|de|de-CH|fr|it|es|nl)(\/|$)/, "$1/");
+      ].replace(ANALYTICS_URL_LOCALE_REGEX, "$1/");
     }
     event.properties = redactPlanningProperties(event.properties);
     return event;

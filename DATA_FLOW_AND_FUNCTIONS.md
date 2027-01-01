@@ -993,11 +993,19 @@ all Spots + opted-in public user profiles + all community pages
 
 That is `N_spots + N_public_users + N_communities + N_discovery_events` document
 reads, followed by one write/make-public operation per sitemap file and batched
-IndexNow network submissions. Pages go into `sitemap-pages-<n>.xml` and Spots
-into `sitemap-spots-<n>.xml`, each below the protocol limits; `sitemap.xml` is
-their index and is written last. The web redirects all of them to Storage, so
-its release goes live before a generator that adds a new file name pattern. It emits only the canonical `pkspot.app` host from
-the sitemap helper constants; `origin.pkspot.app` is not a data source.
+IndexNow network submissions for only the new, changed, or removed URLs
+compared against the private `internal/sitemap-indexnow-manifest.json` snapshot
+in Storage. Static pages and opted-in user profiles go into
+`sitemap-pages-<n>.xml`, communities into `sitemap-communities-<n>.xml`,
+events into `sitemap-events-<n>.xml`, and Spots into `sitemap-spots-<n>.xml`,
+each below the protocol limits; `sitemap.xml` is their index and is written
+last, and unreferenced child sitemap files are deleted once they have aged past
+the 48-hour retention window for cached indexes. `<lastmod>` is
+omitted when a page has no true update timestamp. The web
+redirects all `/sitemap-<group>-<n>.xml` files to Storage, so its release goes
+live before a generator that starts emitting split files. It emits only the
+canonical `pkspot.app` host from the sitemap helper constants;
+`origin.pkspot.app` is not a data source.
 
 ## 13. Maintenance and debugging rules
 
