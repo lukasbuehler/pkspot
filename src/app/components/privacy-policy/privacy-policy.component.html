@@ -134,11 +134,13 @@
       process your precise device location only while the optional location
       setting is enabled, to show your map position and find nearby Spots. A
       nearby-Spot search processes the location transiently. To name the town
-      you are in on the Train page, the app sends your position, rounded to
-      about 100 m, to our own town lookup, which our hosting provider
-      Cloudflare runs for us; it answers with the town and does not store the
-      position. Older app versions send the rounded position to Google Maps
-      instead. An explicit
+      you are in on the Train page, and to show events in and near your country
+      first in the event calendar, the app sends your position, rounded to
+      about 100 m, to our own town lookup, which our hosting provider Cloudflare
+      runs for us; it answers with the town and its country and does not store
+      the position. Older app versions send the rounded position to Google Maps
+      instead. If you choose "Use while using the app", your device remembers
+      the country, but not the position, until you turn location off. An explicit
       check-in sends it transiently to our server to verify proximity to the
       selected Spot; we do not store or share those coordinates. A confirmed
       check-in privately stores the Spot and server time in your training
@@ -345,6 +347,26 @@
       </tr>
       <tr>
         <td style="border: 1px solid #ddd; padding: 8px">
+          <strong>Training area and country on this device</strong>
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">PK Spot (us)</td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          If you choose a training area on the Train page, we keep it in
+          <strong>`localStorage`</strong>, so that it is still chosen when you
+          come back. For a community, this is its name, our ID for it, its
+          position, size and country. For a place from Google, it is only
+          Google's ID of the place and its country. To find that country, we send
+          the position of the place, rounded to about 100 m, to our town lookup.
+          When you come back to the Train page, the ID goes to Google to get the
+          name and position again. If you chose "Use while using the app" for
+          device location, we also keep the country you were last in and when we
+          found it. We do not link any of this to your account. Clearing the
+          training area deletes it from your device. Turning device location off
+          deletes the country.
+        </td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #ddd; padding: 8px">
           <strong>Authentication session</strong>
         </td>
         <td style="border: 1px solid #ddd; padding: 8px">Firebase (Google)</td>
@@ -381,6 +403,36 @@
           To display interactive maps. This service is essential for core
           website features. Google may set its own third-party cookies to ensure
           functionality.
+        </td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          <strong>Place search</strong>
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">Google Maps API</td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          When you type in a search field that finds towns and addresses, such as
+          the search on the map or for a training area on the Train page, your
+          browser or app sends what you type to Google, which suggests places.
+          If you pick one, Google also receives the ID of that place to answer
+          with its position. When you edit a Spot, Google also receives the
+          Spot's position, to suggest places near it. As with every request,
+          Google receives your IP address.
+        </td>
+      </tr>
+      <tr>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          <strong>Weather</strong>
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          Firebase and Google Weather API
+        </td>
+        <td style="border: 1px solid #ddd; padding: 8px">
+          To show the weather for a Spot, an event, the map or your training
+          area, the app sends our server the map square around it, up to about
+          10 km wide. Our server asks Google for the weather there, without your
+          IP address or account. If you use device location on the Train page,
+          this is the map square you are in.
         </td>
       </tr>
       <tr>
@@ -429,10 +481,15 @@
         <td style="border: 1px solid #ddd; padding: 8px">
           Device location is off by default and may be enabled persistently or
           for five minutes. While enabled, we use it transiently to show your
-          position and search nearby Spots. To name the town you are in on the
-          Train page, your position rounded to about 100 m goes to our own town
-          lookup at Cloudflare, which does not store it; older app versions send
-          it to Google Maps instead. When you explicitly check in, the
+          position and search nearby Spots. On the Train page, the search
+          receives your position, or that of the training area you chose, rounded
+          to about 100 m; older app versions send the exact position. To suggest
+          a check-in when you are at a Spot, the app sends your exact position
+          to the search while location is on. To name the town you are in on the
+          Train page, and to show events in and near your country first in the
+          event calendar, your position rounded to about 100 m goes to our own
+          town lookup at Cloudflare, which does not store it; older app versions
+          send it to Google Maps instead. When you explicitly check in, the
           server processes the location transiently to verify that you are near
           the selected Spot. We do not store or share the precise coordinates.
           Instead, your private history stores only the Spot, server time and
@@ -482,12 +539,12 @@
         <td style="border: 1px solid #ddd; padding: 8px">
           When you open a community on the map, your device asks our own server
           for the border of its towns. The request names the towns and says
-          nothing about you. Every request from your device to this server, also
-          for the town on the Train page, carries your IP address, which is
-          counted for about a minute to limit misuse; we keep no log of these
-          requests. When a Spot is added or moved, our server sends its position,
-          without your account, to Google Maps to find its address and to our
-          town lookup to find its town. This includes private and unlisted Spots.
+          nothing about you. Every request from your device to this server
+          carries your IP address, which is counted for about a minute to limit
+          misuse; we keep no log of these requests. When a Spot is added or
+          moved, our server sends its position, without your account, to Google
+          Maps to find its address and to our town lookup to find its town. This
+          includes private and unlisted Spots.
           Where the border data comes from is listed under
           <a routerLink="/data-sources">Data sources</a>.
         </td>

@@ -3798,10 +3798,8 @@ export class MapPageComponent
   }
 
   openGooglePlaceById(id: string, requestId?: number) {
-    this._analytics.trackEvent("map_google_place_opened", {
-      place_id: id,
-      source: "search",
-    });
+    // Without the place's ID: it can stand for someone's home address.
+    this._analytics.trackEvent("map_google_place_opened", { source: "search" });
     console.debug("[DEBUG openGooglePlaceById] Opening place with id:", id);
     this.mapsService
       .getGooglePlaceById(id, "location")
