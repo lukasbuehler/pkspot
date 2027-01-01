@@ -19,7 +19,9 @@ import { SystemDatePipe } from "../../pipes/system-date.pipe";
 import { Router, RouterLink } from "@angular/router";
 import { MatButtonModule } from "@angular/material/button";
 import { MatDialog } from "@angular/material/dialog";
+import { MatCardModule } from "@angular/material/card";
 import { MatIconModule } from "@angular/material/icon";
+import { MatListModule } from "@angular/material/list";
 import { FabMenuComponent, type FabMenuAction } from "../fab-menu/fab-menu.component";
 import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
 import {
@@ -80,8 +82,10 @@ interface TrainingTimelineGroup {
     SystemDatePipe,
     RouterLink,
     MatButtonModule,
+    MatCardModule,
     MatExpansionModule,
     MatIconModule,
+    MatListModule,
     MatMenuModule,
     FabMenuComponent,
     MatProgressSpinnerModule,
@@ -99,6 +103,7 @@ export class TrainingLogPageComponent {
   private readonly locale = inject(LOCALE_ID);
   readonly spotNames = signal<ReadonlyMap<string, string>>(new Map());
   readonly loadingSpotLabel = $localize`:@@training.loadingSpot:Loading Spot…`;
+  readonly untitledEntryLabel = $localize`:@@train.reflection.untitledEntry:Training session`;
   readonly addLabel = $localize`:@@trainingLog.add:Add to training log`;
   readonly addText = $localize`:@@train.fab.text:Log training`;
   readonly addActions: readonly FabMenuAction[] = [

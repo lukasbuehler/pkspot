@@ -79,13 +79,13 @@ describe("TrainingLogPageComponent", () => {
       session_summaries: [{...trainingEntry.session_summaries![0], duration_minutes: 0}],
     }]);
     await fixture.whenStable();
-    const stats = (fixture.nativeElement as HTMLElement).querySelector(".session-card__stats");
+    const stats = (fixture.nativeElement as HTMLElement).querySelector(".session-row__stats");
     expect(stats?.textContent).toContain("2 Spots");
     expect(stats?.textContent).not.toContain("0 min");
 
     fixture.componentInstance.logs.set([trainingEntry]);
     await fixture.whenStable();
-    expect((fixture.nativeElement as HTMLElement).querySelector(".session-card__stats")?.textContent)
+    expect((fixture.nativeElement as HTMLElement).querySelector(".session-row__stats")?.textContent)
       .toContain("1 h 30 min");
   });
 
@@ -101,7 +101,7 @@ describe("TrainingLogPageComponent", () => {
     const legacy = {...trainingEntry, visibility: "public" as const};
     fixture.componentInstance.logs.set([legacy]);
     await fixture.whenStable();
-    const badge = (fixture.nativeElement as HTMLElement).querySelector(".session-card .visibility");
+    const badge = (fixture.nativeElement as HTMLElement).querySelector(".session-row .visibility");
     expect(badge?.textContent).toContain("Private");
     expect(badge?.textContent).not.toContain("Public");
     expect(legacy.visibility).toBe("public");
