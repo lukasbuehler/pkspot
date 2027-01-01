@@ -12,9 +12,10 @@ interface ReverseResponse {
  */
 export const lookUpTownNumber = async (
   position: { lat: number; lng: number },
-  serverKey: string
+  serverKey: string,
+  reverseUrl = REVERSE_URL
 ): Promise<number | undefined> => {
-  const response = await fetch(REVERSE_URL, {
+  const response = await fetch(reverseUrl, {
     method: "POST",
     headers: {
       "authorization": `Bearer ${serverKey}`,

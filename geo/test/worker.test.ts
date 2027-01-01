@@ -251,6 +251,10 @@ describe("worker", () => {
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
     expect(await response.text()).toBe("map");
     expect((await worker.fetch(new Request("https://geo.test/v1/towns.pmtiles"), env())).status).toBe(503);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = env(vi.fn(async () => { throw new Error("r2 down"); }) as never);
+    expect((await worker.fetch(new Request("https://geo.test/v1/towns.pmtiles"), broken)).status).toBe(503);
+    log.mockRestore();
   });
   it("answers 503 without the position when the file is missing", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});

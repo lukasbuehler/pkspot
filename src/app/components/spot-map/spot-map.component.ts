@@ -995,6 +995,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   focusOnGeolocation() {
     if (!this.map) return;
 
+    this._focusRequest++;
+    this._boundsToFocusOnStart = null;
     this.map.useGeolocation();
     this.map.focusOnGeolocation();
   }

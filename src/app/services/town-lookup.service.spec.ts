@@ -68,4 +68,11 @@ describe("TownLookupService", () => {
     expect(await create("de", false).getTownName({ lat: 47, lng: 8 })).toBeNull();
     expect(request).not.toHaveBeenCalled();
   });
+
+  it("sends nothing when the caller already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    expect(await create("de", true).getTownName({ lat: 47, lng: 8 }, controller.signal)).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+  });
 });

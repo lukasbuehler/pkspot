@@ -244,9 +244,16 @@ export function computeCommunityTowns(
   for (const { address } of spots) {
     const locality = address && getSpotLocalityName(address);
     if (!locality) continue;
-    const towns = townsByLocality.get(locality) ?? [];
+    const key = [
+      address.country?.code ?? address.country?.name ?? "",
+      address.region?.code ?? address.region?.name ?? "",
+      locality,
+    ]
+      .map((part) => part.trim().toLowerCase())
+      .join("|");
+    const towns = townsByLocality.get(key) ?? [];
     if (address?.geonames_id) towns.push(address.geonames_id);
-    townsByLocality.set(locality, towns);
+    townsByLocality.set(key, towns);
   }
   const localities = [...townsByLocality.values()];
   if (localities.some((towns) => !towns.length)) return [];

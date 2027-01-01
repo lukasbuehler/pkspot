@@ -162,6 +162,33 @@ describe("TrainPageComponent", () => {
     expect(locationAccess.startWatchingIfEnabled).not.toHaveBeenCalled();
   });
 
+  it("does not use a stale position when location access is off", async () => {
+    const search = {
+      searchEventDiscovery: vi.fn().mockResolvedValue({ ...eventResult, items: [], found: 0 }),
+      searchTopSpotPreviewsNearLocation: vi.fn().mockResolvedValue([]),
+    };
+    const weather = {
+      getCurrentAndNearFutureForTileAt: vi.fn().mockResolvedValue(null),
+    };
+    const component = createComponent({
+      geolocation: nearZurich(),
+      locationAccess: {
+        enabled: signal(false),
+        startWatchingIfEnabled: vi.fn(),
+      },
+      search,
+      series: { getSeriesByIds: vi.fn().mockResolvedValue({}) },
+      weather,
+    });
+
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+    expect(TestBed.inject(TownLookupService).getTownName).not.toHaveBeenCalled();
+    expect(search.searchTopSpotPreviewsNearLocation).not.toHaveBeenCalled();
+    expect(weather.getCurrentAndNearFutureForTileAt).not.toHaveBeenCalled();
+    expect(component.hasTrainingArea()).toBe(false);
+    expect(component.nearbyLocality.value()).toBeUndefined();
+  });
+
   it("keeps events from followed communities when they are outside the nearby area", async () => {
     const geolocation = {
       currentLocation: signal({

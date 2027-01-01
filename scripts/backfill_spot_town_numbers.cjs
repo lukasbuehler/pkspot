@@ -7,10 +7,13 @@
 // outside of towns keeps what it has.
 //
 //   npm --prefix functions run build
+//   export GCLOUD_PROJECT=<project>
 //   export GEO_SERVER_KEY=...     # the secret of the same name
 //   node scripts/backfill_spot_town_numbers.cjs             # dry run
 //   node scripts/backfill_spot_town_numbers.cjs --apply     # write
 //   node scripts/backfill_spot_town_numbers.cjs --apply --limit=50
+//
+// Against the emulator, also set FIRESTORE_EMULATOR_HOST and GEO_REVERSE_URL.
 //
 // The dry run looks up every Spot too. Deploy `updateSpotFieldsOnWrite` first:
 // it does not rebuild the community pages for a Spot's first number. The older
@@ -109,27 +112,51 @@ function readLimit(args) {
   return limit;
 }
 
+function resolveExplicitProjectId() {
+  const candidates = [
+    process.env.GCLOUD_PROJECT,
+    process.env.GOOGLE_CLOUD_PROJECT,
+    process.env.FIREBASE_PROJECT,
+  ].filter(Boolean);
+  const unique = [...new Set(candidates)];
+  if (unique.length > 1) {
+    throw new Error(`Conflicting project environment variables: ${unique.join(", ")}.`);
+  }
+  if (!unique.length) {
+    throw new Error("Set GCLOUD_PROJECT, GOOGLE_CLOUD_PROJECT, or FIREBASE_PROJECT explicitly.");
+  }
+  return unique[0];
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const apply = args.includes("--apply");
   const limit = readLimit(args);
   const serverKey = process.env.GEO_SERVER_KEY;
   if (!serverKey) throw new Error("Set GEO_SERVER_KEY first.");
+  const reverseUrl = process.env.GEO_REVERSE_URL;
+  if (process.env.FIRESTORE_EMULATOR_HOST && !reverseUrl) {
+    throw new Error("Set GEO_REVERSE_URL when running against FIRESTORE_EMULATOR_HOST.");
+  }
   const { lookUpTownNumber } = require(path.resolve(__dirname, "../functions/lib/functions/src/townNumber.js"));
   const admin = require("firebase-admin");
   if (process.env.FIRESTORE_EMULATOR_HOST) {
     admin.initializeApp({ projectId: process.env.GCLOUD_PROJECT || "demo-pkspot" });
   } else {
-    require(path.resolve(__dirname, "lib/firebase-admin-app.cjs")).initAdminApp(admin);
+    const projectId = resolveExplicitProjectId();
+    require(path.resolve(__dirname, "lib/firebase-admin-app.cjs")).initAdminApp(admin, { projectId });
   }
   console.log(`${apply ? "Applying" : "Dry run"} on ${admin.app().options.projectId}`);
   const summary = await backfill({
     db: admin.firestore(),
-    lookUp: (at) => lookUpTownNumber(at, serverKey),
+    lookUp: (at) => lookUpTownNumber(at, serverKey, reverseUrl),
     apply,
     limit,
   });
   console.log(JSON.stringify(summary, null, 2));
+  if (summary.failed > 0) {
+    process.exitCode = 1;
+  }
   if (!apply) console.log("Dry run only. Re-run with --apply to write.");
 }
 

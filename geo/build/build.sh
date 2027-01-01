@@ -12,8 +12,9 @@ export -f fetch; export RAW
 grep -v '^#' sources.txt | xargs -P 6 -L 1 bash -c 'fetch "$0" "$1"'
 [ -s "$RAW/bua.gpkg" ] || unzip -p "$RAW/bua.zip" '*.gpkg' > "$RAW/bua.gpkg"
 
+OUT=${1:-towns.pmtiles}
 [ -x "$WORK/venv/bin/python" ] || { uv venv -q "$WORK/venv" && uv pip install -q -p "$WORK/venv/bin/python" -r requirements.txt; }
-run() { "$WORK/venv/bin/python" -I build.py "$RAW" "$WORK" towns.pmtiles "$@"; }
+run() { "$WORK/venv/bin/python" -I build.py "$RAW" "$WORK" "$OUT" "$@"; }
 run borders & a=$!
 run geonames & b=$!
 run sea & c=$!

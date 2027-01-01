@@ -81,6 +81,7 @@ export class CommunityOutlineService {
         this._loaded.delete(query);
         return null;
       });
+      if (this._loaded.size >= 50) this._loaded.clear();
       this._loaded.set(query, outline);
     }
     return outline;

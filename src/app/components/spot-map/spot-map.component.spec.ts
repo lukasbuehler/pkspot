@@ -319,7 +319,7 @@ describe("SpotMapComponent fitting an area", () => {
     Object.assign(component, {
       isInitiated: true,
       _focusRequest: 0,
-      map: { fitBounds, setCamera: vi.fn() },
+      map: { fitBounds, setCamera: vi.fn(), useGeolocation: vi.fn(), focusOnGeolocation: vi.fn() },
       mapZoom: signal(7),
       focusZoom: () => 17,
       fitPadding: () => null,
@@ -332,6 +332,11 @@ describe("SpotMapComponent fitting an area", () => {
     const late = component.focusBoundsWhenLoaded(Promise.resolve(bounds));
     component.focusPoint({ lat: 46, lng: 7 });
     await late;
+    expect(fitBounds).toHaveBeenCalledOnce();
+
+    const geoRace = component.focusBoundsWhenLoaded(Promise.resolve(bounds));
+    component.focusOnGeolocation();
+    await geoRace;
     expect(fitBounds).toHaveBeenCalledOnce();
 
     const closed = component.focusBoundsWhenLoaded(Promise.resolve(bounds));

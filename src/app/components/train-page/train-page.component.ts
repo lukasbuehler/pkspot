@@ -271,19 +271,29 @@ export class TrainPageComponent {
   readonly nearbyLocality = resource({
     params: () => {
       const location = this.geolocation.currentLocation()?.location;
-      if (!this.isBrowser || this.area() || !location) return undefined;
+      if (
+        !this.isBrowser ||
+        this.area() ||
+        !this.locationAccess.enabled() ||
+        !location
+      ) {
+        return undefined;
+      }
       // About 100 m: enough for a town's name, no more precise than needed when
       // it leaves the device, and no new lookup for every small GPS correction.
       return `${location.lat.toFixed(3)},${location.lng.toFixed(3)}`;
     },
-    loader: ({ params }) => {
+    loader: ({ params, abortSignal }) => {
       const [lat, lng] = params.split(",").map(Number);
-      return this.townLookup.getTownName({ lat, lng });
+      return this.townLookup.getTownName({ lat, lng }, abortSignal);
     },
   });
 
   readonly hasTrainingArea = computed(
-    () => !!this.geolocation.currentLocation()?.location || !!this.area(),
+    () =>
+      (this.locationAccess.enabled() &&
+        !!this.geolocation.currentLocation()?.location) ||
+      !!this.area(),
   );
 
   readonly rhythmWeeks = RHYTHM_WEEKS;
@@ -848,7 +858,7 @@ export class TrainPageComponent {
         12,
         filterMode,
       );
-      if (generation !== this.spotsGeneration) return;
+      if (generation !== this.spotsGeneration || !this.center()) return;
       this.spots.set(rankTrainingSpots(candidates, center, radiusKm, 4));
     } catch (error) {
       if (generation !== this.spotsGeneration) return;
@@ -878,6 +888,11 @@ export class TrainPageComponent {
       console.warn("[Train] weather unavailable", error);
     }
     if (generation !== this.weatherGeneration) return;
+    if (!this.center()) {
+      this.weather.set(null);
+      this.weatherLoading.set(false);
+      return;
+    }
     this.weather.set(weather);
     this.weatherLoading.set(false);
     // Spots are already showing; re-rank them only if the forecast changes
@@ -930,7 +945,9 @@ export class TrainPageComponent {
   private center(): [number, number] | undefined {
     return resolveTrainingCenter(
       this.area(),
-      this.geolocation.currentLocation()?.location,
+      this.locationAccess.enabled()
+        ? this.geolocation.currentLocation()?.location
+        : undefined,
     );
   }
 

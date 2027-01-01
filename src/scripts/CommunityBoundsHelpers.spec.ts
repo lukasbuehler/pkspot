@@ -210,6 +210,30 @@ describe("computeCommunityTowns", () => {
     ).toEqual([]);
   });
 
+  it("keeps same-named localities in different regions separate", () => {
+    const towns = computeCommunityTowns([
+      {
+        location_raw: { lat: 47.37, lng: 8.78 },
+        address: {
+          locality: "Pfäffikon",
+          region: { code: "ZH", name: "Zurich" },
+          country: { code: "CH", name: "Switzerland" },
+          geonames_id: 2659219,
+        },
+      },
+      {
+        location_raw: { lat: 47.2, lng: 8.78 },
+        address: {
+          locality: "Pfäffikon",
+          region: { code: "SZ", name: "Schwyz" },
+          country: { code: "CH", name: "Switzerland" },
+          geonames_id: 2659218,
+        },
+      },
+    ]);
+    expect(towns.map((town) => town.geonames_id)).toEqual([2659218, 2659219]);
+  });
+
   it("keeps to the number of towns the geo Worker accepts", () => {
     const towns = computeCommunityTowns(
       Array.from({ length: MAX_COMMUNITY_TOWNS + 5 }, (_, i) =>

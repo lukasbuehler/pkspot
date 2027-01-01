@@ -80,7 +80,9 @@ async function isServer(request: Request, env: Environment): Promise<boolean> {
   const [a, b] = await Promise.all(
     [given, `Bearer ${env.SERVER_KEY}`].map(async (v) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)))),
   );
-  return a!.every((v, i) => v === b![i]);
+  let diff = a!.length ^ b!.length;
+  for (let i = 0; i < a!.length; i++) diff |= a![i]! ^ b![i]!;
+  return diff === 0;
 }
 
 /**
@@ -89,17 +91,22 @@ async function isServer(request: Request, env: Environment): Promise<boolean> {
  * login. The licence of each part and the input files are in its metadata.
  */
 async function download(env: Environment): Promise<Response> {
-  const object = await env.GEO.get(env.TOWNS_FILE);
-  if (!object) return json(503, { error: "unavailable" });
-  return new Response(object.body, {
-    headers: {
-      "content-type": "application/vnd.pmtiles",
-      "content-length": String(object.size),
-      "content-disposition": `attachment; filename="${env.TOWNS_FILE}"`,
-      etag: `"${object.etag}"`,
-      ...PUBLIC,
-    },
-  });
+  try {
+    const object = await env.GEO.get(env.TOWNS_FILE);
+    if (!object) return json(503, { error: "unavailable" });
+    return new Response(object.body, {
+      headers: {
+        "content-type": "application/vnd.pmtiles",
+        "content-length": String(object.size),
+        "content-disposition": `attachment; filename="${env.TOWNS_FILE}"`,
+        etag: `"${object.etag}"`,
+        ...PUBLIC,
+      },
+    });
+  } catch (error) {
+    console.error("download failed", error instanceof Error ? error.message : "unknown");
+    return json(503, { error: "unavailable" });
+  }
 }
 
 /** The licences and inputs that stand in the town file, for people without a tool to open it. */

@@ -95,4 +95,28 @@ describe("GeolocationService (native)", () => {
     expect(movementSpeed(position(10_000, null), null)).toBeNull();
     expect(movementSpeed(position(10_000, 2.5), null)).toBe(2.5);
   });
+
+  it("ignores a watch that resolves after stopWatching was called", async () => {
+    let resolveWatch!: (id: string) => void;
+    vi.mocked(Geolocation.watchPosition).mockImplementationOnce(
+      async (_options, callback) => {
+        plugin.callbacks.push(callback);
+        return new Promise<string>((resolve) => {
+          resolveWatch = resolve;
+        });
+      },
+    );
+    TestBed.configureTestingModule({
+      providers: [{ provide: PlatformService, useValue: { isNative: () => true } }],
+    });
+    const service = TestBed.inject(GeolocationService);
+    const starting = service.startWatching();
+    await vi.waitFor(() => expect(resolveWatch).toBeTypeOf("function"));
+    await service.stopWatching();
+    resolveWatch("late-watch");
+    await starting;
+    expect(Geolocation.clearWatch).toHaveBeenCalledWith({ id: "late-watch" });
+    latest()(position(1_000, 0));
+    expect(service.currentLocation()).toBeNull();
+  });
 });
