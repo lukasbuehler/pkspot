@@ -1,4 +1,5 @@
 import {buildContactEmail, ContactEmailInput} from "./contactEmail";
+import {EMAIL_FOOTER} from "./emailFooter";
 
 /** Never echo submitted text into an email to an unverified address. */
 export function buildContactReceipt(id: string, input: ContactEmailInput) {
@@ -14,6 +15,7 @@ export function buildContactReceipt(id: string, input: ContactEmailInput) {
       "You can reply to this email if you have anything to add.\n\n" +
       `Reference: ${id}\n\n` +
       "If you did not contact PK Spot, you can ignore this email. " +
-      "This receipt does not subscribe you to anything.\n\nPK Spot Support",
+      "This receipt does not subscribe you to anything.\n\n" +
+      EMAIL_FOOTER,
   };
 }

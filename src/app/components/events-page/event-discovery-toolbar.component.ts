@@ -6,6 +6,7 @@ import {
   input,
   output,
 } from "@angular/core";
+import { NgTemplateOutlet } from "@angular/common";
 import { MatDialog } from "@angular/material/dialog";
 import { MatButtonModule } from "@angular/material/button";
 import { MatButtonToggleModule } from "@angular/material/button-toggle";
@@ -62,6 +63,7 @@ export interface EventListingTierFilterOption {
     MatButtonModule,
     MatButtonToggleModule,
     MatIconModule,
+    NgTemplateOutlet,
   ],
   templateUrl: "./event-discovery-toolbar.component.html",
   styleUrl: "./event-discovery-toolbar.component.scss",
@@ -200,6 +202,10 @@ export class EventDiscoveryToolbarComponent {
   readonly subscribeRequested = output<void>();
   readonly dateRangeCleared = output<void>();
   readonly dialogFiltersApplied = output<EventFiltersDialogResult>();
+
+  showsClearButton(): boolean {
+    return this.showClearFilters() && this.hasFilters();
+  }
 
   hasFilters(): boolean {
     return (

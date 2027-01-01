@@ -18,7 +18,7 @@ import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { MatButtonModule } from "@angular/material/button";
 import { MatDialog } from "@angular/material/dialog";
 import { MatIconModule } from "@angular/material/icon";
-import { ActivatedRoute, type NavigationExtras, ParamMap, Router } from "@angular/router";
+import { ActivatedRoute, ParamMap, Router } from "@angular/router";
 import {
   type EventCategory,
   type EventListingTier,
@@ -239,6 +239,15 @@ export class EventsPageComponent {
     this.myEventContext
       .goingEvents()
       .filter((event) => !event.isLive(this.myEventContext.now())),
+  );
+  readonly showsMyEvents = computed(
+    () =>
+      this.nonLiveGoingEvents().length > 0 ||
+      this.myEventContext.savedEvents().length > 0,
+  );
+  /** Whether live or own events stand between the page title and all events. */
+  readonly showsOwnEvents = computed(
+    () => this.showsMyEvents() || this.myEventContext.liveEvents().length > 0,
   );
   readonly upcomingMigrationEventCount = computed(() => {
     const now = this.myEventContext.now().getTime();
@@ -908,8 +917,7 @@ export class EventsPageComponent {
   }
 
   selectDay(day: string): void {
-    // Selecting within the calendar is not a page navigation.
-    void this._updateQueryParams({ day }, false, { scroll: "manual" });
+    void this._updateQueryParams({ day });
   }
 
   jumpToCalendarDate(day: string): void {
@@ -1053,14 +1061,15 @@ export class EventsPageComponent {
   private _updateQueryParams(
     queryParams: Record<string, string | null>,
     replaceUrl = false,
-    options: Pick<NavigationExtras, "scroll"> = {},
   ): Promise<boolean> {
     return this._router.navigate([], {
       relativeTo: this._route,
       queryParams,
       queryParamsHandling: "merge",
       replaceUrl,
-      ...options,
+      // Filters, dates and views change the page in place; without this the
+      // router scrolls to the top as after opening a new page.
+      scroll: "manual",
     });
   }
 

@@ -13,7 +13,9 @@ import {
   normalizeEmbedLanguage,
   parseSafeAreaInsets,
   readEmbedPageEventId,
+  readEmbedPageEventView,
   readEmbedPageLanguage,
+  readEmbedPageMapContent,
   readEmbedPageType,
   withSafeAreaQuery,
   withThemeQuery,
@@ -95,12 +97,14 @@ describe("embed page helpers", () => {
     expect(readEmbedPageType(convertToParamMap({ embedType: "events" }))).toBe("events");
   });
 
-  it("keeps the calendar view of the event calendar embed, and leaves the default list out", () => {
+  it("starts with the calendar and keeps a chosen list in the address", () => {
     const params = (embedType: "events" | "event", eventView: "list" | "calendar") =>
       buildEmbedPageQueryParams({ eventId: "", embedType, language: "auto", eventView })["view"];
-    expect(params("events", "calendar")).toBe("calendar");
-    expect(params("events", "list")).toBeUndefined();
-    expect(params("event", "calendar")).toBeUndefined();
+    expect(params("events", "list")).toBe("list");
+    expect(params("events", "calendar")).toBeUndefined();
+    expect(params("event", "list")).toBeUndefined();
+    expect(readEmbedPageEventView(convertToParamMap({}))).toBe("calendar");
+    expect(readEmbedPageEventView(convertToParamMap({ view: "list" }))).toBe("list");
   });
 
   it("normalizes locale variants for embed credit text", () => {
@@ -192,6 +196,30 @@ describe("theme embed parameter", () => {
       buildEmbedPageQueryParams({ eventId: "", embedType: "map", language: "auto", theme });
     expect(params("dark")["theme"]).toBe("dark");
     expect(params("system")).not.toHaveProperty("theme");
+  });
+});
+
+describe("event header", () => {
+  it("is kept in the address for the event map, the only embed that has one", () => {
+    const params = (embedType: "event" | "event-map", showEventHeader: boolean) =>
+      buildEmbedPageQueryParams({ eventId: "jam", embedType, language: "auto", showEventHeader });
+    expect(params("event-map", true)).toMatchObject({ showHeader: "true" });
+    expect(params("event-map", false)).not.toHaveProperty("showHeader");
+    expect(params("event", true)).not.toHaveProperty("showHeader");
+  });
+});
+
+describe("embed page addresses from before", () => {
+  it("opens a community as a map of that community", () => {
+    const old = convertToParamMap({ embedType: "community", communitySlug: "basel" });
+    expect(readEmbedPageType(old)).toBe("map");
+    expect(readEmbedPageMapContent(old)).toBe("community");
+  });
+
+  it("opens an address with only an event on that event, and anything else on the default", () => {
+    expect(readEmbedPageType(convertToParamMap({ eventId: "swissjam25" }))).toBe("event");
+    expect(readEmbedPageType(convertToParamMap({}))).toBeNull();
+    expect(readEmbedPageType(convertToParamMap({ embedType: "events", eventId: "swissjam25" }))).toBe("events");
   });
 });
 

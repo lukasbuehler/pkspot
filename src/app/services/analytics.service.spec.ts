@@ -117,6 +117,31 @@ describe("AnalyticsService privacy and startup", () => {
     expect(service.persistentAnalytics()).toBe(false);
   });
 
+  it("tells PostHog which build sent the events", async () => {
+    // jsdom has no matchMedia, which the installed-app check needs.
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    await service.init();
+
+    expect(posthogMock.register).toHaveBeenCalledWith(expect.objectContaining({
+      environment: environment.name,
+      is_production: environment.production,
+    }));
+  });
+
+  it("keeps the build on events after a sign-out clears the stored properties", async () => {
+    localStorage.setItem(PERSISTENT_ANALYTICS_STORAGE_KEY, "granted");
+    await service.init();
+    posthogMock.register.mockClear();
+
+    service.resetUser();
+
+    expect(posthogMock.reset).toHaveBeenCalled();
+    expect(posthogMock.register).toHaveBeenCalledWith(expect.objectContaining({
+      environment: environment.name,
+      is_production: environment.production,
+    }));
+  });
+
   it("captures the initial native screen with the web SDK after initialization", async () => {
     vi.mocked(internals.isNative).mockReturnValue(true);
     await service.init();

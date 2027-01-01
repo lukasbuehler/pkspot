@@ -396,6 +396,11 @@ export class GoogleMap2dComponent
     null;
   private _pendingCameraOperation: PendingCameraOperation | null = null;
   private _pendingCameraOperationFrameId: number | null = null;
+  /** The area to show once Google's map exists, unless the camera is set after it. */
+  private _areaForNewMap: {
+    bounds: google.maps.LatLngBounds;
+    padding?: google.maps.Padding;
+  } | null = null;
 
   // @ViewChildren(MapPolygon) spotPolygons: QueryList<MapPolygon> | undefined;
   // @ViewChildren(MapPolygon, { read: ElementRef })
@@ -557,6 +562,7 @@ export class GoogleMap2dComponent
 
     const nativeMap = this.googleMap?.googleMap;
     if (!nativeMap) {
+      this._areaForNewMap = null;
       this.zoomChange.emit(this._zoom());
       return;
     }
@@ -905,8 +911,10 @@ export class GoogleMap2dComponent
     const dot = this._presenceDotLayer?.dotAt(latLng);
     if (!dot) return false;
     const target = dot.target;
-    if (target.kind === "spot") this.spotClick.emit(target.spot);
-    else this.pointMarkerClick.emit(target.marker);
+    if (target.kind === "spot") {
+      this.spotDotClick.emit(target.spot);
+      this.spotClick.emit(target.spot);
+    } else this.pointMarkerClick.emit(target.marker);
     return true;
   }
 
@@ -978,6 +986,8 @@ export class GoogleMap2dComponent
     placeId: string;
 }>();
   readonly spotClick = output<LocalSpot | Spot | SpotPreviewData | SpotId>();
+  /** Just before `spotClick`, when the Spot was a dot, which shows no card on hover. */
+  readonly spotDotClick = output<LocalSpot | Spot | SpotPreviewData>();
   readonly polygonChanged = output<{
     spotId: string;
     path: google.maps.LatLngLiteral[][];
@@ -2394,6 +2404,7 @@ export class GoogleMap2dComponent
       this.googleMap.googleMap?.setOptions({ minZoom: minZoom });
     }
     this._fitNewMap();
+    this._showAreaForNewMap();
 
     this.positionGoogleMapsLogo();
     this._enforceTwoDimensionalCamera("map-ready");
@@ -3685,10 +3696,13 @@ export class GoogleMap2dComponent
    * without it Google leaves its default margin on every side.
    */
   fitBounds(bounds: google.maps.LatLngBounds, padding?: google.maps.Padding) {
-    if (!this.googleMap) return;
     const boundsDebug = bounds?.toJSON();
     if (!isFiniteLatLngBounds(bounds)) {
       reportInvalidMapCoordinate("Ignoring invalid fitBounds request", boundsDebug);
+      return;
+    }
+    if (!this.googleMap?.googleMap) {
+      this._areaForNewMap = { bounds, padding };
       return;
     }
 
@@ -3700,6 +3714,13 @@ export class GoogleMap2dComponent
     this._runWhenMapViewportReady("fit-bounds", () => {
       this.googleMap?.fitBounds(bounds, padding);
     });
+  }
+
+  private _showAreaForNewMap(): void {
+    const area = this._areaForNewMap;
+    if (!area || !this.googleMap?.googleMap) return;
+    this._areaForNewMap = null;
+    this.fitBounds(area.bounds, area.padding);
   }
 
   /** Where the edited Spot's pin is while it is being dragged. */

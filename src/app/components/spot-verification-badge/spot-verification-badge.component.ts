@@ -1,3 +1,4 @@
+import { BundledAssetPipe } from "../../pipes/bundled-asset.pipe";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -30,6 +31,7 @@ const MAX_LOGOS = 3;
 @Component({
   selector: "app-spot-verification-badge",
   imports: [
+    BundledAssetPipe,
     MatButtonModule,
     MatIconModule,
     MatMenuModule,

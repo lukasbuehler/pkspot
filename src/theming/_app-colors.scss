@@ -21,7 +21,6 @@ $light-theme: '*:is(html[data-bs-theme="light"])';
   --app-dialog-scrim: rgb(0 0 0 / 60%);
   // Square tiles while a challenge photo loads or when it has none.
   --app-media-placeholder: #2c2d31;
-  --app-code-background: black;
   // Behind event banners. Organizers picked transparent and letterboxed images
   // while the app was only dark, so both themes keep the dark backing.
   --app-banner-backing: #1f1f23;
@@ -90,7 +89,6 @@ $light-theme: '*:is(html[data-bs-theme="light"])';
   --app-color-scheme: light;
   --app-dialog-scrim: rgb(0 0 0 / 40%);
   --app-media-placeholder: var(--mat-sys-surface-container-highest);
-  --app-code-background: var(--mat-sys-surface-container-high);
   --app-event-cover-background: var(--mat-sys-primary-container);
   --app-event-cover-text: var(--mat-sys-on-primary-container);
   --app-navigation-fade: color-mix(

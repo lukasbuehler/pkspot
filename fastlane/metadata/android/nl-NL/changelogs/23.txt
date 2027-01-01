@@ -1,0 +1,8 @@
+PK Spot 1.3.3: Vliegende start
+
+• De app start sneller.
+• De details van een Spot volgen elke veeg.
+• De evenementenpagina toont nu een kalender, met een kleur per regio.
+• Kies de eerste dag van de week in de instellingen.
+• Suggestiemenu’s blijven bij hun veld als het toetsenbord opent.
+• Bugfixes.

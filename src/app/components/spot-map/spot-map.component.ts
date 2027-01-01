@@ -297,6 +297,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   readonly hightlightedSpotsChange = output<SpotPreviewData[]>();
   readonly spotPreviewsLoaded = output<void>();
   readonly spotOpenRequested = output<LocalSpot | Spot | SpotPreviewData | SpotId>();
+  /** Just before `spotOpenRequested`, when the Spot was a dot, which shows no card on hover. */
+  readonly spotDotClick = output<LocalSpot | Spot | SpotPreviewData>();
   readonly markerClickEvent = output<number | MarkerClickPayload>();
 
   readonly poiClick = output<{
@@ -706,6 +708,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   }
 
   isInitiated: boolean = false;
+  /** An area asked for before the map's first camera position is set. */
+  private _boundsToFocusOnStart: google.maps.LatLngBounds | null = null;
 
   ngAfterViewInit(): void {
     console.log("SpotMap: ngAfterViewInit");
@@ -824,6 +828,10 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
 
     this.isInitiated = true;
     this._showStartBounds();
+    if (this._boundsToFocusOnStart && viewport.source !== "selected-spot") {
+      this.focusBounds(this._boundsToFocusOnStart);
+    }
+    this._boundsToFocusOnStart = null;
   }
 
   private _showStartBounds(): void {
@@ -1347,6 +1355,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     }
 
     const targetZoom = Math.max(this.mapZoom(), zoom);
+    this._boundsToFocusOnStart = null;
 
     this._debugMapEvent("focusPoint", {
       point,
@@ -1367,6 +1376,12 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
         "Ignoring focusBounds with invalid bounds",
         boundsDebug,
       );
+      return;
+    }
+
+    if (!this.isInitiated) {
+      // The first camera position would replace it.
+      this._boundsToFocusOnStart = bounds;
       return;
     }
 

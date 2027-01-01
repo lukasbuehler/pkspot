@@ -94,8 +94,7 @@ export class EventDiscoveryCardComponent {
       const end = new Date(
         `${event.timing.end_date ?? event.timing.start_date}T12:00:00.000Z`,
       );
-      const range = this._dateTime.formatDateRange(start, end, "long", "UTC");
-      return $localize`:@@event.timing.date_only_label:${range} · Time to be announced`;
+      return this._dateTime.formatDateRange(start, end, "long", "UTC");
     }
     const start = this.start();
     const end = this.end();

@@ -11,6 +11,7 @@ import { EventsService } from '../../../services/firebase/firestore/events.servi
 import { LandingPagesService, CommunityLandingPageData } from '../../../services/firebase/firestore/landing-pages.service';
 import { parseEmbedReferences } from '../../../shared/embed-selection';
 import { openEmbeddedSpot } from '../../../shared/open-embedded-spot';
+import { EMBEDDED_SPOT_CARD_OFFSET_Y, EmbeddedSpotCardComponent } from '../embedded-spot-card/embedded-spot-card.component';
 import { LocaleCode } from '../../../../db/models/Interfaces';
 import { Spot } from '../../../../db/models/Spot';
 import { Event as PkEvent } from '../../../../db/models/Event';
@@ -20,7 +21,7 @@ type EmbeddedItem = { kind: 'spot'; value: Spot } | { kind: 'event'; value: PkEv
 
 @Component({
   selector: 'app-embedded-results-page',
-  imports: [AppHrefPipe, MatButtonModule, SpotListComponent, SpotMapComponent, EventCardComponent, EntityPreviewCardComponent],
+  imports: [AppHrefPipe, EmbeddedSpotCardComponent, MatButtonModule, SpotListComponent, SpotMapComponent, EventCardComponent, EntityPreviewCardComponent],
   templateUrl: './embedded-results-page.component.html',
   styleUrl: './embedded-results-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +62,7 @@ export class EmbeddedResultsPageComponent {
   readonly center = computed(() => this.spots()[0]?.location() ?? null);
 
   readonly openSpot = openEmbeddedSpot;
+  readonly spotCardOffsetY = EMBEDDED_SPOT_CARD_OFFSET_Y;
   openEvent(event: PkEvent): void { this.open(`/events/${encodeURIComponent(event.slug ?? event.id)}`); }
   open(path: string): void {
     if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return;

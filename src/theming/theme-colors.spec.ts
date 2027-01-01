@@ -193,7 +193,7 @@ describe("global theme colours", () => {
   const GRAPHIC = 3;
   const cardSurfaces = ["--app-card-background", "--mat-sys-surface-container-highest"];
   const pairs: [front: string, backs: string[], minimum: number][] = [
-    ["--app-page-text", ["--app-page-background", "--app-code-background"], TEXT],
+    ["--app-page-text", ["--app-page-background"], TEXT],
     ["--mat-sys-primary", ["--app-page-background", ...cardSurfaces], TEXT],
     ["--mat-sys-secondary", ["--app-page-background", ...cardSurfaces], TEXT],
     ["--mat-sys-error", ["--app-page-background", ...cardSurfaces], TEXT],

@@ -15,7 +15,7 @@
       aria-hidden="true"
     >
       @if (displayOrganization().logo_url; as logoUrl) {
-        <img [src]="logoUrl" alt="" />
+        <img [src]="logoUrl | bundledAsset" alt="" />
       } @else {
         <mat-icon>groups</mat-icon>
       }

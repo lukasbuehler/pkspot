@@ -1,6 +1,6 @@
 {
   "filled": {
-    "sha256": "2f042bc0744e617007bb3ff357a498abe31fb1ee9472767731db00e633471fc2",
+    "sha256": "ad66f97021ea43f38e2d6512515325821fb39cb33745f73fdecb5f713f892986",
     "icons": [
       "ac_unit",
       "account_circle",
@@ -212,6 +212,7 @@
       "report",
       "restaurant",
       "reviews",
+      "rocket_launch",
       "roofing",
       "rotate_left",
       "rotate_right",

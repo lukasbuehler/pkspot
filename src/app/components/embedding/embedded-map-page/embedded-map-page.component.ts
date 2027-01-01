@@ -15,8 +15,8 @@ import {
   parseMapEmbedArea,
   spotMarkerPadding,
 } from "../../../shared/map-embed";
-import { openEmbeddedSpot } from "../../../shared/open-embedded-spot";
 import { SpotMapComponent } from "../../spot-map/spot-map.component";
+import { EMBEDDED_SPOT_CARD_OFFSET_Y, EmbeddedSpotCardComponent } from "../embedded-spot-card/embedded-spot-card.component";
 import type { CommunityAreaOverlay } from "../../spot-map/spot-map.component";
 
 interface EmbeddedMapView {
@@ -35,7 +35,7 @@ interface EmbeddedMapView {
  */
 @Component({
   selector: "app-embedded-map-page",
-  imports: [MatButtonModule, SpotMapComponent],
+  imports: [EmbeddedSpotCardComponent, MatButtonModule, SpotMapComponent],
   templateUrl: "./embedded-map-page.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: "./embedded-map-page.component.scss",
@@ -72,7 +72,7 @@ export class EmbeddedMapPageComponent {
     return view && mapEmbedRestriction(view.bounds);
   });
 
-  readonly openSpot = openEmbeddedSpot;
+  readonly spotCardOffsetY = EMBEDDED_SPOT_CARD_OFFSET_Y;
 
   private async loadCommunity(slug: string): Promise<EmbeddedMapView | null> {
     const page = await this.communities.getCommunityPage(slug);

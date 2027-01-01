@@ -1,0 +1,98 @@
+name: Contribution Checks
+
+# Licences and image sources of a pull request. These checks also run for pull
+# requests from forks. Keep them safe for that:
+#
+# - `pull_request`, never `pull_request_target`, which would hand a write token
+#   and the secrets to code from a fork.
+# - Read-only permissions and no secrets in this file.
+# - No `npm ci` and no build. The scripts only read files, and need no packages.
+#
+# A pull request brings its own version of this file, the scripts and the
+# licence policy, so it can change the checks. They help honest contributors and
+# do not replace a review: look closely at changes to `.github` and `scripts/ci`.
+on:
+  pull_request:
+    branches: [main, development]
+    # `edited` runs the checks again after a change to the description.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contribution-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Every job skips a release (`development` into `main`). Its pull requests were
+  # checked one by one, and direct commits come from maintainers.
+  npm-licences:
+    name: Package Licences
+    if: github.head_ref != 'development' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check the licences of new packages
+        id: review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          config-file: ./.github/dependency-review-config.yml
+
+      - name: Fail for npm packages without a known licence
+        # The action only prints these. Swift packages and GitHub Actions never
+        # have a licence in GitHub's data, so this looks at npm alone.
+        if: contains(fromJSON(steps.review.outputs.invalid-license-changes || '{}').unlicensed.*.ecosystem, 'npm')
+        run: |
+          echo "::error::GitHub knows no licence for a new npm package. The step before lists it. Read the licence in the package, then add it to .github/dependency-review-config.yml or choose another package."
+          exit 1
+
+  images:
+    name: Image Sources
+    if: github.head_ref != 'development' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # A PR checks out its merge commit; its first parent is the base.
+          fetch-depth: 2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check that the description names the source of new images
+        run: node scripts/ci/check-pr-images.mjs
+
+  licence-notices:
+    name: Licence Notices
+    if: github.head_ref != 'development' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # A PR checks out its merge commit; its first parent is the base.
+          fetch-depth: 2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Scan added files for licence and copyright notices
+        run: node scripts/ci/check-pr-licences.mjs

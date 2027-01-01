@@ -1,251 +1,233 @@
-<div class="container p-5">
-  <div class="row mb-5">
-    <div class="col-md-12">
-      <h2 class="mat-heading-large" i18n>Embed</h2>
-    </div>
-  </div>
-  <div class="row my-5">
-    <div class="col-md-6">
-      <h3 class="mat-title-large" i18n>Embed Type</h3>
+<div class="embed-page">
+  <header class="embed-page__header">
+    <h2 class="mat-headline-large m-0" i18n="@@embed.title">Embed PK Spot</h2>
+    <p class="mat-body-large embed-muted m-0" i18n="@@embed.intro">
+      Show parkour Spots and events on your own website, free of charge. Choose what to show, check the preview and copy the code.
+    </p>
+  </header>
+
+  <div class="embed-builder">
+    <section class="embed-builder__content">
+      <h3 class="mat-title-large m-0" i18n="@@embed.choose_title">Choose what to show</h3>
       <app-chip-selector
-        class="d-block pb-3"
         [options]="embedTypeOptions"
         [selectedValue]="tab()"
         [requireSelection]="true"
         [ariaLabel]="embedTypeSelectorLabel"
         (selectedValueChange)="onEmbedTypeChange($event)"
-      ></app-chip-selector>
+      />
 
-      @if (tab() === "spot") {
-        <app-spot-picker [value]="spotIds()" [max]="10" (valueChange)="spotIds.set($event)" />
-        <mat-slide-toggle [checked]="showSelectionMap()" (change)="showSelectionMap.set($event.checked)" i18n>Show map</mat-slide-toggle>
-      }
-      @if (tab() === "community") {
-        <app-entity-reference-autocomplete kind="community" [value]="communityId()"
-          (selectionChange)="onCommunitySelection($event)" />
-      }
-      @if (tab() === "map") {
-        <mat-form-field class="w-100 mb-3" appearance="outline">
-          <mat-label i18n="@@embed.map.content_label">What the map shows</mat-label>
-          <mat-select [value]="mapContent()" (valueChange)="onMapContentChange($event)">
-            @for (option of mapContentOptions; track option.value) {
-              <mat-option [value]="option.value">{{ option.label }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        @switch (mapContent()) {
-          @case ("community") {
-            <app-entity-reference-autocomplete class="d-block mb-3" kind="community" [value]="communityId()"
-              (selectionChange)="onCommunitySelection($event)" />
-          }
-          @case ("organization") {
-            <mat-form-field class="w-100 mb-3" appearance="outline">
-              <mat-label i18n="@@embed.map.organization_label">Organization</mat-label>
-              <mat-select [value]="mapOrganization()" (valueChange)="mapOrganization.set($event)" [disabled]="!organizations.hasValue()">
-                @if (organizations.hasValue()) {
-                  @for (organization of organizations.value(); track organization.value) {
-                    <mat-option [value]="organization.value">{{ organization.name }}</mat-option>
-                  }
-                }
-              </mat-select>
-              <mat-hint i18n="@@embed.map.organization_hint">The map always shows the Spots the organization verifies at that moment.</mat-hint>
-            </mat-form-field>
-          }
-          @case ("area") {
-            <p class="mat-body-medium" id="embedAreaHint" i18n="@@embed.map.area_hint">
-              Move this map until it shows the area you want.
-            </p>
-            @defer {
-              <div
-                class="embed-area-map mb-3"
-                role="group"
-                aria-describedby="embedAreaHint"
-                (pointerdown)="onAreaMapUse()"
-                (wheel)="onAreaMapUse()"
-                (keydown)="onAreaMapUse()"
-              >
-                <app-spot-map
-                  gestureHandling="cooperative"
-                  [startBounds]="areaMapStart()"
-                  [fitPadding]="areaMapPadding"
-                  [isClickable]="false"
-                  [showGeolocation]="false"
-                  (viewportBoundsChange)="onAreaMapMove($event)"
+      @switch (tab()) {
+        @case ("map") {
+          <div class="embed-group">
+            <h4 class="mat-title-small m-0">{{ mapContentSelectorLabel }}</h4>
+            <app-chip-selector
+              class="embed-map-content"
+              [options]="mapContentOptions"
+              [selectedValue]="mapContent()"
+              [requireSelection]="true"
+              [ariaLabel]="mapContentSelectorLabel"
+              (selectedValueChange)="onMapContentChange($event)"
+            />
+            @switch (mapContent()) {
+              @case ("all") {
+                <p class="mat-body-medium embed-muted m-0" i18n="@@embed.map.all_hint">
+                  Every Spot on PK Spot. Visitors can move the map anywhere.
+                </p>
+              }
+              @case ("community") {
+                <p class="mat-body-medium embed-muted m-0" i18n="@@embed.map.community_hint">
+                  The Spots in one city, region or country. Visitors can look around it, but not far beyond it.
+                </p>
+                <app-entity-reference-autocomplete
+                  kind="community"
+                  label="Community"
+                  i18n-label="@@embed.event_community_label"
+                  [value]="communityId()"
+                  (selectionChange)="onCommunitySelection($event)"
                 />
-              </div>
-            }
-          }
-        }
-        @if (mapContent() !== "all") {
-          <p class="mat-body-small" i18n="@@embed.map.limit_hint">
-            Visitors can look around the area, but not far beyond it.
-          </p>
-        }
-      }
-      @if (tab() === "events") {
-        <app-event-discovery-view-toggle
-          class="mb-3"
-          [view]="eventView()"
-          (viewChange)="onEventViewChange($event)"
-        />
-        <div class="mb-3">
-          <app-entity-reference-autocomplete
-            kind="community"
-            label="Community"
-            i18n-label="@@embed.event_community_label"
-            [value]="eventCommunityKey()"
-            (selectionChange)="onEventCommunitySelection($event)"
-          />
-        </div>
-        <mat-form-field class="w-100 mb-3" appearance="outline">
-          <mat-label i18n>Countries</mat-label>
-          <mat-select
-            multiple
-            [ngModel]="eventFilters().countries"
-            (ngModelChange)="onEventCountriesChange($event)"
-          >
-            @for (country of countryOptions; track country.code) {
-              <mat-option
-                [value]="country.code"
-                [disabled]="eventCountryLimitReached() && !selectedEventCountries().has(country.code)"
-              >{{ country.label }}</mat-option>
-            }
-          </mat-select>
-          @if (eventCountryLimitReached()) {
-            <mat-hint i18n="@@embed.event_countries_limit">You can choose up to {{ maxEventCountries }} countries.</mat-hint>
-          } @else {
-            <mat-hint i18n>Leave empty to show events from every country.</mat-hint>
-          }
-        </mat-form-field>
-        <mat-form-field class="w-100 mb-3" appearance="outline">
-          <mat-label i18n>Continents</mat-label>
-          <mat-select
-            multiple
-            [ngModel]="eventFilters().regions"
-            (ngModelChange)="onEventRegionsChange($event)"
-          >
-            @for (region of regionOptions; track region.value) {
-              <mat-option [value]="region.value">{{ region.label }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-      }
-      @if(tab() == "event" || tab() == "event-map") {
-        <mat-form-field class="w-100 mb-3" appearance="outline">
-          <mat-label i18n>Event</mat-label>
-          <mat-select
-            [ngModel]="eventId()"
-            (ngModelChange)="onEventSelectionChange($event)"
-            [disabled]="eventsLoading() || events().length === 0"
-          >
-            @for (event of events(); track event.id) {
-              <mat-option [value]="event.slug ?? event.id">
-                {{ event.name }}
-              </mat-option>
-            }
-          </mat-select>
-          @if (eventsLoading()) {
-            <mat-hint i18n>Loading events…</mat-hint>
-          } @else if (events().length === 0) {
-            <mat-hint i18n>No events available to embed.</mat-hint>
-          }
-        </mat-form-field>
-      }
-
-      <h3 class="mat-title-large" i18n>Embedding Preferences</h3>
-      <div class="p-3">
-        <!-- General settings -->
-        <mat-form-field class="w-100 mb-3" appearance="outline">
-          <mat-label i18n>Language</mat-label>
-          <mat-select
-            [ngModel]="embedLanguage()"
-            (ngModelChange)="onLanguageChange($event)"
-          >
-            <mat-option value="auto">Default language</mat-option>
-            @for(code of supportedLanguageCodes; track $index) {
-            <mat-option [value]="code"
-              >{{ languages[code].name_native }} ({{ code }})</mat-option
-            >
-            }
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field class="w-100 mb-3" appearance="outline">
-          <mat-label i18n="@@settings.theme.heading">
-            Appearance
-          </mat-label>
-          <mat-select
-            [value]="embedTheme()"
-            (valueChange)="onThemeChange($event)"
-          >
-            <mat-option value="system" i18n="@@embed.theme.system"
-              >Same as the visitor's device</mat-option
-            >
-            <mat-option value="light" i18n="@@settings.theme.light">
-              Light
-            </mat-option>
-            <mat-option value="dark" i18n="@@settings.theme.dark">
-              Dark
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <fieldset class="embed-safe-area mb-3">
-          <legend class="mat-title-small" i18n="@@embed.safe_area.title">Device safe area</legend>
-          <p class="mat-body-small embed-safe-area__hint" i18n="@@embed.safe_area.hint">
-            Only for a page that shows the embed inside a drawn phone: the space in pixels that its notch and home indicator cover.
-          </p>
-          <div class="embed-safe-area__fields">
-            @for (edge of safeAreaEdges; track edge.index) {
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>{{ edge.label }}</mat-label>
-              <input
-                matInput
-                type="number"
-                min="0"
-                max="200"
-                step="1"
-                [ngModel]="safeArea()[edge.index]"
-                (ngModelChange)="onSafeAreaInsetChange(edge.index, $event)"
-              />
-            </mat-form-field>
+              }
+              @case ("area") {
+                <p class="mat-body-medium embed-muted m-0" id="embedAreaHint" i18n="@@embed.map.area_hint">
+                  Move and zoom the map until the area is inside the frame. Your visitors start there and can look around it, but not far beyond it.
+                </p>
+                <app-entity-reference-autocomplete
+                  kind="community"
+                  label="Jump to a place"
+                  i18n-label="@@embed.map.area_jump"
+                  [clearAfterSelection]="true"
+                  (selectionChange)="onAreaPlaceSelection($event)"
+                />
+              }
+              @case ("organization") {
+                <p class="mat-body-medium embed-muted m-0" i18n="@@embed.map.organization_hint">
+                  Only the Spots this organization verifies. New ones appear on your website by themselves.
+                </p>
+                <mat-form-field class="w-100" appearance="outline" subscriptSizing="dynamic">
+                  <mat-label i18n="@@embed.map.organization_label">Organization</mat-label>
+                  <mat-select [value]="mapOrganization()" (valueChange)="mapOrganization.set($event)" [disabled]="!organizations.hasValue()">
+                    @if (organizations.hasValue()) {
+                      @for (organization of organizations.value(); track organization.value) {
+                        <mat-option [value]="organization.value">{{ organization.name }}</mat-option>
+                      }
+                    }
+                  </mat-select>
+                </mat-form-field>
+              }
             }
           </div>
-        </fieldset>
+        }
+        @case ("events") {
+          <div class="embed-group">
+            <h4 class="mat-title-small m-0" i18n="@@embed.events.view_label">Show the events as</h4>
+            <app-event-discovery-view-toggle
+              [view]="eventView()"
+              (viewChange)="onEventViewChange($event)"
+            />
+            <mat-slide-toggle
+              [checked]="showSubscribeButton()"
+              (change)="onShowSubscribeChange($event)"
+              i18n
+              >Show subscribe button</mat-slide-toggle
+            >
+          </div>
+          <div class="embed-group">
+            <h4 class="mat-title-small m-0" i18n="@@embed.events.filter_label">Which events</h4>
+            <p class="mat-body-medium embed-muted m-0" i18n="@@embed.events.filter_hint">
+              Leave everything empty to show all events.
+            </p>
+            <app-entity-reference-autocomplete
+              kind="community"
+              label="Community"
+              i18n-label="@@embed.event_community_label"
+              [value]="eventCommunityKey()"
+              (selectionChange)="onEventCommunitySelection($event)"
+            />
+            <mat-form-field class="w-100" appearance="outline" subscriptSizing="dynamic">
+              <mat-label i18n>Countries</mat-label>
+              <mat-select
+                multiple
+                [ngModel]="eventFilters().countries"
+                (ngModelChange)="onEventCountriesChange($event)"
+              >
+                @for (country of countryOptions; track country.code) {
+                  <mat-option
+                    [value]="country.code"
+                    [disabled]="eventCountryLimitReached() && !selectedEventCountries().has(country.code)"
+                  >{{ country.label }}</mat-option>
+                }
+              </mat-select>
+              @if (eventCountryLimitReached()) {
+                <mat-hint i18n="@@embed.event_countries_limit">You can choose up to {{ maxEventCountries }} countries.</mat-hint>
+              }
+            </mat-form-field>
+            <mat-chip-listbox
+              multiple
+              aria-label="Continents"
+              i18n-aria-label
+              [value]="eventFilters().regions"
+              (change)="onEventRegionsChange($event.value)"
+            >
+              @for (region of regionOptions; track region.value) {
+                <mat-chip-option [value]="region.value">{{ region.label }}</mat-chip-option>
+              }
+            </mat-chip-listbox>
+          </div>
+        }
+        @case ("spot") {
+          <div class="embed-group">
+            <app-spot-picker [value]="spotIds()" [max]="10" (valueChange)="spotIds.set($event)" />
+            <mat-slide-toggle [checked]="showSelectionMap()" (change)="showSelectionMap.set($event.checked)" i18n>Show map</mat-slide-toggle>
+          </div>
+        }
+        @default {
+          <div class="embed-group">
+            <!-- One field for both event embeds, so the choice stays when switching. -->
+            <app-entity-reference-autocomplete
+              kind="event"
+              [showHint]="false"
+              [value]="eventId()"
+              (valueChange)="onEventSelectionChange($event)"
+            />
+            @if (tab() === "event-map") {
+              <mat-slide-toggle
+                [checked]="showEventHeader()"
+                (change)="onShowEventHeaderChange($event)"
+                i18n
+                >Show Event header</mat-slide-toggle
+              >
+            }
+          </div>
+        }
+      }
+    </section>
 
-        @switch (tab()) { @case ("events") {
-        <mat-slide-toggle
-          [checked]="showSubscribeButton()"
-          (change)="onShowSubscribeChange($event)"
-          i18n
-          >Show subscribe button</mat-slide-toggle
+    <section class="embed-builder__preview" aria-label="Preview" i18n-aria-label="@@embed.preview_label">
+      @if (choosesArea()) {
+        <mat-button-toggle-group
+          class="embed-preview__switch"
+          hideSingleSelectionIndicator
+          [value]="areaView()"
+          aria-label="Map view"
+          i18n-aria-label="@@embed.map.area_view_label"
+          (change)="onAreaViewChange($event.value)"
         >
-        } @case ("event") {
-        <mat-slide-toggle
-          [ngModel]="showEventHeader()"
-          (change)="onShowEventHeaderChange($event)"
-          i18n
-          >Show Event header</mat-slide-toggle
-        >
-        } @case ("event-map") {
-        <mat-slide-toggle
-          [ngModel]="showEventHeader()"
-          (change)="onShowEventHeaderChange($event)"
-          i18n
-          >Show Event header</mat-slide-toggle
-        >
-        } }
-      </div>
-    </div>
-    <div class="col-md-6">
-      <div class="embed-preview shadow-lg border">
-        @if (unsafeIframeUrl()) {
-        <iframe
-          class="overflow-hidden d-block"
-          [src]="safeIframeUrl()"
-          [title]="embedCreditText().iframeTitle"
-        ></iframe>
-        } @else { <p class="p-4" role="status" i18n>Select content to preview your embed.</p> }
+          <mat-button-toggle value="choose">
+            <mat-icon>edit</mat-icon>
+            <span i18n="@@embed.map.area_choose">Choose area</span>
+          </mat-button-toggle>
+          <mat-button-toggle value="preview" [disabled]="!mapArea()">
+            <mat-icon>visibility</mat-icon>
+            <span i18n="@@embed.preview_label">Preview</span>
+          </mat-button-toggle>
+        </mat-button-toggle-group>
+      }
+      <div class="embed-preview" [class.is-empty]="!showsAreaMap() && !unsafeIframeUrl()">
+        @if (showsAreaMap()) {
+          @defer {
+            <div
+              #areaMap
+              class="embed-preview__area"
+              role="group"
+              aria-describedby="embedAreaHint"
+              (pointerdown)="onAreaMapUse()"
+              (wheel)="onAreaMapUse()"
+              (keydown)="onAreaMapUse()"
+            >
+              <app-spot-map
+                [gestureHandling]="areaMapGestures"
+                [startBounds]="areaMapStart()"
+                [fitPadding]="areaMapPadding"
+                [isClickable]="false"
+                [showGeolocation]="false"
+                (viewportBoundsChange)="onAreaMapMove($event)"
+              />
+              <div
+                class="embed-preview__frame"
+                aria-hidden="true"
+                [style.top.px]="areaFrame.top"
+                [style.right.px]="areaFrame.right"
+                [style.bottom.px]="areaFrame.bottom"
+                [style.left.px]="areaFrame.left"
+              ></div>
+            </div>
+          }
+        } @else if (unsafeIframeUrl()) {
+          @if (previewReady()) {
+            <iframe
+              [src]="safeIframeUrl()"
+              [title]="embedCreditText().iframeTitle"
+            ></iframe>
+          }
+        } @else {
+          <p class="embed-preview__empty mat-body-large embed-muted" role="status">
+            @switch (tab()) {
+              @case ("map") { <ng-container i18n="@@embed.preview.empty">Choose what to show and the preview appears here.</ng-container> }
+              @case ("spot") { <ng-container i18n="@@embed.preview.empty_spots">Choose a Spot and the preview appears here.</ng-container> }
+              @default { <ng-container i18n="@@embed.preview.empty_event">Choose an event and the preview appears here.</ng-container> }
+            }
+          </p>
+        }
         @if (publicContentUrl()) {
           <div class="embed-preview__credit">
             <span>{{ embedCreditText().interactiveLabel }}</span>
@@ -262,33 +244,103 @@
           </div>
         }
       </div>
-    </div>
-  </div>
-  <div class="row my-5">
-    <div class="col-md-12">
-      <h3 class="mat-title-large" i18n>HTML Embed Code</h3>
-      <div class="p-3 border rounded mb-3">
-        <p class="mb-2" i18n="@@embed.consent.note">
-          PK Spot asks your visitors before it loads maps or any third-party
-          service, so you don't need extra consent for what happens inside the
-          frame. Loading the frame still sends your visitors' IP address to
-          PK Spot. Mention the embedded PK Spot content in your privacy policy
-          and link to the PK Spot Privacy Policy.
+    </section>
+
+    <section class="embed-builder__options">
+      <mat-form-field class="w-100" appearance="outline" subscriptSizing="dynamic">
+        <mat-label i18n>Language</mat-label>
+        <mat-select
+          [ngModel]="embedLanguage()"
+          (ngModelChange)="onLanguageChange($event)"
+        >
+          <mat-option value="auto" i18n="@@embed.language.auto">Automatic</mat-option>
+          @for (code of supportedLanguageCodes; track code) {
+            <mat-option [value]="code">{{ languages[code].name_native }} ({{ code }})</mat-option>
+          }
+        </mat-select>
+        @if (embedLanguage() === "auto") {
+          <mat-hint i18n="@@embed.language.auto_hint">Follows the language of each visitor's browser.</mat-hint>
+        }
+      </mat-form-field>
+
+      <mat-form-field class="w-100" appearance="outline" subscriptSizing="dynamic">
+        <mat-label i18n="@@settings.theme.heading">
+          Appearance
+        </mat-label>
+        <mat-select [value]="embedTheme()" (valueChange)="onThemeChange($event)">
+          <mat-option value="system" i18n="@@embed.theme.system">Same as the visitor's device</mat-option>
+          <mat-option value="light" i18n="@@settings.theme.light">
+            Light
+          </mat-option>
+          <mat-option value="dark" i18n="@@settings.theme.dark">
+            Dark
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-expansion-panel class="mat-elevation-z0 embed-panel">
+        <mat-expansion-panel-header>
+          <mat-panel-title i18n="@@embed.safe_area.title">For a phone mockup</mat-panel-title>
+        </mat-expansion-panel-header>
+        <p class="mat-body-medium embed-muted" i18n="@@embed.safe_area.hint">
+          Only needed when your page shows the embed inside a drawn phone. Enter how many pixels its notch and home indicator cover on each side.
         </p>
-        <a routerLink="/privacy-policy" i18n="@@embed.consent.policyLink"
-          >PK Spot Privacy Policy</a
-        >
-      </div>
-      <div class="p-3 border rounded mb-3">
-        <mat-checkbox
-          class="d-block"
-          [checked]="embedTermsAccepted()"
-          (change)="embedTermsAccepted.set($event.checked)"
-          i18n="@@embed.terms.accept"
-          >I accept the Embedding Terms for my website.</mat-checkbox
-        >
+        <div class="embed-safe-area__fields">
+          @for (edge of safeAreaEdges; track edge.index) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ edge.label }}</mat-label>
+              <input
+                matInput
+                type="number"
+                min="0"
+                max="200"
+                step="1"
+                [ngModel]="safeArea()[edge.index]"
+                (ngModelChange)="onSafeAreaInsetChange(edge.index, $event)"
+              />
+            </mat-form-field>
+          }
+        </div>
+      </mat-expansion-panel>
+    </section>
+  </div>
+
+  <section class="embed-setup">
+    <h3 class="mat-title-large m-0" i18n="@@embed.setup.title">Add it to your website</h3>
+    <ol class="embed-steps">
+      <li class="embed-step">
+        <h4 class="mat-title-medium m-0" i18n="@@embed.setup.texts_title">Add two short texts to your website</h4>
+        <p class="mat-body-medium embed-muted m-0" i18n="@@embed.setup.texts_intro">
+          Your visitors need to know that the embed uses Google Maps and comes from PK Spot. You can copy both texts and adapt them.
+        </p>
+        <div class="embed-texts">
+          <div class="embed-text">
+            <h5 class="mat-title-small m-0" i18n="@@embed.setup.terms_label">For your terms of service</h5>
+            <p class="mat-body-small embed-muted m-0" i18n="@@embed.setup.terms_hint">
+              No terms of service? Put it in the legal text that governs the use of your website.
+            </p>
+            <app-code-block [code]="termsNotice" [isText]="true" />
+          </div>
+          <div class="embed-text">
+            <h5 class="mat-title-small m-0" i18n="@@embed.setup.privacy_label">For your privacy policy</h5>
+            <p class="mat-body-small embed-muted m-0" i18n="@@embed.setup.privacy_hint">
+              Keep the link to the PK Spot Privacy Policy.
+            </p>
+            <app-code-block [code]="privacyNotice" [isText]="true" />
+          </div>
+        </div>
+        <p class="mat-body-medium embed-muted m-0" i18n="@@embed.consent.note">
+          PK Spot asks your visitors before it loads maps or any third-party service, so you don't need extra consent for what happens inside the frame.
+        </p>
+      </li>
+
+      <li class="embed-step">
+        <h4 class="mat-title-medium m-0" i18n="@@embed.setup.accept_title">Accept the Embedding Terms</h4>
+        <p class="mat-body-medium embed-muted m-0" i18n="@@embed.setup.accept_summary">
+          The main points: add the texts above. Don't charge for the embed or present it as your own. Don't change or cover it, its credits or the question to your visitors. Don't use it on a website for children under 13. We may switch off an embed at any time.
+        </p>
         <!-- Shown in place, so reading them does not reset the settings above. -->
-        <mat-expansion-panel class="mat-elevation-z0 mt-2">
+        <mat-expansion-panel class="mat-elevation-z0 embed-panel">
           <mat-expansion-panel-header>
             <mat-panel-title i18n="@@embed.terms.link"
               >Read the Embedding Terms</mat-panel-title
@@ -296,20 +348,37 @@
           </mat-expansion-panel-header>
           <app-embedding-terms />
         </mat-expansion-panel>
-      </div>
-      @if (iframeCode()) {
-        @if (embedTermsAccepted()) {
-        <app-code-block
-          [code]="iframeCode()"
-          analyticsEventName="embed_code_copied"
-          [analyticsProperties]="embedAnalyticsProperties()"
-        ></app-code-block>
+        <mat-checkbox
+          class="embed-accept"
+          [checked]="embedTermsAccepted()"
+          (change)="embedTermsAccepted.set($event.checked)"
+          i18n="@@embed.terms.accept"
+          >I accept the Embedding Terms for my website.</mat-checkbox
+        >
+      </li>
+
+      <li class="embed-step">
+        <h4 class="mat-title-medium m-0" i18n="@@embed.setup.code_title">Paste the code</h4>
+        @if (!iframeCode()) {
+          <p class="mat-body-medium embed-muted m-0" role="status" i18n="@@embed.setup.code_needs_content">
+            Choose what to show at the top of this page first.
+          </p>
+        } @else if (!embedTermsAccepted()) {
+          <p class="mat-body-medium embed-muted m-0" role="status" i18n="@@embed.terms.hint">
+            Accept the Embedding Terms to get the code.
+          </p>
         } @else {
-        <p class="mat-body-medium" role="status" i18n="@@embed.terms.hint">
-          Accept the Embedding Terms to get the code.
-        </p>
+          <p class="mat-body-medium embed-muted m-0" i18n="@@embed.setup.code_hint">
+            Put it into the HTML of your page where the embed should appear. Website builders have a block for HTML or embed code.
+          </p>
+          <app-code-block
+            class="embed-code"
+            [code]="iframeCode()"
+            analyticsEventName="embed_code_copied"
+            [analyticsProperties]="embedAnalyticsProperties()"
+          />
         }
-      }
-    </div>
-  </div>
+      </li>
+    </ol>
+  </section>
 </div>

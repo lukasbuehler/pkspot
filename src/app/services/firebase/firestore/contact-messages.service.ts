@@ -1,7 +1,6 @@
 import { Injectable, inject } from "@angular/core";
 import { firstValueFrom } from "rxjs";
 import {
-  ContactMessageAnalyticsSchema,
   ContactMessageSchema,
   ContactMessageTopic,
   ContactMessageUserSchema,
@@ -13,7 +12,6 @@ export interface SubmitContactMessageInput {
   message: string;
   contactInfo: string;
   topic?: ContactMessageTopic;
-  analytics?: ContactMessageAnalyticsSchema;
   locale?: string;
   sourcePath?: string;
   userAgent?: string;
@@ -48,9 +46,6 @@ export class ContactMessagesService {
       ...(user ? { user } : {}),
       ...(authEmail ? { auth_email: authEmail } : {}),
       ...(input.topic ? { topic: input.topic } : {}),
-      ...(input.analytics && Object.keys(input.analytics).length > 0
-        ? { analytics: input.analytics }
-        : {}),
       ...(input.locale ? { locale: input.locale } : {}),
       ...(input.sourcePath ? { source_path: input.sourcePath } : {}),
       ...(input.userAgent ? { user_agent: input.userAgent } : {}),

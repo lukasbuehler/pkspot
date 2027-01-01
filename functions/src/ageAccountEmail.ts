@@ -13,6 +13,8 @@
  * not review ages by hand. Nothing here stores the address.
  */
 
+import {EMAIL_FOOTER} from "./emailFooter";
+
 export type AgeEmailKind =
   | "held_declared"
   | "held_platform"
@@ -541,7 +543,7 @@ export function buildAgeAccountEmail(input: AgeEmailInput): AgeEmail | null {
     paragraphs.push(copy.adultFeaturesOff);
     break;
   }
-  paragraphs.push(copy.footer, "PK Spot");
+  paragraphs.push(copy.footer, EMAIL_FOOTER);
   return {
     from: AGE_EMAIL_SENDER,
     to: [input.to],

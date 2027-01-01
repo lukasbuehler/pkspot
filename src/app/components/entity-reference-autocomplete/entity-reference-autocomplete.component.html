@@ -44,7 +44,7 @@
       </span>
     </div>
   } @else {
-    <mat-form-field appearance="outline" class="w-100">
+    <mat-form-field appearance="outline" class="w-100" [subscriptSizing]="hasHint() ? 'fixed' : 'dynamic'">
       <mat-label>{{ fieldLabel() }}</mat-label>
       <input
         matInput
@@ -69,6 +69,9 @@
               <mat-icon aria-hidden="true">{{ icon() }}</mat-icon>
               <span>
                 <strong class="mat-body-medium">{{ option.label }}</strong>
+                @if (option.meta) {
+                  <small class="mat-body-small">{{ option.meta }}</small>
+                }
                 <small class="mat-body-small">{{ option.subtitle }}</small>
               </span>
             </div>
@@ -78,7 +81,7 @@
           <mat-option disabled>{{ emptyLabel() }}</mat-option>
         }
       </mat-autocomplete>
-      @if (kind() !== "community") {
+      @if (hasHint()) {
         <mat-hint i18n="@@community.destination_search_hint">
           Choose a result so PK Spot can save the correct destination.
         </mat-hint>

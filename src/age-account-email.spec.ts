@@ -7,6 +7,7 @@ import {
   buildAgeAccountEmail,
   type AgeEmailKind,
 } from "../functions/src/ageAccountEmail";
+import { EMAIL_FOOTER } from "../functions/src/emailFooter";
 
 const due = Date.UTC(2027, 0, 31, 12);
 const extra = { store: "Apple" as const, region: "AU", minimumAge: 16 };
@@ -47,6 +48,13 @@ describe("age account emails", () => {
       const held = kind.startsWith("held_") || kind === "deletion_reminder";
       expect(links).toEqual(held ? ["https://pkspot.app/en/settings/account"] : []);
       expect(email.text).not.toMatch(/<img|utm_|unsubscribe/i);
+    }
+  });
+
+  it.each(["en", "de", "fr", "it", "es", "nl"])("ends every email in %s with the company footer", (locale) => {
+    for (const kind of kinds) {
+      const email = buildAgeAccountEmail({ kind, to: "a@example.org", locale, deletionDueMs: due, ...extra })!;
+      expect(email.text.endsWith(`\n\n${EMAIL_FOOTER}`)).toBe(true);
     }
   });
 
