@@ -19,7 +19,7 @@ const seed = {
   relationships: { parentKeys: [parentRef.id] },
   counts: { totalSpots: 7 }, place_name_overrides: { it: "Reviewed name" },
 };
-const enrichment = (page) => ({ source: "geonames", geonamesId: 2867714, names: { it: "Monaco di Baviera" }, fingerprint: placeFingerprint(page), updatedAtMs: Date.now() });
+const enrichment = (page) => ({ version: 2, source: "geonames", geonamesId: 2867714, names: { it: "Monaco di Baviera" }, fingerprint: placeFingerprint(page), updatedAtMs: Date.now() });
 async function run() {
   await db.recursiveDelete(db.collection("community_place_localization_jobs"));
   await db.recursiveDelete(db.collection("community_pages"));
