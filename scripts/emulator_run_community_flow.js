@@ -458,9 +458,12 @@ async function testLateImportedSpotFields() {
     return data?.published === true && data.counts?.totalSpots === 5 ? data : null;
   }, `community ${communityKey} with the last imported spot`);
   // Apps up to 1.3.3 do not know `places`; they find it where it always was.
-  const legacy = page.communityPicks.find(({ category }) => category === "parkour");
   assertEqual(page.places.indoor.map(({ id }) => id), [ids[0]], "Indoor options of Vienna");
-  assertEqual(legacy?.spots.map(({ id }) => id), [ids[0]], "Gymnastics gyms in older apps");
+  assertEqual(
+    page.communityPicks.map(({ category, spots }) => [category, spots.map(({ id }) => id).sort()]),
+    [["parkour", [ids[0]]], ["fallback", ids.slice(1)]],
+    "Picks of Vienna",
+  );
 }
 
 async function testImportedSpotCommunityRebuild() {

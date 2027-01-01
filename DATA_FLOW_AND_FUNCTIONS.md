@@ -606,7 +606,7 @@ for it while Spots keep finishing, and gives up 60 seconds after the last one or
 after 5 minutes in all. It then removes `community_rebuild_deferred` from every imported Spot, reads the
 Spots again, queries each affected country once, regenerates affected pages, and
 writes one maintenance result. A Spot that gets its `landing` after that rebuilds
-its community itself; if it happens during the rebuild, the pages are built again. Deferred writes prevent every imported Spot from rebuilding
+its community itself; if it happens during the rebuild, a full rebuild is requested. Deferred writes prevent every imported Spot from rebuilding
 communities independently while the chunk is loading.
 
 ## 8. Users and social aggregates

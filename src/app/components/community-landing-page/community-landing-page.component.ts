@@ -661,8 +661,7 @@ export class CommunityLandingPageComponent {
         spots,
         total: spots.length,
       }));
-    const isLeading = ({ key }: SpotSection) =>
-      key === "standout" || key === "fallback";
+    const isLeading = ({ key }: SpotSection) => key === "standout";
     if (!places && picks.length === 0) {
       const spots = data.spots.length > 0 ? data.spots : data.topRatedSpots;
       picks.push({

@@ -136,7 +136,6 @@ const IMPORT_FIELDS_POLL_MS = isEmulatorEnvironment ? 1_000 : 5_000;
 const IMPORT_FIELDS_PATIENCE_MS = isEmulatorEnvironment ? 10_000 : 60_000;
 /** Leaves the rest of the Function's 9 minutes to the rebuild. */
 const IMPORT_FIELDS_MAX_WAIT_MS = 5 * 60_000;
-const MAX_IMPORT_REBUILD_ROUNDS = 3;
 const MAX_COMMUNITY_EVENT_PREVIEWS = 2;
 const COMMUNITY_EVENT_LOOKAHEAD_MONTHS = 6;
 const COMMUNITY_MERGE_CALLABLE_OPTIONS = {
@@ -651,14 +650,6 @@ const buildCommunityPickSections = (
     ...places.parks,
     ...places.indoor.filter((spot) => spot.type === "gymnastics gym"),
   ].slice(0, MAX_LEGACY_PARKOUR_PICKS);
-  const legacyParkourSection: CommunityPickSectionSchema | null =
-    legacyParkourSpots.length > 0
-      ? {
-          category: "parkour",
-          title: "Built for Parkour",
-          spots: legacyParkourSpots,
-        }
-      : null;
 
   const sections = [
     takeSection(
@@ -667,7 +658,6 @@ const buildCommunityPickSections = (
       spots.filter((spot) => getRatingValue(spot.data) > 0),
       MAX_STANDOUT_COMMUNITY_PICKS
     ),
-    legacyParkourSection,
     takeSection(
       "dry",
       "Rainy Day Spots",
@@ -693,17 +683,24 @@ const buildCommunityPickSections = (
     (section): section is CommunityPickSectionSchema => section !== null
   );
 
-  if (sections.length > 0) {
-    return sections;
+  if (sections.length === 0) {
+    const fallback = takeSection(
+      "fallback",
+      "Community Spots",
+      spots,
+      MAX_FALLBACK_COMMUNITY_PICKS
+    );
+    if (fallback) sections.push(fallback);
   }
 
-  const fallback = takeSection(
-    "fallback",
-    "Community Spots",
-    spots,
-    MAX_FALLBACK_COMMUNITY_PICKS
-  );
-  return fallback ? [fallback] : [];
+  if (legacyParkourSpots.length > 0) {
+    sections.splice(sections[0]?.category === "standout" ? 1 : 0, 0, {
+      category: "parkour",
+      title: "Built for Parkour",
+      spots: legacyParkourSpots,
+    });
+  }
+  return sections;
 };
 
 const buildSpotPreview = (
@@ -1777,15 +1774,15 @@ const rebuildCommunityPagesForImportedSpots = async (
     await batch.commit();
   }
 
-  // A Spot that gets its `landing` during the rebuild may find its own, newer
-  // page replaced by this older reading. Then the pages are built once more.
-  let communityCount = 0;
-  for (let round = 0; round < MAX_IMPORT_REBUILD_ROUNDS; round += 1) {
-    const spotDocs = await fetchImportedSpotDocs(db, importId);
-    communityCount = await rebuildCommunityPagesOfSpots(db, spotDocs);
-    const pending = spotDocs.filter((doc) => !doc.data().landing);
-    const left = await withoutLanding(pending.map((doc) => doc.ref));
-    if (left.length === pending.length) break;
+  const spotDocs = await fetchImportedSpotDocs(db, importId);
+  const communityCount = await rebuildCommunityPagesOfSpots(db, spotDocs);
+
+  // A Spot that got its `landing` during the rebuild may find its own, newer
+  // page replaced by this older reading.
+  const pending = spotDocs.filter((doc) => !doc.data().landing);
+  const left = await withoutLanding(pending.map((doc) => doc.ref));
+  if (left.length < pending.length) {
+    await requestCommunityRebuild(db, "late_import_spots");
   }
   return communityCount;
 };
