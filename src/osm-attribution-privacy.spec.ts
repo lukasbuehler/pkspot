@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { isAcceptanceFreePath } from "./app/startup/welcome-policy";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -24,12 +25,10 @@ describe("OSM attribution and privacy disclosure", () => {
     expect(spotMapTemplate).toContain(
       '[showOsmAttribution]="showAmenities() && mapZoom() >= 16"',
     );
-    expect(mapTemplate).toContain("© OpenStreetMap contributors");
-    expect(mapTemplate).toContain(
-      'href="https://www.openstreetmap.org/copyright"',
-    );
+    expect(mapTemplate).toContain('[href]="credit.href"');
+    expect(mapTemplate).toContain('routerLink="/data-sources"');
     expect(mapStyles).toMatch(
-      /\.osm-attribution\s*\{[\s\S]*bottom:\s*calc\(var\(--map-attribution-bottom\) \+ 14px\)[\s\S]*right:\s*var\(--map-attribution-right/u,
+      /\.data-attribution\s*\{[\s\S]*bottom:\s*calc\(var\(--map-attribution-bottom\) \+ 14px\)[\s\S]*right:\s*var\(--map-attribution-right/u,
     );
     expect(mapStyles).toContain("bottom: var(--map-attribution-bottom) !important;");
     // The page holds the sheet's resting height; the credits add the lift the
@@ -61,6 +60,37 @@ describe("OSM attribution and privacy disclosure", () => {
     expect(privacyPolicy).toMatch(
       /Cached records contain public OpenStreetMap content/u,
     );
+  });
+
+  it("names our own town lookup where a position leaves the device or the server", () => {
+    const privacyPolicy = source(
+      "src/app/components/privacy-policy/privacy-policy.component.html",
+    ).replace(/\s+/gu, " ");
+
+    expect(privacyPolicy).toContain("rounded to about 100 m, to our own town lookup");
+    expect(privacyPolicy).toContain("This includes private and unlisted Spots.");
+    // Without RouterLink the links in the page would be plain text.
+    expect(source("src/app/components/privacy-policy/privacy-policy.component.ts"))
+      .toContain("imports: [RouterLink]");
+  });
+
+  it("credits every source on the page that needs no accepted terms", () => {
+    const page = source(
+      "src/app/components/data-sources/data-sources.component.html",
+    ).replace(/\s+/gu, " ");
+
+    for (const credit of [
+      "https://www.openstreetmap.org/copyright",
+      "https://opendatacommons.org/licenses/odbl/1-0/",
+      "https://creativecommons.org/licenses/by/4.0/",
+      "Contains Ordnance Survey data © Crown copyright and database right",
+      "U.S. Census Bureau, TIGER/Line Shapefiles",
+      "https://geo.pkspot.app/v1/towns.pmtiles",
+      "https://geo.pkspot.app/v1/notice.txt",
+    ]) {
+      expect(page).toContain(credit);
+    }
+    expect(isAcceptanceFreePath("/de/data-sources")).toBe(true);
   });
 });
 

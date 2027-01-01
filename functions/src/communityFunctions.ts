@@ -51,6 +51,7 @@ import {
 } from "../../src/scripts/CommunityHelpers";
 import {
   computeCommunityBounds,
+  computeCommunityTowns,
   getDistanceMeters,
   getSpotPoint,
 } from "../../src/scripts/CommunityBoundsHelpers";
@@ -355,6 +356,22 @@ const didAnyFieldChange = <T extends Record<string, unknown>>(
   return fieldNames.some(
     (fieldName) => !areValuesEqual(beforeData[fieldName], afterData[fieldName])
   );
+};
+
+/**
+ * The Spot without a town number that it just got. The backfill gives every Spot
+ * its first number and asks for one rebuild of all pages at the end. A rebuild
+ * per Spot would read all Spots of its country each time.
+ */
+const withoutFirstTownNumber = (
+  beforeData: SpotSchema | null,
+  afterData: SpotSchema | null
+): SpotSchema | null => {
+  if (!afterData?.address || !beforeData || beforeData.address?.geonames_id) {
+    return afterData;
+  }
+  const { geonames_id: _first, ...address } = afterData.address;
+  return { ...afterData, address };
 };
 
 const isDeferredCommunityRebuildSpotWrite = (
@@ -1323,6 +1340,11 @@ const buildCommunityPageDoc = async (
     sourceMaxUpdatedAt: sourceMaxUpdatedAt ?? undefined,
     bounds_center: communityBounds?.bounds_center,
     bounds_radius_m: communityBounds?.bounds_radius_m,
+    // Always a list, so that no town of an earlier rebuild stays behind.
+    towns:
+      candidate.scope === "locality"
+        ? computeCommunityTowns(sourceSpots)
+        : undefined,
     tile_coordinates: communityBounds?.bounds_center
       ? computeTileCoordinates(
           communityBounds.bounds_center[0],
@@ -1640,7 +1662,10 @@ export const rebuildCommunityPagesForSpotWrite = async (
     isDeferredCommunityRebuildSpotWrite(beforeData, afterData) ||
     !didAnyFieldChange(
       beforeData as unknown as Record<string, unknown> | null,
-      afterData as unknown as Record<string, unknown> | null,
+      withoutFirstTownNumber(beforeData, afterData) as unknown as Record<
+        string,
+        unknown
+      > | null,
       SPOT_COMMUNITY_PAGE_SOURCE_FIELDS
     )
   ) {

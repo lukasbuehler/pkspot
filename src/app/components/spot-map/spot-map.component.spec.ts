@@ -312,4 +312,36 @@ describe("SpotMapComponent fitting an area", () => {
     await component["_initializeMap"]();
     expect(moves).toEqual(["start", "area"]);
   });
+
+  it("shows an area that is still loading, but not after a newer request", async () => {
+    const fitBounds = vi.fn();
+    const component = createLifecycleHarness();
+    Object.assign(component, {
+      isInitiated: true,
+      _focusRequest: 0,
+      map: { fitBounds, setCamera: vi.fn(), useGeolocation: vi.fn(), focusOnGeolocation: vi.fn() },
+      mapZoom: signal(7),
+      focusZoom: () => 17,
+      fitPadding: () => null,
+      _debugMapEvent: vi.fn(),
+    });
+
+    await component.focusBoundsWhenLoaded(Promise.resolve(bounds));
+    expect(fitBounds).toHaveBeenCalledOnce();
+
+    const late = component.focusBoundsWhenLoaded(Promise.resolve(bounds));
+    component.focusPoint({ lat: 46, lng: 7 });
+    await late;
+    expect(fitBounds).toHaveBeenCalledOnce();
+
+    const geoRace = component.focusBoundsWhenLoaded(Promise.resolve(bounds));
+    component.focusOnGeolocation();
+    await geoRace;
+    expect(fitBounds).toHaveBeenCalledOnce();
+
+    const closed = component.focusBoundsWhenLoaded(Promise.resolve(bounds));
+    component._isDestroyed = true;
+    await closed;
+    expect(fitBounds).toHaveBeenCalledOnce();
+  });
 });

@@ -1,0 +1,36 @@
+{
+  "name": "pkspot-geo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "check": "tsc --noEmit",
+    "test": "vitest run --config vitest.config.ts",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "data": "bash build/build.sh",
+    "data:put": "wrangler r2 object put pkspot-geo/towns-2026-12-28.pmtiles --file build/towns-2026-12-28.pmtiles --remote",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@mapbox/vector-tile": "3.0.0",
+    "pbf": "5.2.1",
+    "pmtiles": "4.5.0"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vitest": "4.1.12",
+    "wrangler": "4.132.0"
+  },
+  "overrides": {
+    "miniflare": {
+      "ws": "^8.23.2"
+    },
+    "sharp": "0.35.5",
+    "source-map-js": "^1.2.2",
+    "undici": "^7.30.1"
+  }
+}

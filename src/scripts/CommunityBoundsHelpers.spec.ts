@@ -4,6 +4,8 @@ import {
   COMMUNITY_RADIUS_EDGE_MARGIN_M,
   MIN_COMMUNITY_RADIUS_M,
   computeCommunityBounds,
+  computeCommunityTowns,
+  MAX_COMMUNITY_TOWNS,
   getDistanceMeters,
 } from "./CommunityBoundsHelpers";
 
@@ -143,5 +145,101 @@ describe("computeCommunityBounds", () => {
 
   it("returns null when no spot has a usable location", () => {
     expect(computeCommunityBounds([{}, { location: null }])).toBeNull();
+  });
+});
+
+describe("computeCommunityTowns", () => {
+  const spot = (
+    locality: string | undefined,
+    geonames_id?: number,
+    lat = 47.4,
+    lng = 8.5,
+  ) => ({ location_raw: { lat, lng }, address: { locality, geonames_id } });
+
+  it("lists every town of a merged community once, the largest first", () => {
+    expect(
+      computeCommunityTowns([
+        spot("Frederiksberg", 20, 55.68, 12.53),
+        spot("Copenhagen", 10, 55.67, 12.57),
+        spot("Copenhagen", 10, 55.71, 12.61),
+        spot("Valby", 10, 55.69, 12.59),
+      ]),
+    ).toEqual([
+      { geonames_id: 10, near: [55.7, 12.6] },
+      { geonames_id: 20, near: [55.7, 12.5] },
+    ]);
+  });
+
+  it("leaves out a neighbouring town that only a few Spots lie in", () => {
+    const towns = computeCommunityTowns([
+      spot("Zug", 1),
+      spot("Zug", 1),
+      spot("Zug", 2),
+    ]);
+    expect(towns.map((town) => town.geonames_id)).toEqual([1]);
+  });
+
+  it("does not depend on the order of the Spots", () => {
+    const spots = [spot("Zug", 2), spot("Zug", 1)];
+    expect(computeCommunityTowns(spots)).toEqual(
+      computeCommunityTowns([...spots].reverse()),
+    );
+  });
+
+  it("waits until every locality of the community has a number", () => {
+    expect(
+      computeCommunityTowns([spot("Zurich", 10), spot("Opfikon")]),
+    ).toEqual([]);
+    expect(
+      computeCommunityTowns([
+        spot("Zurich", 10),
+        spot("Opfikon", 20),
+        spot("Zurich"),
+      ]),
+    ).toHaveLength(2);
+  });
+
+  it("skips Spots without a locality, town number or position", () => {
+    expect(
+      computeCommunityTowns([
+        spot(undefined, 20),
+        { address: null },
+        {},
+        { address: { locality: "Zug", geonames_id: 10 } },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("keeps same-named localities in different regions separate", () => {
+    const towns = computeCommunityTowns([
+      {
+        location_raw: { lat: 47.37, lng: 8.78 },
+        address: {
+          locality: "Pfäffikon",
+          region: { code: "ZH", name: "Zurich" },
+          country: { code: "CH", name: "Switzerland" },
+          geonames_id: 2659219,
+        },
+      },
+      {
+        location_raw: { lat: 47.2, lng: 8.78 },
+        address: {
+          locality: "Pfäffikon",
+          region: { code: "SZ", name: "Schwyz" },
+          country: { code: "CH", name: "Switzerland" },
+          geonames_id: 2659218,
+        },
+      },
+    ]);
+    expect(towns.map((town) => town.geonames_id)).toEqual([2659218, 2659219]);
+  });
+
+  it("keeps to the number of towns the geo Worker accepts", () => {
+    const towns = computeCommunityTowns(
+      Array.from({ length: MAX_COMMUNITY_TOWNS + 5 }, (_, i) =>
+        spot(`Town ${i}`, i + 1),
+      ),
+    );
+    expect(towns).toHaveLength(MAX_COMMUNITY_TOWNS);
   });
 });

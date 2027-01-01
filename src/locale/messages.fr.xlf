@@ -1328,6 +1328,12 @@
         <target>À propos</target>
       </segment>
     </unit>
+    <unit id="seo.dataSources.description">
+      <segment state="translated">
+        <source>The open data behind the map, place names and town borders on PK Spot, with licences and downloads.</source>
+        <target>Les données ouvertes derrière la carte, les noms de lieux et les limites des villes sur PK Spot, avec licences et téléchargements.</target>
+      </segment>
+    </unit>
     <unit id="seo.event.title">
       <segment state="translated">
         <source>Event</source>
@@ -4440,6 +4446,12 @@
       <segment state="initial">
         <source>Dry</source>
         <target>Sec</target>
+      </segment>
+    </unit>
+    <unit id="dataSources.title">
+      <segment state="translated">
+        <source>Data sources</source>
+        <target>Sources de données</target>
       </segment>
     </unit>
     <unit id="datepicker.calendar">

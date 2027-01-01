@@ -1,3 +1,7 @@
+import type { CommunityTownSchema } from "../db/schemas/CommunityPageSchema";
+import type { SpotSchema } from "../db/schemas/SpotSchema";
+import { getSpotLocalityName } from "./SpotLandingHelpers";
+
 type CommunityBoundsSpot = {
   location_raw?: { lat: number; lng: number };
   location?:
@@ -21,6 +25,9 @@ type CommunityBoundsSpot = {
 export const MIN_COMMUNITY_RADIUS_M = 250;
 /** Fixed margin added beyond the furthest counted Spot footprint point. */
 export const COMMUNITY_RADIUS_EDGE_MARGIN_M = 100;
+
+/** As many as the geo Worker joins to one border. */
+export const MAX_COMMUNITY_TOWNS = 25;
 
 export interface CommunityBounds {
   bounds_center: [number, number];
@@ -211,4 +218,66 @@ export function computeCommunityBounds(
       Math.round(percentileDistance * 1.05 + COMMUNITY_RADIUS_EDGE_MARGIN_M),
     ),
   };
+}
+
+/** What most of the values are, the smaller one if there are as many of another. */
+function mostCommon(values: number[]): number {
+  const counts = new Map<number, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts].sort(([a, m], [b, n]) => n - m || a - b)[0][0];
+}
+
+/**
+ * The towns of a community, the one with the most Spots first. Merging
+ * communities brings their Spots together, so this list, and with it the border
+ * on the map, follows every merge and its undo.
+ *
+ * Every locality counts with the town that most of its Spots lie in. Otherwise
+ * one Spot across the border would add the whole neighbouring town. Empty while
+ * a locality has no numbers yet: a border around only a part of the community
+ * would be wrong.
+ */
+export function computeCommunityTowns(
+  spots: (CommunityBoundsSpot & Pick<Partial<SpotSchema>, "address">)[],
+): CommunityTownSchema[] {
+  const townsByLocality = new Map<string, number[]>();
+  for (const { address } of spots) {
+    const locality = address && getSpotLocalityName(address);
+    if (!locality) continue;
+    const key = [
+      address.country?.code ?? address.country?.name ?? "",
+      address.region?.code ?? address.region?.name ?? "",
+      locality,
+    ]
+      .map((part) => part.trim().toLowerCase())
+      .join("|");
+    const towns = townsByLocality.get(key) ?? [];
+    if (address?.geonames_id) towns.push(address.geonames_id);
+    townsByLocality.set(key, towns);
+  }
+  const localities = [...townsByLocality.values()];
+  if (localities.some((towns) => !towns.length)) return [];
+  const communityTowns = new Set(localities.map(mostCommon));
+
+  const pointsByTown = new Map<number, CommunityPoint[]>();
+  for (const spot of spots) {
+    const townId = spot.address?.geonames_id;
+    const point = getSpotPoint(spot);
+    if (!townId || !communityTowns.has(townId) || !point) continue;
+    const points = pointsByTown.get(townId);
+    if (points) points.push(point);
+    else pointsByTown.set(townId, [point]);
+  }
+
+  const roughly = (values: number[]) => Math.round(median(values) * 10) / 10;
+  return [...pointsByTown]
+    .sort(([idA, a], [idB, b]) => b.length - a.length || idA - idB)
+    .slice(0, MAX_COMMUNITY_TOWNS)
+    .map(([geonames_id, points]) => ({
+      geonames_id,
+      near: [
+        roughly(points.map((point) => point.lat)),
+        roughly(points.map((point) => point.lng)),
+      ],
+    }));
 }

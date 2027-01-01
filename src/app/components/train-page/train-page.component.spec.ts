@@ -13,7 +13,7 @@ import { LogEntriesService } from "../../services/firebase/firestore/log-entries
 import { RecoveryPausesService } from "../../services/firebase/firestore/recovery-pauses.service";
 import { SeriesService } from "../../services/firebase/firestore/series.service";
 import { GeolocationService } from "../../services/geolocation.service";
-import { MapsApiService } from "../../services/maps-api.service";
+import { TownLookupService } from "../../services/town-lookup.service";
 import { LocationAccessService } from "../../services/location-access.service";
 import {
   EventDiscoverySearchResult,
@@ -160,6 +160,33 @@ describe("TrainPageComponent", () => {
     await vi.waitFor(() => expect(component.loading()).toBe(false));
 
     expect(locationAccess.startWatchingIfEnabled).not.toHaveBeenCalled();
+  });
+
+  it("does not use a stale position when location access is off", async () => {
+    const search = {
+      searchEventDiscovery: vi.fn().mockResolvedValue({ ...eventResult, items: [], found: 0 }),
+      searchTopSpotPreviewsNearLocation: vi.fn().mockResolvedValue([]),
+    };
+    const weather = {
+      getCurrentAndNearFutureForTileAt: vi.fn().mockResolvedValue(null),
+    };
+    const component = createComponent({
+      geolocation: nearZurich(),
+      locationAccess: {
+        enabled: signal(false),
+        startWatchingIfEnabled: vi.fn(),
+      },
+      search,
+      series: { getSeriesByIds: vi.fn().mockResolvedValue({}) },
+      weather,
+    });
+
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+    expect(TestBed.inject(TownLookupService).getTownName).not.toHaveBeenCalled();
+    expect(search.searchTopSpotPreviewsNearLocation).not.toHaveBeenCalled();
+    expect(weather.getCurrentAndNearFutureForTileAt).not.toHaveBeenCalled();
+    expect(component.hasTrainingArea()).toBe(false);
+    expect(component.nearbyLocality.value()).toBeUndefined();
   });
 
   it("keeps events from followed communities when they are outside the nearby area", async () => {
@@ -492,7 +519,7 @@ function createComponent({
       { provide: MatSnackBar, useValue: snackbar },
       { provide: RecoveryPausesService, useValue: recoveryPauses },
       { provide: GeolocationService, useValue: geolocation },
-      { provide: MapsApiService, useValue: { getLocalityName: vi.fn().mockResolvedValue("Zürich") } },
+      { provide: TownLookupService, useValue: { getTownName: vi.fn().mockResolvedValue("Zürich") } },
       { provide: LocationAccessService, useValue: locationAccess },
       { provide: SearchService, useValue: search },
       { provide: SeriesService, useValue: series },

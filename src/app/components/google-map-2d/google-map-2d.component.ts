@@ -1,3 +1,5 @@
+import type { BorderSource } from "../../services/community-outline.service";
+import { mapDataCredits } from "./map-data-credits";
 import { isMarkerHitTargetEvent } from "../../directives/native-marker-click.directive";
 import { NativeMarkerClickDirective } from "../../directives/native-marker-click.directive";
 import { MatButtonModule } from "@angular/material/button";
@@ -44,6 +46,7 @@ import {
   MapRectangle,
 } from "@angular/google-maps";
 import { Subscription } from "rxjs";
+import { RouterLink } from "@angular/router";
 import { environment } from "../../../environments/environment.default";
 import { MapsApiService } from "../../services/maps-api.service";
 import { MapPerformanceProfilerService } from "../../services/map-performance-profiler.service";
@@ -314,6 +317,7 @@ export function usesLightMapId(
   templateUrl: "./google-map-2d.component.html",
   styleUrls: ["./google-map-2d.component.scss"],
   imports: [NativeMarkerClickDirective,
+    RouterLink,
     GoogleMap,
     MapCircle,
     MapPolygon,
@@ -1842,6 +1846,11 @@ export class GoogleMap2dComponent
    * Google Maps' own required attribution.
    */
   readonly showOsmAttribution = input(false);
+  /** Sources of the community border that is drawn. */
+  readonly borderSources = input<readonly BorderSource[]>([]);
+  readonly dataCredits = computed(() =>
+    mapDataCredits(this.borderSources(), this.showOsmAttribution()),
+  );
 
   readonly pointMarkers = input<MapPointMarker[]>([]);
   readonly eventSeriesById = input<Record<string, SeriesDocument>>({});

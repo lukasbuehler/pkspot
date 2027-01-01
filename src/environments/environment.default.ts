@@ -4,6 +4,8 @@ export const environment = {
   production: false,
   baseUrl: "https://pkspot.app",
   mapId: "e2926e5bfb22860c",
+  // Town borders and town lookups, see geo/. Empty turns both off.
+  geo: { url: "" },
   features: {
     finances: false,
     ageVerification: { ...ageVerificationProviders },

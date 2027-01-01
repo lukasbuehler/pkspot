@@ -1,0 +1,71 @@
+<section id="data-sources" class="p-5" lang="en">
+  <h1>Data sources</h1>
+  <p>
+    PK Spot uses open data from the sources below. Thank you to everyone who
+    collects and maintains it. None of these sources endorses PK Spot.
+  </p>
+
+  <h2>Place names</h2>
+  <p>
+    The place numbers stored with Spots and place names in other languages come
+    from
+    <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>
+    and are licensed under
+    <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
+    PK Spot selects them and matches them to town borders. GeoNames provides the
+    data “as is” without warranty or any representation of accuracy, timeliness
+    or completeness.
+  </p>
+
+  <h2>Town borders</h2>
+  <p>
+    To find the town a Spot lies in and to draw the border of a community on the
+    map, PK Spot uses its own file of town borders. It is built from:
+  </p>
+  <ul>
+    <li>
+      <strong>Worldwide:</strong>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>.
+      The data is available under the
+      <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">Open Database License 1.0</a>.
+    </li>
+    <li>
+      <strong>Many towns in Great Britain:</strong> Contains Ordnance Survey data © Crown
+      copyright and database right 2026. Licensed under the
+      <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence v3.0</a>.
+    </li>
+    <li>
+      <strong>Many towns in the United States:</strong> Source: U.S. Census Bureau, TIGER/Line
+      Shapefiles 2025.
+    </li>
+  </ul>
+  <p>
+    PK Spot changed the data: we selected borders by administrative level,
+    simplified them to 30 m, cut the OpenStreetMap borders at the coastline, cut
+    everything into tiles and matched the borders to GeoNames places. The file is
+    a collection in which each part keeps its own licence. As part of this file,
+    the Ordnance Survey and Census borders are also offered under the Open
+    Database License 1.0. Towns in Australia are not included yet.
+  </p>
+  <p>
+    You can download the file free of charge:
+    <a href="https://geo.pkspot.app/v1/towns.pmtiles">town borders (PMTiles, about 165 MB)</a>.
+    The
+    <a href="https://geo.pkspot.app/v1/notice.txt" target="_blank" rel="noopener noreferrer">notice</a>
+    lists the licence of each part, the input files and their checksums. The
+    <a href="https://github.com/lukasbuehler/pkspot/tree/development/geo/build" target="_blank" rel="noopener noreferrer">build script</a>
+    shows how the file is made.
+  </p>
+
+  <h2>Toilets and drinking water</h2>
+  <p>
+    Public toilets and drinking-water points on the map: © OpenStreetMap
+    contributors, available under the Open Database License 1.0, loaded through
+    the Overpass API.
+  </p>
+
+  <h2>The map</h2>
+  <p>
+    The map itself comes from Google Maps. Its credits are shown on the map.
+  </p>
+</section>

@@ -5,6 +5,8 @@ export const environment = {
   production: true,
   baseUrl: "https://pkspot.app",
   mapId: "e2926e5bfb22860c",
+  // Town borders and town lookups, see geo/.
+  geo: { url: "https://geo.pkspot.app" },
   features: {
     finances: false,
     ageVerification: { ...ageVerificationProviders },

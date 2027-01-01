@@ -1,0 +1,5 @@
+duckdb==2.0.1
+numpy
+pmtiles
+pyarrow
+shapely==2.2.0

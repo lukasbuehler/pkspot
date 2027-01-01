@@ -440,8 +440,9 @@
     }
 
     @for (polygonOverlay of polygonOverlays(); track polygonOverlay.id) {
+      <!-- Google takes several rings here, only Angular's type leaves them out. -->
       <map-polygon
-        [paths]="polygonOverlay.paths"
+        [paths]="$any(polygonOverlay.paths)"
         [options]="polygonOverlay.options ?? {}"
         (polygonClick)="onPresenceDotTap($event) || polygonOverlayClick.emit(polygonOverlay)"
       ></map-polygon>
@@ -455,16 +456,16 @@
       ></map-rectangle>
     }
   </google-map>
-  @if (showOsmAttribution()) {
-    <a
-      class="osm-attribution"
-      href="https://www.openstreetmap.org/copyright"
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="OpenStreetMap contributors and ODbL licence information"
-    >
-      Amenity data © OpenStreetMap contributors
-    </a>
+  @if (dataCredits().length) {
+    <div class="data-attribution">
+      @for (credit of dataCredits(); track credit.text) {
+        @if (credit.href) {
+          <a [href]="credit.href" target="_blank" rel="noopener noreferrer">{{ credit.text }}</a>
+        } @else {
+          <a routerLink="/data-sources">{{ credit.text }}</a>
+        }
+      }
+    </div>
   }
   @if (allowLocationSelection() && !isEditing() && droppedLocation()) {
     <section class="dropped-location-actions" data-location-actions data-sheet-lift-size (keydown.escape)="droppedLocation.set(null)" aria-label="Selected location" i18n-aria-label>

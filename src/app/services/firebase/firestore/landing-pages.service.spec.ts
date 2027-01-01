@@ -5,6 +5,7 @@ import { LandingPagesService } from "./landing-pages.service";
 import { FirestoreAdapterService } from "../firestore-adapter.service";
 import { PlatformService } from "../../platform.service";
 import { FunctionsAdapterService } from "../functions-adapter.service";
+import { communityPlaceFingerprint } from "../../../../scripts/CommunityPlaceNames";
 
 const createMockFirestoreAdapter = () => ({
   getDocument: vi.fn(),
@@ -140,6 +141,53 @@ describe("LandingPagesService", () => {
       2,
       "community_pages/locality:gb:london"
     );
+  });
+
+  describe("towns whose border is the area of the community", () => {
+    const geography = buildCommunityDoc().geography;
+    const place_localization = {
+      source: "geonames",
+      geonamesId: 2643743,
+      center: [51.50853, -0.12574],
+      names: { en: "London" },
+      updatedAtMs: 1,
+      fingerprint: communityPlaceFingerprint({
+        communityKey: "locality:gb:london",
+        scope: "locality",
+        geography,
+      }),
+    };
+    const townsOf = async (overrides: Record<string, unknown>) => {
+      mockFirestoreAdapter.getDocument
+        .mockResolvedValueOnce({ communityKey: "locality:gb:london" })
+        .mockResolvedValueOnce(buildCommunityDoc(overrides));
+      return (await service.getCommunityPage("london"))?.towns;
+    };
+
+    it("come from the Spots of the page", async () => {
+      const towns = [
+        { geonames_id: 1, near: [1, 2] },
+        { geonames_id: 2, near: [3, 4] },
+      ];
+      expect(await townsOf({ towns, place_localization })).toEqual(towns);
+    });
+
+    it("are the page's own town until its Spots have numbers", async () => {
+      const own = [{ geonames_id: 2643743, near: [51.5, -0.1] }];
+      expect(await townsOf({ place_localization })).toEqual(own);
+      expect(await townsOf({ towns: [], place_localization })).toEqual(own);
+    });
+
+    it("are unknown for merged pages without numbers, countries and outdated names", async () => {
+      expect(
+        await townsOf({ place_localization, merged_community_keys: ["locality:gb:x"] }),
+      ).toBeUndefined();
+      expect(await townsOf({ place_localization, scope: "country" })).toBeUndefined();
+      expect(
+        await townsOf({ place_localization: { ...place_localization, fingerprint: "old" } }),
+      ).toBeUndefined();
+      expect(await townsOf({})).toBeUndefined();
+    });
   });
 
   it("rewrites default community image URLs for native builds", async () => {

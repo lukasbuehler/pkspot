@@ -112,6 +112,7 @@ function isKnownAngularRoute(pathname) {
     "privacy-policy",
     "pp",
     "impressum",
+    "data-sources",
     "activity",
     "kml-import",
     "embed",
