@@ -84,6 +84,53 @@ describe("CommunityOutlineService", () => {
     expect(await service.load("town=2,1,3")).toBeNull();
     expect(request).toHaveBeenCalledTimes(3);
   });
+
+  it("aborts the fetch when its only caller cancels, but keeps shared lookups alive for others", async () => {
+    const signals: AbortSignal[] = [];
+    let resolveSecond!: (value: unknown) => void;
+    request
+      .mockImplementationOnce(
+        (_url: string, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            signals.push(init!.signal!);
+            init!.signal!.addEventListener("abort", () =>
+              reject(new DOMException("Aborted", "AbortError")),
+            );
+          }),
+      )
+      .mockImplementationOnce(
+        (_url: string, init?: RequestInit) =>
+          new Promise((resolve) => {
+            signals.push(init!.signal!);
+            resolveSecond = resolve;
+          }),
+      );
+
+    const service = TestBed.inject(CommunityOutlineService);
+
+    const sole = new AbortController();
+    const soleLoad = service.load("town=10,1,2", sole.signal);
+    sole.abort();
+    expect(await soleLoad).toBeNull();
+    expect(signals[0].aborted).toBe(true);
+
+    const first = new AbortController();
+    const second = new AbortController();
+    const firstLoad = service.load("town=20,1,2", first.signal);
+    const secondLoad = service.load("town=20,1,2", second.signal);
+    expect(request).toHaveBeenCalledTimes(2);
+    first.abort();
+    expect(await firstLoad).toBeNull();
+    expect(signals[1].aborted).toBe(false);
+
+    const box = { north: 2, south: 1, east: 4, west: 3 };
+    resolveSecond(answer({ box, paths: [[1, 3, 2, 3, 2, 4]], sources: ["osm"] }));
+    expect(await secondLoad).toEqual({
+      bounds: box,
+      paths: [[{ lat: 1, lng: 3 }, { lat: 2, lng: 3 }, { lat: 2, lng: 4 }]],
+      sources: ["osm"],
+    });
+  });
 });
 
 describe("communityViewBounds", () => {

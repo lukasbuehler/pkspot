@@ -756,6 +756,9 @@ const routeVisualCases: RouteVisualCase[] = [
     maxDiffPixels: 2_000,
   },
   { name: "impressum", path: "/impressum", fullPage: true, maxDiffPixels: 1_000 },
+  { name: "data-sources", path: "/data-sources", fullPage: true, maxDiffPixels: 1_000 },
+  { name: "data-sources-alain", path: "/data-sources", viewport: alainMobileViewport,
+    assertAlainClearance: { axis: "block", target: "#data-sources h1" } },
   {
     name: "embed",
     path: "/embed?embedType=event&eventId=visual-city-jam",

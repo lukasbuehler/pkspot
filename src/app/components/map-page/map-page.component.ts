@@ -1284,7 +1284,8 @@ export class MapPageComponent
     params: () =>
       this._communityOutlines.query(this.selectedCommunityLanding()?.towns) ??
       undefined,
-    loader: ({ params }) => this._communityOutlines.load(params),
+    loader: ({ params, abortSignal }) =>
+      this._communityOutlines.load(params, abortSignal),
   });
 
   /**
@@ -5700,11 +5701,24 @@ export class MapPageComponent
       this.spotMap?.focusBounds(area(null));
       return;
     }
-    const patience = new Promise<null>((resolve) =>
-      setTimeout(() => resolve(null), COMMUNITY_BORDER_PATIENCE_MS),
-    );
+    const controller = new AbortController();
+    let patienceTimer: ReturnType<typeof setTimeout> | undefined;
+    const patience = new Promise<null>((resolve) => {
+      patienceTimer = setTimeout(() => {
+        controller.abort();
+        resolve(null);
+      }, COMMUNITY_BORDER_PATIENCE_MS);
+    });
     void this.spotMap?.focusBoundsWhenLoaded(
-      Promise.race([this._communityOutlines.load(query), patience]).then(area),
+      Promise.race([
+        this._communityOutlines.load(query, controller.signal),
+        patience,
+      ])
+        .finally(() => {
+          clearTimeout(patienceTimer);
+          controller.abort();
+        })
+        .then(area),
     );
   }
 

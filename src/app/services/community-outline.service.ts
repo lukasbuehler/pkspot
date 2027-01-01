@@ -48,6 +48,12 @@ export function communityViewBounds(
   return view.north > view.south && view.east > view.west ? view : circle;
 }
 
+interface InFlightOutline {
+  promise: Promise<CommunityOutline | null>;
+  controller: AbortController;
+  waiters: number;
+}
+
 /**
  * Loads the joined border of the towns in a community from our own geo Worker.
  * Where that has no address, communities keep their circle.
@@ -56,7 +62,8 @@ export function communityViewBounds(
 export class CommunityOutlineService {
   private readonly _enabled = !!GEO_URL && isPlatformBrowser(inject(PLATFORM_ID));
   private readonly _hasConsent = inject(ConsentService).hasConsent;
-  private readonly _loaded = new Map<string, Promise<CommunityOutline | null>>();
+  private readonly _resolved = new Map<string, CommunityOutline | null>();
+  private readonly _inFlight = new Map<string, InFlightOutline>();
 
   /**
    * The same towns always give the same text, so it also works as a key. Null
@@ -72,24 +79,73 @@ export class CommunityOutlineService {
   }
 
   /** Null when there is no border or it cannot be loaded; then the circle stays. */
-  load(query: string): Promise<CommunityOutline | null> {
-    let outline = this._loaded.get(query);
-    if (!outline) {
-      outline = this._fetch(query).catch((error: unknown) => {
-        console.warn("The community border could not be loaded", error);
-        // Try again the next time the community opens.
-        this._loaded.delete(query);
-        return null;
-      });
-      if (this._loaded.size >= 50) this._loaded.clear();
-      this._loaded.set(query, outline);
+  load(
+    query: string,
+    abortSignal?: AbortSignal,
+  ): Promise<CommunityOutline | null> {
+    if (abortSignal?.aborted) return Promise.resolve(null);
+    if (this._resolved.has(query)) {
+      return Promise.resolve(this._resolved.get(query) ?? null);
     }
-    return outline;
+
+    let entry = this._inFlight.get(query);
+    if (!entry) {
+      const controller = new AbortController();
+      const created: InFlightOutline = {
+        controller,
+        waiters: 0,
+        promise: Promise.resolve(null),
+      };
+      created.promise = this._fetch(query, controller.signal)
+        .then((outline) => {
+          if (this._resolved.size >= 50) this._resolved.clear();
+          this._resolved.set(query, outline);
+          return outline;
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            console.warn("The community border could not be loaded", error);
+          }
+          return null;
+        })
+        .finally(() => {
+          if (this._inFlight.get(query) === created) {
+            this._inFlight.delete(query);
+          }
+        });
+      this._inFlight.set(query, created);
+      entry = created;
+    }
+
+    entry.waiters++;
+    if (!abortSignal) return entry.promise;
+
+    const activeEntry = entry;
+    return new Promise<CommunityOutline | null>((resolve) => {
+      const onAbort = () => {
+        activeEntry.waiters--;
+        if (activeEntry.waiters <= 0) {
+          activeEntry.controller.abort();
+          if (this._inFlight.get(query) === activeEntry) {
+            this._inFlight.delete(query);
+          }
+        }
+        resolve(null);
+      };
+      abortSignal.addEventListener("abort", onAbort, { once: true });
+      activeEntry.promise.then((outline) => {
+        abortSignal.removeEventListener("abort", onAbort);
+        if (!abortSignal.aborted) resolve(outline);
+      });
+    });
   }
 
-  private async _fetch(query: string): Promise<CommunityOutline | null> {
+  private async _fetch(
+    query: string,
+    abortSignal: AbortSignal,
+  ): Promise<CommunityOutline | null> {
     const response = await fetch(`${GEO_URL}/v1/outline?${query}`, {
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.any([abortSignal, AbortSignal.timeout(10_000)]),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const { outline } = (await response.json()) as OutlineResponse;
