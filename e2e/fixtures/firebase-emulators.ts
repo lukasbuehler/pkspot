@@ -259,7 +259,11 @@ export async function signInThroughAccount(
   await page.locator('input[formControlName="email"]').fill(user.email);
   await page.locator('input[formControlName="password"]').fill(password);
   // Text survives hydration, but the submit click is only handled afterwards.
-  await expect(page.locator("app-root[ngh]")).toHaveCount(0);
+  // The root is done first and the form later, so wait for the whole page;
+  // an earlier click reloads /account.
+  await expect(
+    page.locator("app-sign-in-page[ngh], app-sign-in-page [ngh]"),
+  ).toHaveCount(0);
 
   await Promise.all([
     page.waitForURL(new RegExp(`${localizedPath(returnUrl)}$`, "u"), {
