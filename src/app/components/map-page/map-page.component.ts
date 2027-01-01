@@ -1306,6 +1306,7 @@ export class MapPageComponent
     return {
       ...circle,
       outline,
+      dimOutside: true,
       // Only the page of a town knows its border, so its preview waits for that.
       outlineLoading:
         !outline &&

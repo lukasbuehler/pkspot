@@ -66,6 +66,7 @@ import {
   MapPolygonOverlay,
   MapPointMarker,
 } from "../maps/map-overlays";
+import { circleRing, ringsOutsideArea } from "../maps/outside-area";
 import {
   MapTileKey,
   getClusterTileKey,
@@ -125,6 +126,8 @@ export interface CommunityAreaOverlay {
   outline?: CommunityOutline | null;
   /** The border may still come, so the map draws no circle yet. */
   outlineLoading?: boolean;
+  /** Greys out the map around the community, which shows that it is selected. */
+  dimOutside?: boolean;
 }
 
 interface MarkerClickPayload {
@@ -447,9 +450,34 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     return [
       ...this.polygonOverlays(),
       ...this.communityBorderOverlays(),
+      ...this._outsideAreaOverlays(),
       ...(paths
         ? [{ id: "active-area-outline", paths, options: this._activeAreaStyle() }]
         : []),
+    ];
+  });
+
+  private readonly _outsideAreaOverlays = computed<MapPolygonOverlay[]>(() => {
+    const area = this.communityArea();
+    if (!area?.dimOutside || (!area.outline && area.outlineLoading)) return [];
+    const paths = ringsOutsideArea(
+      area.outline?.paths ?? [circleRing(area.center, area.radiusM)],
+    );
+    if (!paths.length) return [];
+    return [
+      {
+        id: "outside-active-area",
+        paths,
+        options: {
+          fillColor: this._theme.colorAsHex("--mat-sys-scrim", "#000000"),
+          fillOpacity: this._isLightMap() ? 0.25 : 0.45,
+          strokeWeight: 0,
+          // A click beside the community closes it, and one on another area
+          // opens that one.
+          clickable: false,
+          zIndex: 2,
+        },
+      },
     ];
   });
 
@@ -477,7 +505,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       strokeWeight: 2,
       clickable: false,
       draggable: false,
-      zIndex: 2,
+      zIndex: 3,
     }),
   );
 
