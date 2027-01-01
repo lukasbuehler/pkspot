@@ -11,6 +11,10 @@ describe("buildUnembeddedUrlFromHref", () => {
     ["embedded/map?organization=wpf&showSatelliteToggle=true", "organizations/wpf"],
     ["embedded/map?area=47,7,48,8", "map"],
     ["embedded/map", "map"],
+    ["embedded/map/?community=basel", "map/communities/basel"],
+    ["embedded/map/?organization=wpf", "organizations/wpf"],
+    ["embedded/map/?area=47,7,48,8", "map"],
+    ["embedded/results/?refs=test", "map"],
     ["embedded/events/swissjam26/map?community=basel", "events/swissjam26/map?community=basel"],
   ])("opens the page that shows the same as %s", (embed, page) => {
     expect(buildUnembeddedUrlFromHref(`https://pkspot.app/de/${embed}`, { includeEmbedCtaUtm: false }))

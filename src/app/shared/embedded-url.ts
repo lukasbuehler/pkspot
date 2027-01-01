@@ -24,7 +24,10 @@ export function buildUnembeddedUrlFromHref(
   const url = new URL(href, "https://pkspot.app");
   const includeEmbedCtaUtm = options.includeEmbedCtaUtm ?? true;
 
-  const isEmbeddedMap = /\/embedded\/map\/?$/.test(url.pathname);
+  // First, because the rewrites below add to or replace the end of the path.
+  url.pathname = url.pathname.replace(/\/+$/, "");
+
+  const isEmbeddedMap = /\/embedded\/map$/.test(url.pathname);
   url.pathname = url.pathname.replace(/\/embedded(?=\/|$)/, "") || "/";
 
   if (/\/results$/.test(url.pathname)) {
@@ -42,9 +45,6 @@ export function buildUnembeddedUrlFromHref(
       url.pathname = url.pathname.replace(/map$/, `organizations/${encodeURIComponent(organization)}`);
     }
     for (const key of MAP_EMBED_PARAMETERS) url.searchParams.delete(key);
-  }
-  if (url.pathname.length > 1 && url.pathname.endsWith("/")) {
-    url.pathname = url.pathname.slice(0, -1);
   }
 
   for (const key of [...url.searchParams.keys()]) {

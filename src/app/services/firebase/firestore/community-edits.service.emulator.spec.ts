@@ -804,14 +804,22 @@ runWithEmulator("CommunityEditsService emulator integration", () => {
         user: { uid, display_name: "Legacy Editor" },
         data: { description: { en: "After migration" } },
       }),
-      // No `data`, so the edit trigger leaves these two alone.
-      adminDb().doc(`spots/without-visibility-${suffix}/edits/approved`).set({
-        type: "UPDATE",
-        approved: true,
-      }),
-      adminDb().doc(`spots/without-visibility-${suffix}/edits/undecided`).set({
-        type: "UPDATE",
-        approved: false,
+      // The create trigger processes these and, without `data`, rejects them.
+      // Its late write would undo `approved`, so wait for it and then store
+      // the old shape. The trigger does not run again for an existing edit.
+      ...[
+        { id: "approved", approved: true },
+        { id: "undecided", approved: false },
+      ].map(async ({ id, approved }) => {
+        const editRef = adminDb().doc(
+          `spots/without-visibility-${suffix}/edits/${id}`,
+        );
+        await editRef.set({ type: "UPDATE", approved });
+        await waitForAdminDocument(
+          editRef.path,
+          (data) => data?.["processed_at"] ?? null,
+        );
+        await editRef.set({ type: "UPDATE", approved });
       }),
       adminDb().doc(`events/${eventId}/edits/edit-1`).set({
         type: "UPDATE",
