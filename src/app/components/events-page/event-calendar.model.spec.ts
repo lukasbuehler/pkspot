@@ -146,6 +146,41 @@ describe("event calendar model", () => {
     expect(week?.segments).toHaveLength(3);
     expect(week?.segments.map((segment) => segment.lane)).toEqual([0, 1, 2]);
     expect(day?.hiddenEventCount).toBe(1);
+    expect(week?.allSegments.map((segment) => segment.lane)).toEqual([0, 1, 2, 3]);
+    expect(week?.laneCount).toBe(4);
+  });
+
+  it("puts events of the same length in order of people going, then interested", () => {
+    const withCounts = (
+      id: string,
+      going: number,
+      interested: number,
+      end = "2026-08-15T10:00:00.000Z",
+      start = "2026-08-15T08:00:00.000Z",
+    ): EventDiscoveryItem => ({
+      ...event(id, start, end),
+      rsvpCounts: { going, interested, notgoing: 0, total: going + interested },
+    });
+    const month = buildEventCalendarMonth("2026-08", 1, [
+      withCounts("b-nobody", 0, 0),
+      withCounts("a-nobody", 0, 0),
+      withCounts("early-nobody", 0, 0, undefined, "2026-08-15T06:00:00.000Z"),
+      withCounts("interested", 0, 9),
+      withCounts("going", 2, 0),
+      withCounts("going-and-interested", 2, 1),
+      withCounts("longer", 0, 0, "2026-08-16T10:00:00.000Z"),
+    ]);
+    const week = month.weeks.find((candidate) => candidate.laneCount > 0);
+
+    expect(week?.allSegments.map((segment) => segment.id)).toEqual([
+      "longer",
+      "going-and-interested",
+      "going",
+      "interested",
+      "early-nobody",
+      "a-nobody",
+      "b-nobody",
+    ]);
   });
 
   it("adds a full 24-hour query buffer around the visible grid", () => {

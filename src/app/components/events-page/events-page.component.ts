@@ -48,6 +48,7 @@ import {
 } from "../fab-menu/fab-menu.component";
 import {
   buildEventCalendarMonth,
+  EXPANDABLE_CALENDAR_MIN_WIDTH,
   currentMonthKey,
   eventLocalDateKey,
   isDayKey,
@@ -328,6 +329,9 @@ export class EventsPageComponent {
 
   readonly wideCalendar = computed(
     () => this.containerWidth() >= WIDE_CALENDAR_MIN_WIDTH,
+  );
+  readonly expandableCalendar = computed(
+    () => this.containerWidth() >= EXPANDABLE_CALENDAR_MIN_WIDTH,
   );
   readonly view = computed<EventsDiscoveryView>(
     () =>

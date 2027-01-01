@@ -1,0 +1,70 @@
+@for (day of week().days; track day.key; let column = $index) {
+  <button
+    type="button"
+    class="day-cell"
+    [class.outside-month]="fadeOutsideMonth() && !day.inSelectedMonth"
+    [class.is-today]="day.isToday"
+    [class.is-past]="day.isPast"
+    [class.is-selected]="day.key === selectedDay()"
+    [style.grid-column]="column + 1"
+    [attr.data-day]="day.key"
+    [attr.aria-label]="dayLabels()[day.key]"
+    (click)="daySelected.emit(day.key)"
+  >
+    @if (monthLabels()[day.key]; as monthLabel) {
+      <span class="month-marker" [class.align-end]="column > 3">
+        {{ monthLabel }}
+      </span>
+    }
+    <time [attr.datetime]="day.key">{{ day.dayNumber }}</time>
+  </button>
+}
+
+@for (segment of segments(); track segment.id) {
+  <app-event-calendar-item
+    [event]="segment.event"
+    [startColumn]="segment.startColumn"
+    [span]="segment.span"
+    [lane]="segment.lane"
+    [nowSeconds]="nowSeconds()"
+    [continuesBefore]="segment.continuesBefore"
+    [continuesAfter]="segment.continuesAfter"
+    [compact]="!wide()"
+    [linkTarget]="linkTarget()"
+  />
+}
+
+<!-- One loop for both layouts: with one per layout, the counts the server
+     rendered for the narrow one stayed beside the buttons. -->
+@for (day of overflow(); track day.key) {
+  @if (expandable()) {
+    <button
+      matButton="outlined"
+      type="button"
+      class="more-events"
+      [class.is-icon-only]="expanded() && !wide()"
+      [style.grid-column]="day.column"
+      [attr.aria-expanded]="expanded()"
+      [attr.aria-label]="day.label"
+      (click)="toggle(day.key)"
+    >
+      <mat-icon>{{ expanded() ? "expand_less" : "expand_more" }}</mat-icon>
+      @if (!expanded()) {
+        <span>+{{ day.hiddenCount }}</span>
+        @if (wide()) {
+          &ngsp;<span i18n>more</span>
+        }
+      } @else if (wide()) {
+        <span i18n>Show less</span>
+      }
+    </button>
+  } @else {
+    <!-- On phones, the day itself is the tap target and opens its agenda. -->
+    <span
+      class="more-events more-events--compact"
+      [style.grid-column]="day.column"
+      aria-hidden="true"
+      >+{{ day.hiddenCount }}</span
+    >
+  }
+}

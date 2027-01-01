@@ -3,6 +3,12 @@ import type { EventDiscoveryItem } from "../../services/search.service";
 
 const DAY_MS = 86_400_000;
 export const CALENDAR_VISIBLE_LANES = 3;
+/**
+ * From this width on, a day has room for the button that expands its week.
+ * Phones held upright stay below it: there, the tapped day opens its list right
+ * under the calendar.
+ */
+export const EXPANDABLE_CALENDAR_MIN_WIDTH = 480;
 
 export interface EventCalendarDay {
   key: string;
@@ -28,7 +34,12 @@ export interface EventCalendarSegment {
 export interface EventCalendarWeek {
   key: string;
   days: EventCalendarDay[];
+  /** What fits into a collapsed week. */
   segments: EventCalendarSegment[];
+  /** Every event of the week, for an expanded one. */
+  allSegments: EventCalendarSegment[];
+  /** Rows needed to show all segments. */
+  laneCount: number;
 }
 
 export interface EventCalendarMonth {
@@ -185,6 +196,8 @@ export function buildEventCalendarMonth(
       segments: segments.filter(
         (segment) => segment.lane < CALENDAR_VISIBLE_LANES,
       ),
+      allSegments: segments,
+      laneCount: Math.max(0, ...segments.map((segment) => segment.lane + 1)),
     });
   }
 
@@ -251,6 +264,7 @@ function buildWeekSegments(
       (left, right) =>
         left.startColumn - right.startColumn ||
         right.span - left.span ||
+        comparePopularity(left.event, right.event) ||
         compareEvents(left.event, right.event),
     );
 
@@ -271,6 +285,17 @@ export function localDateKey(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+/** More people going first, then more people interested. */
+function comparePopularity(
+  left: EventDiscoveryItem,
+  right: EventDiscoveryItem,
+): number {
+  return (
+    right.rsvpCounts.going - left.rsvpCounts.going ||
+    right.rsvpCounts.interested - left.rsvpCounts.interested
+  );
 }
 
 function compareEvents(

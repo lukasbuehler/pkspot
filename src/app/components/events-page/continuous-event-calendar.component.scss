@@ -140,10 +140,6 @@
 }
 
 .calendar-week {
-  display: grid;
-  position: relative;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  min-height: 86px;
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
@@ -151,98 +147,11 @@
   border-top: 0;
 }
 
-.is-wide .calendar-week {
-  grid-template-rows: 38px repeat(3, 42px) 30px;
-  min-height: 194px;
-}
-
-// Narrow calendars: the date, then up to three thin event bars and a "+N" row.
+// Narrow calendars: the date, then up to three thin event bars and a row for
+// the hidden ones.
 .calendar-shell:not(.is-wide) .calendar-week {
-  grid-template-rows: 28px repeat(3, 18px) 14px;
-  min-height: 0;
+  grid-template-rows: 28px repeat(var(--calendar-lanes), 18px) minmax(14px, max-content);
   padding-bottom: 4px;
-}
-
-.day-cell {
-  display: flex;
-  position: relative;
-  grid-row: 1 / 6;
-  min-width: 0;
-  align-items: flex-start;
-  justify-content: flex-end;
-  padding: 0.45rem;
-  border: 0;
-  border-left: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  cursor: pointer;
-}
-
-.day-cell:first-of-type {
-  border-left: 0;
-}
-
-.day-cell.is-past:not(.is-selected) time {
-  color: var(--mat-sys-on-surface-variant);
-  opacity: 0.62;
-}
-
-.day-cell.is-today time {
-  display: grid;
-  min-width: 26px;
-  min-height: 26px;
-  place-items: center;
-  border: 1px solid var(--mat-sys-primary);
-  border-radius: 50%;
-  color: var(--mat-sys-primary);
-}
-
-.day-cell.is-selected {
-  // Browsers that know this open the server-rendered calendar at the selected
-  // day; without it the grid shows earlier months until the app has started.
-  scroll-initial-target: nearest;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-}
-
-.day-cell:focus-visible,
-.more-events:focus-visible {
-  z-index: 6;
-  outline: 3px solid var(--mat-sys-primary);
-  outline-offset: -3px;
-}
-
-.month-marker {
-  position: absolute;
-  top: 0.5rem;
-  left: 0.5rem;
-  overflow: hidden;
-  max-width: calc(100% - 2.75rem);
-  color: var(--mat-sys-primary);
-  font: var(--mat-sys-label-medium);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.more-events {
-  z-index: 2;
-  grid-row: 5;
-  align-self: center;
-  justify-self: start;
-  margin-left: 0.35rem;
-  border: 0;
-  background: transparent;
-  color: var(--mat-sys-primary);
-  font: var(--mat-sys-label-small);
-  cursor: pointer;
-}
-
-.more-events.more-events--compact {
-  margin-left: 4px;
-  color: var(--mat-sys-on-surface-variant);
-  font-size: 10px;
-  line-height: 14px;
-  pointer-events: none;
 }
 
 .edge-status {
@@ -299,27 +208,5 @@
   .calendar-scroll {
     height: clamp(220px, 34dvh, 300px);
     min-height: 0;
-  }
-
-  .day-cell {
-    padding: 0.3rem;
-  }
-
-  // The month name sits beside the date in the first row, above the bars.
-  .month-marker {
-    z-index: 3;
-    top: 0.55rem;
-    right: auto;
-    left: 0.25rem;
-    max-width: none;
-    overflow: visible;
-    font: var(--mat-sys-label-small);
-    font-size: 10px;
-    letter-spacing: 0;
-  }
-
-  .month-marker.align-end {
-    right: auto;
-    left: 0.3rem;
   }
 }

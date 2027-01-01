@@ -38,7 +38,7 @@ import {
   calendarMonthsAround,
   prependCalendarMonths,
 } from "./continuous-event-calendar.model";
-import { EventCalendarItemComponent } from "./event-calendar-item.component";
+import { EventCalendarWeekComponent } from "./event-calendar-week.component";
 import { EventDiscoveryListComponent } from "./event-discovery-list.component";
 
 export interface ContinuousEventCalendarLoadRequest {
@@ -68,7 +68,7 @@ const NEXT_EVENTS_LIMIT = 6;
   imports: [
     MatButtonModule,
     MatIconModule,
-    EventCalendarItemComponent,
+    EventCalendarWeekComponent,
     EventDiscoveryListComponent,
   ],
   templateUrl: "./continuous-event-calendar.component.html",
@@ -86,6 +86,8 @@ export class ContinuousEventCalendarComponent {
   readonly anchorMonth = input.required<string>();
   readonly selectedDay = input("");
   readonly wide = input(false);
+  /** The days have room for a button that shows all events of the week. */
+  readonly expandable = input(false);
   readonly query = input("");
   readonly areaKeys = input<readonly string[]>([]);
   readonly categories = input<readonly EventCategory[]>([]);

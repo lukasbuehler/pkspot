@@ -1,0 +1,144 @@
+// The calendar around a week decides about its height when it is narrow and
+// about the line between two weeks.
+:host {
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+// The date, one row per event and the row of the button. An expanded week has
+// as many event rows as it needs.
+:host(.is-wide) {
+  grid-template-rows: 38px repeat(var(--calendar-lanes), 42px) 30px;
+  min-height: 194px;
+}
+
+.day-cell {
+  display: flex;
+  position: relative;
+  grid-row: 1 / -1;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 0.45rem;
+  border: 0;
+  border-left: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  cursor: pointer;
+}
+
+.day-cell:first-of-type {
+  border-left: 0;
+}
+
+.outside-month {
+  opacity: 0.55;
+}
+
+.day-cell.is-past:not(.is-selected) time {
+  color: var(--mat-sys-on-surface-variant);
+  opacity: 0.62;
+}
+
+.day-cell.is-today time {
+  display: grid;
+  min-width: 26px;
+  min-height: 26px;
+  place-items: center;
+  border: 1px solid var(--mat-sys-primary);
+  border-radius: 50%;
+  color: var(--mat-sys-primary);
+}
+
+.day-cell.is-selected {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+// Browsers that know this open the server-rendered calendar at the selected
+// day; without it the grid shows earlier months until the app has started. Only
+// for a calendar that scrolls by itself: others would scroll the whole page.
+:host-context(.calendar-scroll) .day-cell.is-selected {
+  scroll-initial-target: nearest;
+}
+
+.day-cell:focus-visible {
+  z-index: 6;
+  outline: 3px solid var(--mat-sys-primary);
+  outline-offset: -3px;
+}
+
+.month-marker {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  overflow: hidden;
+  max-width: calc(100% - 2.75rem);
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-label-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more-events {
+  --mat-button-outlined-container-height: 26px;
+  --mat-button-outlined-horizontal-padding: 8px;
+  --mat-button-outlined-icon-spacing: 2px;
+  --mat-button-outlined-icon-offset: -4px;
+  --mat-button-outlined-label-text-size: 12px;
+  // The larger touch area would cover part of the event above the button.
+  --mat-button-outlined-touch-target-display: none;
+
+  z-index: 2;
+  grid-row: -2 / -1;
+  align-self: center;
+  justify-self: start;
+  min-width: 0;
+  max-width: calc(100% - 6px);
+  margin-left: 3px;
+}
+
+:host(:not(.is-wide)) .more-events {
+  --mat-button-outlined-container-height: 24px;
+  --mat-button-outlined-horizontal-padding: 6px;
+}
+
+// Only an arrow: narrow days have no room for the words.
+.more-events.is-icon-only {
+  --mat-button-outlined-icon-spacing: -4px;
+}
+
+.more-events.more-events--compact {
+  align-self: start;
+  margin-left: 4px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-small);
+  font-size: 10px;
+  line-height: 14px;
+  pointer-events: none;
+}
+
+@media (max-width: 599.98px) {
+  .day-cell {
+    padding: 0.3rem;
+  }
+
+  // The month name sits beside the date in the first row, above the bars.
+  .month-marker {
+    z-index: 3;
+    top: 0.55rem;
+    right: auto;
+    left: 0.25rem;
+    max-width: none;
+    overflow: visible;
+    font: var(--mat-sys-label-small);
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+
+  .month-marker.align-end {
+    right: auto;
+    left: 0.3rem;
+  }
+}

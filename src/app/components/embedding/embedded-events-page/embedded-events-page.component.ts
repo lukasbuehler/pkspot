@@ -34,6 +34,7 @@ import {
 import { EventCalendarComponent } from "../../events-page/event-calendar.component";
 import {
   buildEventCalendarMonth,
+  EXPANDABLE_CALENDAR_MIN_WIDTH,
   eventLocalDateKey,
   eventLocalDateKeys,
   localDateKey,
@@ -100,6 +101,9 @@ export class EmbeddedEventsPageComponent {
   readonly limit = signal(PAGE_SIZE);
   private readonly _width = signal(0);
   readonly wideCalendar = computed(() => this._width() >= WIDE_CALENDAR_MIN_WIDTH);
+  readonly expandableCalendar = computed(
+    () => this._width() >= EXPANDABLE_CALENDAR_MIN_WIDTH,
+  );
 
   /** Names of the selected communities and the communities merged into them. */
   readonly communitiesResource = resource({

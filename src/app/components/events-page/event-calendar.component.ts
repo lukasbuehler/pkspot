@@ -16,7 +16,7 @@ import {
   type EventCalendarDay,
   type EventCalendarMonth,
 } from "./event-calendar.model";
-import { EventCalendarItemComponent } from "./event-calendar-item.component";
+import { EventCalendarWeekComponent } from "./event-calendar-week.component";
 import { EventDiscoveryListComponent } from "./event-discovery-list.component";
 
 @Component({
@@ -24,7 +24,7 @@ import { EventDiscoveryListComponent } from "./event-discovery-list.component";
   imports: [
     MatButtonModule,
     MatIconModule,
-    EventCalendarItemComponent,
+    EventCalendarWeekComponent,
     EventDiscoveryListComponent,
   ],
   templateUrl: "./event-calendar.component.html",
@@ -38,6 +38,8 @@ export class EventCalendarComponent {
   readonly calendar = input.required<EventCalendarMonth>();
   readonly selectedDay = input.required<string>();
   readonly wide = input(false);
+  /** The days have room for a button that shows all events of the week. */
+  readonly expandable = input(false);
   readonly seriesById = input<Record<string, SeriesDocument>>({});
   /** The month's events are still on their way, so days without any say nothing yet. */
   readonly loading = input(false);
@@ -61,6 +63,11 @@ export class EventCalendarComponent {
       },
     ),
   );
+  readonly dayAriaLabels = computed(() =>
+    Object.fromEntries(
+      this.calendar().days.map((day) => [day.key, this._dayAriaLabel(day)]),
+    ),
+  );
   readonly selectedDayModel = computed(
     () =>
       this.calendar().days.find((day) => day.key === this.selectedDay()) ??
@@ -77,21 +84,13 @@ export class EventCalendarComponent {
       : "";
   });
 
-  dayAriaLabel(day: EventCalendarDay): string {
+  private _dayAriaLabel(day: EventCalendarDay): string {
     const date = this._dateTime.format(day.date, {
       dateStyle: "full",
       timeZone: "UTC",
     });
     if (this.loading()) return date;
     return `${date}, ${this.eventCountLabel(day.events.length)}`;
-  }
-
-  moreEventsAriaLabel(day: EventCalendarDay): string {
-    const date = this._dateTime.format(day.date, {
-      dateStyle: "full",
-      timeZone: "UTC",
-    });
-    return $localize`:@@events.calendar_more_aria:Show ${day.hiddenEventCount}:eventCount: more events on ${date}:localDate:`;
   }
 
   private eventCountLabel(count: number): string {
