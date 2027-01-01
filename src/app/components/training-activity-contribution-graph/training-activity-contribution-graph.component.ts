@@ -3,11 +3,12 @@ import {
   Component,
   ElementRef,
   LOCALE_ID,
-  afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   input,
   output,
+  signal,
   viewChild,
 } from "@angular/core";
 import type { LocaleCode } from "../../../db/models/Interfaces";
@@ -19,6 +20,12 @@ import {
 } from "../../features/training-log-activity";
 import { DateTimeFormatService } from "../../services/date-time-format.service";
 import type { RecoveryPauseDocument } from "../../../db/schemas/RecoveryPauseSchema";
+
+/** Width of one week and the gap after it, as in the stylesheet. */
+const WEEK_WIDTH_PX = 16;
+const WEEK_GAP_PX = 3;
+/** Until the width is known. Fits a phone. */
+const DEFAULT_FITTING_WEEKS = 16;
 
 @Component({
   selector: "app-training-activity-contribution-graph",
@@ -36,12 +43,15 @@ export class TrainingActivityContributionGraphComponent {
   readonly selected = input<TrainingContributionSelection | null>(null);
   readonly interactive = input(true);
   /**
-   * Limits the graph to the most recent weeks; the full history remains the
-   * default. A single week renders as one row of days (used by the Train page
-   * rail together with `showHeader` off).
+   * Limits the graph to the most recent weeks: a number, or "fit" for as many
+   * as fit without scrolling. The full history remains the default. A single
+   * week renders as one row of days (used by the Train page rail together with
+   * `showHeader` off).
    */
-  readonly weeks = input<number | null>(null);
+  readonly weeks = input<number | "fit" | null>(null);
   readonly showHeader = input(true);
+  /** Off inside a panel, which already is the card around the graph. */
+  readonly framed = input(true);
   readonly selectionChange = output<TrainingContributionSelection | null>();
   readonly weekdays = computed(() => {
     const formatter = new Intl.DateTimeFormat(this.locale, { weekday: "narrow" });
@@ -49,13 +59,20 @@ export class TrainingActivityContributionGraphComponent {
       formatter.format(new Date(2024, 0, 7 + this.dateTime.weekStart() + index)),
     );
   });
+  /** Weeks that fit side by side; null until the graph was measured. */
+  private readonly fittingWeeks = signal<number | null>(null);
   readonly visibleWeeks = computed(() => {
+    const fitting = this.fittingWeeks();
+    // A short history still fills the width, with empty weeks before it.
     const weeks = buildTrainingContributionWeeks(
       this.days(),
       this.recoveryPauses(),
       this.dateTime.weekStart(),
+      undefined,
+      fitting ?? undefined,
     );
-    const shown = this.weeks();
+    const limit = this.weeks();
+    const shown = limit === "fit" ? (fitting ?? DEFAULT_FITTING_WEEKS) : limit;
     return shown && shown > 0 ? weeks.slice(-shown) : weeks;
   });
 
@@ -98,9 +115,34 @@ export class TrainingActivityContributionGraphComponent {
   );
 
   constructor() {
-    afterNextRender(() => {
-      const container = this.scrollContainer()?.nativeElement;
-      if (container) container.scrollLeft = container.scrollWidth;
+    afterRenderEffect({
+      read: (onCleanup) => {
+        const container = this.scrollContainer()?.nativeElement;
+        if (!container || typeof ResizeObserver === "undefined") return;
+        const measure = () => {
+          const width = container.clientWidth;
+          // A closed panel has no width; keep what was measured before.
+          if (width <= 0) return;
+          this.fittingWeeks.set(
+            Math.max(
+              1,
+              Math.floor((width + WEEK_GAP_PX) / (WEEK_WIDTH_PX + WEEK_GAP_PX)),
+            ),
+          );
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(container);
+        onCleanup(() => observer.disconnect());
+      },
+    });
+    // Start at today, also after the width changed.
+    afterRenderEffect({
+      write: () => {
+        this.fittingWeeks();
+        const container = this.scrollContainer()?.nativeElement;
+        if (container) container.scrollLeft = container.scrollWidth;
+      },
     });
   }
 

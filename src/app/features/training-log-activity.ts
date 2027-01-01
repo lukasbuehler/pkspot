@@ -189,19 +189,27 @@ export function filterTrainingEntriesByMonth(
   );
 }
 
+/** About half a year: enough to see a rhythm before someone has a history. */
+const MINIMUM_HISTORY_WEEKS = 27;
+
 /**
  * Builds a GitHub-style continuous weekly history. The range keeps at least
- * 27 weeks visible, then grows backwards for every recorded training day.
+ * 27 weeks visible, or `minimumWeeks` when a wide graph has room for more, then
+ * grows backwards for every recorded training day.
  */
 export function buildTrainingContributionWeeks(
   days: readonly TrainingActivityDay[],
   recoveryPauses: readonly RecoveryPauseDocument[],
   firstWeekday: WeekStart,
   now = new Date(),
+  minimumWeeks = MINIMUM_HISTORY_WEEKS,
 ): TrainingContributionWeek[] {
   const activityByKey = new Map(days.map((day) => [day.key, day]));
   const today = atNoon(now);
-  const minimumStart = addDays(today, -26 * 7);
+  const minimumStart = addDays(
+    today,
+    -(Math.max(minimumWeeks, MINIMUM_HISTORY_WEEKS) - 1) * 7,
+  );
   const earliestRecord = [...days.map((day) => day.key), ...recoveryPauses.map((pause) => pause.started_on)]
     .reduce<Date | null>((earliest, key) => {
       const date = dateFromKey(key);

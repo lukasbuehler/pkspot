@@ -1,4 +1,4 @@
-<section class="contribution-graph" [class.contribution-graph--bare]="!showHeader()" aria-label="Training rhythm" i18n-aria-label="@@trainingContributionGraph.ariaLabel">
+<section class="contribution-graph" [class.contribution-graph--bare]="!showHeader() || !framed()" aria-label="Training rhythm" i18n-aria-label="@@trainingContributionGraph.ariaLabel">
   @if (showHeader()) {
   <header class="contribution-graph__header">
     <div>
