@@ -30,6 +30,9 @@
           <span class="mat-label-small community-meta">
             {{ community.totalSpots }}
             <span i18n="@@map.seo.spots_suffix">spots</span>
+            @if (community.distanceKm !== undefined) {
+              {{ "· " + distance(community.distanceKm) }}
+            }
           </span>
         </span>
         <mat-icon class="community-action" aria-hidden="true"

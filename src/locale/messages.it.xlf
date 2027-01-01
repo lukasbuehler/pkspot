@@ -14150,8 +14150,8 @@
       </segment>
     </unit>
     <unit id="event_price.free_or_from">
-      <segment state="translated">
-        <source>Free or from <ph id="0" equiv="PRICE" disp="lowestPaid"/></source>
+      <segment state="initial">
+        <source>Free or from <ph id="0" equiv="PRICE" disp="from"/></source>
         <target>Gratis o da <ph id="0" equiv="PRICE" disp="lowestPaid"/></target>
       </segment>
     </unit>
@@ -15812,22 +15812,46 @@
         <target>Comunità <ph id="0" equiv="LOCATION" disp="phrase"/></target>
       </segment>
     </unit>
-    <unit id="community.directory.countryLabel">
+    <unit id="community.directory.more_communities">
       <segment state="translated">
-        <source>Country Directory</source>
-        <target>Elenco nazionale</target>
+        <source> More communities </source>
+        <target> Altre comunità </target>
       </segment>
     </unit>
-    <unit id="community.directory.spotLabel">
+    <unit id="community.directory.next">
       <segment state="translated">
-        <source>Spot Directory</source>
-        <target>Elenco degli Spots</target>
+        <source>Next page</source>
+        <target>Pagina successiva</target>
       </segment>
     </unit>
-    <unit id="community.directory.spots">
+    <unit id="community.directory.page_description">
       <segment state="translated">
-        <source>Parkour Spots <ph id="0" equiv="LOCATION" disp="phrase"/></source>
-        <target>Spots di parkour <ph id="0" equiv="LOCATION" disp="phrase"/></target>
+        <source>All parkour Spots <ph id="0" equiv="LOCATION" disp="phrase"/> from A to Z, page <ph id="1" equiv="PAGE" disp="directory.page"/> of <ph id="2" equiv="PAGES" disp="directory.page_count"/>.</source>
+        <target>Tutti gli Spot di parkour <ph id="0" equiv="LOCATION" disp="phrase"/> dalla A alla Z, pagina <ph id="1" equiv="PAGE" disp="directory.page"/> di <ph id="2" equiv="PAGES" disp="directory.page_count"/>.</target>
+      </segment>
+    </unit>
+    <unit id="community.directory.pages">
+      <segment state="translated">
+        <source>Pages</source>
+        <target>Pagine</target>
+      </segment>
+    </unit>
+    <unit id="community.directory.previous">
+      <segment state="translated">
+        <source>Previous page</source>
+        <target>Pagina precedente</target>
+      </segment>
+    </unit>
+    <unit id="community.directory.range">
+      <segment state="translated">
+        <source><ph id="0" equiv="FROM" disp="from"/>–<ph id="1" equiv="TO" disp="to"/> of <ph id="2" equiv="TOTAL" disp="total"/></source>
+        <target><ph id="0" equiv="FROM" disp="from"/>–<ph id="1" equiv="TO" disp="to"/> di <ph id="2" equiv="TOTAL" disp="total"/></target>
+      </segment>
+    </unit>
+    <unit id="community.directory.all_spots">
+      <segment state="translated">
+        <source>All Spots <ph id="0" equiv="LOCATION" disp="phrase"/></source>
+        <target>Tutti gli Spot <ph id="0" equiv="LOCATION" disp="phrase"/></target>
       </segment>
     </unit>
     <unit id="community.discover_more_events">
@@ -15840,12 +15864,6 @@
       <segment state="initial">
         <source> Events </source>
         <target> Eventi </target>
-      </segment>
-    </unit>
-    <unit id="community.explore_dry_spots">
-      <segment state="initial">
-        <source>Explore dry spots</source>
-        <target>Esplora spot asciutti</target>
       </segment>
     </unit>
     <unit id="community.explore_more_spots">
@@ -15896,6 +15914,48 @@
         <target>Negozio o servizio</target>
       </segment>
     </unit>
+    <unit id="community.intro.gyms">
+      <segment state="translated">
+        <source><ph id="0" equiv="COUNT" disp="format(gyms)"/> parkour gyms</source>
+        <target><ph id="0" equiv="COUNT" disp="format(gyms)"/> palestre di parkour</target>
+      </segment>
+    </unit>
+    <unit id="community.intro.gyms_one">
+      <segment state="translated">
+        <source>1 parkour gym</source>
+        <target>1 palestra di parkour</target>
+      </segment>
+    </unit>
+    <unit id="community.intro.including">
+      <segment state="translated">
+        <source>There are <ph id="0" equiv="COUNT" disp="count"/> parkour Spots <ph id="1" equiv="LOCATION" disp="phrase"/>, including <ph id="2" equiv="PLACES" disp="list"/>.</source>
+        <target>Ci sono <ph id="0" equiv="COUNT" disp="count"/> Spot di parkour <ph id="1" equiv="LOCATION" disp="phrase"/>, tra cui <ph id="2" equiv="PLACES" disp="list"/>.</target>
+      </segment>
+    </unit>
+    <unit id="community.intro.many">
+      <segment state="translated">
+        <source>There are <ph id="0" equiv="COUNT" disp="count"/> parkour Spots <ph id="1" equiv="LOCATION" disp="phrase"/>.</source>
+        <target>Ci sono <ph id="0" equiv="COUNT" disp="count"/> Spot di parkour <ph id="1" equiv="LOCATION" disp="phrase"/>.</target>
+      </segment>
+    </unit>
+    <unit id="community.intro.one">
+      <segment state="translated">
+        <source>There is one parkour Spot <ph id="0" equiv="LOCATION" disp="phrase"/>.</source>
+        <target>C’è uno Spot di parkour <ph id="0" equiv="LOCATION" disp="phrase"/>.</target>
+      </segment>
+    </unit>
+    <unit id="community.intro.parks">
+      <segment state="translated">
+        <source><ph id="0" equiv="COUNT" disp="format(parks)"/> parkour parks</source>
+        <target><ph id="0" equiv="COUNT" disp="format(parks)"/> parchi di parkour</target>
+      </segment>
+    </unit>
+    <unit id="community.intro.parks_one">
+      <segment state="translated">
+        <source>1 parkour park</source>
+        <target>1 parco di parkour</target>
+      </segment>
+    </unit>
     <unit id="community.knowledge_cta.body">
       <segment state="initial">
         <source> Tell us about jams, chats, classes, shops, or anything locals should know so we can add it here. </source>
@@ -15918,6 +15978,12 @@
       <segment state="initial">
         <source> Local Knowledge </source>
         <target> Conoscenza locale </target>
+      </segment>
+    </unit>
+    <unit id="community.nearby.heading">
+      <segment state="translated">
+        <source>Communities nearby</source>
+        <target>Comunità nelle vicinanze</target>
       </segment>
     </unit>
     <unit id="community.picks.dry">
@@ -15980,10 +16046,46 @@
         <target>Comunità regionale</target>
       </segment>
     </unit>
-    <unit id="community.seo.description">
+    <unit id="community.section.count">
       <segment state="translated">
-        <source>Discover parkour Spots <ph id="0" equiv="LOCATION" disp="phrase"/>. Explore the map, find places to train, and connect with the local community on PK Spot.</source>
-        <target>Scopri gli Spots di parkour <ph id="0" equiv="LOCATION" disp="phrase"/>. Esplora la mappa, trova luoghi dove allenarti e incontra la comunità locale su PK Spot.</target>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ section.spots.length }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ section.total }}"/></source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ section.spots.length }}"/> di <ph id="1" equiv="INTERPOLATION_1" disp="{{ section.total }}"/></target>
+      </segment>
+    </unit>
+    <unit id="community.section.gyms">
+      <segment state="translated">
+        <source>Parkour gyms</source>
+        <target>Palestre di parkour</target>
+      </segment>
+    </unit>
+    <unit id="community.section.indoor">
+      <segment state="translated">
+        <source>More indoor options</source>
+        <target>Altre opzioni al coperto</target>
+      </segment>
+    </unit>
+    <unit id="community.seo.contents.events">
+      <segment state="translated">
+        <source>events</source>
+        <target>eventi</target>
+      </segment>
+    </unit>
+    <unit id="community.seo.contents.gyms">
+      <segment state="translated">
+        <source>gyms</source>
+        <target>palestre</target>
+      </segment>
+    </unit>
+    <unit id="community.seo.contents.parks">
+      <segment state="translated">
+        <source>parks</source>
+        <target>parchi</target>
+      </segment>
+    </unit>
+    <unit id="community.seo.contents.spots">
+      <segment state="translated">
+        <source>Spots</source>
+        <target>Spot</target>
       </segment>
     </unit>
     <unit id="community.seo.heading">
@@ -15992,10 +16094,22 @@
         <target>Parkour <ph id="0" equiv="LOCATION" disp="phrase"/></target>
       </segment>
     </unit>
-    <unit id="community.seo.title">
+    <unit id="community.seo.invitation">
       <segment state="translated">
-        <source><ph id="0" equiv="HEADING" disp="qualified"/> | PK Spot Community</source>
-        <target><ph id="0" equiv="HEADING" disp="qualified"/> | Comunità PK Spot</target>
+        <source>Explore the map and connect with the local community on PK Spot.</source>
+        <target>Esplora la mappa e incontra la comunità locale su PK Spot.</target>
+      </segment>
+    </unit>
+    <unit id="community.seo.title_contents">
+      <segment state="translated">
+        <source><ph id="0" equiv="HEADING" disp="qualified"/>: <ph id="1" equiv="CONTENTS" disp="contents"/> | PK Spot</source>
+        <target><ph id="0" equiv="HEADING" disp="qualified"/>: <ph id="1" equiv="CONTENTS" disp="contents"/> | PK Spot</target>
+      </segment>
+    </unit>
+    <unit id="community.seo.title_page">
+      <segment state="translated">
+        <source><ph id="0" equiv="HEADING" disp="qualified"/>: Spots, page <ph id="1" equiv="PAGE" disp="directory.page"/> of <ph id="2" equiv="PAGES" disp="directory.page_count"/> | PK Spot</source>
+        <target><ph id="0" equiv="HEADING" disp="qualified"/>: Spot, pagina <ph id="1" equiv="PAGE" disp="directory.page"/> di <ph id="2" equiv="PAGES" disp="directory.page_count"/> | PK Spot</target>
       </segment>
     </unit>
     <unit id="community.share_tooltip">

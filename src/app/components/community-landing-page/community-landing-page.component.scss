@@ -1,3 +1,5 @@
+@use "@angular/material" as mat;
+
 .community-page {
   max-width: 1200px;
   margin: 0 auto;
@@ -42,12 +44,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-
-.section-eyebrow {
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .hero-card {
@@ -344,10 +340,34 @@
   flex-shrink: 0;
 }
 
-.community-directory-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
+.section-count {
+  color: var(--mat-sys-on-surface-variant);
+  white-space: nowrap;
+}
+
+.more-communities {
+  @include mat.expansion-overrides(
+    (
+      container-background-color: var(--app-card-background),
+      container-elevation-shadow: none,
+      container-shape: var(--app-card-radius),
+      header-hover-state-layer-color: transparent,
+    )
+  );
+  margin-top: 0.5rem;
+
+  mat-expansion-panel-header {
+    min-height: 64px;
+  }
+
+  mat-panel-title {
+    flex: 1;
+  }
+
+  mat-panel-description {
+    flex: none;
+    margin-right: 12px;
+  }
 }
 
 @media (max-width: 720px) {
@@ -379,77 +399,16 @@
   }
 }
 
-.community-link-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 112px;
-  padding: 18px 20px;
-  border-radius: 22px;
-  background: var(--mat-sys-surface-container-high);
-  color: var(--mat-sys-on-surface);
-  text-decoration: none;
-  transition:
-    transform 160ms ease,
-    background-color 160ms ease,
-    box-shadow 160ms ease;
-}
-
-.community-link-card:hover {
-  transform: translateY(-1px);
-  background: var(--mat-sys-surface-container-highest);
-}
-
-.community-link-name {
-  font-size: 1.05rem;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.manual-state {
-  margin-bottom: 24px;
-  padding: 16px 20px;
-  border-radius: 18px;
-  background: var(--mat-sys-surface-container-low);
-}
-
-.spot-text-directory {
-  padding-top: 8px;
-  border-top: 1px solid var(--mat-sys-outline-variant);
-}
-
-.spot-text-directory-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 10px 24px;
-  margin: 0;
-  padding-left: 20px;
-}
-
-.spot-text-directory-list a {
-  color: var(--mat-sys-primary);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.spot-text-directory-list a:hover {
-  text-decoration: underline;
-}
-
 // Shared secondary text color keeps this component within the mobile CSS budget.
 .not-found-state,
-.section-eyebrow,
 .eyebrow,
 .local-info-disclosure,
 .community-locality-merge-loading,
 .community-merged-locality-row small,
 .community-danger-zone .community-admin-settings p,
 .community-knowledge-dialog-header p,
-.manual-state,
-.spot-text-directory-list li,
 .stat-label,
 .local-info-body,
-.community-link-meta,
 .page-updated-text {
   color: var(--mat-sys-on-surface-variant);
 }

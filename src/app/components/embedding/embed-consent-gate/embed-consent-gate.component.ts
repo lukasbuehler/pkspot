@@ -172,7 +172,7 @@ export class EmbedConsentGateComponent {
         name = event?.published && event.visibility === "public" ? event.name : null;
       } else if (kind === "community") {
         const { LandingPagesService } = await import("../../../services/firebase/firestore/landing-pages.service");
-        const page = await this.injector.get(LandingPagesService).getCommunityPage(id);
+        const page = await this.injector.get(LandingPagesService).getCommunityPage(id, null);
         name = page && !page.notFound ? page.displayName : null;
       } else if (kind === "spots") {
         const { SpotSelectionDataService } = await import("../../../services/spot-selection-data.service");

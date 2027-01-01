@@ -34,7 +34,7 @@ import {
   MatDialogModule,
   MatDialogRef,
 } from "@angular/material/dialog";
-import { ActivatedRoute, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { map, startWith, take } from "rxjs/operators";
 import { SpotListComponent } from "../spot-list/spot-list.component";
 import {
@@ -44,11 +44,13 @@ import {
 import { Event as PkEvent } from "../../../db/models/Event";
 import { MapInfoPanelComponent } from "../map-info-panel/map-info-panel.component";
 import { EventCardComponent } from "../event-card/event-card.component";
-import {
+import type {
+  CommunityDirectorySpotSchema,
   CommunityInfoCardSchema,
   CommunityMergeInfoCardMode,
 } from "../../../db/schemas/CommunityPageSchema";
 import { SpotPreviewData } from "../../../db/schemas/SpotPreviewData";
+import type { SpotId } from "../../../db/schemas/SpotSchema";
 import { getSpotPriority } from "../../../db/schemas/SpotPriority";
 import { LocalSpot, Spot } from "../../../db/models/Spot";
 import { countries } from "../../../scripts/Countries";
@@ -60,7 +62,6 @@ import {
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { CommunityKnowledgeEditorComponent } from "../community-knowledge-editor/community-knowledge-editor.component";
 import { CommunityEditsService } from "../../services/firebase/firestore/community-edits.service";
-import { collectCommunitySpotDirectory } from "../../shared/community-spot-directory";
 import { environment } from "../../../environments/environment.default";
 import {
   EMPTY_EVENT_CALENDAR_FILTERS,
@@ -89,12 +90,16 @@ import {
   CommunityLocalityMergeConfirmData,
 } from "../community-locality-merge-confirm-dialog/community-locality-merge-confirm-dialog.component";
 import { AppHrefPipe } from "../../pipes/app-href.pipe";
+import { communityPickTitle } from "../../localization/community-copy";
+import { CommunitySpotDirectoryComponent } from "../community-spot-directory/community-spot-directory.component";
+import {
+  MapCommunityListComponent,
+  type CommunityListItem,
+} from "../map/map-community-list/map-community-list.component";
 
 import { CommunityFollowsService } from "../../services/firebase/firestore/community-follows.service";
 import { ShareCardService } from "../../services/share-card.service";
 import { buildAbsoluteUrlNoLocale } from "../../../scripts/Helpers";
-
-type CommunityExploreMode = "all" | "dry";
 
 type CommunityInfoCardCtaView =
   | {
@@ -108,6 +113,15 @@ type CommunityInfoCardCtaView =
       url: string;
     };
 
+/** One heading with Spot cards below it. */
+interface SpotSection {
+  key: string;
+  title: string;
+  spots: SpotPreviewData[];
+  /** More than the cards when the page shows only some of these Spots. */
+  total: number;
+}
+
 interface CommunityInfoCardView {
   id: string;
   title: string;
@@ -119,6 +133,9 @@ interface CommunityInfoCardView {
   requiresSignInForCta: boolean;
   priority: number;
 }
+
+/** More communities than this go into a panel below the first ones. */
+const FIRST_COMMUNITIES = 6;
 
 /** Fallback radius when a community has neither a saved radius nor a circle. */
 const DEFAULT_REGION_OVERRIDE_RADIUS_KM = 30;
@@ -170,6 +187,8 @@ const REBUILD_NOTE =
     MapInfoPanelComponent,
     CommunityKnowledgeEditorComponent,
     CommunityLocalityPickerComponent,
+    CommunitySpotDirectoryComponent,
+    MapCommunityListComponent,
   ],
   templateUrl: "./community-landing-page.component.html",
   styleUrl: "./community-landing-page.component.scss",
@@ -182,6 +201,7 @@ export class CommunityLandingPageComponent {
   private readonly featureTelemetry = injectFeatureTelemetry(FeatureTelemetryService);
 
   private _route = inject(ActivatedRoute);
+  private _router = inject(Router);
   private _authService = inject(AuthenticationService);
   private _landingPagesService = inject(LandingPagesService);
   private _communityEditsService = inject(CommunityEditsService);
@@ -246,7 +266,7 @@ export class CommunityLandingPageComponent {
   /** Emitted when the user clicks a spot card in panel mode. */
   selectSpot = output<SpotPreviewData>();
   /** Emitted when panel mode should close and show the map around this community. */
-  exploreCommunitySpots = output<CommunityExploreMode>();
+  exploreCommunitySpots = output<void>();
 
   isAdmin = computed(() => this._authService.isAdmin());
   private _authUser = toSignal(
@@ -513,7 +533,7 @@ export class CommunityLandingPageComponent {
       return "We could not find a PK Spot community page for this route yet.";
     }
 
-    return data.description;
+    return data.pagePath ? data.description : (data.intro ?? data.description);
   });
 
   scopeLabel = computed(() => {
@@ -565,9 +585,17 @@ export class CommunityLandingPageComponent {
         : this.communityData()?.country.code,
     ),
   );
-  childCommunities = computed(
-    () => this.communityData()?.childCommunities ?? [],
-  );
+  readonly firstCommunities = computed(() => this.communityLists().first);
+  readonly moreCommunities = computed(() => this.communityLists().more);
+  private readonly communityLists = computed(() => {
+    const communities = this.communityData()?.communities ?? [];
+    // One or two left over are better on the page than behind a click.
+    const isLong = communities.length > FIRST_COMMUNITIES + 2;
+    return {
+      first: isLong ? communities.slice(0, FIRST_COMMUNITIES) : communities,
+      more: isLong ? communities.slice(FIRST_COMMUNITIES) : [],
+    };
+  });
   communityInfoCards = computed(() =>
     this._toCommunityInfoCards(this._allInfoCards()),
   );
@@ -599,19 +627,6 @@ export class CommunityLandingPageComponent {
   knowledgeEditorCards = computed(() =>
     this.canEditKnowledge() ? this._allInfoCards() : [],
   );
-  hasFeaturedSpots = computed(() => {
-    const data = this.communityData();
-    return (
-      this.communityPickSections().length > 0 ||
-      (data?.spots?.length ?? 0) > 0 ||
-      (data?.topRatedSpots.length ?? 0) > 0 ||
-      (data?.drySpots.length ?? 0) > 0
-    );
-  });
-  featuredSpots = computed(() => {
-    const data = this.communityData();
-    return data?.spots?.length ? data.spots : (data?.topRatedSpots ?? []);
-  });
   communityPickSections = computed(() =>
     (this.communityData()?.communityPicks ?? [])
       .filter((section) => section.spots.length > 0)
@@ -627,16 +642,57 @@ export class CommunityLandingPageComponent {
         }),
       })),
   );
-  crawlerSpotDirectory = computed(() => {
+  /**
+   * The best Spots first, then the places that were built for training or are
+   * indoors, then the rest. A section without Spots does not exist.
+   */
+  readonly spotSections = computed<SpotSection[]>(() => {
     const data = this.communityData();
-    return data ? collectCommunitySpotDirectory(data) : [];
-  });
-
-  crawlerSpotDirectoryHeading = computed(() => {
-    const data = this.communityData();
-    return data
-      ? data.spotDirectoryHeading ?? `Parkour Spots in ${data.displayName}`
-      : "Parkour spot directory";
+    if (!data) return [];
+    const { places, placeCounts } = data;
+    const picks: SpotSection[] = this.communityPickSections()
+      // For apps up to 1.3.3, which do not know the sections in `places`.
+      .filter(({ category }) => !places || category !== "parkour")
+      .map(({ category, title, spots }) => ({
+        key: category,
+        title,
+        spots,
+        total: spots.length,
+      }));
+    const isLeading = ({ key }: SpotSection) =>
+      key === "standout" || key === "fallback";
+    if (!places && picks.length === 0) {
+      const spots = data.spots.length > 0 ? data.spots : data.topRatedSpots;
+      picks.push({
+        key: "fallback",
+        title: communityPickTitle("fallback"),
+        spots,
+        total: spots.length,
+      });
+    }
+    const sections = [
+      ...picks.filter(isLeading),
+      {
+        key: "gyms",
+        title: $localize`:@@community.section.gyms:Parkour gyms`,
+        spots: places?.gyms ?? [],
+        total: placeCounts?.gyms ?? 0,
+      },
+      {
+        key: "parks",
+        title: $localize`:@@community.picks.parkour:Parkour parks`,
+        spots: places?.parks ?? [],
+        total: placeCounts?.parks ?? 0,
+      },
+      {
+        key: "indoor",
+        title: $localize`:@@community.section.indoor:More indoor options`,
+        spots: places?.indoor ?? [],
+        total: 0,
+      },
+      ...picks.filter((section) => !isLeading(section)),
+    ];
+    return sections.filter(({ spots }) => spots.length > 0);
   });
 
   onSelectEvent(event: PkEvent): void {
@@ -675,22 +731,59 @@ export class CommunityLandingPageComponent {
     this.selectSpot.emit(spot);
   }
 
-  exploreMapQueryParams(mode: CommunityExploreMode): Record<string, string> {
+  onSelectDirectorySpot(spot: CommunityDirectorySpotSchema): void {
     const data = this.communityData();
-    const params: Record<string, string> = {};
-    if (data?.preferredSlug) {
-      params["community"] = data.preferredSlug;
+    this._analytics.trackEvent("community_directory_spot_selected", {
+      ...this._communityAnalyticsProperties(),
+      spot_id: spot.id,
+      page: data?.directory?.page ?? 1,
+    });
+    if (!this.panelMode()) {
+      void this._router.navigateByUrl(buildSpotCanonicalPath(spot.slug || spot.id));
+      return;
     }
-    if (mode === "dry") {
-      params["filter"] = "dry";
-    }
-    return params;
+    // Enough for the panel to show something until the Spot has loaded.
+    this.selectSpot.emit({
+      id: spot.id as SpotId,
+      slug: spot.slug,
+      name: spot.name,
+      locality: spot.locality ?? data?.displayName ?? "",
+      type: spot.type,
+      rating: spot.rating,
+      imageSrc: "",
+      isIconic: false,
+    });
   }
 
-  onExploreCommunitySpots(event: MouseEvent, mode: CommunityExploreMode): void {
+  onSelectCommunity(community: CommunityListItem): void {
+    const path = community.canonicalPath;
+    if (!path) return;
+    this._analytics.trackEvent("community_link_clicked", {
+      ...this._communityAnalyticsProperties(),
+      destination: path,
+      panel_mode: this.panelMode(),
+    });
+    this.openPath(path);
+  }
+
+  /** Opens another community, or another page of this one. */
+  openPath(path: string): void {
+    if (this.panelMode()) {
+      this.openCommunityPath.emit(path);
+    } else {
+      void this._router.navigateByUrl(path);
+    }
+  }
+
+  exploreMapQueryParams(): Record<string, string> {
+    const slug = this.communityData()?.preferredSlug;
+    return slug ? { community: slug } : {};
+  }
+
+  onExploreCommunitySpots(event: MouseEvent): void {
     this._analytics.trackEvent("community_explore_map_clicked", {
       ...this._communityAnalyticsProperties(),
-      mode,
+      mode: "all",
       panel_mode: this.panelMode(),
     });
     if (!this.panelMode()) {
@@ -698,25 +791,7 @@ export class CommunityLandingPageComponent {
     }
 
     event.preventDefault();
-    this.exploreCommunitySpots.emit(mode);
-  }
-
-  spotDirectoryPath(spot: SpotPreviewData): string {
-    return buildSpotCanonicalPath(spot.slug ?? spot.id);
-  }
-
-  spotDirectoryDescription(spot: SpotPreviewData): string {
-    const parts = [
-      spot.locality,
-      this._spotTypeLabel(spot.type),
-      this._spotAccessLabel(spot.access),
-      this._spotRatingLabel(spot.rating),
-      this._spotAmenityLabel(spot),
-    ]
-      .filter((part): part is string => !!part)
-      .filter((part, index, all) => all.indexOf(part) === index);
-
-    return parts.join(" - ");
+    this.exploreCommunitySpots.emit();
   }
 
   startKnowledgeEdit(): void {
@@ -1186,7 +1261,7 @@ export class CommunityLandingPageComponent {
   ): Promise<void> {
     const refreshed = await this._landingPagesService.getCommunityPage(
       current.preferredSlug,
-      10,
+      current.directory?.page,
     );
     if (refreshed?.communityKey === current.communityKey) {
       this._communityDataOverride.set(refreshed);
@@ -1480,36 +1555,6 @@ export class CommunityLandingPageComponent {
     return normalizedCode ? (countries[normalizedCode]?.emoji ?? "") : "";
   }
 
-  private _spotTypeLabel(type: string | null | undefined): string | null {
-    const labels: Record<string, string> = {
-      pk_park: "parkour park",
-      parkour_gym: "parkour gym",
-      street_spot: "street spot",
-      school: "schoolyard spot",
-      playground: "playground spot",
-      trampoline_park: "trampoline park",
-      gymnastics_gym: "gymnastics gym",
-    };
-    return type ? (labels[type] ?? null) : null;
-  }
-
-  private _spotAccessLabel(access: string | null | undefined): string | null {
-    const labels: Record<string, string> = {
-      public: "public access",
-      commercial: "commercial access",
-      private: "private access",
-      off_limits: "off limits",
-    };
-    return access ? (labels[access] ?? null) : null;
-  }
-
-  private _spotRatingLabel(rating: number | null | undefined): string | null {
-    if (typeof rating !== "number" || !Number.isFinite(rating) || rating <= 0) {
-      return null;
-    }
-    return `${rating}/5 rating`;
-  }
-
   private _spotPreviewPriority(spot: SpotPreviewData): number {
     return getSpotPriority({
       recent_activity_min_30d: spot.recent_activity_min_30d,
@@ -1519,15 +1564,5 @@ export class CommunityLandingPageComponent {
       isReported: spot.isReported,
       hasMedia: spot.imageSrc.trim().length > 0,
     });
-  }
-
-  private _spotAmenityLabel(spot: SpotPreviewData): string | null {
-    const amenityNames = Object.entries(spot.amenities ?? {})
-      .filter(([, value]) => value === true)
-      .map(([key]) => key.replace(/_/gu, " "));
-
-    return amenityNames.length > 0
-      ? `amenities: ${amenityNames.slice(0, 4).join(", ")}`
-      : null;
   }
 }

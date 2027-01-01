@@ -5,8 +5,6 @@ import { CommunityLandingPageData } from "../../../services/firebase/firestore/l
 import { MapIslandCommunity } from "../../map-island/map-island.component";
 import { CommunityLandingPageComponent } from "../../community-landing-page/community-landing-page.component";
 
-type CommunityExploreMode = "all" | "dry";
-
 @Component({
   selector: "app-map-community-landing-panel",
   imports: [CommunityLandingPageComponent],
@@ -26,5 +24,5 @@ export class MapCommunityLandingPanelComponent {
   selectEvent = output<PkEvent>();
   openCommunityPath = output<string>();
   selectSpot = output<SpotPreviewData>();
-  exploreCommunitySpots = output<CommunityExploreMode>();
+  exploreCommunitySpots = output<void>();
 }

@@ -80,7 +80,7 @@ const buildCommunityLandingPageData = (): CommunityLandingPageData => ({
   organisations: [],
   athletes: [],
   events: [],
-  childCommunities: [],
+  communities: [],
   eventPreviews: [],
 });
 

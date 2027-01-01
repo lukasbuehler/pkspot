@@ -24,6 +24,14 @@ describe("app routes", () => {
     expect(communityIndex).toBeLessThan(mapIndex);
   });
 
+  it("keeps the map while paging through the Spots of a community", () => {
+    // Pages with a route of their own would load a new map on the way back.
+    const owners = routes.filter((route) => route.path?.startsWith("map/communities/"));
+    expect(owners).toHaveLength(1);
+    expect(owners[0].children?.map(({ path, component, loadComponent }) => [path, component ?? loadComponent]))
+      .toEqual([["", undefined], ["page/:page", undefined]]);
+  });
+
   it("should only register canonical spot child routes under the map route", () => {
     const mapRoute = routes.find((route) => route.path === "map");
     const spotChildIndex = mapRoute?.children?.findIndex(

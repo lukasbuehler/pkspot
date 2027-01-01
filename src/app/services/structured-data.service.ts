@@ -25,7 +25,7 @@ import {
 import { buildSpotCanonicalPath } from "../../scripts/SpotRouteHelpers";
 import { communityLocalizedText } from "../../scripts/CommunityInfoCardHelpers";
 import { APP_LINKS } from "../shared/app-links";
-import { collectCommunitySpotDirectory } from "../shared/community-spot-directory";
+import { communityFeaturedSpots } from "../shared/community-featured-spots";
 import { AssetUrlService } from "./asset-url.service";
 
 type SpotStructuredData = Record<string, unknown> & {
@@ -146,11 +146,11 @@ export class StructuredDataService {
     pageData: CommunityLandingPageData,
   ): Record<string, unknown> {
     const infoCardParts = this.buildCommunityInfoCardParts(pageData);
-    const spotDirectory = collectCommunitySpotDirectory(pageData);
+    const featuredSpots = communityFeaturedSpots(pageData);
     const spotItemList =
-      spotDirectory.length > 0
+      featuredSpots.length > 0
         ? this.generateSpotItemList(
-            spotDirectory,
+            featuredSpots,
             $localize`:@@seo.list.community_spots:${pageData.displayName}:name: Parkour Spots`,
           )
         : null;

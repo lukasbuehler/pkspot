@@ -1,5 +1,5 @@
 import { communityCopy, communityPickTitle } from "../../../localization/community-copy";
-import { currentPlaceLocalization, localizedPlaceName, localizedCommunityRegion } from "../../../../scripts/CommunityPlaceNames";
+import { communityPreviewNames, currentPlaceLocalization, localizedCommunityRegion } from "../../../../scripts/CommunityPlaceNames";
 import { Injectable, inject, LOCALE_ID } from "@angular/core";
 import type { LocaleCode } from "../../../../db/models/Interfaces";
 import { Event as PkEvent } from "../../../../db/models/Event";
@@ -9,9 +9,12 @@ import {
   CommunityInfoCardSchema,
   CommunityMergeInfoCardMode,
   CommunityMergeIntoSchema,
+  CommunityNearbySchema,
   CommunityPickSectionSchema,
   CommunityPageSchema,
+  CommunityPlacesSchema,
   CommunityPrivateInfoSchema,
+  CommunitySpotDirectorySchema,
 } from "../../../../db/schemas/CommunityPageSchema";
 import { EventId, EventSchema } from "../../../../db/schemas/EventSchema";
 import { CommunitySlugSchema } from "../../../../db/schemas/CommunitySlugSchema";
@@ -35,6 +38,8 @@ import {
   buildCommunityLandingPath,
   normalizeCommunitySlug,
 } from "../../../../scripts/CommunityHelpers";
+import { communityDirectoryPath } from "../../../../scripts/CommunityDirectoryHelpers";
+import type { CommunitySearchPreview } from "../../search.service";
 import { AssetUrlService } from "../../asset-url.service";
 import { FirestoreAdapterService } from "../firestore-adapter.service";
 import { FunctionsAdapterService } from "../functions-adapter.service";
@@ -52,7 +57,11 @@ export interface CommunityLandingBreadcrumb {
   path: string;
 }
 
-export type CommunityChildSummary = CommunityChildSummarySchema;
+/** A community as the lists on a page show it. */
+export type CommunityCard = CommunitySearchPreview & {
+  /** Between the centres, on the cards of towns nearby. */
+  distanceKm?: number;
+};
 export type CommunityPickSection = CommunityPickSectionSchema;
 export type CommunityInfoCard = CommunityInfoCardSchema;
 
@@ -63,10 +72,14 @@ export interface CommunityLandingPageData {
   preferredSlug: string;
   requestedSlug: string;
   canonicalPath: string;
+  /** Set on `/page/2` and later of the Spot list, where it is the canonical address. */
+  pagePath?: string;
   title: string;
   heading?: string;
-  communityDirectoryHeading?: string;
-  spotDirectoryHeading?: string;
+  /** What the community has, in one sentence. */
+  intro?: string;
+  allSpotsHeading?: string;
+  communitiesHeading?: string;
   hasGeoNamesAttribution?: boolean;
   description: string;
   imageUrl: string;
@@ -80,6 +93,12 @@ export interface CommunityLandingPageData {
   dryCount: number;
   spots: SpotPreviewData[];
   communityPicks: CommunityPickSection[];
+  /** Missing on pages from before 1.3.4. */
+  places?: CommunityPlacesSchema;
+  /** How many of them there are; `places` may have only the first ones. */
+  placeCounts?: { gyms: number; parks: number };
+  /** One page of all Spots from A to Z. Missing on pages from before 1.3.4. */
+  directory?: CommunitySpotDirectorySchema;
   topRatedSpots: SpotPreviewData[];
   drySpots: SpotPreviewData[];
   links: CommunityPageSchema["links"];
@@ -88,7 +107,8 @@ export interface CommunityLandingPageData {
   organisations: CommunityPageSchema["organisations"];
   athletes: CommunityPageSchema["athletes"];
   events: CommunityPageSchema["events"];
-  childCommunities: CommunityChildSummary[];
+  /** The communities of a country, or the towns around a town. */
+  communities: CommunityCard[];
   eventPreviews: PkEvent[];
   merge_into?: CommunityMergeIntoSchema;
   merged_community_keys?: string[];
@@ -110,6 +130,9 @@ export interface CommunityLandingPageData {
 type CommunityPageDocument = CommunityPageSchema & { id: string };
 type CommunityPrivateInfoDocument = CommunityPrivateInfoSchema & { id: string };
 type CommunitySlugDocument = CommunitySlugSchema & { id: string };
+
+/** Spots in one section of the page. */
+const SECTION_SPOT_LIMIT = 8;
 
 const privateCommunityInfoPath = (communityKey: string): string =>
   `community_pages/${communityKey}/private_info/link_cards`;
@@ -151,10 +174,13 @@ export class LandingPagesService {
   private _assetUrls = inject(AssetUrlService);
   private _functionsAdapter = inject(FunctionsAdapterService);
 
+  /**
+   * `directoryPage` is the page of the Spot list that comes with it. Callers
+   * that do not show the list pass null.
+   */
   async getCommunityPage(
     slug: string,
-    limitCount: number = 8,
-    _includeChildCommunities: boolean = true,
+    directoryPage: number | null = 1,
   ): Promise<CommunityLandingPageData | null> {
     const normalizedSlug = normalizeCommunitySlug(slug);
     if (!normalizedSlug) {
@@ -170,39 +196,70 @@ export class LandingPagesService {
       return null;
     }
 
-    const pageDoc =
-      await this._firestoreAdapter.getDocument<CommunityPageDocument>(
+    const [pageDoc, directory] = await Promise.all([
+      this._firestoreAdapter.getDocument<CommunityPageDocument>(
         `community_pages/${slugDoc.communityKey}`,
+      ),
+      directoryPage === null
+        ? undefined
+        : this._getSpotDirectory(slugDoc.communityKey, directoryPage),
+    ]);
+
+    if (!pageDoc || pageDoc.published === false) {
+      return null;
+    }
+    // The community page works without its Spot list, a later page is nothing else.
+    if (!directory && directoryPage !== null && directoryPage > 1) {
+      return null;
+    }
+
+    return this._mapPageDoc(pageDoc, normalizedSlug, directory);
+  }
+
+  private async _getSpotDirectory(
+    communityKey: string,
+    page: number,
+  ): Promise<CommunitySpotDirectorySchema | undefined> {
+    try {
+      return (
+        (await this._firestoreAdapter.getDocument<
+          CommunitySpotDirectorySchema & { id: string }
+        >(`community_pages/${communityKey}/spot_directory/${page}`)) ?? undefined
       );
-
-    if (!pageDoc) {
-      return null;
+    } catch (error) {
+      // A later page cannot do without it, and a failure must not become a 404.
+      if (page > 1) throw error;
+      console.warn("Community Spot list unavailable", error);
+      return undefined;
     }
-
-    if (pageDoc.published === false) {
-      return null;
-    }
-
-    return this._mapPageDoc(pageDoc, normalizedSlug, limitCount);
   }
 
   private _mapPageDoc(
     pageDoc: CommunityPageDocument,
     requestedSlug: string,
-    limitCount: number,
+    directory: CommunitySpotDirectorySchema | undefined,
   ): CommunityLandingPageData {
-    const copy = communityCopy(pageDoc, this.locale);
-    const topRatedSpots = (pageDoc.topRatedSpots ?? []).slice(0, limitCount);
-    const drySpots = (pageDoc.drySpots ?? []).slice(0, limitCount);
-    const spots = (pageDoc.spots ?? pageDoc.topRatedSpots ?? []).slice(
-      0,
-      limitCount,
+    const eventPreviews = (pageDoc.eventPreviews ?? []).map((eventPreview) =>
+      this._mapEventPreview(eventPreview),
     );
+    const copy = communityCopy(pageDoc, this.locale, {
+      hasUpcomingEvents: eventPreviews.some((event) => !event.isPast()),
+      directory,
+    });
+    const communities =
+      pageDoc.scope === "locality"
+        ? (pageDoc.nearby_communities ?? [])
+        : (pageDoc.childCommunities ?? []);
+    const firstSpots = (list: SpotPreviewData[] | undefined) =>
+      (list ?? []).slice(0, SECTION_SPOT_LIMIT);
+    const topRatedSpots = firstSpots(pageDoc.topRatedSpots);
+    const drySpots = firstSpots(pageDoc.drySpots);
+    const spots = firstSpots(pageDoc.spots ?? pageDoc.topRatedSpots);
     const communityPicks = (pageDoc.communityPicks ?? [])
       .map((section) => ({
         ...section,
         title: communityPickTitle(section.category),
-        spots: (section.spots ?? []).slice(0, limitCount),
+        spots: firstSpots(section.spots),
       }))
       .filter((section) => section.spots.length > 0);
     const countrySlug =
@@ -222,11 +279,16 @@ export class LandingPagesService {
       preferredSlug: pageDoc.preferredSlug,
       requestedSlug,
       canonicalPath,
+      pagePath:
+        directory && directory.page > 1
+          ? communityDirectoryPath(canonicalPath, directory.page)
+          : undefined,
       title: copy.title,
       heading: copy.heading,
-      communityDirectoryHeading: copy.communityDirectoryHeading,
-      spotDirectoryHeading: copy.spotDirectoryHeading,
-      hasGeoNamesAttribution: !!pageDoc.place_localization || (pageDoc.childCommunities ?? []).some((child) => !!child.place_localization),
+      intro: copy.intro,
+      allSpotsHeading: copy.allSpotsHeading,
+      communitiesHeading: copy.communitiesHeading,
+      hasGeoNamesAttribution: !!pageDoc.place_localization || communities.some((community) => !!community.place_localization),
       description: copy.description,
       imageUrl:
         this._assetUrls.resolveBundledAssetUrl(
@@ -268,6 +330,12 @@ export class LandingPagesService {
       dryCount: pageDoc.counts?.dry ?? drySpots.length,
       spots,
       communityPicks,
+      places: pageDoc.places,
+      placeCounts: pageDoc.places && {
+        gyms: pageDoc.counts.gyms ?? 0,
+        parks: pageDoc.counts.parks ?? 0,
+      },
+      directory,
       topRatedSpots,
       drySpots,
       links: pageDoc.links ?? {},
@@ -276,13 +344,8 @@ export class LandingPagesService {
       organisations: pageDoc.organisations ?? [],
       athletes: pageDoc.athletes ?? [],
       events: pageDoc.events ?? [],
-      childCommunities: (pageDoc.childCommunities ?? []).map((child) => ({
-        ...child,
-        displayName: localizedPlaceName(child.place_localization, child.place_name_overrides, this.locale, child.displayName),
-      })),
-      eventPreviews: (pageDoc.eventPreviews ?? []).map((eventPreview) =>
-        this._mapEventPreview(eventPreview),
-      ),
+      communities: communities.map((community) => this._communityCard(community)),
+      eventPreviews,
       merge_into: pageDoc.merge_into,
       merged_community_keys: pageDoc.merged_community_keys ?? [],
       search_aliases: pageDoc.search_aliases ?? [],
@@ -447,41 +510,23 @@ export class LandingPagesService {
     return (cards ?? []).map(publicCommunityInfoCard);
   }
 
-  async getChildCommunities(
-    parentCommunityKey: string,
-    limitCount: number = 24,
-  ): Promise<CommunityChildSummary[]> {
-    const childDocs =
-      await this._firestoreAdapter.getCollection<CommunityPageDocument>(
-        "community_pages",
-        [
-          {
-            fieldPath: "relationships.parentKeys",
-            opStr: "array-contains",
-            value: parentCommunityKey,
-          },
-        ],
-      );
-
-    return childDocs
-      .filter((doc) => doc.published !== false)
-      .map((doc) => ({
-        communityKey: doc.communityKey,
-        scope: doc.scope,
-        displayName: doc.displayName,
-        preferredSlug: doc.preferredSlug,
-        canonicalPath:
-          doc.canonicalPath || buildCommunityLandingPath(doc.preferredSlug),
-        totalSpotCount: doc.counts?.totalSpots ?? 0,
-        dryCount: doc.counts?.dry ?? 0,
-      }))
-      .sort((left, right) => {
-        if (right.totalSpotCount !== left.totalSpotCount) {
-          return right.totalSpotCount - left.totalSpotCount;
-        }
-        return left.displayName.localeCompare(right.displayName);
-      })
-      .slice(0, limitCount);
+  private _communityCard(
+    community: CommunityChildSummarySchema | CommunityNearbySchema,
+  ): CommunityCard {
+    return {
+      id: community.communityKey,
+      communityKey: community.communityKey,
+      slug: community.preferredSlug,
+      scope: community.scope,
+      ...communityPreviewNames({ ...community }, this.locale),
+      countryCode: community.geography?.countryCode,
+      totalSpots: community.totalSpotCount,
+      canonicalPath: this._normalizeCommunityPath(
+        community.canonicalPath ||
+          buildCommunityLandingPath(community.preferredSlug),
+      ),
+      ...("distance_km" in community ? { distanceKm: community.distance_km } : {}),
+    };
   }
 
   private _mapEventPreview(preview: CommunityEventPreviewSchema): PkEvent {

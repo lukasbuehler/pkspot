@@ -779,8 +779,8 @@ async function main() {
     // A translated shell must also expose translated crawler metadata. These
     // pages use stored community facts; rendering must not depend on GeoNames.
     for (const [locale, heading, description, placeName] of [
-      ["fr", "Parkour en Suisse", "Découvre des Spots de parkour en Suisse", "Suisse"],
-      ["it", "Parkour in Svizzera", "Scopri gli Spots di parkour in Svizzera", "Svizzera"],
+      ["fr", "Parkour en Suisse", "Spots de parkour en Suisse", "Suisse"],
+      ["it", "Parkour in Svizzera", "Spot di parkour in Svizzera", "Svizzera"],
     ]) {
       const response = await fetchWithTimeout(
         `${baseUrl}/${locale}/map/communities/switzerland`,
@@ -791,7 +791,7 @@ async function main() {
       const html = await response.text();
       assertPageIdentity(html, `${locale} community`, new RegExp(escapeRegExp(placeName)));
       assert.match(html, new RegExp(`<title>${heading}[^<]*</title>`));
-      assert.match(html, new RegExp(`<meta name="description"[^>]+content="${description}`));
+      assert.match(html, new RegExp(`<meta name="description"[^>]+content="[^"]*${description}`));
       assert.match(html, new RegExp(`<link rel="canonical"[^>]+href="https://pkspot.app/${locale}/map/communities/switzerland"`));
       assertBodyCrawlerContent(html, `${locale} localized community`, [new RegExp(`<h1[^>]*>\\s*${placeName}\\s*</h1>`)]);
     }
@@ -818,7 +818,7 @@ async function main() {
     const zurichCommunityHtml = await zurichCommunityResponse.text();
     assertCrawlerSurface(zurichCommunityHtml, "Zurich community SSR route", {
       heading: /Z[üu]rich/i,
-      title: /Parkour in Z[üu]rich, Switzerland \| PK Spot Community/,
+      title: /Parkour in Z[üu]rich, Switzerland: Spots[^|]* \| PK Spot/,
       ogUrl:
         /<meta property="og:url"[^>]+content="https:\/\/pkspot\.app\/en\/map\/communities\/zuerich"/,
       body: /Z[üu]rich/i,

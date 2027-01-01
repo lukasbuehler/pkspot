@@ -1,0 +1,78 @@
+<mat-expansion-panel class="app-card directory" [expanded]="openAtFirst()">
+  <mat-expansion-panel-header>
+    <mat-panel-title>
+      <h2 class="mat-title-medium m-0">{{ heading() }}</h2>
+    </mat-panel-title>
+    <mat-panel-description class="mat-label-large">{{ total() }}</mat-panel-description>
+  </mat-expansion-panel-header>
+
+  <ul class="spots">
+    @for (row of rows(); track row.spot.id) {
+      <li class="spot">
+        <span class="mat-title-small letter" aria-hidden="true">{{ row.letter }}</span>
+        <span class="mat-body-large name">
+          <a
+            [attr.href]="row.path | appHref"
+            (click)="onSpotClick($event, row.spot)"
+            >{{ row.spot.name }}</a
+          >
+          @if (row.spot.locality) {
+            &ngsp;<span class="mat-body-small town">{{ row.spot.locality }}</span>
+          }
+        </span>
+        <span class="mat-label-large details">
+          @if (row.spot.rating) {
+            <app-spot-rating
+              [rating1to5]="row.spot.rating"
+              [isCompact]="true"
+            ></app-spot-rating>
+          }
+          @if (row.typeIcon) {
+            <mat-icon>{{ row.typeIcon }}</mat-icon>
+            <span class="cdk-visually-hidden">{{ row.typeName }}</span>
+          }
+        </span>
+      </li>
+    }
+  </ul>
+
+  @if (pages(); as pages) {
+    <nav class="pages" aria-label="Pages" i18n-aria-label="@@community.directory.pages">
+      <span class="mat-body-medium range">{{ range() }}</span>
+      @if (pages.previous; as previous) {
+        <a
+          matIconButton
+          rel="prev"
+          aria-label="Previous page"
+          i18n-aria-label="@@community.directory.previous"
+          [attr.href]="previous.path | appHref"
+          (click)="onPageClick($event, previous.path)"
+        >
+          <mat-icon>chevron_left</mat-icon>
+        </a>
+      }
+      @for (page of pages.all; track page.number) {
+        <a
+          class="page"
+          [matButton]="page.number === pages.current ? 'tonal' : 'text'"
+          [attr.aria-current]="page.number === pages.current ? 'page' : null"
+          [attr.href]="page.path | appHref"
+          (click)="onPageClick($event, page.path)"
+          >{{ page.number }}</a
+        >
+      }
+      @if (pages.next; as next) {
+        <a
+          matIconButton
+          rel="next"
+          aria-label="Next page"
+          i18n-aria-label="@@community.directory.next"
+          [attr.href]="next.path | appHref"
+          (click)="onPageClick($event, next.path)"
+        >
+          <mat-icon>chevron_right</mat-icon>
+        </a>
+      }
+    </nav>
+  }
+</mat-expansion-panel>

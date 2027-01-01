@@ -99,6 +99,12 @@ export const routes: Routes = [
       ),
     resolve: { communityLanding: communityLandingResolver },
     data: { routeName: "Community Landing" },
+    children: [
+      { path: "", pathMatch: "full", children: [] },
+      // The list of all Spots goes on here, 100 at a time. A child route, because
+      // a route of its own would load the whole map again on the way back.
+      { path: "page/:page", children: [] },
+    ],
   },
   {
     path: "map/community/:slug",

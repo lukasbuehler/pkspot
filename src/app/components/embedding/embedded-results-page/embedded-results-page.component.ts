@@ -47,7 +47,7 @@ export class EmbeddedResultsPageComponent {
           return event?.published && event.visibility === 'public' && event.discoverability.audience === 'global' && !event.viewerPolicy
             ? { kind: 'event', value: event } : null;
         }
-        const community = await this.communities.getCommunityPage(ref.id);
+        const community = await this.communities.getCommunityPage(ref.id, null);
         return community && !community.notFound ? { kind: 'community', value: community } : null;
       }));
       return { items: settled.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []),

@@ -1,3 +1,5 @@
+import { parseDirectoryPage } from "../../../scripts/CommunityDirectoryHelpers";
+
 export interface MapSpotRouteState {
   spotIdOrSlug: string | null;
   showChallenges: boolean;
@@ -14,12 +16,33 @@ function emptyMapSpotRouteState(): MapSpotRouteState {
   };
 }
 
+export interface MapCommunityRouteState {
+  slug: string;
+  /** The page of the list of all Spots. Null when the URL names none that can exist. */
+  page: number | null;
+}
+
+/** Reads `/map/communities/:slug` and `/map/communities/:slug/page/:page`. */
+export function parseMapCommunityRouteState(
+  url: string,
+): MapCommunityRouteState | null {
+  const cleanUrl = (url || "").split("?")[0].split("#")[0];
+  const match = cleanUrl.match(
+    /^\/map\/communities\/([^/]+)(?:\/page\/([^/]+))?$/u,
+  );
+  if (!match) return null;
+  return {
+    slug: decodeURIComponent(match[1]),
+    page: match[2] === undefined ? 1 : parseDirectoryPage(match[2]),
+  };
+}
+
 /** Parses spot panel state from canonical and legacy map URLs. */
 export function parseMapSpotRouteState(url: string): MapSpotRouteState {
   const cleanUrl = (url || "").split("?")[0].split("#")[0];
 
   if (
-    /^\/map\/communities\/[^/]+$/u.test(cleanUrl) ||
+    /^\/map\/communities\/[^/]+(?:\/page\/[^/]+)?$/u.test(cleanUrl) ||
     /^\/map\/events\/[^/]+$/u.test(cleanUrl)
   ) {
     return emptyMapSpotRouteState();

@@ -1,7 +1,7 @@
 import { BehaviorSubject, Subject, of } from "rxjs";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { provideRouter } from "@angular/router";
+import { Router, provideRouter } from "@angular/router";
 import { ActivatedRoute } from "@angular/router";
 import { signal } from "@angular/core";
 import { MatSnackBar } from "@angular/material/snack-bar";
@@ -15,7 +15,9 @@ import {
   CommunityLandingPageData,
   LandingPagesService,
 } from "../../services/firebase/firestore/landing-pages.service";
+import type { CommunityPickCategory } from "../../../db/schemas/CommunityPageSchema";
 import { SpotPreviewData } from "../../../db/schemas/SpotPreviewData";
+import { buildSpotDirectory } from "../../../scripts/CommunityDirectoryHelpers";
 import { StorageService } from "../../services/firebase/storage.service";
 import { MapsApiService } from "../../services/maps-api.service";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
@@ -57,15 +59,16 @@ const communityData: CommunityLandingPageData = {
   athletes: [],
   events: [],
   eventPreviews: [],
-  childCommunities: [
+  communitiesHeading: "Communities in Switzerland",
+  communities: [
     {
+      id: "locality:ch:zh:zuerich",
       communityKey: "locality:ch:zh:zuerich",
       scope: "locality",
       displayName: "Zuerich",
-      preferredSlug: "zuerich",
+      slug: "zuerich",
       canonicalPath: "/map/communities/zuerich",
-      totalSpotCount: 140,
-      dryCount: 7,
+      totalSpots: 140,
     },
   ],
 };
@@ -284,7 +287,7 @@ describe("CommunityLandingPageComponent", () => {
     fixture.detectChanges();
 
     const link = fixture.nativeElement.querySelector(
-      ".community-link-card"
+      ".community-row"
     ) as HTMLAnchorElement;
     expect(link.tagName).toBe("A");
     expect(link.getAttribute("href")).toBe("/map/communities/zuerich");
@@ -294,7 +297,7 @@ describe("CommunityLandingPageComponent", () => {
     expect(openCommunityPath).toHaveBeenCalledWith("/map/communities/zuerich");
   });
 
-  it("keeps child communities as router links on the full community page", () => {
+  it("navigates to child communities from the full community page", () => {
     const openCommunityPath = vi.fn();
     fixture.componentRef.setInput("communityDataInput", communityData);
     fixture.componentRef.setInput("panelMode", false);
@@ -302,11 +305,14 @@ describe("CommunityLandingPageComponent", () => {
     fixture.detectChanges();
 
     const link = fixture.nativeElement.querySelector(
-      ".community-link-card"
+      ".community-row"
     ) as HTMLAnchorElement;
     expect(link.tagName).toBe("A");
     expect(link.getAttribute("href")).toBe("/map/communities/zuerich");
 
+    const navigate = vi.spyOn(TestBed.inject(Router), "navigateByUrl").mockResolvedValue(true);
+    link.click();
+    expect(navigate).toHaveBeenCalledWith("/map/communities/zuerich");
     expect(openCommunityPath).not.toHaveBeenCalled();
   });
 
@@ -354,9 +360,6 @@ describe("CommunityLandingPageComponent", () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain("Spots");
-    expect(fixture.nativeElement.textContent).not.toContain(
-      "featured spot sections yet",
-    );
     expect(
       fixture.nativeElement.querySelector("app-spot-preview-card"),
     ).not.toBeNull();
@@ -447,77 +450,116 @@ describe("CommunityLandingPageComponent", () => {
     ).toEqual(["overground", "rocketman"]);
   });
 
-  it("renders a crawler-readable text directory with spot links", () => {
-    fixture.componentRef.setInput("communityDataInput", {
-      ...communityData,
-      displayName: "Zuerich",
-      spots: [
-        {
-          id: "mfo-park",
-          slug: "mfo-park",
-          name: "MFO Park",
-          locality: "Zuerich",
-          imageSrc: "/assets/spot_placeholder.png",
-          isIconic: true,
-          type: "pk_park",
-          access: "public",
-          rating: 4.8,
-          amenities: {
-            covered: true,
-            lighting: true,
-          },
-        },
-        {
-          id: "mfo-park",
-          slug: "mfo-park",
-          name: "MFO Park",
-          locality: "Zuerich",
-          imageSrc: "/assets/spot_placeholder.png",
-          isIconic: true,
-        },
-      ],
+  describe("sections", () => {
+    const spot = (id: string): SpotPreviewData => ({
+      id: id as SpotPreviewData["id"],
+      slug: id,
+      name: id,
+      locality: "Zuerich",
+      imageSrc: "",
+      isIconic: false,
     });
-    fixture.componentRef.setInput("panelMode", false);
-    fixture.detectChanges();
-
-    const directory = fixture.nativeElement.querySelector(
-      ".spot-text-directory",
-    ) as HTMLElement | null;
-    const links = [
-      ...fixture.nativeElement.querySelectorAll(".spot-text-directory a"),
-    ] as HTMLAnchorElement[];
-
-    expect(directory?.textContent).toContain("Parkour Spots in Zuerich");
-    expect(directory?.textContent).toContain("MFO Park");
-    expect(directory?.textContent).toContain("Zuerich");
-    expect(directory?.textContent).toContain("parkour park");
-    expect(directory?.textContent).toContain("public access");
-    expect(directory?.textContent).toContain("amenities: covered, lighting");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      "/map/spots/mfo-park",
-    ]);
-  });
-
-  it("keeps the crawler text directory out of panel mode", () => {
-    fixture.componentRef.setInput("communityDataInput", {
-      ...communityData,
-      spots: [
-        {
-          id: "spot-1",
-          slug: "spot-one",
-          name: "Spot One",
-          locality: "Zuerich",
-          imageSrc: "/assets/spot_placeholder.png",
-          isIconic: false,
-        },
-      ],
+    const pick = (category: CommunityPickCategory, ...ids: string[]) => ({
+      category,
+      title: category,
+      spots: ids.map(spot),
     });
-    fixture.componentRef.setInput("panelMode", true);
-    fixture.detectChanges();
+    const list = buildSpotDirectory(
+      Array.from({ length: 101 }, (_, index) => ({ id: `s${index}`, name: `Spot ${index}` })),
+    );
+    const show = (data: Partial<CommunityLandingPageData>) => {
+      fixture.componentRef.setInput("panelMode", true);
+      fixture.componentRef.setInput("communityDataInput", { ...communityData, ...data });
+      fixture.detectChanges();
+    };
+    const headings = () =>
+      [...fixture.nativeElement.querySelectorAll("h2")].map((heading: HTMLElement) =>
+        heading.textContent!.trim(),
+      );
 
-    expect(
-      fixture.nativeElement.querySelector(".spot-text-directory"),
-    ).toBeNull();
+    it("come in the order of what people look for, and only where there is something", () => {
+      show({
+        allSpotsHeading: "All Spots in Switzerland",
+        directory: list[0],
+        placeCounts: { gyms: 15, parks: 1 },
+        places: { gyms: [spot("gym")], parks: [spot("park")], indoor: [] },
+        communityPicks: [
+          pick("standout", "best"),
+          pick("parkour", "gym", "park"),
+          pick("summer", "pool"),
+        ],
+      });
+
+      expect(headings()).toEqual([
+        "standout",
+        "Parkour gyms",
+        "Parkour parks",
+        "summer",
+        "All Spots in Switzerland",
+        "Communities in Switzerland",
+      ]);
+      expect(
+        [...fixture.nativeElement.querySelectorAll(".section-count")].map(
+          (count: HTMLElement) => count.textContent,
+        ),
+      ).toEqual(["1 of 15"]);
+      expect(fixture.nativeElement.querySelectorAll(".spots a")).toHaveLength(100);
+    });
+
+    it("show the old section for parks on pages from before 1.3.4", () => {
+      show({ communityPicks: [pick("parkour", "park")] });
+
+      expect(headings()).toEqual(["parkour", "Communities in Switzerland"]);
+    });
+
+    it("leave only the list on its later pages", () => {
+      const openCommunityPath = vi.fn();
+      const selectSpot = vi.fn();
+      fixture.componentInstance.openCommunityPath.subscribe(openCommunityPath);
+      fixture.componentInstance.selectSpot.subscribe(selectSpot);
+      show({
+        allSpotsHeading: "All Spots in Switzerland",
+        intro: "There are 101 parkour Spots.",
+        description: "Page 2 of 2.",
+        directory: list[1],
+        pagePath: "/map/communities/switzerland/page/2",
+        communityPicks: [pick("standout", "best")],
+      });
+      const click = (selector: string) =>
+        (fixture.nativeElement.querySelector(selector) as HTMLElement).click();
+
+      expect(headings()).toEqual(["All Spots in Switzerland"]);
+      expect(fixture.nativeElement.textContent).toContain("Page 2 of 2.");
+      expect(fixture.nativeElement.textContent).not.toContain("There are 101");
+
+      click('a[href="/map/communities/switzerland"]');
+      expect(openCommunityPath).toHaveBeenLastCalledWith("/map/communities/switzerland");
+      click("a[rel=prev]");
+      expect(openCommunityPath).toHaveBeenCalledTimes(2);
+      click(".spots a");
+      expect(selectSpot).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "s100", name: "Spot 100", locality: "Switzerland" }),
+      );
+    });
+
+    it("keep the links to all communities on the page, the smaller ones in a panel", () => {
+      const communities = (count: number) =>
+        Array.from({ length: count }, (_, index) => ({
+          ...communityData.communities[0],
+          communityKey: `c${index}`,
+          canonicalPath: `/map/communities/c${index}`,
+        }));
+      const count = (selector: string) =>
+        fixture.nativeElement.querySelectorAll(`${selector} .community-row`).length;
+
+      show({ communities: communities(8) });
+      expect(count("app-map-community-list")).toBe(8);
+      expect(count(".more-communities")).toBe(0);
+
+      show({ communities: communities(44) });
+      expect(count("app-map-community-list")).toBe(44);
+      expect(count(".more-communities")).toBe(38);
+    });
   });
 
   it("shows group chat cards without invite links while signed out", () => {
@@ -854,7 +896,7 @@ describe("CommunityLandingPageComponent", () => {
         { name: "Denmark", path: "/map/communities/denmark" },
         { name: "Copenhagen", path: "/map/communities/copenhagen" },
       ],
-      childCommunities: [],
+      communities: [],
     };
     getCommunityMergeAdminState.mockResolvedValue({
       candidates: [
@@ -894,7 +936,7 @@ describe("CommunityLandingPageComponent", () => {
       canonicalPath: "/map/communities/copenhagen",
       country: { code: "DK", name: "Denmark", slug: "denmark" },
       locality: { name: "Copenhagen", slug: "copenhagen" },
-      childCommunities: [],
+      communities: [],
     };
     getCommunityMergeAdminState
       .mockResolvedValueOnce({ candidates: [], mergedLocalities: [] })
@@ -954,7 +996,7 @@ describe("CommunityLandingPageComponent", () => {
       canonicalPath: "/map/communities/sydney",
       country: { code: "AU", name: "Australia", slug: "australia" },
       locality: { name: "Sydney", slug: "sydney" },
-      childCommunities: [],
+      communities: [],
     };
     const locality = (
       name: string,
@@ -1094,7 +1136,7 @@ describe("CommunityLandingPageComponent", () => {
       canonicalPath: "/map/communities/copenhagen",
       country: { code: "DK", name: "Denmark", slug: "denmark" },
       locality: { name: "Copenhagen", slug: "copenhagen" },
-      childCommunities: [],
+      communities: [],
     };
     const candidate = {
       communityKey: "locality:dk:84:frederiksberg",

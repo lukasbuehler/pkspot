@@ -250,7 +250,19 @@
       </section>
     }
 
-    @if (!data.notFound) {
+    @if (data.pagePath) {
+      <section class="content-section">
+        <a
+          matButton
+          [attr.href]="data.canonicalPath | appHref"
+          (click)="onCommunityPathClick($event, data.canonicalPath)"
+        >
+          <mat-icon>arrow_back</mat-icon>
+          <span>{{ data.displayName }}</span>
+        </a>
+      </section>
+      <ng-container [ngTemplateOutlet]="allSpots"></ng-container>
+    } @else if (!data.notFound) {
       @if (communityInfoCards().length > 0) {
         <div
           class="knowledge-reveal"
@@ -392,32 +404,43 @@
         </section>
       }
 
-      @if (communityPickSections().length > 0) {
-        @for (section of communityPickSections(); track section.category) {
-          <section class="content-section">
-            <div class="collapsible" data-sheet-progress>
-              <div class="section-heading">
-                <h2 class="mat-title-large m-0">{{ section.title }}</h2>
-              </div>
+      @for (section of spotSections(); track section.key) {
+        <section class="content-section">
+          <div class="collapsible" data-sheet-progress>
+            <div class="section-heading section-heading-row">
+              <h2 class="mat-title-large m-0">{{ section.title }}</h2>
+              @if (section.total > section.spots.length) {
+                <span
+                  class="mat-label-large section-count"
+                  i18n="@@community.section.count"
+                  >{{ section.spots.length }} of {{ section.total }}</span
+                >
+              }
             </div>
+          </div>
 
-            <app-spot-list
-              [highlightedSpots]="section.spots"
-              [spots]="[]"
-              [enableAnimation]="false"
-              [hideHeader]="true"
-              [withHrefLink]="!panelMode()"
-              [text]="section.title"
-              (spotClick)="onSelectSpot($event)"
-            ></app-spot-list>
-          </section>
-        }
+          <app-spot-list
+            [highlightedSpots]="section.spots"
+            [spots]="[]"
+            [enableAnimation]="false"
+            [hideHeader]="true"
+            [withHrefLink]="!panelMode()"
+            [text]="section.title"
+            [place]="data.scope === 'locality' ? data.displayName : ''"
+            (spotClick)="onSelectSpot($event)"
+          ></app-spot-list>
+        </section>
+      }
+
+      <ng-container [ngTemplateOutlet]="allSpots"></ng-container>
+
+      @if (totalSpotCount() > 0) {
         <section class="content-section community-explore-section">
           <a
             mat-stroked-button
             routerLink="/map"
-            [queryParams]="exploreMapQueryParams('all')"
-            (click)="onExploreCommunitySpots($event, 'all')"
+            [queryParams]="exploreMapQueryParams()"
+            (click)="onExploreCommunitySpots($event)"
           >
             <mat-icon>travel_explore</mat-icon>
             <span i18n="@@community.explore_more_spots"
@@ -425,75 +448,35 @@
             >
           </a>
         </section>
-      } @else {
-        @if (featuredSpots().length > 0) {
-          <section class="content-section">
-            <div class="section-heading">
-              <h2 class="mat-title-large m-0">Spots</h2>
-            </div>
-
-            <app-spot-list
-              [highlightedSpots]="featuredSpots()"
-              [spots]="[]"
-              [enableAnimation]="false"
-              [hideHeader]="true"
-              [withHrefLink]="!panelMode()"
-              [text]="'Community Spots'"
-              (spotClick)="onSelectSpot($event)"
-            ></app-spot-list>
-            <a
-              mat-stroked-button
-              routerLink="/map"
-              [queryParams]="exploreMapQueryParams('all')"
-              (click)="onExploreCommunitySpots($event, 'all')"
-            >
-              <mat-icon>travel_explore</mat-icon>
-              <span i18n="@@community.explore_more_spots"
-                >Explore more spots</span
-              >
-            </a>
-          </section>
-        }
-        @if (data.drySpots.length > 0) {
-          <section class="content-section">
-            <div
-              class="section-heading collapsible"
-              data-sheet-progress
-              [attr.data-collapsed]="openProgress() < 0.1 ? 'true' : null"
-            >
-              <h2 class="mat-title-large m-0">Dry Spots</h2>
-            </div>
-
-            <app-spot-list
-              [highlightedSpots]="data.drySpots"
-              [spots]="[]"
-              [enableAnimation]="false"
-              [hideHeader]="true"
-              [withHrefLink]="!panelMode()"
-              [text]="'Dry Spots'"
-              (spotClick)="onSelectSpot($event)"
-            ></app-spot-list>
-            <a
-              mat-stroked-button
-              routerLink="/map"
-              [queryParams]="exploreMapQueryParams('dry')"
-              (click)="onExploreCommunitySpots($event, 'dry')"
-            >
-              <mat-icon>travel_explore</mat-icon>
-              <span i18n="@@community.explore_dry_spots"
-                >Explore dry spots</span
-              >
-            </a>
-          </section>
-        }
       }
 
-      @if (!hasFeaturedSpots()) {
-        <section class="manual-state">
-          <p class="mat-body-medium m-0">
-            This community page is live, but it does not have featured spot
-            sections yet.
-          </p>
+      @if (firstCommunities().length > 0) {
+        <section class="content-section">
+          <div class="section-heading">
+            <h2 class="mat-title-large m-0">{{ data.communitiesHeading }}</h2>
+          </div>
+          <app-map-community-list
+            [communities]="firstCommunities()"
+            [wrap]="true"
+            (selectCommunity)="onSelectCommunity($event)"
+          ></app-map-community-list>
+          @if (moreCommunities().length > 0) {
+            <mat-expansion-panel class="app-card more-communities">
+              <mat-expansion-panel-header>
+                <mat-panel-title i18n="@@community.directory.more_communities">
+                  More communities
+                </mat-panel-title>
+                <mat-panel-description class="mat-label-large">
+                  {{ moreCommunities().length }}
+                </mat-panel-description>
+              </mat-expansion-panel-header>
+              <app-map-community-list
+                [communities]="moreCommunities()"
+                [wrap]="true"
+                (selectCommunity)="onSelectCommunity($event)"
+              ></app-map-community-list>
+            </mat-expansion-panel>
+          }
         </section>
       }
 
@@ -566,74 +549,6 @@
           </div>
         </div>
       </section>
-
-      @if (childCommunities().length > 0) {
-        <section class="content-section">
-          <div class="section-heading">
-            <p class="section-eyebrow m-0" i18n="@@community.directory.countryLabel">Country Directory</p>
-            <h2 class="mat-title-large m-0">{{ data.communityDirectoryHeading ?? data.displayName }}</h2>
-          </div>
-
-          <div class="community-directory-grid">
-            @for (child of childCommunities(); track child.communityKey) {
-              @if (panelMode()) {
-                <a
-                  class="community-link-card"
-                  [href]="child.canonicalPath | appHref"
-                  (click)="onCommunityPathClick($event, child.canonicalPath)"
-                >
-                  <span class="community-link-name">
-                    {{ child.displayName }}
-                  </span>
-                  <span class="community-link-meta">
-                    {{ child.totalSpotCount }} spots
-                    @if (child.dryCount > 0) {
-                      <span>· {{ child.dryCount }} dry</span>
-                    }
-                  </span>
-                </a>
-              } @else {
-                <a
-                  class="community-link-card"
-                  [routerLink]="child.canonicalPath"
-                >
-                  <span class="community-link-name">
-                    {{ child.displayName }}
-                  </span>
-                  <span class="community-link-meta">
-                    {{ child.totalSpotCount }} spots
-                    @if (child.dryCount > 0) {
-                      <span>· {{ child.dryCount }} dry</span>
-                    }
-                  </span>
-                </a>
-              }
-            }
-          </div>
-        </section>
-      }
-
-      @if (!panelMode() && crawlerSpotDirectory().length > 0) {
-        <section class="content-section spot-text-directory">
-          <div class="section-heading">
-            <p class="section-eyebrow m-0" i18n="@@community.directory.spotLabel">Spot Directory</p>
-            <h2 class="mat-title-large m-0">
-              {{ crawlerSpotDirectoryHeading() }}
-            </h2>
-          </div>
-
-          <ul class="spot-text-directory-list">
-            @for (spot of crawlerSpotDirectory(); track spot.slug ?? spot.id) {
-              <li>
-                <a [routerLink]="spotDirectoryPath(spot)">{{ spot.name }}</a>
-                @if (spotDirectoryDescription(spot); as description) {
-                  <span> - {{ description }}</span>
-                }
-              </li>
-            }
-          </ul>
-        </section>
-      }
     }
 
     @if (lastUpdatedDate(); as lastUpdated) {
@@ -1019,6 +934,22 @@
     </div>
   </ng-template>
 }
+
+<ng-template #allSpots>
+  @if (communityData(); as data) {
+    @if (data.directory; as directory) {
+      <section class="content-section">
+        <app-community-spot-directory
+          [directory]="directory"
+          [heading]="data.allSpotsHeading ?? data.displayName"
+          [communityPath]="data.canonicalPath"
+          (selectSpot)="onSelectDirectorySpot($event)"
+          (openPage)="openPath($event)"
+        ></app-community-spot-directory>
+      </section>
+    }
+  }
+</ng-template>
 
 <ng-template #communityActions>
   <div class="community-actions">

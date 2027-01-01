@@ -1,8 +1,20 @@
-import { ChangeDetectionStrategy, Component, input, output } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  LOCALE_ID,
+  output,
+} from "@angular/core";
 import { MatIconModule } from "@angular/material/icon";
 import { countries } from "../../../../scripts/Countries";
 import { CommunitySearchPreview } from "../../../services/search.service";
 import { AppHrefPipe } from "../../../pipes/app-href.pipe";
+
+export type CommunityListItem = CommunitySearchPreview & {
+  /** From the place that the list is about. */
+  distanceKm?: number;
+};
 
 @Component({
   selector: "app-map-community-list",
@@ -12,7 +24,9 @@ import { AppHrefPipe } from "../../../pipes/app-href.pipe";
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MapCommunityListComponent {
-  communities = input<readonly CommunitySearchPreview[]>([]);
+  private readonly locale = inject(LOCALE_ID);
+
+  communities = input<readonly CommunityListItem[]>([]);
   /** Lays the rows out side by side when the container has room. */
   wrap = input(false);
   selectCommunity = output<CommunitySearchPreview>();
@@ -24,6 +38,14 @@ export class MapCommunityListComponent {
 
     event.preventDefault();
     this.selectCommunity.emit(community);
+  }
+
+  distance(km: number): string {
+    return new Intl.NumberFormat(this.locale, {
+      style: "unit",
+      unit: "kilometer",
+      maximumFractionDigits: 0,
+    }).format(Math.max(1, km));
   }
 
   subtitle(community: CommunitySearchPreview): string {

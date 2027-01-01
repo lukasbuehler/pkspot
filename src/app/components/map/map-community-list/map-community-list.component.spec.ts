@@ -40,6 +40,21 @@ describe("MapCommunityListComponent", () => {
     ).toBe(true);
   });
 
+  it("says how far away a community is when it knows", () => {
+    fixture.componentRef.setInput("communities", [
+      { ...community({}), distanceKm: 14 },
+      { ...community({ communityKey: "b" }), distanceKm: 0 },
+      community({ communityKey: "c" }),
+    ]);
+    fixture.detectChanges();
+
+    expect(
+      fixture.debugElement
+        .queryAll(By.css(".community-meta"))
+        .map(({ nativeElement }) => nativeElement.textContent.replace(/\s+/gu, " ").trim()),
+    ).toEqual(["492 spots · 14 km", "492 spots · 1 km", "492 spots"]);
+  });
+
   it("uses flag avatars and no repeated subtitle for country communities", () => {
     fixture.componentRef.setInput("communities", [
       community({ countryCode: "CH" }),

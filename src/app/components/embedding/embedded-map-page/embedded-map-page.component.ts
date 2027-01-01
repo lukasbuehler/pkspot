@@ -75,7 +75,7 @@ export class EmbeddedMapPageComponent {
   readonly spotCardOffsetY = EMBEDDED_SPOT_CARD_OFFSET_Y;
 
   private async loadCommunity(slug: string): Promise<EmbeddedMapView | null> {
-    const page = await this.communities.getCommunityPage(slug);
+    const page = await this.communities.getCommunityPage(slug, null);
     const [lat, lng] = page?.boundsCenter ?? [];
     const radiusM = page?.boundsRadiusM;
     if (!page || page.notFound || lat === undefined || lng === undefined || !radiusM) return null;

@@ -8,6 +8,7 @@ import {
 import { humanizeSlugSegment } from "../../scripts/SpotLandingHelpers";
 import { MetaTagService } from "../services/meta-tag.service";
 import { StructuredDataService } from "../services/structured-data.service";
+import { parseDirectoryPage } from "../../scripts/CommunityDirectoryHelpers";
 import { permanentCanonicalRedirect } from "./canonical-redirect";
 import {
   CommunityLandingPageData,
@@ -32,14 +33,22 @@ export const communityLandingResolver: ResolveFn<
   const isServer = isPlatformServer(inject(PLATFORM_ID));
 
   const requestedSlug = normalizeCommunitySlug(route.paramMap.get("slug"));
-  const pageData = await landingPagesService.getCommunityPage(requestedSlug);
+  // Later pages of the Spot list: `/map/communities/:slug/page/:page`.
+  const requestedPage = route.firstChild?.paramMap.get("page") ?? null;
+  const directoryPage =
+    requestedPage === null ? 1 : parseDirectoryPage(requestedPage);
+  const pageData = directoryPage
+    ? await landingPagesService.getCommunityPage(requestedSlug, directoryPage)
+    : null;
 
   for (const id of COMMUNITY_STRUCTURED_DATA_IDS) {
     structuredDataService.removeStructuredData(id);
   }
 
   if (!pageData) {
-    const canonicalPath = buildCommunityLandingPath(requestedSlug);
+    const canonicalPath =
+      buildCommunityLandingPath(requestedSlug) +
+      (requestedPage ? `/page/${encodeURIComponent(requestedPage)}` : "");
     const pageTitle = `${humanizeSlugSegment(requestedSlug)} Community`;
 
     if (responseInit) responseInit.status = 404;
@@ -82,7 +91,7 @@ export const communityLandingResolver: ResolveFn<
       organisations: [],
       athletes: [],
       events: [],
-      childCommunities: [],
+      communities: [],
       eventPreviews: [],
       notFound: true,
     };
@@ -96,16 +105,17 @@ export const communityLandingResolver: ResolveFn<
   // community's own preferred-slug path so inconsistent data cannot produce a
   // redirect loop or send crawlers off the community namespace.
   const canonicalSlug = normalizeCommunitySlug(pageData.preferredSlug);
+  // The first page of the Spot list is the community page itself.
   if (
     isServer &&
     canonicalSlug &&
-    route.paramMap.get("slug") !== canonicalSlug &&
+    (route.paramMap.get("slug") !== canonicalSlug || requestedPage === "1") &&
     pageData.canonicalPath === buildCommunityLandingPath(canonicalSlug)
   ) {
     return permanentCanonicalRedirect(
       router,
       responseInit,
-      pageData.canonicalPath,
+      pageData.pagePath ?? pageData.canonicalPath,
       route.queryParams,
     );
   }
@@ -119,18 +129,22 @@ export const communityLandingResolver: ResolveFn<
     pageData.title,
     pageData.description,
     pageData.imageUrl,
-    pageData.canonicalPath,
+    pageData.pagePath ?? pageData.canonicalPath,
   );
 
-  structuredDataService.addStructuredData(
-    "community-page",
-    structuredDataService.generateCommunityLandingPageData(pageData),
-  );
   structuredDataService.addStructuredData(
     "community-breadcrumbs",
     structuredDataService.generateBreadcrumbList(
       structuredDataService.buildCommunityBreadcrumbs(pageData),
     ),
+  );
+
+  // Later pages have the list and nothing of what the community page describes.
+  if (pageData.pagePath) return pageData;
+
+  structuredDataService.addStructuredData(
+    "community-page",
+    structuredDataService.generateCommunityLandingPageData(pageData),
   );
 
   const communitySpots =

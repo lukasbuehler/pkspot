@@ -83,7 +83,7 @@ describe("communityLandingResolver", () => {
       organisations: [],
       athletes: [],
       events: [],
-      childCommunities: [],
+      communities: [],
     });
 
     const route = {
@@ -143,10 +143,18 @@ describe("communityLandingResolver", () => {
       topRatedSpots: [],
       drySpots: [],
     });
-    const resolve = (slug: string, queryParams: Record<string, string> = {}) =>
+    const resolve = (
+      slug: string,
+      queryParams: Record<string, string> = {},
+      page?: string,
+    ) =>
       TestBed.runInInjectionContext(() =>
         communityLandingResolver(
-          { paramMap: convertToParamMap({ slug }), queryParams } as any,
+          {
+            paramMap: convertToParamMap({ slug }),
+            firstChild: { paramMap: convertToParamMap(page ? { page } : {}) },
+            queryParams,
+          } as any,
           {} as any,
         ),
       );
@@ -157,6 +165,43 @@ describe("communityLandingResolver", () => {
 
     beforeEach(() => {
       TestBed.overrideProvider(PLATFORM_ID, { useValue: "server" });
+    });
+
+    it("describes a later page of the Spot list as itself", async () => {
+      const page = { ...pageFor("london", "london"), pagePath: "/map/communities/london/page/2" };
+      landingPagesService.getCommunityPage.mockResolvedValue(page);
+
+      expect(await resolve("london", {}, "2")).toBe(page);
+      expect(landingPagesService.getCommunityPage).toHaveBeenCalledWith("london", 2);
+      expect(responseInit.status).toBe(200);
+      expect(metaTagService.setCommunityLandingMetaTags).toHaveBeenCalledWith(
+        "london", "", "assets/banner_1200x630.png", "/map/communities/london/page/2",
+      );
+      expect(structuredDataService.addStructuredData.mock.calls.map(([id]) => id)).toEqual([
+        "community-breadcrumbs",
+      ]);
+    });
+
+    it("keeps the page when the community has moved, and has no page 1", async () => {
+      landingPagesService.getCommunityPage.mockResolvedValue({
+        ...pageFor("melbourne", "southbank"),
+        pagePath: "/map/communities/melbourne/page/2",
+      });
+      expect(redirectUrl(await resolve("southbank", {}, "2"))).toBe("/map/communities/melbourne/page/2");
+
+      landingPagesService.getCommunityPage.mockResolvedValue(pageFor("london", "london"));
+      expect(redirectUrl(await resolve("london", {}, "1"))).toBe("/map/communities/london");
+      expect(responseInit.status).toBe(301);
+    });
+
+    it.each(["0", "-1", "two", "99"])("answers 404 for the list page %s", async (page) => {
+      landingPagesService.getCommunityPage.mockResolvedValue(null);
+
+      expect((await resolve("london", {}, page) as any).notFound).toBe(true);
+      expect(responseInit.status).toBe(404);
+      expect(metaTagService.setStaticPageMetaTags.mock.calls[0][3]).toBe(
+        `/map/communities/london/page/${page}`,
+      );
     });
 
     it.each([

@@ -228,7 +228,12 @@ import type {
   EventPromoDismissalRecord,
 } from "./map-event-promo-dismissal";
 import { getNextEventPromoDismissal } from "./map-event-promo-dismissal";
-import { parseMapSpotRouteState } from "./map-route-state";
+import { communityDirectoryPath } from "../../../scripts/CommunityDirectoryHelpers";
+import { communityFeaturedSpots } from "../../shared/community-featured-spots";
+import {
+  parseMapCommunityRouteState,
+  parseMapSpotRouteState,
+} from "./map-route-state";
 import { WeatherService } from "../../weather/weather.service";
 import {
   getViewportCenter,
@@ -1913,7 +1918,7 @@ export class MapPageComponent
       this._location.go(community.canonicalPath);
     }
     this._landingPagesService
-      .getCommunityPage(community.slug, 8, false)
+      .getCommunityPage(community.slug)
       .then((full) => {
         if (
           requestVersion !== this._communityRouteLoadVersion ||
@@ -2134,21 +2139,25 @@ export class MapPageComponent
   }
 
   openCommunityPath(path: string): void {
-    const cleanPath = path.split("?")[0].split("#")[0];
-    const slug = decodeURIComponent(
-      cleanPath.split("/").filter(Boolean).pop() ?? "",
-    );
-    if (!slug) {
+    const route = parseMapCommunityRouteState(path);
+    if (!route?.page) {
       return;
     }
 
-    const nextPath = `/map/communities/${encodeURIComponent(slug)}`;
-    this.panelBackTarget.set(this._getCurrentPanelBackTarget(nextPath));
+    const nextPath = communityDirectoryPath(
+      `/map/communities/${encodeURIComponent(route.slug)}`,
+      route.page,
+    );
+    const current = this.selectedCommunityLanding();
+    // Another page of the same list keeps the way back to where it was opened.
+    if (!current || !this._communityMatchesSlug(current, route.slug)) {
+      this.panelBackTarget.set(this._getCurrentPanelBackTarget(nextPath));
+    }
     this._location.go(nextPath);
     void this._syncMapPanelStateFromUrl(nextPath);
   }
 
-  exploreCommunitySpots(mode: "all" | "dry"): void {
+  exploreCommunitySpots(): void {
     const community = this.selectedCommunityLanding();
     if (!community) {
       return;
@@ -2159,9 +2168,7 @@ export class MapPageComponent
     this.pendingCommunityLanding.set(null);
     this.panelBackTarget.set(null);
 
-    if (mode === "dry") {
-      this.filterChipChanged("dry");
-    } else if (this.selectedFilter() === "dry") {
+    if (this.selectedFilter() === "dry") {
       this.filterChipChanged("");
     } else {
       this.updateMapURL();
@@ -3004,7 +3011,8 @@ export class MapPageComponent
         this.metaTagService.setSpotMetaTags(spot, canonicalPath);
       } else if (community) {
         this.metaTagService.setCommunityLandingMetaTags(
-          community.title, community.description, community.imageUrl, community.canonicalPath,
+          community.title, community.description, community.imageUrl,
+          community.pagePath ?? community.canonicalPath,
         );
       } else if (!this.isServer && !this._locationTargetsMapEntity()) {
         // While a Spot, community, or event URL is still loading, keep its
@@ -4823,7 +4831,7 @@ export class MapPageComponent
     } else if (pendingEvent) {
       path = `/map/events/${encodeURIComponent(pendingEvent.idOrSlug)}`;
     } else if (communityLanding) {
-      path = communityLanding.canonicalPath;
+      path = communityLanding.pagePath ?? communityLanding.canonicalPath;
     } else if (pendingCommunityLanding?.canonicalPath) {
       path = pendingCommunityLanding.canonicalPath;
     } else {
@@ -5468,11 +5476,10 @@ export class MapPageComponent
   }
 
   private async _syncMapPanelStateFromUrl(url: string): Promise<void> {
-    const cleanUrl = (url || "").split("?")[0].split("#")[0];
-    const communityMatch = cleanUrl.match(/^\/map\/communities\/([^/]+)$/u);
+    const communityRoute = parseMapCommunityRouteState(url);
 
-    if (communityMatch) {
-      const slug = decodeURIComponent(communityMatch[1]);
+    if (communityRoute) {
+      const { slug, page } = communityRoute;
       const current = this.selectedCommunityLanding();
       this.selectedEvent.set(null);
       this.pendingEventPreview.set(null);
@@ -5483,7 +5490,7 @@ export class MapPageComponent
       this.closeChallenge(false);
       this.showSpotEditHistory.set(false);
 
-      if (current && this._communityMatchesSlug(current, slug)) {
+      if (current && this._showsCommunityPage(current, slug, page)) {
         this._openInfoPanel();
         return;
       }
@@ -5491,7 +5498,7 @@ export class MapPageComponent
       const routedCommunity = this._getCommunityLandingFromRoute();
       if (
         routedCommunity &&
-        this._communityMatchesSlug(routedCommunity, slug)
+        this._showsCommunityPage(routedCommunity, slug, page)
       ) {
         this.selectedCommunityLanding.set(routedCommunity);
         this.pendingCommunityLanding.set(null);
@@ -5499,22 +5506,27 @@ export class MapPageComponent
       }
 
       const requestVersion = ++this._communityRouteLoadVersion;
-      const preview = this._findCommunityPreviewBySlug(slug);
-      this.pendingCommunityLanding.set(
-        preview ?? {
-          id: slug,
-          communityKey: slug,
-          slug,
-          displayName: "",
-          canonicalPath: `/map/communities/${encodeURIComponent(slug)}`,
-          totalSpots: 0,
-        },
-      );
-      this.selectedCommunityLanding.set(null);
+      // Between the pages of one list, the shown one stays until the next is here.
+      const shown =
+        current && this._communityMatchesSlug(current, slug) ? current : null;
+      if (!shown) {
+        const preview = this._findCommunityPreviewBySlug(slug);
+        this.pendingCommunityLanding.set(
+          preview ?? {
+            id: slug,
+            communityKey: slug,
+            slug,
+            displayName: "",
+            canonicalPath: `/map/communities/${encodeURIComponent(slug)}`,
+            totalSpots: 0,
+          },
+        );
+        this.selectedCommunityLanding.set(null);
+      }
       this._openInfoPanel();
 
       await this._landingPagesService
-        .getCommunityPage(slug, 8, false)
+        .getCommunityPage(slug, page ?? 1)
         .then((community) => {
           if (!community) {
             return;
@@ -5538,8 +5550,11 @@ export class MapPageComponent
           console.warn("MapPage: failed to load community from route", err),
         )
         .finally(() => {
-          if (requestVersion === this._communityRouteLoadVersion) {
-            this.pendingCommunityLanding.set(null);
+          if (requestVersion !== this._communityRouteLoadVersion) return;
+          this.pendingCommunityLanding.set(null);
+          // The address must not name a page that did not load.
+          if (shown && this.selectedCommunityLanding() === shown) {
+            this.updateMapURL();
           }
         });
       return;
@@ -5560,6 +5575,17 @@ export class MapPageComponent
           community.canonicalPath?.endsWith(`/${encodeURIComponent(slug)}`) ||
           community.canonicalPath?.endsWith(`/${slug}`),
       ) ?? null
+    );
+  }
+
+  private _showsCommunityPage(
+    community: CommunityLandingPageData,
+    slug: string,
+    page: number | null,
+  ): boolean {
+    return (
+      this._communityMatchesSlug(community, slug) &&
+      (!!community.notFound || (community.directory?.page ?? 1) === page)
     );
   }
 
@@ -5760,15 +5786,7 @@ export class MapPageComponent
   private _extractCommunityCoordinates(
     communityLanding: CommunityLandingPageData,
   ): google.maps.LatLngLiteral[] {
-    const pickSpots =
-      communityLanding.communityPicks?.flatMap((section) => section.spots) ??
-      [];
-    const previews = [
-      ...pickSpots,
-      ...(communityLanding.spots ?? []),
-      ...communityLanding.topRatedSpots,
-      ...communityLanding.drySpots,
-    ];
+    const previews = communityFeaturedSpots(communityLanding);
     const coordinates: google.maps.LatLngLiteral[] = [];
 
     for (const preview of previews) {

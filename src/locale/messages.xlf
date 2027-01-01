@@ -2688,19 +2688,39 @@
         <source>Communities <ph id="0" equiv="LOCATION" disp="phrase"/></source>
       </segment>
     </unit>
-    <unit id="community.directory.countryLabel">
+    <unit id="community.directory.more_communities">
       <segment>
-        <source>Country Directory</source>
+        <source> More communities </source>
       </segment>
     </unit>
-    <unit id="community.directory.spotLabel">
+    <unit id="community.directory.next">
       <segment>
-        <source>Spot Directory</source>
+        <source>Next page</source>
       </segment>
     </unit>
-    <unit id="community.directory.spots">
+    <unit id="community.directory.page_description">
       <segment>
-        <source>Parkour Spots <ph id="0" equiv="LOCATION" disp="phrase"/></source>
+        <source>All parkour Spots <ph id="0" equiv="LOCATION" disp="phrase"/> from A to Z, page <ph id="1" equiv="PAGE" disp="directory.page"/> of <ph id="2" equiv="PAGES" disp="directory.page_count"/>.</source>
+      </segment>
+    </unit>
+    <unit id="community.directory.pages">
+      <segment>
+        <source>Pages</source>
+      </segment>
+    </unit>
+    <unit id="community.directory.previous">
+      <segment>
+        <source>Previous page</source>
+      </segment>
+    </unit>
+    <unit id="community.directory.range">
+      <segment>
+        <source><ph id="0" equiv="FROM" disp="from"/>–<ph id="1" equiv="TO" disp="to"/> of <ph id="2" equiv="TOTAL" disp="total"/></source>
+      </segment>
+    </unit>
+    <unit id="community.directory.all_spots">
+      <segment>
+        <source>All Spots <ph id="0" equiv="LOCATION" disp="phrase"/></source>
       </segment>
     </unit>
     <unit id="community.discover_more_events">
@@ -2711,11 +2731,6 @@
     <unit id="community.events_heading">
       <segment>
         <source> Events </source>
-      </segment>
-    </unit>
-    <unit id="community.explore_dry_spots">
-      <segment>
-        <source>Explore dry spots</source>
       </segment>
     </unit>
     <unit id="community.explore_more_spots">
@@ -2758,6 +2773,41 @@
         <source>Shop or service</source>
       </segment>
     </unit>
+    <unit id="community.intro.gyms">
+      <segment>
+        <source><ph id="0" equiv="COUNT" disp="format(gyms)"/> parkour gyms</source>
+      </segment>
+    </unit>
+    <unit id="community.intro.gyms_one">
+      <segment>
+        <source>1 parkour gym</source>
+      </segment>
+    </unit>
+    <unit id="community.intro.including">
+      <segment>
+        <source>There are <ph id="0" equiv="COUNT" disp="count"/> parkour Spots <ph id="1" equiv="LOCATION" disp="phrase"/>, including <ph id="2" equiv="PLACES" disp="list"/>.</source>
+      </segment>
+    </unit>
+    <unit id="community.intro.many">
+      <segment>
+        <source>There are <ph id="0" equiv="COUNT" disp="count"/> parkour Spots <ph id="1" equiv="LOCATION" disp="phrase"/>.</source>
+      </segment>
+    </unit>
+    <unit id="community.intro.one">
+      <segment>
+        <source>There is one parkour Spot <ph id="0" equiv="LOCATION" disp="phrase"/>.</source>
+      </segment>
+    </unit>
+    <unit id="community.intro.parks">
+      <segment>
+        <source><ph id="0" equiv="COUNT" disp="format(parks)"/> parkour parks</source>
+      </segment>
+    </unit>
+    <unit id="community.intro.parks_one">
+      <segment>
+        <source>1 parkour park</source>
+      </segment>
+    </unit>
     <unit id="community.knowledge_cta.body">
       <segment>
         <source> Tell us about jams, chats, classes, shops, or anything locals should know so we can add it here. </source>
@@ -2776,6 +2826,11 @@
     <unit id="community.local_knowledge_heading">
       <segment>
         <source> Local Knowledge </source>
+      </segment>
+    </unit>
+    <unit id="community.nearby.heading">
+      <segment>
+        <source>Communities nearby</source>
       </segment>
     </unit>
     <unit id="community.picks.dry">
@@ -2828,9 +2883,39 @@
         <source>Regional community</source>
       </segment>
     </unit>
-    <unit id="community.seo.description">
+    <unit id="community.section.count">
       <segment>
-        <source>Discover parkour Spots <ph id="0" equiv="LOCATION" disp="phrase"/>. Explore the map, find places to train, and connect with the local community on PK Spot.</source>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ section.spots.length }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ section.total }}"/></source>
+      </segment>
+    </unit>
+    <unit id="community.section.gyms">
+      <segment>
+        <source>Parkour gyms</source>
+      </segment>
+    </unit>
+    <unit id="community.section.indoor">
+      <segment>
+        <source>More indoor options</source>
+      </segment>
+    </unit>
+    <unit id="community.seo.contents.events">
+      <segment>
+        <source>events</source>
+      </segment>
+    </unit>
+    <unit id="community.seo.contents.gyms">
+      <segment>
+        <source>gyms</source>
+      </segment>
+    </unit>
+    <unit id="community.seo.contents.parks">
+      <segment>
+        <source>parks</source>
+      </segment>
+    </unit>
+    <unit id="community.seo.contents.spots">
+      <segment>
+        <source>Spots</source>
       </segment>
     </unit>
     <unit id="community.seo.heading">
@@ -2838,9 +2923,19 @@
         <source>Parkour <ph id="0" equiv="LOCATION" disp="phrase"/></source>
       </segment>
     </unit>
-    <unit id="community.seo.title">
+    <unit id="community.seo.invitation">
       <segment>
-        <source><ph id="0" equiv="HEADING" disp="qualified"/> | PK Spot Community</source>
+        <source>Explore the map and connect with the local community on PK Spot.</source>
+      </segment>
+    </unit>
+    <unit id="community.seo.title_contents">
+      <segment>
+        <source><ph id="0" equiv="HEADING" disp="qualified"/>: <ph id="1" equiv="CONTENTS" disp="contents"/> | PK Spot</source>
+      </segment>
+    </unit>
+    <unit id="community.seo.title_page">
+      <segment>
+        <source><ph id="0" equiv="HEADING" disp="qualified"/>: Spots, page <ph id="1" equiv="PAGE" disp="directory.page"/> of <ph id="2" equiv="PAGES" disp="directory.page_count"/> | PK Spot</source>
       </segment>
     </unit>
     <unit id="community.share_tooltip">
@@ -7060,7 +7155,7 @@
     </unit>
     <unit id="event_price.free_or_from">
       <segment>
-        <source>Free or from <ph id="0" equiv="PRICE" disp="lowestPaid"/></source>
+        <source>Free or from <ph id="0" equiv="PRICE" disp="from"/></source>
       </segment>
     </unit>
     <unit id="event_price.from">

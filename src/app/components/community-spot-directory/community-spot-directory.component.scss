@@ -1,0 +1,127 @@
+@use "@angular/material" as mat;
+
+:host {
+  display: block;
+}
+
+.directory {
+  @include mat.expansion-overrides(
+    (
+      container-background-color: var(--app-card-background),
+      container-elevation-shadow: none,
+      container-shape: var(--app-card-radius),
+      header-hover-state-layer-color: transparent,
+    )
+  );
+
+  mat-panel-title {
+    flex: 1;
+    margin-right: 12px;
+  }
+
+  // The count, at the end of the line.
+  mat-panel-description {
+    flex: none;
+    margin-right: 12px;
+  }
+}
+
+mat-expansion-panel-header {
+  min-height: 64px;
+  padding-inline: 20px;
+}
+
+// The rows bring their own spacing, so that their hover colour has some too.
+::ng-deep .directory > .mat-expansion-panel-content-wrapper .mat-expansion-panel-body {
+  padding: 0;
+}
+
+.spots {
+  margin: 0;
+  padding: 0 8px 8px;
+  list-style: none;
+}
+
+.spot {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+
+  &:hover,
+  &:focus-within {
+    background: var(--mat-sys-surface-container-high);
+  }
+}
+
+.letter {
+  color: var(--mat-sys-primary);
+}
+
+.name {
+  display: grid;
+  min-width: 0;
+
+  a {
+    overflow: hidden;
+    color: inherit;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    // The whole row is the link, but its text stays the name of the Spot.
+    &::after {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      content: "";
+    }
+  }
+}
+
+.town,
+.details,
+.range {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.town {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.details {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  > mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px 12px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.range {
+  flex: 1 0 100%;
+  padding: 4px 8px;
+}
+
+.page {
+  min-width: 44px;
+  padding-inline: 8px;
+}

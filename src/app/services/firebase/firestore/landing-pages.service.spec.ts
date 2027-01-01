@@ -66,7 +66,6 @@ const buildCommunityDoc = (overrides: Record<string, unknown> = {}) => ({
   organisations: [],
   athletes: [],
   events: [],
-  childCommunities: [],
   eventPreviews: [],
   published: true,
   ...overrides,
@@ -434,6 +433,7 @@ describe("LandingPagesService", () => {
               canonicalPath: "/map/communities/london",
               totalSpotCount: 18,
               dryCount: 3,
+              geography: { countryCode: "GB", countryName: "United Kingdom", regionName: "England" },
             },
             {
               communityKey: "locality:gb:manchester",
@@ -451,50 +451,114 @@ describe("LandingPagesService", () => {
     const result = await service.getCommunityPage("united-kingdom");
 
     expect(mockFirestoreAdapter.getCollection).not.toHaveBeenCalled();
-    expect(result?.childCommunities).toEqual([
+    expect(result?.communitiesHeading).toBe("Communities in the United Kingdom");
+    expect(result?.communities).toEqual([
       expect.objectContaining({
         displayName: "London",
-        totalSpotCount: 18,
+        slug: "london",
+        regionName: "England",
+        countryCode: "GB",
+        totalSpots: 18,
+        canonicalPath: "/map/communities/london",
       }),
-      expect.objectContaining({
-        displayName: "Manchester",
-        totalSpotCount: 12,
-      }),
+      expect.objectContaining({ displayName: "Manchester", totalSpots: 12 }),
     ]);
   });
 
-  it("should not fetch child communities even when older callers pass false", async () => {
-    mockFirestoreAdapter.getDocument
-      .mockResolvedValueOnce({
-        id: "united-kingdom",
-        communityKey: "country:gb",
-        isPreferred: true,
-      })
-      .mockResolvedValueOnce(
-        buildCommunityDoc({
-          id: "country:gb",
-          communityKey: "country:gb",
-          scope: "country",
-          displayName: "United Kingdom",
-          preferredSlug: "united-kingdom",
-          canonicalPath: "/map/communities/united-kingdom",
-          breadcrumbs: [
-            { name: "Map", path: "/map" },
-            { name: "United Kingdom", path: "/map/communities/united-kingdom" },
-          ],
-          geography: {
-            countryCode: "GB",
-            countryName: "United Kingdom",
-            countrySlug: "united-kingdom",
-          },
-        })
+  describe("the list of all Spots", () => {
+    const directory = (page: number) => ({
+      page,
+      page_count: 3,
+      total: 201,
+      spots: [{ id: "spot-1", name: "Southbank" }],
+    });
+    const load = (documents: Record<string, unknown>, page?: number | null) => {
+      mockFirestoreAdapter.getDocument.mockImplementation(async (path: string) => {
+        const found = { "community_slugs/london": { communityKey: "locality:gb:london" }, ...documents }[path];
+        if (found instanceof Error) throw found;
+        return found ?? null;
+      });
+      return service.getCommunityPage("london", page);
+    };
+    const pagePath = "community_pages/locality:gb:london";
+
+    it("comes with the community page", async () => {
+      const result = await load({
+        [pagePath]: buildCommunityDoc(),
+        [`${pagePath}/spot_directory/1`]: directory(1),
+      });
+
+      expect(result?.directory).toEqual(directory(1));
+      expect(result?.pagePath).toBeUndefined();
+      expect(result?.canonicalPath).toBe("/map/communities/london");
+    });
+
+    it("has an address and a title of its own on later pages", async () => {
+      const result = await load(
+        {
+          [pagePath]: buildCommunityDoc(),
+          [`${pagePath}/spot_directory/2`]: directory(2),
+        },
+        2,
       );
 
-    const result = await service.getCommunityPage("united-kingdom", 12, false);
+      expect(result?.pagePath).toBe("/map/communities/london/page/2");
+      expect(result?.canonicalPath).toBe("/map/communities/london");
+      expect(result?.title).toContain("page 2 of 3");
+    });
 
-    expect(mockFirestoreAdapter.getCollection).not.toHaveBeenCalled();
-    expect(result?.childCommunities).toEqual([]);
-    expect(result?.displayName).toBe("United Kingdom");
+    it("does not exist beyond its last page", async () => {
+      expect(await load({ [pagePath]: buildCommunityDoc() }, 4)).toBeNull();
+    });
+
+    it("may be missing on the community page, but not fail silently on a later one", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const denied = (page: number) => ({
+        [pagePath]: buildCommunityDoc(),
+        [`${pagePath}/spot_directory/${page}`]: new Error("permission-denied"),
+      });
+
+      expect((await load(denied(1)))?.displayName).toBe("London");
+      await expect(load(denied(2), 2)).rejects.toThrow("permission-denied");
+    });
+
+    it("is not read for callers that do not show it", async () => {
+      await load({ [pagePath]: buildCommunityDoc() }, null);
+
+      expect(mockFirestoreAdapter.getDocument.mock.calls.flat()).toEqual([
+        "community_slugs/london",
+        pagePath,
+      ]);
+    });
+
+    it("stands next to the places and the towns nearby", async () => {
+      const gym = { id: "gym", name: "Gym" };
+      const result = await load({
+        [pagePath]: buildCommunityDoc({
+          counts: { totalSpots: 201, topRated: 1, dry: 1, gyms: 13, parks: 0 },
+          places: { gyms: [gym], parks: [], indoor: [] },
+          nearby_communities: [
+            {
+              communityKey: "locality:gb:croydon",
+              scope: "locality",
+              displayName: "Croydon",
+              preferredSlug: "croydon",
+              canonicalPath: "/map/communities/croydon",
+              totalSpotCount: 14,
+              dryCount: 0,
+              distance_km: 14,
+            },
+          ],
+        }),
+      });
+
+      expect(result?.places?.gyms).toEqual([gym]);
+      expect(result?.placeCounts).toEqual({ gyms: 13, parks: 0 });
+      expect(result?.communitiesHeading).toBe("Communities nearby");
+      expect(result?.communities).toEqual([
+        expect.objectContaining({ displayName: "Croydon", totalSpots: 14, distanceKm: 14 }),
+      ]);
+    });
   });
 
   it("loads and updates unpublished locality merges through callable functions", async () => {

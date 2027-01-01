@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { parseMapSpotRouteState } from "./map-route-state";
+import { parseMapCommunityRouteState, parseMapSpotRouteState } from "./map-route-state";
 
 describe("parseMapSpotRouteState", () => {
   it.each([
@@ -51,6 +51,8 @@ describe("parseMapSpotRouteState", () => {
     "/events/swissjam25",
     "/map/events/swissjam25",
     "/map/communities/zuerich",
+    "/map/communities/london/page/2",
+    "/map/communities/london/page/nonsense",
   ])("returns empty spot state for %s", (url) => {
     expect(parseMapSpotRouteState(url)).toEqual({
       spotIdOrSlug: null,
@@ -59,4 +61,23 @@ describe("parseMapSpotRouteState", () => {
       showEditHistory: false,
     });
   });
+});
+
+describe("parseMapCommunityRouteState", () => {
+  it.each([
+    ["/map/communities/zuerich", "zuerich", 1],
+    ["/map/communities/zuerich?filter=dry#spots", "zuerich", 1],
+    ["/map/communities/london/page/2", "london", 2],
+    ["/map/communities/london/page/2?filter=dry", "london", 2],
+    ["/map/communities/london/page/nonsense", "london", null],
+  ])("reads the community and the list page of %s", (url, slug, page) => {
+    expect(parseMapCommunityRouteState(url)).toEqual({ slug, page });
+  });
+
+  it.each(["", "/map", "/map/spots/imax", "/map/communities", "/map/communities/london/spots/2"])(
+    "is no community for %s",
+    (url) => {
+      expect(parseMapCommunityRouteState(url)).toBeNull();
+    },
+  );
 });
