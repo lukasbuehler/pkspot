@@ -3601,7 +3601,10 @@ export class GoogleMap2dComponent
       wanted: this._fixedAtCreation(),
       fallback,
     });
+    // The new map starts at a valid camera, so a recovery of the old one is over.
     this._clearCameraRecoveryVerificationTimeout();
+    this._clearInvalidCameraRecoveryTimeout();
+    this._isRecoveringInvalidCamera = false;
     this._forceRecreateNativeMap(reason, fallback);
   }
 
@@ -3620,7 +3623,12 @@ export class GoogleMap2dComponent
     this._clearWebGlContextRecoveryTimeout();
     // These belong to the old map and would act on the new one.
     this._clearCameraIdleWatchdog();
-    if (this._pendingCameraOperation?.isRecovery) this._clearPendingCameraOperation();
+    if (this._pendingCameraOperation?.isRecovery) {
+      this._clearPendingCameraOperation();
+      // Only the step itself ends the recovery, and until then the map reports
+      // no movement.
+      this._isRecoveringInvalidCamera = false;
+    }
     this._featureBoundaryRequestVersion++;
     this._mapProfiler.record("google-map-2d:recreate-native-map", {
       fallback,

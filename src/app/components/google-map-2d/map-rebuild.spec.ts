@@ -143,6 +143,28 @@ describe("rebuilding the map for another theme or renderer", () => {
     expect(component._recreatedMapZoom).toBe(12.5);
   });
 
+  it.each([
+    ["a theme change", (component: Rebuildable) => component._rebuildIfOutdated()],
+    ["another rebuild", (component: Rebuildable) =>
+      component._forceRecreateNativeMap("test", { center: {}, zoom: 5 })],
+  ])("ends a camera recovery that still waits, after %s", (_name, rebuild) => {
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    const component = mapComponent();
+    Object.assign(component, {
+      _isRecoveringInvalidCamera: true,
+      _invalidCameraRecoveryTimeoutId: null,
+      _pendingCameraOperation: { isRecovery: true, run: vi.fn() },
+      _pendingCameraOperationFrameId: 1,
+    });
+
+    rebuild(component);
+    expect(component).toMatchObject({
+      _pendingCameraOperation: null,
+      _isRecoveringInvalidCamera: false,
+    });
+    vi.unstubAllGlobals();
+  });
+
   it("rebuilds only a map that shows something else, and never during an edit", () => {
     const upToDate = mapComponent();
     upToDate._shownFor.set!("vector light");
