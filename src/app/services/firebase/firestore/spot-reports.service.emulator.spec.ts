@@ -183,4 +183,25 @@ runWithEmulator("Spot report lifecycle", () => {
     await submit({spotId, reasons: ["private"], comment: ""});
     expect((await db.doc(`spots/${spotId}/reports/${result.data.reportId}`).get()).data()?.["edit"]).toBeUndefined();
   }, timeoutMs);
+
+  it("warns publicly that a venue reported as closed may be closed", async () => {
+    const uid = `closed-reporter-${Date.now()}`;
+    const spotId = `spot-closed-${Date.now()}`;
+    const db = adminDb();
+    const adminAuth = admin.auth(adminApp);
+    await adminAuth.createUser({uid, email: `${uid}@example.test`});
+    await db.doc(`spots/${spotId}`).set({name: {en: "Old gym"}, type: "parkour gym", media: []});
+    await signInWithCustomToken(auth, await adminAuth.createCustomToken(uid));
+    const submit = httpsCallable<SubmitSpotReportRequest, SubmitSpotReportResponse>(functions, "submitSpotReport");
+
+    await submit({spotId, reasons: ["permanently closed"], comment: "Shut in November"});
+
+    const spot = (await db.doc(`spots/${spotId}`).get()).data();
+    expect(spot?.["is_reported"]).toBe(true);
+    expect(spot?.["public_notice"]).toMatchObject({
+      type: "temporarily_closed",
+      message: "This Spot may currently be closed.",
+    });
+    expect(JSON.stringify(spot)).not.toContain("Shut in November");
+  }, timeoutMs);
 });

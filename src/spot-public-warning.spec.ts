@@ -54,6 +54,13 @@ describe("public Spot warnings", () => {
     );
   });
 
+  it("warns that a venue reported as closed may be closed", () => {
+    expect(publicSpotWarningForReasons(["permanently closed", "private"])).toEqual({
+      type: "temporarily_closed",
+      message: "This Spot may currently be closed.",
+    });
+  });
+
   it("uses the strongest neutral warning when several reasons apply", () => {
     expect(publicSpotWarningForReason("private").type).toBe("access_concern");
     expect(publicSpotWarningForReasons(["duplicate", "private", "torn down"])).toEqual({

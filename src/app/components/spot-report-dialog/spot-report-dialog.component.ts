@@ -23,6 +23,7 @@ import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
 import { MatInputModule } from "@angular/material/input";
 import type { SpotReportReason } from "../../../db/schemas/SpotReportSchema";
+import { SpotTypes } from "../../../db/schemas/SpotTypeAndAccess";
 import type { OwnReportSummary } from "../../../db/schemas/ReportLifecycleSchema";
 import { SpotReportsService } from "../../services/firebase/firestore/spot-reports.service";
 import { AnalyticsService } from "../../services/analytics.service";
@@ -34,6 +35,8 @@ import {
 export interface SpotReportDialogData {
   spotId: string;
   spotName: string;
+  /** Venues such as gyms can be reported as closed. */
+  spotType?: SpotTypes;
   report?: OwnReportSummary | null;
   /** The Spot has photos that can be reported one by one in the viewer. */
   hasPhotos?: boolean;
@@ -51,6 +54,13 @@ export interface SpotReportDialogResult {
   /** The person wants to report a photo instead: open the photo viewer. */
   reportPhoto?: boolean;
 }
+
+/** Venues that someone runs, so they can shut down while the building stays. */
+const VENUE_TYPES: readonly SpotTypes[] = [
+  SpotTypes.ParkourGym,
+  SpotTypes.TrampolinePark,
+  SpotTypes.GymnasticsGym,
+];
 
 @Component({
   selector: "app-spot-report-dialog",
@@ -104,13 +114,28 @@ export class SpotReportDialogComponent {
     value: "bad edit",
     label: $localize`:A Spot edit that is wrong or harmful@@spot_report.reason.bad_edit:Bad edit`,
   } as const;
+  private readonly _closedReason = {
+    value: "permanently closed",
+    label: $localize`:A gym that shut down, not one outside its opening hours@@spot_report.reason.closed:Permanently closed`,
+  } as const;
   private readonly _otherReason = {value: "other", label: $localize`Other`} as const;
-  /** "Bad edit" is offered from an edit, or while the report already has one. */
-  readonly reasons = computed(() =>
-    this.data.edit || this.selectedReasons().includes("bad edit") ?
-      [this._badEditReason, ...this._spotReasons, this._otherReason] :
-      [...this._spotReasons, this._otherReason],
-  );
+  private readonly _isVenue =
+    !!this.data.spotType && VENUE_TYPES.includes(this.data.spotType);
+  /**
+   * "Bad edit" is offered from an edit and "Permanently closed" for venues.
+   * Both also stay visible while the report already has them.
+   */
+  readonly reasons = computed(() => {
+    const selected = this.selectedReasons();
+    const saved = this.report()?.reasons ?? [];
+    return [
+      ...(this.data.edit || selected.includes("bad edit") ? [this._badEditReason] : []),
+      ...(this._isVenue || selected.includes("permanently closed") || saved.includes("permanently closed") ?
+        [this._closedReason] : []),
+      ...this._spotReasons,
+      this._otherReason,
+    ];
+  });
 
   get isEditing(): boolean {
     return Boolean(this.report()?.id);

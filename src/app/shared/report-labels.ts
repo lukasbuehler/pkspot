@@ -12,6 +12,7 @@ const reasonLabels: Record<string, string> = {
   duplicate: $localize`Duplicate`,
   "torn down": $localize`Torn down`,
   "does not exist": $localize`Does not exist`,
+  "permanently closed": $localize`:A gym that shut down, not one outside its opening hours@@spot_report.reason.closed:Permanently closed`,
   private: $localize`Private Spot`,
   "bad edit": $localize`:A Spot edit that is wrong or harmful@@spot_report.reason.bad_edit:Bad edit`,
   other: $localize`Other`,

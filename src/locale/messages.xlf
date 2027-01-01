@@ -15195,6 +15195,14 @@
         <source>Bad edit</source>
       </segment>
     </unit>
+    <unit id="spot_report.reason.closed">
+      <notes>
+        <note category="description">A gym that shut down, not one outside its opening hours</note>
+      </notes>
+      <segment>
+        <source>Permanently closed</source>
+      </segment>
+    </unit>
     <unit id="spot_review.star_many">
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> stars</source>

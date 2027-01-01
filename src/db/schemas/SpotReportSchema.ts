@@ -14,6 +14,8 @@ export enum SpotReportReason {
   Duplicate = "duplicate",
   TornDown = "torn down",
   DoesNotExist = "does not exist",
+  /** A gym or hall that shut down. Offered for venues only. */
+  PermanentlyClosed = "permanently closed",
   Private = "private",
   /** A Spot edit was wrong or harmful; the report names the edit. */
   BadEdit = "bad edit",

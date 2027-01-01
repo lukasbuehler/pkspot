@@ -180,7 +180,6 @@ export class SpotBottomSheetVisualTestPageComponent implements AfterViewInit {
         this.dialog.open(SpotReportDialogComponent, {
       width: "560px",
       maxWidth: "calc(100vw - 32px)",
-      height: "min(780px, calc(100dvh - 32px))",
           injector: this.injector,
           data: {spotId: this.spot.id, spotName: this.spot.name()},
         });
