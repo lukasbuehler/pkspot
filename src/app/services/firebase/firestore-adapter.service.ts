@@ -54,6 +54,10 @@ import {
   firestoreRestError,
   FirestoreRestDocument,
 } from "./firestore-rest-document";
+import {
+  SSR_APP_CHECK_TOKEN_PROVIDER,
+  normalizeSsrAppCheckToken,
+} from "./ssr-app-check-token";
 
 /**
  * Query filter for Firestore queries.
@@ -108,6 +112,11 @@ export class FirestoreAdapterService {
   private appCheckService = inject(FirebaseAppCheckService);
   private injector = inject(Injector);
   private readonly isServer = isPlatformServer(inject(PLATFORM_ID));
+  private readonly ssrAppCheckTokenProvider = inject(
+    SSR_APP_CHECK_TOKEN_PROVIDER,
+    { optional: true },
+  );
+  private ssrAppCheckTokenPromise: Promise<string | null> | null = null;
   private readonly serverDocumentReads = new Map<
     string,
     Promise<FirestoreRestDocument | null>
@@ -820,16 +829,51 @@ export class FirestoreAdapterService {
     return parts[parts.length - 1] ?? "";
   }
 
+  /**
+   * Resolves the request's SSR App Check token at most once per render.
+   * Returns null when SSR App Check is unconfigured or minting fails, so
+   * plain Firestore REST reads fail open cleanly and never leak tokens.
+   */
+  private getSsrAppCheckToken(): Promise<string | null> {
+    if (!this.isServer || !this.ssrAppCheckTokenProvider) {
+      return Promise.resolve(null);
+    }
+    if (!this.ssrAppCheckTokenPromise) {
+      this.ssrAppCheckTokenPromise = this.resolveSsrAppCheckToken();
+    }
+    return this.ssrAppCheckTokenPromise;
+  }
+
+  private async resolveSsrAppCheckToken(): Promise<string | null> {
+    try {
+      const rawToken = await this.ssrAppCheckTokenProvider?.();
+      return normalizeSsrAppCheckToken(rawToken);
+    } catch (error) {
+      console.warn(
+        "[FirestoreAdapter] SSR App Check token unavailable; sending Firestore REST read without token.",
+        { errorName: error instanceof Error ? error.name : typeof error },
+      );
+      return null;
+    }
+  }
+
+  private async buildFirestoreRestHeaders(): Promise<Record<string, string>> {
+    const token = await this.getSsrAppCheckToken();
+    return token ? { "X-Firebase-AppCheck": token } : {};
+  }
+
   private async runQueryHttp<T>(
     collectionId: string,
     filters?: QueryFilter[],
     constraints?: QueryConstraintOptions[],
     options?: { allDescendants?: boolean }
   ): Promise<T[]> {
+    const appCheckHeaders = await this.buildFirestoreRestHeaders();
     const response = await fetch(this.buildRunQueryUrl(), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...appCheckHeaders,
       },
       body: JSON.stringify({
         structuredQuery: this.buildStructuredQuery(
@@ -930,7 +974,8 @@ export class FirestoreAdapterService {
    * Listen channel, costing about ten round trips and most of a render's CPU.
    * Each render has its own adapter, so repeated reads share one response, and
    * decoding per caller keeps them from sharing mutable data.
-   * These requests carry no App Check token: see the enforcement checklist.
+   * Attaches `X-Firebase-AppCheck` when `SSR_APP_CHECK_TOKEN_PROVIDER` supplies
+   * a token; omits it cleanly when SSR App Check is unconfigured or unavailable.
    */
   private async getDocumentHttp<T>(path: string): Promise<T | null> {
     let pending = this.serverDocumentReads.get(path);
@@ -953,8 +998,10 @@ export class FirestoreAdapterService {
   ): Promise<FirestoreRestDocument | null> {
     const projectId = this.getFirestoreProjectId();
     const documentPath = path.split("/").map(encodeURIComponent).join("/");
+    const headers = await this.buildFirestoreRestHeaders();
     const response = await fetch(
       `${this.firestoreRestBaseUrl}/projects/${projectId}/databases/(default)/documents/${documentPath}`,
+      Object.keys(headers).length > 0 ? { headers } : undefined,
     );
     if (response.status === 404) {
       await response.body?.cancel();

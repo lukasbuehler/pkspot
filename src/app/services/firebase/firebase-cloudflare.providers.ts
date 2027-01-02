@@ -16,9 +16,15 @@ import {
 import { getFirebaseConfig } from "./firebase-emulator.config";
 import {
   SSR_APP_CHECK_TOKEN_MINTER,
+  createSsrAppCheckTokenProviderFromEnvironment,
   initializeFirebaseServerApp,
 } from "./firebase-server.providers";
-import type { SsrAppCheckTokenMinter } from "./ssr-app-check-token";
+import {
+  CachedSsrAppCheckTokenMinter,
+  SSR_APP_CHECK_TOKEN_PROVIDER,
+  normalizeSsrAppCheckToken,
+  type SsrAppCheckTokenMinter,
+} from "./ssr-app-check-token";
 
 interface CloudflareSsrEnvironment {
   readonly PKSPOT_SSR_FIREBASE_APP_ID?: string;
@@ -34,6 +40,10 @@ export function provideFirebaseCloudflareClient(): EnvironmentProviders {
     {
       provide: SSR_APP_CHECK_TOKEN_MINTER,
       useFactory: createFirebaseCloudflareAppCheckTokenMinter,
+    },
+    {
+      provide: SSR_APP_CHECK_TOKEN_PROVIDER,
+      useFactory: createSsrAppCheckTokenProviderFromEnvironment,
     },
     { provide: FIREBASE_APP, useFactory: initializeCloudflareFirebaseApp },
     { provide: FIREBASE_USE_FETCH_STREAMS, useValue: true },
@@ -88,18 +98,31 @@ export function createFirebaseCloudflareAppCheckTokenMinter(
     brokerSecret,
     fetcher,
   );
-  return {
+  // Wrap with a per-request CachedSsrAppCheckTokenMinter so concurrent REST
+  // and SDK reads inside one render share a single in-flight broker call, while
+  // only settled token data in `cachedTokens` crosses Worker requests.
+  return new CachedSsrAppCheckTokenMinter({
     async mintToken(appId) {
       const key = `${brokerUrl}:${appId}`;
       const cached = cachedTokens.get(key);
       if (cached && cached.expireTimeMillis > Date.now() + 300_000)
         return cached;
       const token = await broker.mintToken(appId);
-      if (!token.token || token.expireTimeMillis <= Date.now()) {
+      const normalized = normalizeSsrAppCheckToken(token.token);
+      if (
+        !normalized ||
+        typeof token.expireTimeMillis !== "number" ||
+        !Number.isFinite(token.expireTimeMillis) ||
+        token.expireTimeMillis <= Date.now()
+      ) {
         throw new Error("SSR App Check broker returned an invalid token");
       }
-      cachedTokens.set(key, token);
-      return token;
+      const validated: AppCheckToken = {
+        token: normalized,
+        expireTimeMillis: token.expireTimeMillis,
+      };
+      cachedTokens.set(key, validated);
+      return validated;
     },
-  };
+  });
 }

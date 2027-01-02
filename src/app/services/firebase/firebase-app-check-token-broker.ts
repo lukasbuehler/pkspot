@@ -1,5 +1,10 @@
 import type { AppCheckToken } from "firebase/app-check";
-import type { SsrAppCheckTokenMinter } from "./ssr-app-check-token";
+import {
+  normalizeSsrAppCheckToken,
+  type SsrAppCheckTokenMinter,
+} from "./ssr-app-check-token";
+
+const BROKER_TIMEOUT_MS = 5_000;
 
 interface TokenBrokerResponse {
   readonly token: string;
@@ -17,6 +22,11 @@ export class FirebaseAppCheckTokenBrokerMinter
   ) {}
 
   async mintToken(appId: string): Promise<AppCheckToken> {
+    const signal =
+      typeof AbortSignal !== "undefined" &&
+      typeof AbortSignal.timeout === "function"
+        ? AbortSignal.timeout(BROKER_TIMEOUT_MS)
+        : undefined;
     const response = await this.fetcher(this.brokerUrl, {
       method: "POST",
       headers: {
@@ -24,27 +34,36 @@ export class FirebaseAppCheckTokenBrokerMinter
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ appId }),
+      ...(signal ? { signal } : {}),
     });
 
     if (!response.ok) {
-      throw new Error(`SSR App Check token broker returned ${response.status}`);
+      await response.body?.cancel();
+      throw Object.assign(
+        new Error(`SSR App Check token broker returned ${response.status}`),
+        { status: response.status },
+      );
     }
 
     const payload: unknown = await response.json();
-    if (!isTokenBrokerResponse(payload)) {
+    const parsed = parseTokenBrokerResponse(payload);
+    if (!parsed) {
       throw new Error("SSR App Check token broker returned an invalid response");
     }
-    return payload;
+    return parsed;
   }
 }
 
-function isTokenBrokerResponse(value: unknown): value is TokenBrokerResponse {
-  if (!value || typeof value !== "object") return false;
+function parseTokenBrokerResponse(value: unknown): TokenBrokerResponse | null {
+  if (!value || typeof value !== "object") return null;
   const candidate = value as Partial<TokenBrokerResponse>;
-  return (
-    typeof candidate.token === "string" &&
-    candidate.token.length > 0 &&
-    typeof candidate.expireTimeMillis === "number" &&
-    Number.isFinite(candidate.expireTimeMillis)
-  );
+  const token = normalizeSsrAppCheckToken(candidate.token);
+  if (
+    !token ||
+    typeof candidate.expireTimeMillis !== "number" ||
+    !Number.isFinite(candidate.expireTimeMillis)
+  ) {
+    return null;
+  }
+  return { token, expireTimeMillis: candidate.expireTimeMillis };
 }
