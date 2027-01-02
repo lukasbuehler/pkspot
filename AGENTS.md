@@ -79,7 +79,7 @@ hold the details; read the ones your task touches before you start.
   name the blocker.
 - Before you commit a change that goes into a PR, have the newest GPT Astra
   review it locally and fix what is valid:
-  `codex review --uncommitted -c model=gpt-6.3-astra -c model_reasoning_effort=high`,
+  `codex review --uncommitted -c model=gpt-6.3-astra -c model_reasoning_effort=medium`,
   or a delegated review with the same model. Review fixes the same way. This
   saves CodeRabbit's limited free reviews: every push to a PR uses one, so
   push once with all fixes instead of after each finding.
