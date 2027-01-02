@@ -2,7 +2,10 @@ import { Event as PkEvent } from "../../../db/models/Event";
 import { MapPointMarker } from "../maps/map-overlays";
 import { MapObjectMode } from "./map-object-mode.model";
 import { getMapEventMarkerPriority } from "../map-page/map-island-event-ranking";
-import { eventImageDisplaySrc } from "../event-display/event-display.helpers";
+import {
+  eventCategoryIcon,
+  eventImageDisplaySrc,
+} from "../event-display/event-display.helpers";
 
 const eventMarkerBackgroundFallback = "var(--mat-sys-primary-container)";
 
@@ -62,6 +65,15 @@ function distanceMeters(
   return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
 }
 
+/**
+ * The event's first type, like on its card and the filter chips above the map.
+ * A calendar says more on a map than the card's tag when there is no type.
+ */
+function eventPinIcon(event: PkEvent): string {
+  const category = event.eventCategories[0] ?? "other";
+  return category === "other" ? "event" : eventCategoryIcon(category);
+}
+
 export function buildVisibleEventMarkers({
   visibleEvents,
   selectedEvent,
@@ -112,7 +124,7 @@ export function buildVisibleEventMarkers({
           name: event.name,
           description,
           location,
-          icons: [status === "live" ? "stars" : "event"],
+          icons: [eventPinIcon(event)],
           imageSrc: eventImageDisplaySrc(event.effectiveBadgeLogoSrc()),
           imageFit: event.effectiveBadgeLogoFit(),
           imageBackgroundColor:

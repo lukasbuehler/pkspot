@@ -12,6 +12,7 @@ function eventStub(
     location: { lat: 47, lng: 8 },
     customMarkers: [],
     communityKeys: [],
+    eventCategories: [],
     isPast: () => false,
     isLive: () => false,
     isUpcoming: () => true,
@@ -208,5 +209,21 @@ describe("map event map items", () => {
       now,
     });
     expect(marker.size).toBeGreaterThan(44);
+  });
+
+  it("shows the event's first type on its pin, live or not", () => {
+    const icon = (overrides: Partial<PkEvent>) =>
+      buildVisibleEventMarkers({
+        visibleEvents: [eventStub({ id: "jam", ...overrides })],
+        selectedEvent: null,
+        mode: "all",
+        now,
+      })[0].icons;
+
+    expect(icon({ eventCategories: ["jam", "competition"] })).toEqual(["groups"]);
+    expect(icon({ eventCategories: ["competition"], status: () => "live" })).toEqual(["trophy"]);
+    // Without a type that says something: a calendar.
+    expect(icon({ eventCategories: ["other"] })).toEqual(["event"]);
+    expect(icon({ eventCategories: [] })).toEqual(["event"]);
   });
 });
