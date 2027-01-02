@@ -24,11 +24,11 @@
   text-align: center;
 }
 
-// Always 2 columns — works in both the sidebar panel mode (narrow) and the
-// full-page view. Min 0 lets the cards shrink to fit narrow widths.
+// One column in the narrow panel, where half the width cuts an event's name and
+// date, and more on the full page.
 .events-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: 10px;
 }
 
