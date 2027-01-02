@@ -22,7 +22,9 @@ test.describe("Spot Details", () => {
     await expect(details).toContainText("Spot");
     await expect(details).toContainText(/Public|Öffentlich/u);
     await expect(details).toContainText(/Street/u);
-    await expect(details).toContainText(/Limmatstrasse 271/u);
+    // Older Spots still have a stored street. Only town, region and country show.
+    await expect(details).toContainText(/Zurich, (Switzerland|Schweiz)/u);
+    await expect(details).not.toContainText("Limmatstrasse");
     await expect(details).toContainText(
       /Features and amenities|Eigenschaften und Annehmlichkeiten/u,
     );
