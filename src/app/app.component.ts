@@ -1,3 +1,4 @@
+import { BuildBannerComponent } from "./components/build-banner/build-banner.component";
 import { NavigationProgressComponent } from "./components/navigation-progress/navigation-progress.component";
 import { FabMenuComponent, type FabMenuAction } from "./components/fab-menu/fab-menu.component";
 import { EmbedConsentGateComponent } from "./components/embedding/embed-consent-gate/embed-consent-gate.component";
@@ -192,6 +193,7 @@ type NavigationPerfDetails = Record<string, unknown>;
   styleUrls: ["./app.component.scss"],
   imports: [
     EmbedConsentGateComponent,
+    BuildBannerComponent,
     NavigationProgressComponent,
     AppUpdateRequiredComponent,
     WelcomePrerenderComponent,

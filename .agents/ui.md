@@ -15,6 +15,9 @@ only as fallbacks.
   ("Sign in", "Add Spot"), active selections, links in body text.
 - **Red (`--mat-sys-error`) is destructive, past or wrong:** past-event banners,
   validation errors, delete confirmations.
+- The red bar on staging and development builds (`app-build-banner`) is the one
+  exception. It counts as part of `--safe-area-inset-top`, so anything fixed to
+  the top of the window has to use that variable, not a plain `top`.
 - **Event regions** have their own colours, `--event-region-europe` and so on
   in `src/theming/_app-colors.scss`. Use them only for the place of an event,
   always next to a flag or the region's name. Live, past and cancelled win over

@@ -1,0 +1,12 @@
+@if (banner(); as banner) {
+<aside class="build-banner" aria-label="About this build">
+  <mat-icon aria-hidden="true">warning</mat-icon>
+  <p>
+    <strong>{{ banner.title }}</strong>
+    <span>{{ banner.message }}</span>
+  </p>
+  <button matIconButton type="button" aria-label="Close until the next load" (click)="close()">
+    <mat-icon>close</mat-icon>
+  </button>
+</aside>
+}

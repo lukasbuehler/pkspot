@@ -1,0 +1,49 @@
+// Everything at the top of the app already keeps clear of a phone's status bar
+// through --safe-area-inset-top. The banner counts as part of it, so pages, the
+// map and dialogs move down and nothing is hidden.
+html {
+  --build-banner-inset: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+}
+
+body.has-build-banner {
+  --safe-area-inset-top: calc(var(--build-banner-inset) + 3.5rem);
+  --alain-menu-block-start: calc(72px + var(--safe-area-inset-top));
+}
+
+.build-banner {
+  position: fixed;
+  // Below dialogs (1000): on a low screen they need the whole height.
+  z-index: 999;
+  inset: 0 0 auto;
+  box-sizing: border-box;
+  height: var(--safe-area-inset-top);
+  padding: var(--build-banner-inset) 8px 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--app-build-banner-background);
+  color: var(--app-build-banner-text);
+
+  > mat-icon {
+    flex-shrink: 0;
+  }
+
+  > p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    font: var(--mat-sys-body-medium);
+  }
+
+  strong {
+    font: var(--mat-sys-title-small);
+  }
+
+  .mat-mdc-icon-button {
+    flex-shrink: 0;
+    color: inherit;
+  }
+}

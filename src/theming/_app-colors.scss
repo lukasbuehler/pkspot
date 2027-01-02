@@ -69,6 +69,11 @@ $light-theme: '*:is(html[data-bs-theme="light"])';
   // of rain, an active week. It has no text on it.
   --app-chart-secondary: var(--mat-sys-primary-container);
 
+  // The bar on staging and development builds. Material's error red is pink in
+  // dark, and this one has to be red in both themes.
+  --app-build-banner-background: #ba1a1a;
+  --app-build-banner-text: white;
+
   // Medal colours for ranks and Local Legends.
   --app-rank-gold: #e9b82c;
   --app-rank-silver: #b8c0cc;
