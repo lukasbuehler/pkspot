@@ -9,7 +9,7 @@
   "vars": {
     // A new border file gets a new name: running Workers keep parts of the old one in memory.
     "TOWNS_FILE": "towns-2026-12-28.pmtiles",
-    "COUNTRIES_FILE": "countries-2027-01-01.json",
+    "COUNTRIES_FILE": "countries-2027-01-02.json",
     // Website, test website, iPhone app (the Android app uses the website's address), and a local app.
     "APP_ORIGINS": "https://pkspot.app https://test.pkspot.app capacitor://pkspot.app http://localhost:4200"
   },
