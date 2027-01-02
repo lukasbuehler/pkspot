@@ -695,23 +695,25 @@ describe("SearchService", () => {
         ]));
         expect(fields).not.toContain("description");
         // Only the box. The lines of all borders are loaded where they are drawn.
-        expect(fields).toContain("border.box");
+        expect(fields).toEqual(expect.arrayContaining(["border.box", "border.query"]));
         expect(fields).not.toContain("border");
         expect(parameters.highlight_fields).toBe("none");
       }
     });
 
-    it("gives the box of the border, and nothing where a side is missing", async () => {
+    it("gives the box of the border and its query, and nothing where a side is missing", async () => {
       const box = { north: 47.4, south: 47.3, east: 8.6, west: 8.4 };
+      const query = "town=2657896,47.4,8.5";
       typesenseSearchMock.mockResolvedValueOnce({
         found: 2,
         hits: [
-          { document: { communityKey: "zurich", displayName: "Zürich", border: { box } } },
+          { document: { communityKey: "zurich", displayName: "Zürich", border: { box, query } } },
           { document: { communityKey: "sydney", displayName: "Sydney", border: { box: { north: 1 } } } },
         ],
       });
       const communities = await service.listCommunities(2);
       expect(communities.map(({ borderBox }) => borderBox)).toEqual([box, undefined]);
+      expect(communities.map(({ borderQuery }) => borderQuery)).toEqual([query, undefined]);
     });
   });
 
@@ -1753,7 +1755,9 @@ describe("SearchService", () => {
       ).toEqual(["locality:ch:zh:zurich", "country:ch"]);
       // The areas under the pins need the box, and the map page opens with it.
       for (const search of searches.slice(3, 5)) {
-        expect(search.include_fields.split(",")).toContain("border.box");
+        expect(search.include_fields.split(",")).toEqual(
+          expect.arrayContaining(["border.box", "border.query"]),
+        );
       }
       expect(result.communities.map(({ borderBox }) => borderBox)).toEqual([
         { north: 47.44, south: 47.32, east: 8.63, west: 8.45 },

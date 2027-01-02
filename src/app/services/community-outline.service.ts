@@ -99,9 +99,17 @@ export class CommunityOutlineService {
     return this._enabled && this._hasConsent();
   }
 
-  /** What to load for the exact border of a community. Null without a border to load. */
-  query(community: Parameters<typeof communityBorderQuery>[0]): string | null {
-    return this.available() ? communityBorderQuery(community) : null;
+  /**
+   * What to load for the exact border of a community. Null without a border to
+   * load. Previews have no towns, but the query that their border came from.
+   */
+  query(
+    community: Parameters<typeof communityBorderQuery>[0] & {
+      borderQuery?: string;
+    },
+  ): string | null {
+    if (!this.available()) return null;
+    return communityBorderQuery(community) ?? community.borderQuery ?? null;
   }
 
   /** The coarse border that a community page carries. */

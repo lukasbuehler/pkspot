@@ -127,7 +127,7 @@ export class SearchService {
     "id", "communityKey", "displayName", "preferredSlug", "canonicalPath",
     "scope", "geography", "counts.totalSpots", "image.url",
     "merged_community_keys", "bounds_center", "bounds_radius_m",
-    "border.box", "place_localization.names",
+    "border.box", "border.query", "place_localization.names",
     "place_localization.region.names", "place_name_overrides",
   ].join(",");
 
@@ -487,6 +487,7 @@ export class SearchService {
       boundsCenter,
       boundsRadiusM,
       borderBox: readBorderBox(doc?.border?.box),
+      borderQuery: readString(doc?.border?.query),
       textMatch: readTextMatch(hit),
     };
   }
@@ -2196,6 +2197,7 @@ export class SearchService {
       "bounds_center",
       "bounds_radius_m",
       "border.box",
+      "border.query",
     ].join(",");
     const communitySearches = [
       {
@@ -3129,6 +3131,8 @@ export interface CommunitySearchPreview {
   boundsRadiusM?: number;
   /** What the map shows when the community opens. Missing where no border is known. */
   borderBox?: CommunityBorderSchema["box"];
+  /** Loads the exact border, before the page with the towns is there. */
+  borderQuery?: string;
   /** Present on search hits only; used to compare relevance across sections. */
   textMatch?: SearchTextMatch;
 }

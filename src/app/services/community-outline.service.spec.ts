@@ -55,6 +55,9 @@ describe("CommunityOutlineService", () => {
     expect(service.query({ scope, towns: [] })).toBeNull();
     expect(service.query({ scope })).toBeNull();
     expect(service.query({ scope: "country", countryCode: "ch" })).toBe("country=CH");
+    // A preview has no towns yet. The page then asks for the same, or for newer towns.
+    expect(service.query({ scope, borderQuery: query })).toBe(query);
+    expect(service.query({ scope, towns, borderQuery: "town=1,1,3" })).toBe(query);
   });
 
   const border: CommunityBorderSchema = {

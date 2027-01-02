@@ -1277,13 +1277,15 @@ export class MapPageComponent
   private _mapObjectSearchVersion = 0;
   private _spotPreviewCache = new Map<string, PendingSpotPanel>();
   private _eventPreviewCache = new Map<string, PkEvent>();
+  /** Stays the same from the preview to the page, so the border loads once. */
+  private readonly _openCommunityBorderQuery = computed(() => {
+    const community =
+      this.selectedCommunityLanding() ?? this.pendingCommunityLanding();
+    return (community && this._communityBorderQuery(community)) ?? undefined;
+  });
   /** The exact border of the open community. */
   private readonly _communityOutline = resource({
-    params: () => {
-      const community =
-        this.selectedCommunityLanding() ?? this.pendingCommunityLanding();
-      return (community && this._communityBorderQuery(community)) ?? undefined;
-    },
+    params: () => this._openCommunityBorderQuery(),
     loader: ({ params, abortSignal }) =>
       this._communityOutlines.load(params, abortSignal),
   });
@@ -1324,6 +1326,8 @@ export class MapPageComponent
       countryCode:
         "country" in community ? community.country.code : community.countryCode,
       towns: "towns" in community ? community.towns : undefined,
+      borderQuery:
+        "borderQuery" in community ? community.borderQuery : undefined,
     });
   }
 

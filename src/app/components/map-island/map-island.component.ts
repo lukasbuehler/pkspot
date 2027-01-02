@@ -39,6 +39,7 @@ export interface MapIslandCommunity {
   boundsCenter?: [number, number];
   boundsRadiusM?: number;
   borderBox?: CommunityBorderSchema["box"];
+  borderQuery?: string;
 }
 
 /**
