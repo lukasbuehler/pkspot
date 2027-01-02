@@ -5,7 +5,7 @@
   >
     @for (row of rows(); track row.event.id) {
       <a
-        class="my-event-row"
+        class="my-event-row app-card"
         [routerLink]="row.route"
         (click)="eventSelected.emit()"
       >
@@ -24,7 +24,7 @@
           }
         </span>
         <span class="my-event-copy">
-          <strong class="mat-title-medium text-truncate">{{
+          <strong class="mat-title-small text-truncate">{{
             row.event.name
           }}</strong>
           <span class="mat-body-small">{{ row.schedule }}</span>
@@ -34,9 +34,7 @@
             </span>
           }
         </span>
-        <mat-icon aria-hidden="true" style="flex-shrink: 0"
-          >chevron_right</mat-icon
-        >
+        <mat-icon class="my-event-chevron" aria-hidden="true">chevron_right</mat-icon>
       </a>
     }
   </div>

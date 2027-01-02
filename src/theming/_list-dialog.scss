@@ -1,8 +1,8 @@
 // Lists with a toggle above them: "My Events" on the page and in its dialog,
 // and "My Spots".
 
-// The toggle: icon, name and count per list. On phones the lists share the
-// width and the icons go. A long name is cut, its count never.
+// The toggle: icon, name and count per list. On phones the toggle is
+// as wide as the list and the icons go. A long name is cut, its count never.
 @mixin tabs {
   .list-tabs {
     max-width: 100%;
@@ -47,13 +47,18 @@
   @media (max-width: 599.98px) {
     .list-tabs {
       display: grid;
-      grid-auto-columns: minmax(0, 1fr);
+      // A short name leaves its room to the longer ones.
+      grid-auto-columns: minmax(0, auto);
       grid-auto-flow: column;
       width: 100%;
 
       mat-icon {
         display: none;
       }
+    }
+
+    :host ::ng-deep .list-tabs .mat-button-toggle-label-content {
+      padding-inline: 8px;
     }
   }
 }

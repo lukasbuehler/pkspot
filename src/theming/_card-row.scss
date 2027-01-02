@@ -1,5 +1,5 @@
 // The small card of one thing: a tile with its photo or icon, the text, and
-// what a tap does. Spots and communities use it, so their lists line up.
+// what a tap does. Spots, communities and My Events use it, so lists line up.
 @mixin row {
   box-sizing: border-box;
   display: grid;

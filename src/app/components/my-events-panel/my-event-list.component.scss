@@ -1,3 +1,5 @@
+@use "../../../theming/card-row";
+
 :host {
   display: block;
   min-width: 0;
@@ -17,22 +19,17 @@
 }
 
 .my-event-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  @include card-row.row;
+
   min-width: 0;
-  padding: 1rem;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 18px;
-  background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   text-decoration: none;
 }
 
-.my-event-row:hover,
-.my-event-row:focus-visible {
-  border-color: var(--mat-sys-primary);
-  background: var(--mat-sys-surface-container);
+@media (hover: hover) {
+  .my-event-row:hover {
+    background: var(--app-card-hover-background);
+  }
 }
 
 .my-event-row:focus-visible {
@@ -46,21 +43,7 @@
 }
 
 .my-event-icon {
-  display: grid;
-  flex: 0 0 56px;
-  width: 56px;
-  height: 56px;
-  place-items: center;
-  overflow: hidden;
-  border-radius: calc((2rem - 18px) / 2);
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-}
-
-.my-event-icon mat-icon {
-  width: 28px;
-  height: 28px;
-  font-size: 28px;
+  @include card-row.icon-tile;
 }
 
 .my-event-icon img {
@@ -70,12 +53,11 @@
 
 .my-event-copy {
   display: grid;
-  flex: 1 1 auto;
   min-width: 0;
 }
 
-.my-event-copy strong {
-  overflow-wrap: anywhere;
+.my-event-chevron {
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .my-events-empty {

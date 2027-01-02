@@ -141,6 +141,10 @@ mat-card:not(.row-layout) .text {
   overflow: hidden;
   height: 1lh;
 
+  &:empty {
+    display: none;
+  }
+
   &::before {
     content: "";
     height: 1lh;
