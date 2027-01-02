@@ -130,4 +130,20 @@ describe("isMarkerHitTargetEvent", () => {
     expect(isMarkerHitTargetEvent({})).toBe(false);
     expect(isMarkerHitTargetEvent(null)).toBe(false);
   });
+
+  it("looks at the position of a touch, whose click Google never dispatches", () => {
+    const hitTarget = document.createElement("div");
+    hitTarget.className = "map-marker-hit-target";
+    const map = document.createElement("div");
+    const original = document.elementFromPoint;
+    document.elementFromPoint = (x) => (x < 50 ? hitTarget : map);
+    try {
+      const at = (clientX: number) =>
+        isMarkerHitTargetEvent({ domEvent: new MouseEvent("click", { clientX, clientY: 10 }) });
+      expect(at(20)).toBe(true);
+      expect(at(200)).toBe(false);
+    } finally {
+      document.elementFromPoint = original;
+    }
+  });
 });

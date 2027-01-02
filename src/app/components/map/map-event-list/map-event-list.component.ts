@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   input,
-  output,
 } from "@angular/core";
 import { MatIconModule } from "@angular/material/icon";
 import { Event as PkEvent } from "../../../../db/models/Event";
@@ -19,9 +18,4 @@ import { EventCardComponent } from "../../event-card/event-card.component";
 export class MapEventListComponent {
   events = input<readonly PkEvent[]>([]);
   seriesById = input<Record<string, SeriesDocument>>({});
-  selectEvent = output<PkEvent>();
-
-  onSelect(event: PkEvent): void {
-    this.selectEvent.emit(event);
-  }
 }

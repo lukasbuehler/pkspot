@@ -56,50 +56,54 @@
         role="group"
         [attr.aria-label]="myEventsGroupLabel"
       >
-        <button
-          class="rsvp-action"
-          data-rsvp="interested"
-          type="button"
-          [matButton]="activeRsvp === 'interested' ? 'filled' : 'outlined'"
-          [class.is-active]="activeRsvp === 'interested'"
-          [disabled]="isLoading() || isSaving()"
-          [attr.aria-pressed]="activeRsvp === 'interested'"
-          (click)="toggleInterested()"
-        >
-          <!-- Outlined until chosen, so the prominent button never reads as selected. -->
-          <mat-icon [class.material-symbols-rounded-outline]="activeRsvp !== 'interested'">bookmark</mat-icon>
-          <span i18n="@@event_rsvp.interested">Interested</span>
-        </button>
-        @if (isSignedIn()) {
+        @if (!single() || activeRsvp !== "going") {
           <button
             class="rsvp-action"
-            data-rsvp="going"
+            data-rsvp="interested"
             type="button"
-            matButton="outlined"
-            [class.is-active]="activeRsvp === 'going'"
+            [matButton]="activeRsvp === 'interested' && !single() ? 'filled' : 'outlined'"
+            [class.is-active]="activeRsvp === 'interested'"
             [disabled]="isLoading() || isSaving()"
-            [attr.aria-pressed]="activeRsvp === 'going'"
-            [matTooltip]="activeRsvp === 'going' ? leaveGoingHint : ''"
-            [matTooltipDisabled]="activeRsvp !== 'going'"
-            (click)="toggleGoing()"
+            [attr.aria-pressed]="activeRsvp === 'interested'"
+            (click)="toggleInterested()"
           >
-            <!-- A check only once you are going; before that, "+" invites joining. -->
-            <mat-icon>{{ activeRsvp === "going" ? "check_circle" : "add" }}</mat-icon>
-            <span i18n="@@event_rsvp.going">Going</span>
+            <!-- Outlined until chosen, so the prominent button never reads as selected. -->
+            <mat-icon [class.material-symbols-rounded-outline]="activeRsvp !== 'interested'">bookmark</mat-icon>
+            <span i18n="@@event_rsvp.interested">Interested</span>
           </button>
-        } @else {
-          <button
-            class="rsvp-action"
-            data-rsvp="going"
-            type="button"
-            matButton="outlined"
-            [attr.aria-label]="signInToGoLabel"
-            aria-haspopup="dialog"
-            (click)="openSignInToGo()"
-          >
-            <mat-icon>add</mat-icon>
-            <span i18n="@@event_rsvp.going">Going</span>
-          </button>
+        }
+        @if (!single() || activeRsvp === "going") {
+          @if (isSignedIn()) {
+            <button
+              class="rsvp-action"
+              data-rsvp="going"
+              type="button"
+              matButton="outlined"
+              [class.is-active]="activeRsvp === 'going'"
+              [disabled]="isLoading() || isSaving()"
+              [attr.aria-pressed]="activeRsvp === 'going'"
+              [matTooltip]="activeRsvp === 'going' ? leaveGoingHint : ''"
+              [matTooltipDisabled]="activeRsvp !== 'going'"
+              (click)="toggleGoing()"
+            >
+              <!-- A check only once you are going; before that, "+" invites joining. -->
+              <mat-icon>{{ activeRsvp === "going" ? "check_circle" : "add" }}</mat-icon>
+              <span i18n="@@event_rsvp.going">Going</span>
+            </button>
+          } @else {
+            <button
+              class="rsvp-action"
+              data-rsvp="going"
+              type="button"
+              matButton="outlined"
+              [attr.aria-label]="signInToGoLabel"
+              aria-haspopup="dialog"
+              (click)="openSignInToGo()"
+            >
+              <mat-icon>add</mat-icon>
+              <span i18n="@@event_rsvp.going">Going</span>
+            </button>
+          }
         }
       </div>
     }

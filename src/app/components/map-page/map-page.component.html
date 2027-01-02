@@ -92,8 +92,8 @@
       <app-map-event-preview-panel
         @fadeInOut
         [event]="panel.event"
-        [pendingEvent]="panel.pendingEvent"
-        [openProgress]="panelOpenProgress()"
+        [seriesById]="visibleEventSeriesById()"
+        [compact]="usesMapBottomSheet()"
         [backLabel]="panelBackTarget()?.label ?? null"
         [backTypeLabel]="panelBackTarget()?.typeLabel ?? null"
         (back)="goBackToPreviousPanel()"
@@ -110,7 +110,6 @@
         [backTypeLabel]="panelBackTarget()?.typeLabel ?? null"
         (back)="goBackToPreviousPanel()"
         (closePanel)="closeCommunityPanel()"
-        (selectEvent)="openEventPreview($event)"
         (openCommunityPath)="openCommunityPath($event)"
         (selectSpot)="selectSpot($event)"
         (exploreCommunitySpots)="exploreCommunitySpots()"
@@ -142,7 +141,6 @@
         "
         (modeChange)="mapObjectModeChanged($event)"
         (spotSelect)="selectSpot($event)"
-        (eventSelect)="openEventPreview($event)"
         (communitySelect)="onIslandOpenCommunity($event)"
         (weatherOpen)="openMapWeather()"
       ></app-map-object-panel>
@@ -192,8 +190,6 @@
         (communityMarkerClick)="onCommunityMarkerClick($event)"
         [eventPointMarkers]="availableEventMarkers()"
         [eventSeriesById]="visibleEventSeriesById()"
-        [boundsOverlays]="selectedEventBoundsOverlays()"
-        [polygonOverlays]="selectedEventPolygonOverlays()"
         (eventMarkerClick)="onEventMarkerClick($event)"
         (poiClick)="onPoiClick($event)"
         (markerClickEvent)="onAmenityClick($event)"
@@ -360,7 +356,7 @@
 <div
   class="map-panel-home"
   [class.map-panel-home--server]="serverPanelsVisible()"
-  [class.map-panel-home--half]="sheetSpotKey() !== null"
+  [class.map-panel-home--half]="sheetItemKey() !== null"
   [@.disabled]="serverPanelsVisible()"
 >
   <div class="map-panel-home__top">
@@ -536,7 +532,7 @@
             @fadeInOut
             [closedHeight]="bottomSheetClosedHeight()"
             [halfStop]="!spotStepper()"
-            [initialStop]="sheetSpotKey() ? 'half' : 'closed'"
+            [initialStop]="sheetItemKey() ? 'half' : 'closed'"
             [liftHost]="sheetLiftHost"
             [liftTargets]="sheetLiftTargets"
             (isAtTopChange)="bottomSheetOpen.set($event)"

@@ -5,6 +5,20 @@
   max-width: 100%;
 }
 
+// The place the button stands in decides its width.
+:host(.single) {
+  display: block;
+  flex: 1 1 10rem !important;
+
+  .event-rsvp,
+  .rsvp-main,
+  .rsvp-actions,
+  .rsvp-action {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}
+
 .event-rsvp {
   display: inline-grid;
   grid-template-columns: auto;
@@ -78,6 +92,15 @@
   --mat-button-outlined-icon-color: var(--mat-sys-on-secondary-container);
 
   background: var(--mat-sys-secondary-container);
+}
+
+// Beside a main action, a chosen Interested must not look like a second one.
+:host(.single) .rsvp-action[data-rsvp="interested"].is-active {
+  --mat-button-outlined-outline-color: var(--mat-sys-primary);
+  --mat-button-outlined-label-text-color: var(--mat-sys-on-primary-container);
+  --mat-button-outlined-icon-color: var(--mat-sys-on-primary-container);
+
+  background: var(--mat-sys-primary-container);
 }
 
 // Tonal error card, like the app's other semantic status cards.

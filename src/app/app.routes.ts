@@ -1,4 +1,5 @@
 import { Params, Routes } from "@angular/router";
+import { mapEventAddressGuard } from "./guards/map-event-address.guard";
 import { unsavedChangesGuard } from "./guards/unsaved-changes.guard";
 import { spotEditLeaveGuard } from "./guards/spot-edit-leave.guard";
 import { contentResolver } from "./resolvers/content.resolver";
@@ -115,17 +116,8 @@ export const routes: Routes = [
 
   // Map event URLs are legacy links. SSR responds with a real HTTP 301 via
   // server-redirects.ts; this route also canonicalizes in-app navigation and
-  // development requests that bypass the Express server.
-  {
-    path: "map/events/:eventId",
-    redirectTo: (route) =>
-      redirectWithQueryParams(
-        `/events/${route.params["eventId"]}`,
-        route.queryParams,
-      ),
-    pathMatch: "full",
-    data: { routeName: "Event (legacy map redirect)" },
-  },
+  // development requests that bypass the Express server. The plural form is
+  // also the address of an event opened on the map, see mapEventAddressGuard.
   {
     path: "map/event/:eventId",
     redirectTo: (route) =>
@@ -227,6 +219,11 @@ export const routes: Routes = [
             ],
           },
         ],
+      },
+      {
+        path: "events/:eventId",
+        canMatch: [mapEventAddressGuard],
+        children: [],
       },
     ],
   },

@@ -35,6 +35,17 @@ export interface PendingEventPanel {
   idOrSlug: string;
 }
 
+/** Whether a loaded event is the one its loading panel announced. */
+export function isAnnouncedEvent(
+  announced: PendingEventPanel | null,
+  event: { id: string; slug?: string },
+): boolean {
+  return (
+    !!announced &&
+    (announced.idOrSlug === event.id || announced.idOrSlug === event.slug)
+  );
+}
+
 export interface PanelBackTarget {
   path: string;
   label: string;

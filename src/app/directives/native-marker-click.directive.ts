@@ -26,7 +26,14 @@ export function googleHandlesMarkerClicks(): boolean {
 
 /** Whether a map event started on a marker's hit target, not on the map. */
 export function isMarkerHitTargetEvent(event: { domEvent?: Event } | null | undefined): boolean {
-  const target = event?.domEvent?.target;
+  const source = event?.domEvent;
+  // For a touch, Google builds a click of its own and never dispatches it: it
+  // has a position, but no target.
+  const target =
+    source?.target ??
+    (source instanceof MouseEvent
+      ? document.elementFromPoint(source.clientX, source.clientY)
+      : null);
   return target instanceof Element && target.closest(HIT_TARGET_SELECTOR) !== null;
 }
 

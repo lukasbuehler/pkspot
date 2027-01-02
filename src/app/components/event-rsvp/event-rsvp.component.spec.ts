@@ -427,6 +427,24 @@ describe("EventRsvpComponent", () => {
     );
   });
 
+  it("shows one button as a single action: Interested, or a given Going", async () => {
+    const shown = () =>
+      Array.from<HTMLElement>(
+        fixture.nativeElement.querySelectorAll(".rsvp-action"),
+      ).map((action) => action.dataset["rsvp"]);
+
+    fixture.componentRef.setInput("eventId", "event-1");
+    fixture.componentRef.setInput("single", true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(shown()).toEqual(["interested"]);
+
+    component.selectedRsvp.set("going");
+    fixture.detectChanges();
+    expect(shown()).toEqual(["going"]);
+  });
+
   it("tells signed-out users that Interested was saved on this device", async () => {
     const snackBar = TestBed.inject(MatSnackBar);
     const open = vi

@@ -24,7 +24,7 @@ import type { SeriesDocument } from "../../../services/firebase/firestore/series
  */
 @Component({
   selector: "app-event-dot-marker",
-  imports: [MapHitTargetMarkerDirective, NativeMarkerClickDirective,EventCardComponent, MapAdvancedMarker, MatIconModule],
+  imports: [MapHitTargetMarkerDirective, NativeMarkerClickDirective, EventCardComponent, MapAdvancedMarker, MatIconModule],
   templateUrl: "./event-dot-marker.component.html",
   styleUrl: "./event-dot-marker.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,8 +35,12 @@ export class EventDotMarkerComponent {
   readonly hoverPreviewEnabled = input(false);
   readonly markerClick = output<EventMapMarker>();
   readonly previewVisible = signal(false);
+  /** Only with a mouse: a tap also counts as `mouseenter`. */
   readonly hoverPreviewActive = computed(
-    () => this.hoverPreviewEnabled() && Boolean(this.marker().name),
+    () =>
+      this.hoverPreviewEnabled() &&
+      this.googleMarkerClicks &&
+      Boolean(this.marker().name),
   );
   readonly effectivePreviewVisible = computed(
     () => this.hoverPreviewActive() && this.previewVisible(),

@@ -2002,8 +2002,8 @@
     </unit>
     <unit id="map.event_loading_label">
       <segment state="initial">
-        <source> Loading event </source>
-        <target>Veranstaltung wird geladen</target>
+        <source>Loading event</source>
+        <target>Event wird geladen</target>
       </segment>
     </unit>
     <unit id="map.events_list_placeholder">
@@ -14122,55 +14122,7 @@
     <unit id="event_preview.event_tooltip">
       <segment state="initial">
         <source>Event</source>
-        <target>Veranstaltung</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.see_full">
-      <segment state="initial">
-        <source>See full event</source>
-        <target>Ganzes Event anzeigen</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.sponsored_tooltip">
-      <segment state="initial">
-        <source>Promoted event</source>
-        <target>Anzeige</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_eventfrog">
-      <segment state="initial">
-        <source>View on EventFrog</source>
-        <target>Auf EventFrog ansehen</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_parkour_earth">
-      <segment state="initial">
-        <source>View on Parkour Earth</source>
-        <target>Auf Parkour Earth ansehen</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_source">
-      <segment state="initial">
-        <source>View source</source>
-        <target>Quelle ansehen</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_spl">
-      <segment state="initial">
-        <source>View on Sport Parkour League</source>
-        <target>Auf Sport Parkour League ansehen</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_spt">
-      <segment state="initial">
-        <source>View on Swiss Parkour Tour</source>
-        <target>Auf Swiss Parkour Tour ansehen</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.website">
-      <segment state="initial">
-        <source>Website</source>
-        <target>Website</target>
+        <target>Event</target>
       </segment>
     </unit>
     <unit id="event_price.free">

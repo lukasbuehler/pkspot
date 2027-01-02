@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from "@angular/core";
 import { SpotPreviewData } from "../../../../db/schemas/SpotPreviewData";
-import { Event as PkEvent } from "../../../../db/models/Event";
 import { CommunityLandingPageData } from "../../../services/firebase/firestore/landing-pages.service";
 import { MapIslandCommunity } from "../../map-island/map-island.component";
 import { CommunityLandingPageComponent } from "../../community-landing-page/community-landing-page.component";
@@ -21,7 +20,6 @@ export class MapCommunityLandingPanelComponent {
 
   back = output<void>();
   closePanel = output<void>();
-  selectEvent = output<PkEvent>();
   openCommunityPath = output<string>();
   selectSpot = output<SpotPreviewData>();
   exploreCommunitySpots = output<void>();

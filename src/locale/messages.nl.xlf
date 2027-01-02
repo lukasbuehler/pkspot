@@ -2104,8 +2104,8 @@
     </unit>
     <unit id="map.event_loading_label">
       <segment state="initial">
-        <source> Loading event </source>
-        <target> Evenement laden </target>
+        <source>Loading event</source>
+        <target>Evenement laden</target>
       </segment>
     </unit>
     <unit id="map.events_list_placeholder">
@@ -14285,54 +14285,6 @@
       <segment state="initial">
         <source>Event</source>
         <target>Evenement</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.see_full">
-      <segment state="initial">
-        <source>See full event</source>
-        <target>Volledig evenement bekijken</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.sponsored_tooltip">
-      <segment state="initial">
-        <source>Promoted event</source>
-        <target>Advertentie</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_eventfrog">
-      <segment state="initial">
-        <source>View on EventFrog</source>
-        <target>Bekijk op EventFrog</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_parkour_earth">
-      <segment state="initial">
-        <source>View on Parkour Earth</source>
-        <target>Bekijk op Parkour Earth</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_source">
-      <segment state="initial">
-        <source>View source</source>
-        <target>Bron bekijken</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_spl">
-      <segment state="initial">
-        <source>View on Sport Parkour League</source>
-        <target>Bekijk op Sport Parkour League</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_spt">
-      <segment state="initial">
-        <source>View on Swiss Parkour Tour</source>
-        <target>Bekijk op Swiss Parkour Tour</target>
-      </segment>
-    </unit>
-    <unit id="event_preview.website">
-      <segment state="initial">
-        <source>Website</source>
-        <target>Website</target>
       </segment>
     </unit>
     <unit id="event_price.free">

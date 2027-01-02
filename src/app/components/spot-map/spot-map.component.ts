@@ -1434,6 +1434,14 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
+   * Glides to something else picked on the map, such as an event, like to a
+   * picked Spot: into the part of the map that no panel covers, at this zoom.
+   */
+  panToPicked(location: google.maps.LatLngLiteral): void {
+    this._panToSpotLocation(location, true);
+  }
+
+  /**
    * Moves the camera to a Spot. `asked` marks a request a person made
    * themselves (the Focus button) and not the follow-up of a selection.
    */

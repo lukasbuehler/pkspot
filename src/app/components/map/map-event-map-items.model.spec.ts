@@ -1,12 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { Event as PkEvent } from "../../../db/models/Event";
-import {
-  buildSelectedEventBoundsOverlays,
-  buildSelectedEventPolygonOverlays,
-  buildVisibleEventMarkers,
-  getEventAreaPreviewRing,
-} from "./map-event-map-items.model";
+import { buildVisibleEventMarkers } from "./map-event-map-items.model";
 
 function eventStub(
   overrides: Partial<PkEvent> & { id: string },
@@ -44,7 +39,6 @@ describe("map event map items", () => {
         eventStub({ id: "unlisted" }),
       ],
       selectedEvent: null,
-      pendingEventRef: null,
       mode: "all",
       now,
       communityKeys: ["locality:ch:vd:lausanne", "locality:ch:vd:pully"],
@@ -65,7 +59,6 @@ describe("map event map items", () => {
         eventStub({ id: "outside", location: { lat: -34.8, lng: 151.2 }, communityKeys: [] }),
       ],
       selectedEvent: null,
-      pendingEventRef: null,
       mode: "all",
       now,
       communityKeys: ["locality:au:nsw:sydney"],
@@ -75,18 +68,8 @@ describe("map event map items", () => {
     expect(markers.map((marker) => marker.id)).toEqual(["event:inside"]);
   });
 
-  it("builds event markers without duplicating the open event", () => {
-    const selectedEvent = eventStub({
-      id: "event-1",
-      customMarkers: [
-        {
-          name: "Stage",
-          location: { lat: 47.1, lng: 8.1 },
-          icons: ["flag"],
-          priority: "required",
-        },
-      ],
-    });
+  it("marks the pin of the open event and keeps it above the others", () => {
+    const selectedEvent = eventStub({ id: "event-1" });
 
     const markers = buildVisibleEventMarkers({
       visibleEvents: [
@@ -95,39 +78,31 @@ describe("map event map items", () => {
         eventStub({ id: "event-3", isPast: () => true }),
       ],
       selectedEvent,
-      pendingEventRef: null,
       mode: "events",
       now,
     });
 
-    expect(markers.map((marker) => marker.id)).toEqual([
-      "event:event-2",
-      "event-custom:event-1:0",
+    expect(markers.map(({ id, selected, color }) => [id, selected, color])).toEqual([
+      ["event:event-2", false, "secondary"],
+      ["event:event-1", true, "primary"],
     ]);
-    expect(markers[0].color).toBe("secondary");
+    // Nothing else on the map may push it away.
+    expect(markers[1].priority).toBe("required");
   });
 
-  it("keeps selected event custom markers visible outside event mode", () => {
-    const markers = buildVisibleEventMarkers({
-      visibleEvents: [eventStub({ id: "event-2" })],
-      selectedEvent: eventStub({
-        id: "event-1",
-        customMarkers: [
-          {
-            name: "Meetup",
-            location: { lat: 47.1, lng: 8.1 },
-            icons: ["groups"],
-          },
-        ],
-      }),
-      pendingEventRef: null,
-      mode: "spots",
-      now,
-    });
+  it("keeps the open event's pin whatever the map lists or filters", () => {
+    const pins = (mode: "spots" | "events", overrides: Partial<PkEvent> = {}) =>
+      buildVisibleEventMarkers({
+        visibleEvents: [eventStub({ id: "event-2" })],
+        selectedEvent: eventStub({ id: "event-1", ...overrides }),
+        mode,
+        now,
+        communityKeys: ["locality:ch:zh:zurich"],
+      }).map((marker) => marker.id);
 
-    expect(markers.map((marker) => marker.id)).toEqual([
-      "event-custom:event-1:0",
-    ]);
+    expect(pins("spots")).toEqual(["event:event-1"]);
+    expect(pins("events")).toEqual(["event:event-1"]);
+    expect(pins("events", { isPast: () => true })).toEqual(["event:event-1"]);
   });
 
   it("uses resized storage images for event marker logos", () => {
@@ -139,7 +114,6 @@ describe("map event map items", () => {
         }),
       ],
       selectedEvent: null,
-      pendingEventRef: null,
       mode: "events",
       now,
     });
@@ -160,7 +134,6 @@ describe("map event map items", () => {
     const markers = buildVisibleEventMarkers({
       visibleEvents: [event],
       selectedEvent: null,
-      pendingEventRef: null,
       mode: "events",
       now,
     });
@@ -179,7 +152,6 @@ describe("map event map items", () => {
         }),
       ],
       selectedEvent: null,
-      pendingEventRef: null,
       mode: "events",
       now,
     });
@@ -191,7 +163,6 @@ describe("map event map items", () => {
     const markers = buildVisibleEventMarkers({
       visibleEvents: [eventStub({ id: "event-2" })],
       selectedEvent: null,
-      pendingEventRef: null,
       mode: "events",
       now,
     });
@@ -211,50 +182,10 @@ describe("map event map items", () => {
         }),
       ],
       selectedEvent: null,
-      pendingEventRef: null,
       mode: "events",
       now,
     });
 
     expect(markers[0].imageBackgroundColor).toBe("#fefefe");
-  });
-
-  it("builds area overlays from event bounds or polygon data", () => {
-    const resolveColor = () => "rgb(1 2 3)";
-    const boundsEvent = eventStub({
-      id: "event-1",
-      bounds: {} as google.maps.LatLngBoundsLiteral,
-    });
-    const polygonEvent = eventStub({
-      id: "event-2",
-      areaPolygon: [
-        {
-          points: [
-            { lat: 47, lng: 8 },
-            { lat: 47.1, lng: 8 },
-            { lat: 47, lng: 8.1 },
-          ],
-        },
-      ],
-    });
-
-    expect(buildSelectedEventBoundsOverlays(boundsEvent, resolveColor)).toHaveLength(1);
-    expect(buildSelectedEventPolygonOverlays(polygonEvent, resolveColor)).toHaveLength(1);
-  });
-
-  it("prefers the first non-polar event area ring", () => {
-    const fallback = [{ lat: 89, lng: 8 }];
-    const usable = [
-      { lat: 47, lng: 8 },
-      { lat: 47.1, lng: 8 },
-      { lat: 47, lng: 8.1 },
-    ];
-
-    expect(
-      getEventAreaPreviewRing([
-        { points: fallback },
-        { points: usable },
-      ]),
-    ).toBe(usable);
   });
 });

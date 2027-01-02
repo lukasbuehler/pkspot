@@ -76,7 +76,6 @@ export class MapObjectPanelComponent {
 
   modeChange = output<MapObjectMode>();
   spotSelect = output<SpotPreviewData | Spot | LocalSpot>();
-  eventSelect = output<PkEvent>();
   communitySelect = output<CommunitySearchPreview>();
   weatherOpen = output<void>();
 

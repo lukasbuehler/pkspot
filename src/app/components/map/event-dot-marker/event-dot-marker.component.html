@@ -42,6 +42,7 @@
   <div
     class="event-map-marker map-marker-hit-target"
     [class.event-map-marker-live]="isLive()"
+    [class.event-map-marker-selected]="marker().selected"
     [class.event-map-marker-icon-only]="!marker().imageSrc"
     [style.background-color]="
       marker().imageSrc

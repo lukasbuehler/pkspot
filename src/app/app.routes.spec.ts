@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { routes } from "./app.routes";
+import { mapEventAddressGuard } from "./guards/map-event-address.guard";
 import { shouldShowEarlyWelcome } from "./startup/welcome-policy";
 
 describe("app routes", () => {
@@ -51,32 +52,24 @@ describe("app routes", () => {
     expect(legacyRedirectIndex).toBeLessThan(mapIndex);
   });
 
-  it("should redirect map event routes to canonical event pages before the generic map route", () => {
-    const eventIndex = routes.findIndex(
-      (route) => route.path === "map/events/:eventId"
-    );
-    const legacyEventIndex = routes.findIndex(
-      (route) => route.path === "map/event/:eventId"
-    );
-    const mapIndex = routes.findIndex((route) => route.path === "map");
-
-    expect(eventIndex).toBeGreaterThanOrEqual(0);
-    expect(legacyEventIndex).toBeGreaterThanOrEqual(0);
-    expect(eventIndex).toBeLessThan(mapIndex);
-    expect(legacyEventIndex).toBeLessThan(mapIndex);
-    expect(typeof routes[eventIndex].redirectTo).toBe("function");
-    expect(typeof routes[legacyEventIndex].redirectTo).toBe("function");
+  it("redirects legacy map event links to the event's page", () => {
+    const index = routes.findIndex((route) => route.path === "map/event/:eventId");
+    expect(index).toBeLessThan(routes.findIndex((route) => route.path === "map"));
     expect(
-      getRedirectTarget(routes[eventIndex], {
+      getRedirectTarget(routes[index], {
         params: { eventId: "swissjam25" },
         queryParams: { showProgram: "true" },
-      })
+      }),
     ).toBe("/events/swissjam25?showProgram=true");
-    expect(
-      getRedirectTarget(routes[legacyEventIndex], {
-        params: { eventId: "swissjam25" },
-      })
-    ).toBe("/events/swissjam25");
+  });
+
+  it("keeps the map while an event is open in its panel", () => {
+    // Pages with a route of their own would load a new map on the way back.
+    const child = routes
+      .find((route) => route.path === "map")
+      ?.children?.find((route) => route.path === "events/:eventId");
+    expect(child?.canMatch).toEqual([mapEventAddressGuard]);
+    expect(child?.component ?? child?.loadComponent).toBeUndefined();
   });
 
   it("should register organization pages", () => {

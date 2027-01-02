@@ -279,7 +279,16 @@ mat-card-subtitle {
 
 :host(.compact) mat-card-header {
   min-width: 0;
-  padding: 1rem 1rem 0.4rem;
+  // A host can keep room for a button on the card's corner.
+  padding: 1rem var(--event-card-corner-space, 1rem) 0.4rem 1rem;
+}
+
+// Long addresses must not push the rest of a low card down.
+:host(.compact) .venue {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 :host(.compact) mat-card-content {

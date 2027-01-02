@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Spot } from "../../../db/models/Spot";
 import { SpotChallenge } from "../../../db/models/SpotChallenge";
 import { PoiData } from "../../../db/models/PoiData";
-import { getMapPanelView, isAnnouncedSpot, MapPanelViewState } from "./map-panel-view.model";
+import { getMapPanelView, isAnnouncedEvent, isAnnouncedSpot, MapPanelViewState } from "./map-panel-view.model";
 
 const spot = {
   name: () => "Josefhalle",
@@ -95,5 +95,19 @@ describe("isAnnouncedSpot", () => {
     expect(isAnnouncedSpot(null, loaded)).toBe(false);
     expect(isAnnouncedSpot({ id: "other", slug: "other" }, loaded)).toBe(false);
     expect(isAnnouncedSpot({ id: "other" }, { id: "abc123", slug: null })).toBe(false);
+  });
+});
+
+describe("isAnnouncedEvent", () => {
+  const loaded = { id: "abc123", slug: "city-jam" };
+
+  it("recognises an event by the slug or ID its address names", () => {
+    expect(isAnnouncedEvent({ idOrSlug: "city-jam" }, loaded)).toBe(true);
+    expect(isAnnouncedEvent({ idOrSlug: "abc123" }, loaded)).toBe(true);
+  });
+
+  it("treats any other event as a new selection", () => {
+    expect(isAnnouncedEvent(null, loaded)).toBe(false);
+    expect(isAnnouncedEvent({ idOrSlug: "other" }, loaded)).toBe(false);
   });
 });

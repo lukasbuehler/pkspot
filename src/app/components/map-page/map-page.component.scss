@@ -56,7 +56,7 @@ app-spot-map {
   // peek. The percentages resolve against the panel's own height.
   --map-panel-offset: calc(100% - var(--map-sheet-peek));
 
-  // A Spot starts at the sheet's half stop (see `sheetSpotKey` and
+  // A Spot starts at the sheet's half stop (see `sheetItemKey` and
   // HALF_STOP_HIDDEN_FRACTION), which is skipped on screens so short that it
   // would sit below the peek.
   &.map-panel-home--half {

@@ -178,4 +178,31 @@ test.describe("Map Interactions", () => {
       }
     }
   });
+
+  test("comes back from an event's page to the event on the map", async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await mapPage.goto("de");
+    await mapPage.waitForMapReady();
+    // What a tap on an event's pin leaves in the history, then "Open event".
+    await page.evaluate(() => {
+      history.pushState(null, "", "/de/map/events/swissjam25");
+      history.pushState(null, "", "/de/map/about-to-go-back");
+    });
+    await page.goBack();
+
+    const preview = page.locator("app-bottom-sheet app-map-event-preview-panel");
+    await expect(preview.locator("app-event-card")).toBeInViewport({ ratio: 0.9 });
+    const open = preview.locator("a.mat-mdc-unelevated-button");
+    await expect(open).toBeInViewport({ ratio: 1 });
+
+    await open.click();
+    await expect(page).toHaveURL(/\/de\/events\/swissjam25$/u);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/de\/map\/events\/swissjam25/u);
+    await expect(preview.locator("app-event-card")).toBeVisible();
+
+    await preview.locator(".event-preview__close").click();
+    await expect(preview).toHaveCount(0);
+    await expect(page).toHaveURL(/\/de\/map(\?|$)/u);
+  });
 });

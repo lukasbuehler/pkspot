@@ -1,25 +1,21 @@
 import { Event as PkEvent } from "../../../db/models/Event";
-import {
-  MapBoundsOverlay,
-  MapPointMarker,
-  MapPolygonOverlay,
-} from "../maps/map-overlays";
+import { MapPointMarker } from "../maps/map-overlays";
 import { MapObjectMode } from "./map-object-mode.model";
 import { getMapEventMarkerPriority } from "../map-page/map-island-event-ranking";
 import { eventImageDisplaySrc } from "../event-display/event-display.helpers";
 
-const eventBoundsColorFallback = "rgb(184 196 255)";
-const eventAreaColorFallback = "rgb(0 54 186)";
 const eventMarkerBackgroundFallback = "var(--mat-sys-primary-container)";
 
 export interface EventMapMarker extends MapPointMarker {
   previewEvent?: PkEvent;
+  /** The event is open in the map's panel: its pin is larger and on top. */
+  selected?: boolean;
 }
 
 export interface VisibleEventMarkerParams {
   visibleEvents: readonly PkEvent[];
+  /** Keeps its pin whatever is filtered, also once it lies out of view. */
   selectedEvent: PkEvent | null;
-  pendingEventRef: string | null;
   mode: MapObjectMode;
   now: Date;
   /**
@@ -52,7 +48,6 @@ function distanceMeters(
 export function buildVisibleEventMarkers({
   visibleEvents,
   selectedEvent,
-  pendingEventRef,
   mode,
   now,
   communityKeys,
@@ -61,15 +56,16 @@ export function buildVisibleEventMarkers({
   const selectedEventId = selectedEvent?.id ?? null;
   const community = communityKeys?.length ? new Set(communityKeys) : null;
 
-  const eventMarkers = visibleEvents
+  const showsEvents = mode === "all" || mode === "events";
+
+  const events = showsEvents
+    ? visibleEvents.filter((event) => event.id !== selectedEventId)
+    : [];
+  if (selectedEvent) events.push(selectedEvent);
+
+  return events
     .filter((event) => {
-      if (selectedEventId && event.id === selectedEventId) return false;
-      if (
-        pendingEventRef &&
-        (event.id === pendingEventRef || event.slug === pendingEventRef)
-      ) {
-        return false;
-      }
+      if (event.id === selectedEventId) return Boolean(event.location);
       if (event.isPast(now)) return false;
       if (
         community &&
@@ -89,6 +85,7 @@ export function buildVisibleEventMarkers({
       if (!location) return [];
       const routeId = event.slug ?? event.id;
       const status = event.status(now);
+      const selected = event.id === selectedEventId;
       const description = [event.venueString, event.localityLabel]
         .filter(Boolean)
         .join(", ");
@@ -107,104 +104,10 @@ export function buildVisibleEventMarkers({
           color: status === "live" ? "secondary" : "primary",
           type: "event",
           forceFullMarker: true,
-          priority: getMapEventMarkerPriority(event, now),
+          priority: selected ? "required" : getMapEventMarkerPriority(event, now),
           previewEvent: event,
+          selected,
         },
       ];
     });
-
-  const selectedEventMarkers =
-    selectedEvent && !selectedEvent.isPast(now)
-      ? selectedEvent.customMarkers.map(
-          (marker, index): EventMapMarker => ({
-            id: `event-custom:${selectedEvent.id}:${index}`,
-            name: marker.name,
-            location: marker.location,
-            icons: marker.icons,
-            color: marker.color,
-            type: "event-custom",
-            forceFullMarker: marker.priority === "required",
-            priority:
-              marker.priority === "required"
-                ? 90_000
-                : typeof marker.priority === "number"
-                  ? 70_000 + marker.priority
-                  : 70_000,
-          }),
-        )
-      : [];
-
-  if (mode !== "all" && mode !== "events") {
-    return selectedEventMarkers;
-  }
-
-  return [...eventMarkers, ...selectedEventMarkers];
-}
-
-export function buildSelectedEventBoundsOverlays(
-  event: PkEvent | null,
-  resolveCssColor: (cssVarName: string, fallback: string) => string,
-): MapBoundsOverlay[] {
-  if (!event?.bounds || event.areaPolygon) return [];
-
-  const color = resolveCssColor(
-    "--mat-sys-primary-container",
-    eventBoundsColorFallback,
-  );
-
-  return [
-    {
-      id: `event-bounds:${event.id}`,
-      bounds: event.bounds,
-      options: {
-        strokeColor: color,
-        strokeOpacity: 0.95,
-        strokeWeight: 2,
-        fillColor: color,
-        fillOpacity: 0.08,
-        clickable: false,
-        zIndex: 2,
-      },
-    },
-  ];
-}
-
-export function buildSelectedEventPolygonOverlays(
-  event: PkEvent | null,
-  resolveCssColor: (cssVarName: string, fallback: string) => string,
-): MapPolygonOverlay[] {
-  if (!event?.areaPolygon) return [];
-
-  const previewRing = getEventAreaPreviewRing(event.areaPolygon);
-  if (previewRing.length < 3) return [];
-
-  const color = resolveCssColor("--mat-sys-primary", eventAreaColorFallback);
-
-  return [
-    {
-      id: `event-area:${event.id}`,
-      paths: previewRing,
-      options: {
-        strokeColor: color,
-        strokeOpacity: 0.95,
-        strokeWeight: 3,
-        fillColor: color,
-        fillOpacity: 0.08,
-        clickable: false,
-        zIndex: 2,
-      },
-    },
-  ];
-}
-
-export function getEventAreaPreviewRing(
-  rings: Array<{ points: google.maps.LatLngLiteral[] }>,
-): google.maps.LatLngLiteral[] {
-  return (
-    rings.find((ring) =>
-      ring.points.every((point) => Math.abs(point.lat) < 85),
-    )?.points ??
-    rings[0]?.points ??
-    []
-  );
 }

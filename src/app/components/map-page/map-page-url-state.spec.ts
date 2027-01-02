@@ -12,18 +12,6 @@ const templatePath = join(
 );
 
 describe("MapPageComponent URL-driven panel state", () => {
-  it("opens event marker clicks on canonical full event pages", () => {
-    const source = readFileSync(componentPath, "utf8");
-    const method = source.match(
-      /onEventMarkerClick\([\s\S]*?\n  \}/
-    )?.[0];
-
-    expect(method).toContain(
-      'this.router.navigate(["/events", eventIdOrSlug])',
-    );
-    expect(method).not.toContain("this.openEventPath");
-  });
-
   it("opens event island clicks on canonical full event pages", () => {
     const source = readFileSync(componentPath, "utf8");
     const method = source.match(
@@ -180,26 +168,6 @@ describe("MapPageComponent URL-driven panel state", () => {
       ".getSpotById$(selectedSpotId, this.locale)"
     );
     expect(source).toContain("this.selectedSpot.set(freshSpot)");
-  });
-
-  it("delegates event preview URL updates back into URL-state loading", () => {
-    const source = readFileSync(componentPath, "utf8");
-    const method = source.match(
-      /openEventPreview\([\s\S]*?\n  closeEventPreview/
-    )?.[0];
-
-    expect(method).toContain(
-      "this.openEventPath(event.slug ?? event.id, event, replaceUrl, {"
-    );
-    expect(method).toContain("refresh: true");
-    expect(source).toContain("previewEvent: event ?? null");
-    expect(source).toContain(
-      "this.openEventPreview(previewEvent, { updateUrl: false })"
-    );
-    expect(source).toContain(
-      "this.openEventPreview(event, { updateUrl: false })"
-    );
-    expect(source).toContain("cleanUrl.match(/^\\/map\\/events?\\/([^/]+)$/u)");
   });
 
   it("syncs browser back and forward for all map panel URL shapes", () => {

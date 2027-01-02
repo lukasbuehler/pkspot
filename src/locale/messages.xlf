@@ -7108,46 +7108,6 @@
         <source>Event</source>
       </segment>
     </unit>
-    <unit id="event_preview.see_full">
-      <segment>
-        <source>See full event</source>
-      </segment>
-    </unit>
-    <unit id="event_preview.sponsored_tooltip">
-      <segment>
-        <source>Promoted event</source>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_eventfrog">
-      <segment>
-        <source>View on EventFrog</source>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_parkour_earth">
-      <segment>
-        <source>View on Parkour Earth</source>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_source">
-      <segment>
-        <source>View source</source>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_spl">
-      <segment>
-        <source>View on Sport Parkour League</source>
-      </segment>
-    </unit>
-    <unit id="event_preview.view_spt">
-      <segment>
-        <source>View on Swiss Parkour Tour</source>
-      </segment>
-    </unit>
-    <unit id="event_preview.website">
-      <segment>
-        <source>Website</source>
-      </segment>
-    </unit>
     <unit id="event_price.free">
       <segment>
         <source>Free</source>
@@ -9025,7 +8985,7 @@
     </unit>
     <unit id="map.event_loading_label">
       <segment>
-        <source> Loading event </source>
+        <source>Loading event</source>
       </segment>
     </unit>
     <unit id="map.events_list_placeholder">

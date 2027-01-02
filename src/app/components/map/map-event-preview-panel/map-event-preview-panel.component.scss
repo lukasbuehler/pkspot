@@ -1,3 +1,50 @@
 :host {
   display: block;
 }
+
+.event-preview {
+  display: grid;
+  // Lets the card shrink to the panel instead of widening it.
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 0 16px 16px;
+}
+
+.event-preview__main {
+  position: relative;
+  // Keeps the event's name clear of the close button.
+  --event-card-corner-space: 44px;
+}
+
+.event-preview__close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+}
+
+.event-preview__back {
+  justify-self: start;
+  max-width: 100%;
+  margin-bottom: -4px;
+}
+
+// Side by side, or below each other where the two labels do not fit, as in the
+// narrow side panel, with long translations or with large text.
+.event-preview__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  > * {
+    flex: 1 1 10rem;
+    min-width: min(100%, max-content);
+  }
+}
+
+.event-preview__loading {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  gap: 8px;
+}

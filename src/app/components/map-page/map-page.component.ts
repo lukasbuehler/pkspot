@@ -92,11 +92,8 @@ import {
   rankMapIslandEventsForViewport,
   rankMapPanelEvents,
 } from "./map-island-event-ranking";
-import {
-  buildSelectedEventBoundsOverlays,
-  buildSelectedEventPolygonOverlays,
-  buildVisibleEventMarkers,
-} from "../map/map-event-map-items.model";
+import { buildVisibleEventMarkers } from "../map/map-event-map-items.model";
+import { googleHandlesMarkerClicks } from "../../directives/native-marker-click.directive";
 import { countries } from "../../../scripts/Countries";
 import {
   SpotMapComponent,
@@ -166,7 +163,6 @@ import type {
 } from "../custom-filter-dialog/custom-filter-dialog.component";
 import { BackHandlingService } from "../../services/back-handling.service";
 import { AppSettingsService } from "../../services/app-settings.service";
-import { ThemeService } from "../../services/theme.service";
 import { MapPerformanceProfilerService } from "../../services/map-performance-profiler.service";
 import { environment } from "../../../environments/environment.default";
 import {
@@ -218,6 +214,7 @@ import {
   MapPanelView,
   PanelBackTarget,
   PendingEventPanel,
+  isAnnouncedEvent,
   PendingSpotPanel,
   SpotStepperPanel,
 } from "../map/map-panel-view.model";
@@ -434,7 +431,6 @@ export class MapPageComponent
   private _structuredDataService = inject(StructuredDataService);
   private _backHandlingService = inject(BackHandlingService);
   private _analytics = inject(AnalyticsService);
-  private readonly _theme = inject(ThemeService);
   readonly ageAssurance = inject(AgeAssuranceService);
   private _pendingCommunityFocusSlug: string | null = null;
 
@@ -775,13 +771,16 @@ export class MapPageComponent
   }
 
   /**
-   * The Spot in the panel, or null. A Spot rests the bottom sheet at its half
-   * stop, like a place in a maps app: the map above, the Spot's first screen
+   * The Spot or event in the panel, or null. It rests the bottom sheet at its
+   * half stop, like a place in a maps app: the map above, its first screen
    * below. This is the view a Spot page loads with, so the server renders the
    * panel there as well.
    */
-  readonly sheetSpotKey = computed<string | null>(() => {
+  readonly sheetItemKey = computed<string | null>(() => {
     const panel = this.mapPanelView();
+    if (panel.kind === "event-preview") {
+      return `event:${panel.event?.id ?? panel.pendingEvent?.idOrSlug}`;
+    }
     if (panel.kind !== "spot-details") return null;
     if (panel.spot instanceof Spot) return panel.spot.id;
     return panel.pendingSpot?.id ?? null;
@@ -789,13 +788,13 @@ export class MapPageComponent
 
   /**
    * How far the panels are revealed: always in a drawer, by the sheet's
-   * position in the sheet layout. Until the sheet has reported, a Spot counts
-   * as revealed, because its sheet starts at the half stop; the server and
+   * position in the sheet layout. Until the sheet has reported, they count
+   * as revealed for a Spot or event, because its sheet starts at the half stop; the server and
    * the first browser render must not collapse the header first.
    */
   readonly panelOpenProgress = computed(() => {
     if (!this.usesMapBottomSheet()) return 1;
-    if (!this._bottomSheetHasReported() && this.sheetSpotKey()) return 1;
+    if (!this._bottomSheetHasReported() && this.sheetItemKey()) return 1;
     return this.bottomSheetProgress();
   });
 
@@ -1491,7 +1490,6 @@ export class MapPageComponent
           ? this.filteredVisibleMapEvents()
           : this._visibleMapEvents(),
       selectedEvent: this.selectedEvent(),
-      pendingEventRef: this.pendingEventPreview()?.idOrSlug ?? null,
       mode: this.mapObjectMode(),
       now,
       communityKeys: this._openCommunityKeys(),
@@ -1543,23 +1541,6 @@ export class MapPageComponent
       .toUpperCase();
     return countryCode ? countries[countryCode]?.emoji : undefined;
   }
-
-  private readonly _themeColor = (cssVarName: string, fallback: string): string =>
-    this._theme.colorAsHex(cssVarName, fallback);
-
-  selectedEventBoundsOverlays = computed(() =>
-    buildSelectedEventBoundsOverlays(
-      this.selectedEvent(),
-      this._themeColor,
-    ),
-  );
-
-  selectedEventPolygonOverlays = computed(() =>
-    buildSelectedEventPolygonOverlays(
-      this.selectedEvent(),
-      this._themeColor,
-    ),
-  );
 
   /**
    * Active map-island content. Picks the most relevant variant for the
@@ -2134,9 +2115,32 @@ export class MapPageComponent
     this._openCommunityPanel(preview);
   }
 
-  /** Opens an on-map event marker on its canonical full event page. */
+  /**
+   * With a mouse the pin has already shown the event's card on hover, so a
+   * click opens the event's page. A touch screen has no hover: there the first
+   * tap shows the card in the panel, like a tap on a Spot.
+   */
   onEventMarkerClick(eventIdOrSlug: string): void {
-    void this.router.navigate(["/events", eventIdOrSlug]);
+    if (this.responsiveService.isDesktop() && googleHandlesMarkerClicks()) {
+      void this.router.navigate(["/events", eventIdOrSlug]);
+      return;
+    }
+
+    const isThisEvent = (event: PkEvent | null): event is PkEvent =>
+      event?.slug === eventIdOrSlug || event?.id === eventIdOrSlug;
+    if (isThisEvent(this.selectedEvent())) {
+      if (this.bottomSheetStop() === "closed") this.bottomSheet?.snapTo("half");
+      return;
+    }
+
+    const event = this._visibleMapEvents().find(isThisEvent) ?? null;
+    this._analytics.trackEvent("map_event_selected", {
+      event_id: event?.id ?? eventIdOrSlug,
+      event_name: event?.name ?? null,
+      source: "map",
+    });
+    if (event?.location) this.spotMap?.panToPicked(event.location);
+    this.openEventPath(eventIdOrSlug, event);
   }
 
   openCommunityPath(path: string): void {
@@ -2219,35 +2223,20 @@ export class MapPageComponent
     );
   }
 
-  openEventPath(
-    eventIdOrSlug: string,
-    event?: PkEvent | null,
-    replaceUrl: boolean = false,
-    options: { refresh?: boolean } = {},
-  ): void {
-    if (!eventIdOrSlug) {
-      return;
-    }
-
-    if (event && !options.refresh) {
-      this._eventPreviewCache.set(eventIdOrSlug, event);
-      this._eventPreviewCache.set(event.id, event);
-      if (event.slug) {
-        this._eventPreviewCache.set(event.slug, event);
-      }
-    }
-
+  /**
+   * Shows an event in the panel without leaving the map. `event` is what the
+   * map knows about it from search; the complete event follows.
+   */
+  openEventPath(eventIdOrSlug: string, event: PkEvent | null = null): void {
     const nextPath = `/map/events/${encodeURIComponent(eventIdOrSlug)}`;
-    if (replaceUrl) {
+    if (this.selectedEvent() || this.pendingEventPreview()) {
+      // From pin to pin is one look around: back leaves it in one step.
       this._location.replaceState(nextPath);
     } else {
       this.panelBackTarget.set(this._getCurrentPanelBackTarget(nextPath));
       this._location.go(nextPath);
     }
-    void this._loadEventFromRouteIfPresent(nextPath, {
-      previewEvent: event ?? null,
-      refresh: options.refresh ?? false,
-    });
+    void this._loadEventFromRouteIfPresent(nextPath, event);
   }
 
   private _prepareCommunityPanelOpen(): void {
@@ -2442,9 +2431,7 @@ export class MapPageComponent
       // Tapping the map should also dismiss an open community panel or
       // event preview — the user expects the same "click outside to close"
       // behavior as for spots.
-      if (this.selectedEvent()) {
-        this.closeEventPreview();
-      }
+      this.closeEventPreview();
       if (this.selectedCommunityLanding()) {
         this.closeCommunityPanel();
       }
@@ -2457,27 +2444,8 @@ export class MapPageComponent
     });
   }
 
-  /**
-   * Open an event as a preview panel on the map (no navigation away). Used
-   * when the user clicks an event card inside the community panel — we want
-   * to keep them on the map rather than routing to `/events/<slug>`.
-   *
-   * Pans the map to the event's bounds when possible so the user sees the
-   * relevant area as soon as the preview opens.
-   */
-  openEventPreview(
-    event: PkEvent,
-    options: { updateUrl?: boolean; replaceUrl?: boolean } = {},
-  ): void {
-    const updateUrl = options.updateUrl ?? true;
-    const replaceUrl = options.replaceUrl ?? false;
-    if (updateUrl) {
-      this.openEventPath(event.slug ?? event.id, event, replaceUrl, {
-        refresh: true,
-      });
-      return;
-    }
-
+  /** Replaces whatever the panel shows with an event; the camera stays. */
+  private _showEventPreview(event: PkEvent): void {
     this._spotLoadRequestVersion++;
     this.selectedSpot.set(null);
     this.pendingSpotPreview.set(null);
@@ -2490,19 +2458,6 @@ export class MapPageComponent
     this.selectedEvent.set(event);
     this._openInfoPanel();
     this.resetPanelContentToTop();
-
-    const bounds = event.bounds;
-    if (this.spotMap && bounds && typeof google !== "undefined") {
-      try {
-        const latLngBounds = new google.maps.LatLngBounds(
-          { lat: bounds.south, lng: bounds.west },
-          { lat: bounds.north, lng: bounds.east },
-        );
-        this.spotMap.focusBounds?.(latLngBounds);
-      } catch (err) {
-        console.warn("openEventPreview: focusBounds failed", err);
-      }
-    }
   }
 
   closeEventPreview(): void {
@@ -2511,12 +2466,11 @@ export class MapPageComponent
     this.pendingEventPreview.set(null);
     this.panelBackTarget.set(null);
     this.resetPanelContentToTop();
-    // Strip the /event(s)/<id> segment from the URL.
-    const cleanUrl = (this.router.url || "").split("?")[0];
-    if (/^\/map\/events?\//u.test(cleanUrl)) {
-      const queryString =
-        (typeof window !== "undefined" && window.location.search) || "";
-      this._location.replaceState(`/map${queryString}`);
+    // Strip the event from the address. The router does not know it: the panel
+    // writes it with Location.go().
+    const [path, query] = this._location.path().split("?");
+    if (/^\/map\/events?\//u.test(path)) {
+      this._location.replaceState("/map", query ?? "");
     }
   }
 
@@ -3103,19 +3057,22 @@ export class MapPageComponent
       });
     });
 
-    // A newly shown Spot raises the sheet to its half stop. Closing it from
-    // there returns to the map; a fully open sheet stays open on the list.
+    // A newly shown Spot or event raises the sheet to its half stop. Closing it
+    // from there returns to the map; a fully open sheet stays open on the list.
     // The Spot a page loads with is handled by the sheet's initial stop.
-    let previousSheetSpotKey = untracked(() => this.sheetSpotKey());
+    let previousSheetItemKey = untracked(() => this.sheetItemKey());
     let previousPendingSpot = untracked(() => this.pendingSpotPreview());
+    let previousPendingEvent = untracked(() => this.pendingEventPreview());
     effect(() => {
-      const key = this.sheetSpotKey();
+      const key = this.sheetItemKey();
       const panel = this.mapPanelView();
       const panelKind = panel.kind;
       const announced = previousPendingSpot;
       previousPendingSpot = this.pendingSpotPreview();
-      if (key === previousSheetSpotKey) return;
-      previousSheetSpotKey = key;
+      const announcedEvent = previousPendingEvent;
+      previousPendingEvent = this.pendingEventPreview();
+      if (key === previousSheetItemKey) return;
+      previousSheetItemKey = key;
       // A Spot opened by its slug is known by that slug until it has loaded.
       // It is still the same selection then: the sheet stays where the
       // person has put it meanwhile.
@@ -3123,6 +3080,13 @@ export class MapPageComponent
         panel.kind === "spot-details" &&
         panel.spot instanceof Spot &&
         isAnnouncedSpot(announced, panel.spot)
+      ) {
+        return;
+      }
+      if (
+        panel.kind === "event-preview" &&
+        panel.event &&
+        isAnnouncedEvent(announcedEvent, panel.event)
       ) {
         return;
       }
@@ -5384,7 +5348,7 @@ export class MapPageComponent
    */
   private _loadEventFromRouteIfPresent(
     url: string,
-    options: { previewEvent?: PkEvent | null; refresh?: boolean } = {},
+    knownEvent: PkEvent | null = null,
   ): Promise<void> {
     const cleanUrl = (url || "").split("?")[0].split("#")[0];
     const match = cleanUrl.match(/^\/map\/events?\/([^/]+)$/u);
@@ -5399,7 +5363,6 @@ export class MapPageComponent
     const eventIdOrSlug = decodeURIComponent(match[1]);
     const current = this.selectedEvent();
     if (
-      !options.refresh &&
       current &&
       (current.slug === eventIdOrSlug || current.id === (eventIdOrSlug as any))
     ) {
@@ -5408,17 +5371,14 @@ export class MapPageComponent
     }
 
     const previewEvent =
-      options.previewEvent ??
-      this._eventPreviewCache.get(eventIdOrSlug) ??
-      null;
+      knownEvent ?? this._eventPreviewCache.get(eventIdOrSlug) ?? null;
     if (previewEvent) {
-      this.pendingEventPreview.set(null);
-      this.openEventPreview(previewEvent, { updateUrl: false });
+      this._showEventPreview(previewEvent);
     } else {
       this._openPendingEventFromRoute(eventIdOrSlug);
     }
 
-    if (previewEvent && !options.refresh) {
+    if (previewEvent && !knownEvent) {
       return Promise.resolve();
     }
 
@@ -5437,15 +5397,18 @@ export class MapPageComponent
           .split("?")[0]
           .split("#")[0];
         if (!currentUrl.endsWith(`/${eventIdOrSlug}`)) return;
-        this.pendingEventPreview.set(null);
-        this.openEventPreview(event, { updateUrl: false });
+        // The panel already shows it from what the map knew: keep the scroll
+        // position and only fill in the rest.
+        if (this.selectedEvent()?.id === event.id) this.selectedEvent.set(event);
+        else this._showEventPreview(event);
       })
       .catch((err) =>
         console.warn("MapPage: failed to load event from route", err),
       )
       .finally(() => {
+        // Not found or offline: back to the map instead of loading forever.
         if (this.pendingEventPreview()?.idOrSlug === eventIdOrSlug) {
-          this.pendingEventPreview.set(null);
+          this.closeEventPreview();
         }
       });
   }
@@ -6295,7 +6258,7 @@ export class MapPageComponent
     // 2. If Bottom Sheet is open, lower it to where it rests: halfway
     // for a Spot, to the peek otherwise.
     if (this.bottomSheet && this.bottomSheet.isOpen()) {
-      this.bottomSheet.snapTo(this.sheetSpotKey() ? "half" : "closed");
+      this.bottomSheet.snapTo(this.sheetItemKey() ? "half" : "closed");
       return true;
     }
 

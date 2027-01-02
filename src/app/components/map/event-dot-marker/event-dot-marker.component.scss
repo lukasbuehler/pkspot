@@ -90,6 +90,8 @@
   overflow: hidden;
   pointer-events: auto;
   transition:
+    height 160ms ease,
+    width 160ms ease,
     transform 120ms ease,
     box-shadow 120ms ease,
     opacity 0.18s ease;
@@ -102,10 +104,26 @@
   -webkit-backdrop-filter: blur(4px);
 }
 
-.event-map-marker:hover {
-  box-shadow: 0 6px 16px
-    color-mix(in srgb, var(--mat-sys-shadow) 34%, transparent);
-  transform: translateY(-2px) scale(1.04);
+@media (hover: hover) {
+  .event-map-marker:hover {
+    box-shadow: 0 6px 16px
+      color-mix(in srgb, var(--mat-sys-shadow) 34%, transparent);
+    transform: translateY(-2px) scale(1.04);
+  }
+}
+
+// The event in the panel. Fills the marker's 48 px box, so nothing moves.
+.event-map-marker-selected {
+  border-width: 3px;
+  border-radius: 15px;
+  height: 48px;
+  width: 48px;
+
+  .event-map-marker-icon {
+    font-size: 28px;
+    height: 28px;
+    width: 28px;
+  }
 }
 
 .event-map-marker-live {

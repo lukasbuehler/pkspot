@@ -45,6 +45,7 @@ type ScreenshotGlobal = typeof globalThis & {
   templateUrl: "./event-rsvp.component.html",
   styleUrl: "./event-rsvp.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { "[class.single]": "single()" },
 })
 export class EventRsvpComponent {
   private readonly featureTelemetry = injectFeatureTelemetry(FeatureTelemetryService);
@@ -65,6 +66,11 @@ export class EventRsvpComponent {
   readonly counts = input<EventRSVPCountsSchema | null>(null);
   readonly showDisclaimer = input(true);
   readonly preview = input(false);
+  /**
+   * One button as wide as its place, for previews with little room: the
+   * person's answer, or Interested, the one answer everyone can give.
+   */
+  readonly single = input(false);
   readonly rsvpChanged = output<EventRSVPOption | null>();
 
   readonly userId = signal<string | null>(null);

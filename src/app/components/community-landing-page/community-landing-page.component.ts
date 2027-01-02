@@ -41,7 +41,6 @@ import {
   CommunityLandingPageData as CommunityPanelData,
   LandingPagesService,
 } from "../../services/firebase/firestore/landing-pages.service";
-import { Event as PkEvent } from "../../../db/models/Event";
 import { MapInfoPanelComponent } from "../map-info-panel/map-info-panel.component";
 import { EventCardComponent } from "../event-card/event-card.component";
 import type {
@@ -258,7 +257,6 @@ export class CommunityLandingPageComponent {
   back = output<void>();
 
   /** Emitted when the user clicks an event card in panel mode. */
-  selectEvent = output<PkEvent>();
 
   /** Emitted when panel-mode navigation should stay inside the map panel. */
   openCommunityPath = output<string>();
@@ -695,17 +693,6 @@ export class CommunityLandingPageComponent {
     ];
     return sections.filter(({ spots }) => spots.length > 0);
   });
-
-  onSelectEvent(event: PkEvent): void {
-    this._analytics.trackEvent("community_event_selected", {
-      ...this._communityAnalyticsProperties(),
-      event_id: event.id,
-      event_slug: event.slug ?? null,
-      event_name: event.name,
-      panel_mode: this.panelMode(),
-    });
-    this.selectEvent.emit(event);
-  }
 
   onCommunityPathClick(event: MouseEvent, path: string): void {
     event.preventDefault();
