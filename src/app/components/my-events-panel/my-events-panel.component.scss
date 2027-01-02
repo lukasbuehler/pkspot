@@ -1,6 +1,6 @@
-@use "./my-events-tabs" as tabs;
+@use "../../../theming/list-dialog";
 
-@include tabs.constrained-labels;
+@include list-dialog.tabs;
 
 :host {
   display: block;
@@ -18,22 +18,8 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-.my-events-tabs {
+.list-tabs {
   margin-bottom: 0.75rem;
-}
-
-.my-events-tabs mat-button-toggle {
-  color: var(--mat-sys-on-surface);
-}
-
-
-.my-events-tabs mat-icon {
-  margin-right: 0.35rem;
-}
-
-.tab-count {
-  margin-left: 0.35rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .my-events-more {
@@ -53,16 +39,4 @@
   width: 18px;
   height: 18px;
   font-size: 18px;
-}
-
-@media (max-width: 599.98px) {
-  .my-events-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: 100%;
-  }
-
-  .my-events-tabs mat-icon {
-    display: none;
-  }
 }

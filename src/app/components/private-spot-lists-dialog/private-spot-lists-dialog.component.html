@@ -1,127 +1,76 @@
-<h2 mat-dialog-title i18n>My Spots</h2>
+<header class="dialog-header">
+  <div class="dialog-title-row">
+    <h2 mat-dialog-title i18n>My Spots</h2>
+    <button
+      type="button"
+      matIconButton
+      mat-dialog-close
+      aria-label="Close"
+      i18n-aria-label="@@common.close"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
 
-<mat-dialog-content class="private-spots-dialog-content px-0">
-  <mat-tab-group
-    class="private-spots-tabs"
-    [selectedIndex]="selectedTab() === 'visited' ? 1 : 0"
-    (selectedTabChange)="onTabChange($event)"
+  <mat-button-toggle-group
+    class="list-tabs"
+    aria-label="My Spots"
+    i18n-aria-label
+    [hideSingleSelectionIndicator]="true"
+    [value]="selectedTab()"
+    (change)="selectTab($event.value)"
   >
-    <mat-tab label="Saved" i18n-label="@@private_spots.tab_saved">
-      <div class="tab-content">
-        @if(isSavedLoading()) {
-        <div class="loading-state">
-          <mat-spinner diameter="32"></mat-spinner>
-        </div>
-        } @else if(savedSpotIdsCount === 0) {
-        <p class="mat-body-medium empty-state" i18n>
-          You have not saved any spots yet.
-        </p>
-        } @else {
-        <div class="tab-list-layout">
-          <div class="spot-list">
-            @for(spot of savedSpots(); track spot.id) {
-            <a
-              [routerLink]="['/map', 'spots', spot.slug ?? spot.id]"
-              (click)="closeDialog()"
-            >
-              <app-spot-preview-card
-                [spotData]="spot"
-                [infoOnly]="true"
-                [clickable]="true"
-                [isCompact]="true"
-                class="w-100"
-              />
-            </a>
-            }
-          </div>
-          <!-- Paging only when there is more than one page. -->
-          @if (getTotalPages("saved") > 1) {
-          <div class="pagination-controls">
-            <button
-              mat-button
-              (click)="previousPage('saved')"
-              [disabled]="!canGoToPreviousPage('saved')"
-              i18n
-            >
-              Previous
-            </button>
-            <span class="mat-body-small page-label">
-              {{ getPageLabel("saved") }}
-            </span>
-            <button
-              mat-button
-              (click)="nextPage('saved')"
-              [disabled]="!canGoToNextPage('saved')"
-              i18n
-            >
-              Next
-            </button>
-          </div>
-          }
-        </div>
-        }
-      </div>
-    </mat-tab>
+    <mat-button-toggle value="saved">
+      <span class="tab-content">
+        <mat-icon>bookmark</mat-icon>
+        <span class="tab-label" i18n="@@private_spots.tab_saved">Saved</span>
+        <span class="tab-count">{{ lists.saved.ids.length }}</span>
+      </span>
+    </mat-button-toggle>
+    <mat-button-toggle value="visited">
+      <span class="tab-content">
+        <mat-icon>beenhere</mat-icon>
+        <span class="tab-label" i18n="@@private_spots.tab_visited">Visited</span>
+        <span class="tab-count">{{ lists.visited.ids.length }}</span>
+      </span>
+    </mat-button-toggle>
+  </mat-button-toggle-group>
+</header>
 
-    <mat-tab label="Visited" i18n-label="@@private_spots.tab_visited">
-      <div class="tab-content">
-        @if(isVisitedLoading()) {
-        <div class="loading-state">
-          <mat-spinner diameter="32"></mat-spinner>
-        </div>
-        } @else if(visitedSpotIdsCount === 0) {
-        <p class="mat-body-medium empty-state" i18n>
-          You have not marked any spots as visited yet.
-        </p>
-        } @else {
-        <div class="tab-list-layout">
-          <div class="spot-list">
-            @for(spot of visitedSpots(); track spot.id) {
-            <a
-              [routerLink]="['/map', 'spots', spot.slug ?? spot.id]"
-              (click)="closeDialog()"
-            >
-              <app-spot-preview-card
-                [spotData]="spot"
-                [infoOnly]="true"
-                [clickable]="true"
-                [isCompact]="true"
-                class="w-100"
-              />
-            </a>
-            }
-          </div>
-          <!-- Paging only when there is more than one page. -->
-          @if (getTotalPages("visited") > 1) {
-          <div class="pagination-controls">
-            <button
-              mat-button
-              (click)="previousPage('visited')"
-              [disabled]="!canGoToPreviousPage('visited')"
-              i18n
-            >
-              Previous
-            </button>
-            <span class="mat-body-small page-label">
-              {{ getPageLabel("visited") }}
-            </span>
-            <button
-              mat-button
-              (click)="nextPage('visited')"
-              [disabled]="!canGoToNextPage('visited')"
-              i18n
-            >
-              Next
-            </button>
-          </div>
-          }
-        </div>
-        }
-      </div>
-    </mat-tab>
-  </mat-tab-group>
+<mat-dialog-content>
+  @if (list().ids.length === 0) {
+    @if (selectedTab() === "saved") {
+      <p class="mat-body-medium empty-state" i18n>
+        You have not saved any spots yet.
+      </p>
+    } @else {
+      <p class="mat-body-medium empty-state" i18n>
+        You have not marked any spots as visited yet.
+      </p>
+    }
+  }
+
+  <div class="spot-rows">
+    @for (spot of list().spots(); track spot.id) {
+      <a
+        [routerLink]="['/map', 'spots', spot.slug ?? spot.id]"
+        (click)="dialogRef.close()"
+      >
+        <app-spot-preview-card
+          [spotData]="spot"
+          layout="row"
+          [clickable]="true"
+        />
+      </a>
+    }
+  </div>
+
+  @if (list().loading()) {
+    <mat-progress-spinner mode="indeterminate" diameter="32" />
+  } @else if (list().hasMore()) {
+    <button matButton="outlined" type="button" class="more" (click)="loadMore(list())">
+      <mat-icon aria-hidden="true">read_more</mat-icon>
+      <span i18n="@@map.all_show_more_spots">Show more spots</span>
+    </button>
+  }
 </mat-dialog-content>
-
-<mat-dialog-actions align="end">
-  <button mat-button (click)="closeDialog()" i18n>Close</button>
-</mat-dialog-actions>

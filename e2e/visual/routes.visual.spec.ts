@@ -3252,10 +3252,10 @@ for (const viewport of [{width: 390, height: 844}, {width: 844, height: 390}]) {
     await page.locator("app-my-events-panel .my-events-more button").click();
     const dialog = page.locator("app-my-events-dialog");
     await expect(dialog).toBeVisible();
-    await page.locator(".my-events-safe-dialog").evaluate(async el => {
+    await page.locator(".list-dialog-panel").evaluate(async el => {
       await Promise.all(el.getAnimations({subtree: true}).filter((animation) => animation.timeline instanceof DocumentTimeline).map(animation => animation.finished.catch(() => undefined)));
     });
-    const surface = page.locator(".my-events-safe-dialog .mat-mdc-dialog-surface");
+    const surface = page.locator(".list-dialog-panel .mat-mdc-dialog-surface");
     const bounds = (await surface.boundingBox())!;
     expect(bounds.y).toBeGreaterThanOrEqual(60);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height - 50);

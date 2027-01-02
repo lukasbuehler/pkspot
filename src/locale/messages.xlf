@@ -1957,11 +1957,6 @@
         <source>Potentially illegal content</source>
       </segment>
     </unit>
-    <unit id="3971100408152984961">
-      <segment>
-        <source> Next </source>
-      </segment>
-    </unit>
     <unit id="3973931101896534797">
       <segment>
         <source>Date</source>
@@ -10334,11 +10329,6 @@
     <unit id="565319861201250432">
       <segment>
         <source>Edits Made</source>
-      </segment>
-    </unit>
-    <unit id="6575164270960732036">
-      <segment>
-        <source> Previous </source>
       </segment>
     </unit>
     <unit id="657631833222600301">

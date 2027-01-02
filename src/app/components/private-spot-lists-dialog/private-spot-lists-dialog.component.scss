@@ -1,129 +1,37 @@
+@use "../../../theming/list-dialog";
+
+@include list-dialog.dialog;
+
+// Always the same height, so the toggle stays under the finger when the other
+// list is shorter.
 :host {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  max-width: 840px;
-  max-height: 92dvh;
+  height: min(760px, var(--dialog-safe-height));
 }
 
-.private-spots-dialog-content {
-  box-sizing: border-box;
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  max-height: none;
-  overflow: hidden;
-  padding-bottom: 0;
-}
-
-.private-spots-tabs {
-  box-sizing: border-box;
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
-.tab-content {
-  box-sizing: border-box;
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  padding: 12px 12px 0;
-}
-
-.tab-list-layout {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
-.loading-state {
+.spot-rows {
   display: grid;
-  flex: 1 1 auto;
-  min-height: 0;
-  place-items: center;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 0.5rem;
+
+  a {
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+  }
 }
 
 .empty-state {
-  display: grid;
-  flex: 1 1 auto;
   margin: 0;
-  min-height: 0;
-  place-items: center;
-  text-align: center;
-  padding: 12px 0;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.spot-list {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  gap: 10px;
-  padding-inline-end: 4px;
-}
-
-.pagination-controls {
-  border-top: 1px solid var(--mat-sys-outline-variant);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-  width: 100%;
-  min-width: 0;
-  padding-top: 10px;
-  flex-shrink: 0;
-}
-
-.pagination-controls button {
-  min-width: 0;
-  padding-inline: 8px;
-}
-
-.page-label {
-  min-width: 0;
+  padding-block: 4rem;
   text-align: center;
   color: var(--mat-sys-on-surface-variant);
 }
 
-a {
-  display: block;
-  min-width: 0;
-  width: 100%;
-  text-decoration: none;
-  color: inherit;
+mat-progress-spinner {
+  margin: 1.5rem auto;
 }
 
-::ng-deep .private-spots-tabs .mat-mdc-tab-body-wrapper {
+.more {
   display: flex;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-::ng-deep .private-spots-tabs .mat-mdc-tab-body-content {
-  display: flex;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-}
-
-mat-dialog-actions {
-  flex-shrink: 0;
-  margin: 0;
+  margin: 1rem auto 0;
 }

@@ -18794,12 +18794,6 @@
         <target>Filter zurücksetzen</target>
       </segment>
     </unit>
-    <unit id="6575164270960732036">
-      <segment state="initial">
-        <source> Previous </source>
-        <target> Zurück </target>
-      </segment>
-    </unit>
     <unit id="657631833222600301">
       <segment state="initial">
         <source>Media Added</source>
@@ -19623,12 +19617,6 @@
       <segment state="initial">
         <source>Could not sign in with Google!</source>
         <target>Anmeldung mit Google fehlgeschlagen!</target>
-      </segment>
-    </unit>
-    <unit id="3971100408152984961">
-      <segment state="initial">
-        <source> Next </source>
-        <target> Weiter </target>
       </segment>
     </unit>
     <unit id="3973931101896534797">

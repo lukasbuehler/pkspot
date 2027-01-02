@@ -16,17 +16,12 @@ import {
   MatDialogTitle,
 } from "@angular/material/dialog";
 import { MatIcon } from "@angular/material/icon";
+import { LIST_DIALOG_CONFIG } from "../../shared/list-dialog-config";
 import { MyEventListComponent } from "./my-event-list.component";
 import type { MyEventsDialogData, MyEventsTab } from "./my-events.types";
 
-export const MY_EVENTS_DIALOG_CONFIG = {
-  width: "760px",
-  panelClass: "my-events-safe-dialog",
-  maxWidth: "calc(100vw - 24px)",
-  maxHeight: "var(--dialog-safe-height)",
-  autoFocus: "dialog",
-  restoreFocus: true,
-} satisfies MatDialogConfig<MyEventsDialogData>;
+export const MY_EVENTS_DIALOG_CONFIG =
+  LIST_DIALOG_CONFIG satisfies MatDialogConfig<MyEventsDialogData>;
 
 @Component({
   selector: "app-my-events-dialog",

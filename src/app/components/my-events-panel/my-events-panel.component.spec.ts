@@ -213,10 +213,7 @@ describe("MyEventsPanelComponent", () => {
 
   it("keeps the saved label truncatable without clipping its count", () => {
     const componentRoot = "src/app/components/my-events-panel";
-    const sharedStyles = readFileSync(
-      `${componentRoot}/_my-events-tabs.scss`,
-      "utf8",
-    );
+    const sharedStyles = readFileSync("src/theming/_list-dialog.scss", "utf8");
     const panelTemplate = readFileSync(
       `${componentRoot}/my-events-panel.component.html`,
       "utf8",

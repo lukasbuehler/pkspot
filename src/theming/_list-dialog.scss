@@ -1,0 +1,128 @@
+// Lists with a toggle above them: "My Events" on the page and in its dialog,
+// and "My Spots".
+
+// The toggle: icon, name and count per list. On phones the lists share the
+// width and the icons go. A long name is cut, its count never.
+@mixin tabs {
+  .list-tabs {
+    max-width: 100%;
+
+    mat-button-toggle {
+      min-width: 0;
+      color: var(--mat-sys-on-surface);
+    }
+
+    mat-icon {
+      margin-right: 0.35rem;
+    }
+  }
+
+  :host ::ng-deep .list-tabs .mat-button-toggle-button,
+  :host ::ng-deep .list-tabs .mat-button-toggle-label-content {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .tab-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .tab-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tab-count {
+    flex: 0 0 auto;
+    margin-left: 0.35rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 599.98px) {
+    .list-tabs {
+      display: grid;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      width: 100%;
+
+      mat-icon {
+        display: none;
+      }
+    }
+  }
+}
+
+// The dialog: title and toggle stay, only the list scrolls.
+@mixin dialog {
+  @include tabs;
+
+  :host {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-height: var(--dialog-safe-height);
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .dialog-header {
+    display: grid;
+    flex: 0 0 auto;
+    gap: 0.75rem;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    padding: 1.25rem 1.5rem 0.75rem;
+    background: var(--mat-sys-surface-container-high);
+  }
+
+  .dialog-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .dialog-header h2 {
+    margin: 0;
+    padding: 0;
+
+    // Material pushes the title down with this; here it is level with the X.
+    &::before {
+      display: none;
+    }
+  }
+
+  .dialog-header .list-tabs {
+    justify-self: start;
+  }
+
+  // Two classes: Material sets its own padding with one.
+  mat-dialog-content.mat-mdc-dialog-content {
+    display: block;
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    max-width: 100%;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-top: 0.75rem;
+    overscroll-behavior: contain;
+  }
+
+  @media (max-width: 599.98px) {
+    .dialog-header,
+    mat-dialog-content.mat-mdc-dialog-content {
+      padding-inline: 1rem;
+    }
+  }
+}

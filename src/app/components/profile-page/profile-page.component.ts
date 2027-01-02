@@ -52,6 +52,7 @@ import { MatTooltipModule } from "@angular/material/tooltip";
 import { MatMenu, MatMenuItem, MatMenuTrigger } from "@angular/material/menu";
 import { NgOptimizedImage } from "@angular/common";
 import { PrivateSpotListsDialogComponent } from "../private-spot-lists-dialog/private-spot-lists-dialog.component";
+import { LIST_DIALOG_CONFIG } from "../../shared/list-dialog-config";
 import {
   BadgeCategoryDialogComponent,
   BadgeCategoryDialogData,
@@ -927,11 +928,7 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
     }
 
     this.followListDialog.open(PrivateSpotListsDialogComponent, {
-      ...this.dialogConfig,
-      width: "min(840px, 96vw)",
-      maxWidth: "96vw",
-      height: "min(760px, 92dvh)",
-      maxHeight: "92dvh",
+      ...LIST_DIALOG_CONFIG,
       data: {
         savedSpotIds: this.savedSpotIds,
         visitedSpotIds: this.visitedSpotIds,
