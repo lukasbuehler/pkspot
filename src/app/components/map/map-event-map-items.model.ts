@@ -12,6 +12,23 @@ export interface EventMapMarker extends MapPointMarker {
   selected?: boolean;
 }
 
+/** Width and height of an event's pin in pixels, unless its marker says so. */
+export const EVENT_PIN_SIZE = 36;
+const SELECTED_EVENT_PIN_SIZE = 52;
+
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Large while an event runs and in the two weeks before it, small when it is
+ * more than two months away. By date alone: promotion decides which pin wins
+ * a place on the map (see getMapEventMarkerPriority), not how big it is.
+ */
+export function eventPinSize(event: PkEvent, now: Date): number {
+  const daysUntilStart = (event.start.getTime() - now.getTime()) / ONE_DAY_MS;
+  if (daysUntilStart <= 14) return 44;
+  return daysUntilStart <= 61 ? EVENT_PIN_SIZE : 28;
+}
+
 export interface VisibleEventMarkerParams {
   visibleEvents: readonly PkEvent[];
   /** Keeps its pin whatever is filtered, also once it lies out of view. */
@@ -103,6 +120,7 @@ export function buildVisibleEventMarkers({
             eventMarkerBackgroundFallback,
           color: status === "live" ? "secondary" : "primary",
           type: "event",
+          size: selected ? SELECTED_EVENT_PIN_SIZE : eventPinSize(event, now),
           forceFullMarker: true,
           priority: selected ? "required" : getMapEventMarkerPriority(event, now),
           previewEvent: event,

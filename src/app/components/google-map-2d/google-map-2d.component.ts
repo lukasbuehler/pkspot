@@ -82,6 +82,7 @@ import {
   CommunityDotMarkerComponent,
   CommunityMapMarker,
 } from "../map/community-dot-marker/community-dot-marker.component";
+import { EVENT_PIN_SIZE } from "../map/map-event-map-items.model";
 import {
   createPresenceDotLayer,
   type PresenceDot,
@@ -130,7 +131,8 @@ const SPOT_AREA_MIN_ZOOM = 14;
 const NO_REGULAR_SPOTS: (LocalSpot | Spot)[] = [];
 const NO_PRESENCE_DOTS: SpotPresenceDot[] = [];
 const DEFAULT_SPOT_AREA_RADIUS_M = 10;
-const EVENT_MARKER_COLLISION_SIZE_PX = 48;
+/** Free space kept around an event's pin, both sides together. */
+const EVENT_MARKER_COLLISION_MARGIN_PX = 12;
 /** Above the highest Spot marker priority (999), see `getSpotPriority`. */
 const COMMUNITY_FULL_MARKER_COLLISION_SIZE_PX = 44;
 const COMMUNITY_DOT_COLLISION_SIZE_PX = 24;
@@ -1551,17 +1553,21 @@ export class GoogleMap2dComponent
           this._isPointMarkerVisibleAtZoom(marker, zoom),
       )
       .map(
-        (marker): MapMarkerCollisionCandidate => ({
-          id: marker.id,
-          kind: "event",
-          location: marker.location,
-          // Event priorities share the Spot scale and rise above every Spot
-          // (999) by the start; see getMapEventMarkerPriority.
-          priority: getMapMarkerPriority(marker),
-          widthPx: EVENT_MARKER_COLLISION_SIZE_PX,
-          heightPx: EVENT_MARKER_COLLISION_SIZE_PX,
-          anchor: "center",
-        }),
+        (marker): MapMarkerCollisionCandidate => {
+          const sizePx =
+            (marker.size ?? EVENT_PIN_SIZE) + EVENT_MARKER_COLLISION_MARGIN_PX;
+          return {
+            id: marker.id,
+            kind: "event",
+            location: marker.location,
+            // Event priorities share the Spot scale and rise above every Spot
+            // (999) by the start; see getMapEventMarkerPriority.
+            priority: getMapMarkerPriority(marker),
+            widthPx: sizePx,
+            heightPx: sizePx,
+            anchor: "center",
+          };
+        },
       );
   }
 

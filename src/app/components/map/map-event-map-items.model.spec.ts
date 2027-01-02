@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { Event as PkEvent } from "../../../db/models/Event";
-import { buildVisibleEventMarkers } from "./map-event-map-items.model";
+import { buildVisibleEventMarkers, eventPinSize } from "./map-event-map-items.model";
 
 function eventStub(
   overrides: Partial<PkEvent> & { id: string },
@@ -187,5 +187,26 @@ describe("map event map items", () => {
     });
 
     expect(markers[0].imageBackgroundColor).toBe("#fefefe");
+  });
+
+  it("draws an event's pin larger the closer its start is", () => {
+    const size = (start: string) => eventPinSize(eventStub({ id: "jam", start: new Date(start) }), now);
+
+    expect(size("2026-05-26T10:00:00Z")).toBe(44); // Since yesterday: live.
+    expect(size("2026-06-10T10:00:00Z")).toBe(44); // In two weeks.
+    expect(size("2026-06-11T10:00:00Z")).toBe(36);
+    expect(size("2026-07-27T10:00:00Z")).toBe(36); // In two months.
+    expect(size("2026-07-28T10:00:00Z")).toBe(28);
+  });
+
+  it("gives the open event the largest pin, however far away it is", () => {
+    const event = eventStub({ id: "jam", start: new Date("2027-05-01T10:00:00Z") });
+    const [marker] = buildVisibleEventMarkers({
+      visibleEvents: [event],
+      selectedEvent: event,
+      mode: "all",
+      now,
+    });
+    expect(marker.size).toBeGreaterThan(44);
   });
 });

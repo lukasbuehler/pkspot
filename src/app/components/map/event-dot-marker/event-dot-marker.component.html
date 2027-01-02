@@ -39,28 +39,32 @@
       </svg>
     </div>
   }
-  <div
-    class="event-map-marker map-marker-hit-target"
-    [class.event-map-marker-live]="isLive()"
-    [class.event-map-marker-selected]="marker().selected"
-    [class.event-map-marker-icon-only]="!marker().imageSrc"
-    [style.background-color]="
-      marker().imageSrc
-        ? (marker().imageBackgroundColor ??
-          'var(--mat-sys-surface-container-highest)')
-        : null
-    "
-  >
-    @if(marker().imageSrc) {
-    <img
-      [src]="marker().imageSrc"
-      [style.object-fit]="marker().imageFit ?? 'contain'"
-      alt=""
-      class="event-map-marker-logo"
-    />
-    } @else {
-    <mat-icon class="event-map-marker-icon">{{ fallbackIcon() }}</mat-icon>
-    }
+  <!-- Takes the taps, so a small pin is as easy to hit as the others. -->
+  <div class="event-map-marker-hit-area map-marker-hit-target">
+    <div
+      class="event-map-marker"
+      [style.--event-pin-size.px]="marker().size ?? defaultSize"
+      [class.event-map-marker-live]="isLive()"
+      [class.event-map-marker-selected]="marker().selected"
+      [class.event-map-marker-icon-only]="!marker().imageSrc"
+      [style.background-color]="
+        marker().imageSrc
+          ? (marker().imageBackgroundColor ??
+            'var(--mat-sys-surface-container-highest)')
+          : null
+      "
+    >
+      @if(marker().imageSrc) {
+      <img
+        [src]="marker().imageSrc"
+        [style.object-fit]="marker().imageFit ?? 'contain'"
+        alt=""
+        class="event-map-marker-logo"
+      />
+      } @else {
+      <mat-icon class="event-map-marker-icon">{{ fallbackIcon() }}</mat-icon>
+      }
+    </div>
   </div>
 </div>
 

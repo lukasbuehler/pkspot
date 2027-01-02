@@ -15,7 +15,7 @@ import {
   getMapMarkerPriority,
 } from "../markers/map-marker.model";
 import { EventCardComponent } from "../../event-card/event-card.component";
-import type { EventMapMarker } from "../map-event-map-items.model";
+import { EVENT_PIN_SIZE, type EventMapMarker } from "../map-event-map-items.model";
 import type { SeriesDocument } from "../../../services/firebase/firestore/series.service";
 
 /**
@@ -61,6 +61,7 @@ export class EventDotMarkerComponent {
       (this.effectivePreviewVisible() ? 1_000_000 : 0),
   );
 
+  protected readonly defaultSize = EVENT_PIN_SIZE;
   readonly isLive = computed(() => this.marker().color === "secondary");
   readonly fallbackIcon = computed(() => this.marker().icons?.[0] ?? "event");
 
