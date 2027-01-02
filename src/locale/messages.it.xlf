@@ -20892,8 +20892,8 @@
     </unit>
     <unit id="trainingLog.emptyTitle">
       <segment state="initial">
-        <source>Your first entry starts here</source>
-        <target>La tua prima voce inizia qui</target>
+        <source> Your first entry starts here </source>
+        <target> La tua prima voce inizia qui </target>
       </segment>
     </unit>
     <unit id="trainingLog.new">
@@ -21204,8 +21204,8 @@
     </unit>
     <unit id="trainingLog.subtitle">
       <segment state="initial">
-        <source>A private timeline for the Spots, sessions, and people that made up your training.</source>
-        <target>Una cronologia privata degli Spot, delle sessioni e delle persone che hanno fatto parte del tuo allenamento.</target>
+        <source> A private timeline for the Spots, sessions, and people that made up your training. </source>
+        <target> Una cronologia privata degli Spot, delle sessioni e delle persone che hanno fatto parte del tuo allenamento. </target>
       </segment>
     </unit>
     <unit id="trainingLog.summary.days">
@@ -21240,20 +21240,20 @@
     </unit>
     <unit id="trainingLog.timeline.emptyFiltered">
       <segment state="initial">
-        <source>Nothing was logged for this day yet.</source>
-        <target>Non è ancora stato registrato nulla per questo giorno.</target>
+        <source> Nothing was logged for this day yet. </source>
+        <target> Non è ancora stato registrato nulla per questo giorno. </target>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.filtered">
       <segment state="initial">
-        <source>Showing sessions linked to the selected day.</source>
-        <target>Vengono mostrate le sessioni collegate al giorno selezionato.</target>
+        <source> Showing sessions linked to the selected day. </source>
+        <target> Vengono mostrate le sessioni collegate al giorno selezionato. </target>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.intro">
       <segment state="initial">
-        <source>Open a session to revisit where you trained, with whom, and what you wrote down.</source>
-        <target>Apri una sessione per ricordare dove ti sei allenato, con chi e cosa hai annotato.</target>
+        <source> Open a session to revisit where you trained, with whom, and what you wrote down. </source>
+        <target> Apri una sessione per ricordare dove ti sei allenato, con chi e cosa hai annotato. </target>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.sessionCount">
@@ -21264,8 +21264,8 @@
     </unit>
     <unit id="trainingLog.timeline.showAll">
       <segment state="initial">
-        <source>Show all</source>
-        <target>Mostra tutto</target>
+        <source> Show all </source>
+        <target> Mostra tutto </target>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.spotCount">
@@ -25227,8 +25227,8 @@
     </unit>
     <unit id="trainingLog.checkIns.description">
       <segment state="initial">
-        <source>Only you can see this archive. It never shares your precise location.</source>
-        <target>Solo tu puoi vedere questa cronologia. La tua posizione precisa non viene mai condivisa.</target>
+        <source> Only you can see this archive. It never shares your precise location. </source>
+        <target> Solo tu puoi vedere questa cronologia. La tua posizione precisa non viene mai condivisa. </target>
       </segment>
     </unit>
     <unit id="trainingLog.checkIns.export">
@@ -25353,8 +25353,8 @@
     </unit>
     <unit id="trainingLog.checkIns.empty">
       <segment state="initial">
-        <source>Your confirmed nearby check-ins will appear here.</source>
-        <target>I tuoi check-in confermati nelle vicinanze appariranno qui.</target>
+        <source> Your confirmed nearby check-ins will appear here. </source>
+        <target> I tuoi check-in confermati nelle vicinanze appariranno qui. </target>
       </segment>
     </unit>
     <unit id="map.geolocation.enable.tooltip">
@@ -25971,8 +25971,8 @@
     </unit>
     <unit id="recoveryPause.timeline.filtered">
       <segment state="initial">
-        <source>Showing the selected recovery pause.</source>
-        <target>Mostra la pausa di recupero selezionata.</target>
+        <source> Showing the selected recovery pause. </source>
+        <target> Mostra la pausa di recupero selezionata. </target>
       </segment>
     </unit>
     <unit id="recoveryPause.edit">

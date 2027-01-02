@@ -13022,7 +13022,7 @@
     </unit>
     <unit id="trainingLog.emptyTitle">
       <segment>
-        <source>Your first entry starts here</source>
+        <source> Your first entry starts here </source>
       </segment>
     </unit>
     <unit id="trainingLog.new">
@@ -13282,7 +13282,7 @@
     </unit>
     <unit id="trainingLog.subtitle">
       <segment>
-        <source>A private timeline for the Spots, sessions, and people that made up your training.</source>
+        <source> A private timeline for the Spots, sessions, and people that made up your training. </source>
       </segment>
     </unit>
     <unit id="trainingLog.summary.days">
@@ -13312,17 +13312,17 @@
     </unit>
     <unit id="trainingLog.timeline.emptyFiltered">
       <segment>
-        <source>Nothing was logged for this day yet.</source>
+        <source> Nothing was logged for this day yet. </source>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.filtered">
       <segment>
-        <source>Showing sessions linked to the selected day.</source>
+        <source> Showing sessions linked to the selected day. </source>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.intro">
       <segment>
-        <source>Open a session to revisit where you trained, with whom, and what you wrote down.</source>
+        <source> Open a session to revisit where you trained, with whom, and what you wrote down. </source>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.sessionCount">
@@ -13332,7 +13332,7 @@
     </unit>
     <unit id="trainingLog.timeline.showAll">
       <segment>
-        <source>Show all</source>
+        <source> Show all </source>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.spotCount">
@@ -21209,7 +21209,7 @@
     </unit>
     <unit id="trainingLog.checkIns.description">
       <segment>
-        <source>Only you can see this archive. It never shares your precise location.</source>
+        <source> Only you can see this archive. It never shares your precise location. </source>
       </segment>
     </unit>
     <unit id="trainingLog.checkIns.export">
@@ -21314,7 +21314,7 @@
     </unit>
     <unit id="trainingLog.checkIns.empty">
       <segment>
-        <source>Your confirmed nearby check-ins will appear here.</source>
+        <source> Your confirmed nearby check-ins will appear here. </source>
       </segment>
     </unit>
     <unit id="map.geolocation.enable.tooltip">
@@ -21829,7 +21829,7 @@
     </unit>
     <unit id="recoveryPause.timeline.filtered">
       <segment>
-        <source>Showing the selected recovery pause.</source>
+        <source> Showing the selected recovery pause. </source>
       </segment>
     </unit>
     <unit id="recoveryPause.edit">

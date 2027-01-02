@@ -1,10 +1,15 @@
 <main class="log-page">
   <header class="log-hero">
     <div>
-      <a matButton="text" class="back" routerLink="/train"><mat-icon>arrow_back</mat-icon><span i18n>Train</span></a>
+      <a matButton="text" class="back" routerLink="/train"
+        ><mat-icon>arrow_back</mat-icon><span i18n>Train</span></a
+      >
 
       <h1 i18n="@@trainingLog.title">Training log</h1>
-      <p i18n="@@trainingLog.subtitle">A private timeline for the Spots, sessions, and people that made up your training.</p>
+      <p i18n="@@trainingLog.subtitle">
+        A private timeline for the Spots, sessions, and people that made up your
+        training.
+      </p>
     </div>
   </header>
 
@@ -12,20 +17,42 @@
     <section class="empty">
       <mat-icon>lock</mat-icon>
       <h2 i18n="@@trainingLog.signInTitle">Sign in to use your training log</h2>
-      <a matButton="filled" routerLink="/account" i18n="@@trainingLog.signIn">Sign in</a>
+      <a matButton="filled" routerLink="/account" i18n="@@trainingLog.signIn"
+        >Sign in</a
+      >
     </section>
   } @else if (loading()) {
-    <section class="empty"><mat-progress-spinner diameter="36" mode="indeterminate" /></section>
+    <section class="empty">
+      <mat-progress-spinner diameter="36" mode="indeterminate" />
+    </section>
   } @else if (loadFailed() && !sessionsLoaded()) {
     <section class="empty" role="alert">
-      <p i18n="@@trainingLog.loadError">Your training log could not be loaded.</p>
-      <button matButton="outlined" type="button" (click)="load()" i18n="@@notification_center.retry">Retry</button>
+      <p i18n="@@trainingLog.loadError">
+        Your training log could not be loaded.
+      </p>
+      <button
+        matButton="outlined"
+        type="button"
+        (click)="load()"
+        i18n="@@notification_center.retry"
+      >
+        Retry
+      </button>
     </section>
   } @else {
     @if (loadFailed()) {
       <section class="empty" role="alert">
-        <p i18n="@@trainingLog.loadError">Your training log could not be loaded.</p>
-        <button matButton="outlined" type="button" (click)="load()" i18n="@@notification_center.retry">Retry</button>
+        <p i18n="@@trainingLog.loadError">
+          Your training log could not be loaded.
+        </p>
+        <button
+          matButton="outlined"
+          type="button"
+          (click)="load()"
+          i18n="@@notification_center.retry"
+        >
+          Retry
+        </button>
       </section>
     }
     <app-check-in-log-prompt [sessions]="sessions()" [logs]="logs()" />
@@ -47,65 +74,175 @@
     <section class="timeline">
       <header class="timeline__header">
         <div>
-
           <h2 i18n="@@trainingLog.timeline.title">Your training</h2>
           @if (selection(); as selected) {
             @if (selected.kind === "training-day") {
-              <p i18n="@@trainingLog.timeline.filtered">Showing sessions linked to the selected day.</p>
+              <p i18n="@@trainingLog.timeline.filtered">
+                Showing sessions linked to the selected day.
+              </p>
             } @else {
-              <p i18n="@@recoveryPause.timeline.filtered">Showing the selected recovery pause.</p>
+              <p i18n="@@recoveryPause.timeline.filtered">
+                Showing the selected recovery pause.
+              </p>
             }
           } @else {
-            <p i18n="@@trainingLog.timeline.intro">Open a session to revisit where you trained, with whom, and what you wrote down.</p>
+            <p i18n="@@trainingLog.timeline.intro">
+              Open a session to revisit where you trained, with whom, and what
+              you wrote down.
+            </p>
           }
         </div>
         @if (selection()) {
-          <button matButton="outlined" type="button" (click)="clearHistorySelection()" i18n="@@trainingLog.timeline.showAll">Show all</button>
+          <button
+            matButton="outlined"
+            type="button"
+            (click)="clearHistorySelection()"
+            i18n="@@trainingLog.timeline.showAll"
+          >
+            Show all
+          </button>
         }
       </header>
       @if (timeline().length) {
         <div class="timeline__groups">
           @for (group of timeline(); track group.key) {
             <section class="timeline__group">
-              <h3 [id]="'log-day-' + group.key">{{ group.dateMs | systemDate: "mediumDate" }}</h3>
+              <h3 [id]="'log-day-' + group.key">
+                {{ group.dateMs | systemDate: "mediumDate" }}
+              </h3>
               <mat-card appearance="outlined" class="timeline__card">
-                <mat-action-list [attr.aria-labelledby]="'log-day-' + group.key">
+                <mat-action-list
+                  [attr.aria-labelledby]="'log-day-' + group.key"
+                >
                   @for (item of group.entries; track item.id) {
                     @if (item.kind === "training") {
-                      <a mat-list-item class="session-row" [routerLink]="['/train/log', item.entry.id]">
-                        <span matListItemAvatar class="session-row__tile" aria-hidden="true"><mat-icon>calendar_month</mat-icon></span>
-                        <span matListItemTitle>{{ item.entry.note || untitledEntryLabel }}</span>
-                        <span matListItemLine><span class="session-row__stats">
-                          @if (item.durationMinutes > 0) {
-                            <span><mat-icon>schedule</mat-icon>{{ durationLabel(item.durationMinutes) }}</span>
-                          }
-                          <span><mat-icon>location_on</mat-icon><span i18n="@@trainingLog.timeline.spotCount">{item.spotCount, plural, =1 {1 Spot} other {{{ item.spotCount }} Spots}}</span></span>
-                          <!-- An entry usually is one session; only more of them say something. -->
-                          @if (item.sessionCount > 1) {
-                            <span><mat-icon>calendar_month</mat-icon><span i18n="@@trainingLog.timeline.sessionCount">{item.sessionCount, plural, =1 {1 session} other {{{ item.sessionCount }} sessions}}</span></span>
-                          }
-                          @if (item.includesCheckIn) {
-                            <span><mat-icon>check_circle</mat-icon><span i18n="@@trainingLog.timeline.confirmedCheckIn">Confirmed check-in</span></span>
-                          }
-                          <span class="visibility"><mat-icon>lock</mat-icon><span i18n="@@trainingLog.visibility.private">Private</span></span>
-                        </span></span>
-                        <span matListItemMeta class="list-row-icon"><mat-icon>chevron_right</mat-icon></span>
+                      <a
+                        mat-list-item
+                        class="session-row"
+                        [routerLink]="['/train/log', item.entry.id]"
+                      >
+                        <span
+                          matListItemAvatar
+                          class="session-row__tile"
+                          aria-hidden="true"
+                          ><mat-icon>calendar_month</mat-icon></span
+                        >
+                        <span matListItemTitle>{{
+                          item.entry.note || untitledEntryLabel
+                        }}</span>
+                        <span matListItemLine
+                          ><span class="session-row__stats">
+                            @if (item.durationMinutes > 0) {
+                              <span
+                                ><mat-icon>schedule</mat-icon
+                                >{{ durationLabel(item.durationMinutes) }}</span
+                              >
+                            }
+                            <span
+                              ><mat-icon>location_on</mat-icon
+                              ><span
+                                i18n="@@trainingLog.timeline.spotCount"
+                                >{item.spotCount, plural,
+                                  =1 {1 Spot}
+                                  other {{{ item.spotCount }} Spots}
+                                }</span
+                              ></span
+                            >
+                            <!-- An entry usually is one session; only more of them say something. -->
+                            @if (item.sessionCount > 1) {
+                              <span
+                                ><mat-icon>calendar_month</mat-icon
+                                ><span
+                                  i18n="@@trainingLog.timeline.sessionCount"
+                                  >{item.sessionCount, plural,
+                                    =1 {1 session}
+                                    other {{{ item.sessionCount }} sessions}
+                                  }</span
+                                ></span
+                              >
+                            }
+                            @if (item.includesCheckIn) {
+                              <span
+                                ><mat-icon>check_circle</mat-icon
+                                ><span
+                                  i18n="@@trainingLog.timeline.confirmedCheckIn"
+                                  >Confirmed check-in</span
+                                ></span
+                              >
+                            }
+                            <span class="visibility"
+                              ><mat-icon>lock</mat-icon
+                              ><span i18n="@@trainingLog.visibility.private"
+                                >Private</span
+                              ></span
+                            >
+                          </span></span
+                        >
+                        <span matListItemMeta class="list-row-icon"
+                          ><mat-icon>chevron_right</mat-icon></span
+                        >
                       </a>
                     } @else {
-                      <button mat-list-item type="button" class="session-row session-row--recovery" (click)="openRecoveryDialog(item.pause)">
-                        <span matListItemAvatar class="session-row__tile" aria-hidden="true"><mat-icon>event_busy</mat-icon></span>
-                        <span matListItemTitle i18n="@@recoveryPause.timeline.title">Recovery pause</span>
-                        <span matListItemLine><span class="session-row__stats">
-                          <span>{{ recoveryReasonLabel(item.pause) }}</span>
-                          @if (item.endedOnMs) {
-                            <span i18n="@@recoveryPause.timeline.range">{{ item.startedOnMs | systemDate: "mediumDate" }} to {{ item.endedOnMs | systemDate: "mediumDate" }}</span>
-                          } @else {
-                            <span i18n="@@recoveryPause.timeline.ongoing">Started {{ item.startedOnMs | systemDate: "mediumDate" }} · ongoing</span>
-                          }
-                          <span class="visibility"><mat-icon>lock</mat-icon><span i18n="@@recoveryPause.private">Private</span></span>
-                        </span></span>
-                        @if (item.pause.note) { <span matListItemLine class="session-row__note">{{ item.pause.note }}</span> }
-                        <span matListItemMeta class="list-row-icon"><mat-icon aria-label="Edit recovery pause" i18n-aria-label="@@recoveryPause.edit" aria-hidden="false">edit</mat-icon></span>
+                      <button
+                        mat-list-item
+                        type="button"
+                        class="session-row session-row--recovery"
+                        (click)="openRecoveryDialog(item.pause)"
+                      >
+                        <span
+                          matListItemAvatar
+                          class="session-row__tile"
+                          aria-hidden="true"
+                          ><mat-icon>healing</mat-icon></span
+                        >
+                        <span
+                          matListItemTitle
+                          i18n="@@recoveryPause.timeline.title"
+                          >Recovery pause</span
+                        >
+                        <span matListItemLine
+                          ><span class="session-row__stats">
+                            <span>{{ recoveryReasonLabel(item.pause) }}</span>
+                            @if (item.endedOnMs) {
+                              <span i18n="@@recoveryPause.timeline.range"
+                                >{{
+                                  item.startedOnMs | systemDate: "mediumDate"
+                                }}
+                                to
+                                {{
+                                  item.endedOnMs | systemDate: "mediumDate"
+                                }}</span
+                              >
+                            } @else {
+                              <span i18n="@@recoveryPause.timeline.ongoing"
+                                >Started
+                                {{
+                                  item.startedOnMs | systemDate: "mediumDate"
+                                }}
+                                · ongoing</span
+                              >
+                            }
+                            <span class="visibility"
+                              ><mat-icon>lock</mat-icon
+                              ><span i18n="@@recoveryPause.private"
+                                >Private</span
+                              ></span
+                            >
+                          </span></span
+                        >
+                        @if (item.pause.note) {
+                          <span matListItemLine class="session-row__note">{{
+                            item.pause.note
+                          }}</span>
+                        }
+                        <span matListItemMeta class="list-row-icon"
+                          ><mat-icon
+                            aria-label="Edit recovery pause"
+                            i18n-aria-label="@@recoveryPause.edit"
+                            aria-hidden="false"
+                            >edit</mat-icon
+                          ></span
+                        >
                       </button>
                     }
                   }
@@ -116,12 +253,24 @@
         </div>
       } @else {
         @if (selection()) {
-          <div class="timeline__empty" i18n="@@trainingLog.timeline.emptyFiltered">Nothing was logged for this day yet.</div>
+          <div
+            class="timeline__empty"
+            i18n="@@trainingLog.timeline.emptyFiltered"
+          >
+            Nothing was logged for this day yet.
+          </div>
         } @else {
           <section class="empty">
             <mat-icon>history_edu</mat-icon>
-            <h2 i18n="@@trainingLog.emptyTitle">Your first entry starts here</h2>
-            <a matButton="filled" routerLink="/train/log/new" i18n="@@trainingLog.createFirst">Create first entry</a>
+            <h2 i18n="@@trainingLog.emptyTitle">
+              Your first entry starts here
+            </h2>
+            <a
+              matButton="filled"
+              routerLink="/train/log/new"
+              i18n="@@trainingLog.createFirst"
+              >Create first entry</a
+            >
           </section>
         }
       }
@@ -134,7 +283,10 @@
       <div class="check-in-history__header">
         <div>
           <h2 i18n="@@trainingLog.checkIns.title">Private check-ins</h2>
-          <p i18n="@@trainingLog.checkIns.description">Only you can see this archive. It never shares your precise location.</p>
+          <p i18n="@@trainingLog.checkIns.description">
+            Only you can see this archive. It never shares your precise
+            location.
+          </p>
         </div>
         <button
           matIconButton
@@ -147,11 +299,23 @@
           <mat-icon>more_horiz</mat-icon>
         </button>
         <mat-menu #archiveMenu="matMenu" xPosition="before">
-          <button mat-menu-item type="button" (click)="exportCheckIns()" [disabled]="!checkIns().length">
-            <mat-icon>download</mat-icon><span i18n="@@trainingLog.checkIns.export">Export</span>
+          <button
+            mat-menu-item
+            type="button"
+            (click)="exportCheckIns()"
+            [disabled]="!checkIns().length"
+          >
+            <mat-icon>download</mat-icon
+            ><span i18n="@@trainingLog.checkIns.export">Export</span>
           </button>
-          <button mat-menu-item type="button" (click)="clearCheckIns()" [disabled]="!checkIns().length">
-            <mat-icon>delete_sweep</mat-icon><span i18n="@@trainingLog.checkIns.clear">Clear all</span>
+          <button
+            mat-menu-item
+            type="button"
+            (click)="clearCheckIns()"
+            [disabled]="!checkIns().length"
+          >
+            <mat-icon>delete_sweep</mat-icon
+            ><span i18n="@@trainingLog.checkIns.clear">Clear all</span>
           </button>
         </mat-menu>
       </div>
@@ -159,18 +323,48 @@
         <div class="check-in-history__list">
           @for (checkIn of checkIns(); track checkIn.checkInId) {
             <article class="check-in-history__item">
-              <div><strong>{{ checkIn.spotName || spotNames().get(checkIn.spotId) || loadingSpotLabel }}</strong><span>{{ checkIn.arrivedAtRawMs | systemDate: "mediumDateShortTime" }}</span></div>
+              <div>
+                <strong>{{
+                  checkIn.spotName ||
+                    spotNames().get(checkIn.spotId) ||
+                    loadingSpotLabel
+                }}</strong
+                ><span>{{
+                  checkIn.arrivedAtRawMs | systemDate: "mediumDateShortTime"
+                }}</span>
+              </div>
               @if (logBySession().get(checkIn.sessionRecordId); as entryId) {
-                <a matButton="text" [routerLink]="['/train/log', entryId]" i18n="@@checkInLogPrompt.view">View log entry</a>
+                <a
+                  matButton="text"
+                  [routerLink]="['/train/log', entryId]"
+                  i18n="@@checkInLogPrompt.view"
+                  >View log entry</a
+                >
               } @else {
-              <a matButton="text" routerLink="/train/log/new" [queryParams]="{ sessionRecord: checkIn.sessionRecordId }" i18n="@@train.fab.text">Log training</a>
+                <a
+                  matButton="text"
+                  routerLink="/train/log/new"
+                  [queryParams]="{ sessionRecord: checkIn.sessionRecordId }"
+                  i18n="@@train.fab.text"
+                  >Log training</a
+                >
               }
-              <button matIconButton type="button" (click)="removeCheckIn(checkIn)" i18n-aria-label="@@trainingLog.checkIns.delete" aria-label="Delete check-in"><mat-icon>delete</mat-icon></button>
+              <button
+                matIconButton
+                type="button"
+                (click)="removeCheckIn(checkIn)"
+                i18n-aria-label="@@trainingLog.checkIns.delete"
+                aria-label="Delete check-in"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
             </article>
           }
         </div>
       } @else {
-        <p class="check-in-history__empty" i18n="@@trainingLog.checkIns.empty">Your confirmed nearby check-ins will appear here.</p>
+        <p class="check-in-history__empty" i18n="@@trainingLog.checkIns.empty">
+          Your confirmed nearby check-ins will appear here.
+        </p>
       }
     </mat-card>
   }

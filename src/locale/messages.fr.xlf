@@ -20892,8 +20892,8 @@
     </unit>
     <unit id="trainingLog.emptyTitle">
       <segment state="initial">
-        <source>Your first entry starts here</source>
-        <target>Ta première entrée commence ici</target>
+        <source> Your first entry starts here </source>
+        <target> Ta première entrée commence ici </target>
       </segment>
     </unit>
     <unit id="trainingLog.new">
@@ -21204,8 +21204,8 @@
     </unit>
     <unit id="trainingLog.subtitle">
       <segment state="initial">
-        <source>A private timeline for the Spots, sessions, and people that made up your training.</source>
-        <target>Une chronologie privée des Spots, des séances et des personnes qui ont fait ton entraînement.</target>
+        <source> A private timeline for the Spots, sessions, and people that made up your training. </source>
+        <target> Une chronologie privée des Spots, des séances et des personnes qui ont fait ton entraînement. </target>
       </segment>
     </unit>
     <unit id="trainingLog.summary.days">
@@ -21240,20 +21240,20 @@
     </unit>
     <unit id="trainingLog.timeline.emptyFiltered">
       <segment state="initial">
-        <source>Nothing was logged for this day yet.</source>
-        <target>Rien n’a encore été enregistré pour ce jour.</target>
+        <source> Nothing was logged for this day yet. </source>
+        <target> Rien n’a encore été enregistré pour ce jour. </target>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.filtered">
       <segment state="initial">
-        <source>Showing sessions linked to the selected day.</source>
-        <target>Affichage des séances liées au jour sélectionné.</target>
+        <source> Showing sessions linked to the selected day. </source>
+        <target> Affichage des séances liées au jour sélectionné. </target>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.intro">
       <segment state="initial">
-        <source>Open a session to revisit where you trained, with whom, and what you wrote down.</source>
-        <target>Ouvre une session pour retrouver les lieux, les partenaires et tes notes.</target>
+        <source> Open a session to revisit where you trained, with whom, and what you wrote down. </source>
+        <target> Ouvre une session pour retrouver les lieux, les partenaires et tes notes. </target>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.sessionCount">
@@ -21264,8 +21264,8 @@
     </unit>
     <unit id="trainingLog.timeline.showAll">
       <segment state="initial">
-        <source>Show all</source>
-        <target>Tout afficher</target>
+        <source> Show all </source>
+        <target> Tout afficher </target>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.spotCount">
@@ -25227,8 +25227,8 @@
     </unit>
     <unit id="trainingLog.checkIns.description">
       <segment state="initial">
-        <source>Only you can see this archive. It never shares your precise location.</source>
-        <target>Toi seul·e peux voir cet historique. Ta position précise n’est jamais partagée.</target>
+        <source> Only you can see this archive. It never shares your precise location. </source>
+        <target> Toi seul·e peux voir cet historique. Ta position précise n’est jamais partagée. </target>
       </segment>
     </unit>
     <unit id="trainingLog.checkIns.export">
@@ -25353,8 +25353,8 @@
     </unit>
     <unit id="trainingLog.checkIns.empty">
       <segment state="initial">
-        <source>Your confirmed nearby check-ins will appear here.</source>
-        <target>Tes check-ins confirmés à proximité apparaîtront ici.</target>
+        <source> Your confirmed nearby check-ins will appear here. </source>
+        <target> Tes check-ins confirmés à proximité apparaîtront ici. </target>
       </segment>
     </unit>
     <unit id="map.geolocation.enable.tooltip">
@@ -25971,8 +25971,8 @@
     </unit>
     <unit id="recoveryPause.timeline.filtered">
       <segment state="initial">
-        <source>Showing the selected recovery pause.</source>
-        <target>Affichage de la pause de récupération sélectionnée.</target>
+        <source> Showing the selected recovery pause. </source>
+        <target> Affichage de la pause de récupération sélectionnée. </target>
       </segment>
     </unit>
     <unit id="recoveryPause.edit">

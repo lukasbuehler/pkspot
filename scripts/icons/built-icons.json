@@ -1,6 +1,6 @@
 {
   "filled": {
-    "sha256": "ad66f97021ea43f38e2d6512515325821fb39cb33745f73fdecb5f713f892986",
+    "sha256": "7603142aa0d40a7cc0a08d5a288f29c817fc008c5cc31b6ca66da74b39ed04fb",
     "icons": [
       "ac_unit",
       "account_circle",
@@ -111,6 +111,7 @@
       "groups",
       "groups_2",
       "handshake",
+      "healing",
       "health_and_safety",
       "help",
       "help_outline",

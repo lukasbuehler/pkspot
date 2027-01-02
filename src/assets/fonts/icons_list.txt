@@ -198,6 +198,7 @@ groups
 receipt_long
 event
 event_busy
+healing
 travel_explore
 mobile
 storefront

@@ -3,7 +3,7 @@ import { MatMenuModule } from "@angular/material/menu";
 import { LocalLegendService } from "../../services/local-legend.service";
 import { LOCALE_ID } from "@angular/core";
 import { SpotSelectionDataService } from "../../services/spot-selection-data.service";
-import { CheckInLogPromptComponent } from '../check-in-log-prompt/check-in-log-prompt.component';
+import { CheckInLogPromptComponent } from "../check-in-log-prompt/check-in-log-prompt.component";
 import { environment } from "../../../environments/environment.default";
 import { DestroyRef } from "@angular/core";
 import { StoreReviewService } from "../../reviews/store-review.service";
@@ -22,11 +22,12 @@ import { MatDialog } from "@angular/material/dialog";
 import { MatCardModule } from "@angular/material/card";
 import { MatIconModule } from "@angular/material/icon";
 import { MatListModule } from "@angular/material/list";
-import { FabMenuComponent, type FabMenuAction } from "../fab-menu/fab-menu.component";
-import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
 import {
-  type LogEntryDocument,
-} from "../../../db/schemas/LogEntrySchema";
+  FabMenuComponent,
+  type FabMenuAction,
+} from "../fab-menu/fab-menu.component";
+import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
+import { type LogEntryDocument } from "../../../db/schemas/LogEntrySchema";
 import type { SessionRecordDocument } from "../../../db/schemas/SessionRecordSchema";
 import type { RecoveryPauseDocument } from "../../../db/schemas/RecoveryPauseSchema";
 import type { CheckInHistoryItem } from "../../services/firebase/firestore/session-records.service";
@@ -107,13 +108,30 @@ export class TrainingLogPageComponent {
   readonly addLabel = $localize`:@@trainingLog.add:Add to training log`;
   readonly addText = $localize`:@@train.fab.text:Log training`;
   readonly addActions: readonly FabMenuAction[] = [
-    ...(environment.features.plannedSessions ? [{ id: "session", icon: "add", label: $localize`:@@planned.plan:Plan a session` }] : []),
-    { id: "activity", icon: "add", label: $localize`:@@train.fab.text:Log training` },
-    { id: "recovery", icon: "event_busy", label: $localize`:@@recoveryPause.add:Log recovery pause` },
+    ...(environment.features.plannedSessions
+      ? [
+          {
+            id: "session",
+            icon: "add",
+            label: $localize`:@@planned.plan:Plan a session`,
+          },
+        ]
+      : []),
+    {
+      id: "activity",
+      icon: "add",
+      label: $localize`:@@train.fab.text:Log training`,
+    },
+    {
+      id: "recovery",
+      icon: "healing",
+      label: $localize`:@@recoveryPause.add:Log recovery pause`,
+    },
   ];
 
   onAddAction(action: string): void {
-    if (action === "session") void this.router.navigateByUrl("/events/session/new");
+    if (action === "session")
+      void this.router.navigateByUrl("/events/session/new");
     if (action === "activity") void this.router.navigateByUrl("/train/log/new");
     if (action === "recovery") this.openRecoveryDialog();
   }
@@ -134,10 +152,17 @@ export class TrainingLogPageComponent {
   readonly checkIns = signal<CheckInHistoryItem[]>([]);
   readonly signedIn = signal(!!this.auth.user.uid);
   readonly selection = signal<TrainingContributionSelection | null>(null);
-  readonly logBySession = computed(() => new Map(
-    this.logs().flatMap(log => log.session_record_ids.map(id => [id, log.id] as const)),
-  ));
-  readonly activityDays = computed(() => buildSessionActivityDays(this.sessions(), this.logs()));
+  readonly logBySession = computed(
+    () =>
+      new Map(
+        this.logs().flatMap((log) =>
+          log.session_record_ids.map((id) => [id, log.id] as const),
+        ),
+      ),
+  );
+  readonly activityDays = computed(() =>
+    buildSessionActivityDays(this.sessions(), this.logs()),
+  );
   /** Bumped on every load so the statistics reload with the history. */
   readonly statsReload = signal(0);
   readonly timeline = computed(() => {
@@ -147,29 +172,30 @@ export class TrainingLogPageComponent {
     const selection = this.selection();
     const groups = new Map<string, TrainingTimelineItem[]>();
     if (selection?.kind !== "recovery-pause") {
-      const selectedDay = selection?.kind === "training-day"
-        ? selection.dayKey
-        : null;
+      const selectedDay =
+        selection?.kind === "training-day" ? selection.dayKey : null;
       for (const group of buildTrainingTimeline(this.logs(), selectedDay)) {
         groups.set(
           group.key,
-          group.entries.map((entry): TrainingTimelineSession => ({
-            kind: "training",
-            id: entry.id,
-            entry,
-            durationMinutes: entry.session_summaries.reduce(
-              (total, session) => total + (session.duration_minutes ?? 0),
-              0,
-            ),
-            spotCount: entry.session_summaries.reduce(
-              (total, session) => total + session.spot_count,
-              0,
-            ),
-            sessionCount: entry.session_summaries.length,
-            includesCheckIn: entry.session_record_ids.some(
-              (id) => sourceBySessionId.get(id) === "check_in",
-            ),
-          })),
+          group.entries.map(
+            (entry): TrainingTimelineSession => ({
+              kind: "training",
+              id: entry.id,
+              entry,
+              durationMinutes: entry.session_summaries.reduce(
+                (total, session) => total + (session.duration_minutes ?? 0),
+                0,
+              ),
+              spotCount: entry.session_summaries.reduce(
+                (total, session) => total + session.spot_count,
+                0,
+              ),
+              sessionCount: entry.session_summaries.length,
+              includesCheckIn: entry.session_record_ids.some(
+                (id) => sourceBySessionId.get(id) === "check_in",
+              ),
+            }),
+          ),
         );
       }
     }
@@ -188,21 +214,29 @@ export class TrainingLogPageComponent {
         startedOnMs: dateKeyToMs(pause.started_on),
         ...(pause.ended_on ? { endedOnMs: dateKeyToMs(pause.ended_on) } : {}),
       };
-      groups.set(pause.started_on, [...(groups.get(pause.started_on) ?? []), entry]);
+      groups.set(pause.started_on, [
+        ...(groups.get(pause.started_on) ?? []),
+        entry,
+      ]);
     }
     return [...groups.entries()]
-      .map(([key, entries]): TrainingTimelineGroup => ({
-        key,
-        dateMs: dateKeyToMs(key),
-        entries,
-      }))
+      .map(
+        ([key, entries]): TrainingTimelineGroup => ({
+          key,
+          dateMs: dateKeyToMs(key),
+          entries,
+        }),
+      )
       .sort((left, right) => right.key.localeCompare(left.key));
   });
 
   constructor() {
-    const unregister = inject(StoreReviewService).registerCompletionSurface(() =>
-      this.signedIn() && !this.loading() && !this.loadFailed() &&
-      this.sessions().every(session => !!session.ended_at_raw_ms),
+    const unregister = inject(StoreReviewService).registerCompletionSurface(
+      () =>
+        this.signedIn() &&
+        !this.loading() &&
+        !this.loadFailed() &&
+        this.sessions().every((session) => !!session.ended_at_raw_ms),
     );
     inject(DestroyRef).onDestroy(unregister);
     this.auth.authState$.pipe(takeUntilDestroyed()).subscribe((user) => {
@@ -253,30 +287,52 @@ export class TrainingLogPageComponent {
   }
 
   async removeLog(id: string): Promise<void> {
-    if (!confirm($localize`:@@trainingLog.deleteConfirm:Delete this log entry?`)) return;
+    if (
+      !confirm($localize`:@@trainingLog.deleteConfirm:Delete this log entry?`)
+    )
+      return;
     await this.logsService.delete(id);
     this.logs.update((logs) => logs.filter((log) => log.id !== id));
   }
 
   private affectsLocalLegend(checkIn: CheckInHistoryItem): boolean {
-    return this.localLegend.enabled() && checkIn.verified !== false &&
-      checkIn.arrivedAtRawMs >= this.localLegend.enabledSinceMs();
+    return (
+      this.localLegend.enabled() &&
+      checkIn.verified !== false &&
+      checkIn.arrivedAtRawMs >= this.localLegend.enabledSinceMs()
+    );
   }
 
   async removeCheckIn(checkIn: CheckInHistoryItem): Promise<void> {
     const warning = this.affectsLocalLegend(checkIn)
-      ? "\n\n" + $localize`:@@trainingLog.checkIns.legendImpact:Deleted check-ins no longer contribute to Local Legend. Your rank may change after the overnight update.`
+      ? "\n\n" +
+        $localize`:@@trainingLog.checkIns.legendImpact:Deleted check-ins no longer contribute to Local Legend. Your rank may change after the overnight update.`
       : "";
-    if (!confirm($localize`:@@trainingLog.checkIns.deleteConfirm:Delete this check-in from your private history?` + warning)) return;
+    if (
+      !confirm(
+        $localize`:@@trainingLog.checkIns.deleteConfirm:Delete this check-in from your private history?` +
+          warning,
+      )
+    )
+      return;
     await this.sessionsService.deleteCheckIn(checkIn.checkInId);
     await this.load();
   }
 
   async clearCheckIns(): Promise<void> {
-    const warning = this.checkIns().some((checkIn) => this.affectsLocalLegend(checkIn))
-      ? "\n\n" + $localize`:@@trainingLog.checkIns.legendImpact:Deleted check-ins no longer contribute to Local Legend. Your rank may change after the overnight update.`
+    const warning = this.checkIns().some((checkIn) =>
+      this.affectsLocalLegend(checkIn),
+    )
+      ? "\n\n" +
+        $localize`:@@trainingLog.checkIns.legendImpact:Deleted check-ins no longer contribute to Local Legend. Your rank may change after the overnight update.`
       : "";
-    if (!confirm($localize`:@@trainingLog.checkIns.clearConfirm:Delete all check-ins from your private history? This cannot be undone.` + warning)) return;
+    if (
+      !confirm(
+        $localize`:@@trainingLog.checkIns.clearConfirm:Delete all check-ins from your private history? This cannot be undone.` +
+          warning,
+      )
+    )
+      return;
     await this.sessionsService.deleteAllCheckIns();
     await this.load();
   }
@@ -315,34 +371,49 @@ export class TrainingLogPageComponent {
         this.recoveryPausesService.listMine(),
       ]);
       // An earlier account's private history must never replace a newer load.
-      if (generation !== this.loadGeneration || uid !== this.auth.user.uid) return;
-      this.loadFailed.set([logs, sessionResult, recoveryPauses].some(result => result.status === "rejected"));
+      if (generation !== this.loadGeneration || uid !== this.auth.user.uid)
+        return;
+      this.loadFailed.set(
+        [logs, sessionResult, recoveryPauses].some(
+          (result) => result.status === "rejected",
+        ),
+      );
       if (logs.status === "fulfilled") this.logs.set(logs.value);
-      if (recoveryPauses.status === "fulfilled") this.recoveryPauses.set(recoveryPauses.value);
+      if (recoveryPauses.status === "fulfilled")
+        this.recoveryPauses.set(recoveryPauses.value);
       if (sessionResult.status === "rejected") return;
       const sessions = sessionResult.value;
       this.sessionsLoaded.set(true);
       this.sessions.set(sessions);
-      void this.spotData.resolveVisitNames(sessions.flatMap(session => session.spot_visits), this.locale)
-        .then(names => {
-          if (generation === this.loadGeneration && uid === this.auth.user.uid) this.spotNames.set(names);
+      void this.spotData
+        .resolveVisitNames(
+          sessions.flatMap((session) => session.spot_visits),
+          this.locale,
+        )
+        .then((names) => {
+          if (generation === this.loadGeneration && uid === this.auth.user.uid)
+            this.spotNames.set(names);
         });
       this.checkIns.set(
         sessions
           .flatMap((session) =>
             (session.spot_visits ?? []).flatMap((visit) =>
               visit.check_in_id
-                ? [{
-                    checkInId: visit.check_in_id,
-                    sessionRecordId: session.id,
-                    spotId: visit.spot_id,
-                    ...(visit.spot_name ? { spotName: visit.spot_name } : {}),
-                    arrivedAtRawMs: visit.arrived_at_raw_ms,
-                  }]
+                ? [
+                    {
+                      checkInId: visit.check_in_id,
+                      sessionRecordId: session.id,
+                      spotId: visit.spot_id,
+                      ...(visit.spot_name ? { spotName: visit.spot_name } : {}),
+                      arrivedAtRawMs: visit.arrived_at_raw_ms,
+                    },
+                  ]
                 : [],
             ),
           )
-          .sort((first, second) => second.arrivedAtRawMs - first.arrivedAtRawMs),
+          .sort(
+            (first, second) => second.arrivedAtRawMs - first.arrivedAtRawMs,
+          ),
       );
     } catch {
       if (generation === this.loadGeneration && uid === this.auth.user.uid) {

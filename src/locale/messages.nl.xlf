@@ -21138,8 +21138,8 @@
     </unit>
     <unit id="trainingLog.emptyTitle">
       <segment state="initial">
-        <source>Your first entry starts here</source>
-        <target>Je eerste item begint hier</target>
+        <source> Your first entry starts here </source>
+        <target> Je eerste item begint hier </target>
       </segment>
     </unit>
     <unit id="trainingLog.new">
@@ -21450,8 +21450,8 @@
     </unit>
     <unit id="trainingLog.subtitle">
       <segment state="initial">
-        <source>A private timeline for the Spots, sessions, and people that made up your training.</source>
-        <target>Een privétijdlijn van de Spots, sessies en mensen die deel uitmaakten van je training.</target>
+        <source> A private timeline for the Spots, sessions, and people that made up your training. </source>
+        <target> Een privétijdlijn van de Spots, sessies en mensen die deel uitmaakten van je training. </target>
       </segment>
     </unit>
     <unit id="trainingLog.summary.days">
@@ -21486,20 +21486,20 @@
     </unit>
     <unit id="trainingLog.timeline.emptyFiltered">
       <segment state="initial">
-        <source>Nothing was logged for this day yet.</source>
-        <target>Voor deze dag is nog niets gelogd.</target>
+        <source> Nothing was logged for this day yet. </source>
+        <target> Voor deze dag is nog niets gelogd. </target>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.filtered">
       <segment state="initial">
-        <source>Showing sessions linked to the selected day.</source>
-        <target>Sessies van de geselecteerde dag worden getoond.</target>
+        <source> Showing sessions linked to the selected day. </source>
+        <target> Sessies van de geselecteerde dag worden getoond. </target>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.intro">
       <segment state="initial">
-        <source>Open a session to revisit where you trained, with whom, and what you wrote down.</source>
-        <target>Open een sessie om terug te zien waar je trainde, met wie en wat je opschreef.</target>
+        <source> Open a session to revisit where you trained, with whom, and what you wrote down. </source>
+        <target> Open een sessie om terug te zien waar je trainde, met wie en wat je opschreef. </target>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.sessionCount">
@@ -21510,8 +21510,8 @@
     </unit>
     <unit id="trainingLog.timeline.showAll">
       <segment state="initial">
-        <source>Show all</source>
-        <target>Alles tonen</target>
+        <source> Show all </source>
+        <target> Alles tonen </target>
       </segment>
     </unit>
     <unit id="trainingLog.timeline.spotCount">
@@ -25227,8 +25227,8 @@
     </unit>
     <unit id="trainingLog.checkIns.description">
       <segment state="initial">
-        <source>Only you can see this archive. It never shares your precise location.</source>
-        <target>Alleen jij kunt deze geschiedenis zien. Je precieze locatie wordt nooit gedeeld.</target>
+        <source> Only you can see this archive. It never shares your precise location. </source>
+        <target> Alleen jij kunt deze geschiedenis zien. Je precieze locatie wordt nooit gedeeld. </target>
       </segment>
     </unit>
     <unit id="trainingLog.checkIns.export">
@@ -25353,8 +25353,8 @@
     </unit>
     <unit id="trainingLog.checkIns.empty">
       <segment state="initial">
-        <source>Your confirmed nearby check-ins will appear here.</source>
-        <target>Je bevestigde check-ins in de buurt verschijnen hier.</target>
+        <source> Your confirmed nearby check-ins will appear here. </source>
+        <target> Je bevestigde check-ins in de buurt verschijnen hier. </target>
       </segment>
     </unit>
     <unit id="map.geolocation.enable.tooltip">
@@ -25971,8 +25971,8 @@
     </unit>
     <unit id="recoveryPause.timeline.filtered">
       <segment state="initial">
-        <source>Showing the selected recovery pause.</source>
-        <target>De geselecteerde herstelpauze wordt getoond.</target>
+        <source> Showing the selected recovery pause. </source>
+        <target> De geselecteerde herstelpauze wordt getoond. </target>
       </segment>
     </unit>
     <unit id="recoveryPause.edit">
