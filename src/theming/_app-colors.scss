@@ -83,6 +83,8 @@ $light-theme: '*:is(html[data-bs-theme="light"])';
   // Edge of partner logo tiles, which can be as white as the light page.
   --app-logo-tile-outline: transparent;
   --app-card-background: var(--mat-sys-surface-container-low);
+  // A card that can be tapped, under the pointer.
+  --app-card-hover-background: var(--mat-sys-surface-container-high);
   // Status notices (load errors, blocked permissions) sit on the neutral card
   // surface. Their role colour is limited to the icon tile so a failure stays
   // noticeable without a filled red or blue box dominating the page.

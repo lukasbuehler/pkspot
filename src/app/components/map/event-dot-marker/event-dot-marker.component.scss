@@ -64,6 +64,13 @@
   margin-top: -7px;
 }
 
+// The tail is part of the card, so it changes colour with it.
+@media (hover: hover) {
+  .event-map-marker-preview-card:hover ~ .event-map-marker-preview-tail {
+    fill: var(--app-card-hover-background);
+  }
+}
+
 .event-map-marker-collision-shell.preview-visible
   .event-map-marker-preview {
   opacity: 1;

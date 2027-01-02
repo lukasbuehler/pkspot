@@ -160,11 +160,6 @@ mat-drawer-container.map-panel-container--sheet {
   }
 }
 
-.map-container {
-  overflow: hidden;
-  height: 100%;
-}
-
 // Insets belong to controls, not to the map canvas or its clipping ancestors.
 .search-bar-overlay {
   padding: 8px;
@@ -180,11 +175,6 @@ mat-drawer-container.map-panel-container--sheet {
   background-color: var(--mat-sys-surface-container-low);
   padding-top: max(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)), var(--status-bar-height, 0px));
   padding-left: var(--map-leading-safe-area, 0px);
-}
-
-::ng-deep .mat-mdc-form-field-icon-suffix {
-  display: flex;
-  flex-direction: row;
 }
 
 // On the open side panel the chips lie on a plain surface. A shadow is only for
@@ -328,10 +318,6 @@ mat-drawer-container.map-overlay-drawer.sidenav-open .sidenav-toggle {
   max-width: 100%;
 }
 
-.map-weather-chip-host {
-  pointer-events: auto;
-}
-
 // Sidenav closed: the floating search-field-container (z-index 100) sits
 // on top of the content area, so place the island flush right of the
 // search bar instead of centering it underneath. Search-field-container
@@ -422,25 +408,18 @@ mat-drawer-container.sidenav-open .map-context-host {
   transform: translateY(0);
   transition:
     max-height 180ms ease,
+    margin 180ms ease,
     opacity 160ms ease,
     transform 180ms ease;
 }
 
 .desktop-filter-chips-host--hidden {
   max-height: 0;
+  // Takes back the gap above the chips, so the search field stays centered.
+  margin-block-start: -0.5rem;
   opacity: 0;
   pointer-events: none;
   transform: translateY(-6px);
-}
-
-// mat-chip-option,
-// mat-chip {
-//   border-radius: 20px;
-//   overflow: hidden;
-// }
-
-::ng-deep .glass .mdc-evolution-chip__action--primary::before {
-  border: none;
 }
 
 // Keep a content preview above the navigation pill as native insets arrive or

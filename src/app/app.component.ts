@@ -1923,7 +1923,7 @@ html.pkspot-roboto-loaded body {
         id: "get-app",
         name: $localize`:Get App navbar button label|A very short label for the navbar get app button@@get_app_label:Get App`,
         function: () => this.openPKSpotinAppStore(),
-        icon: "mobile_border",
+        icon: "download",
         overflowPriority: 7,
       });
     }

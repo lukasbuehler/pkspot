@@ -21,7 +21,7 @@
 // The same hover colour as Spot cards. Touch screens keep `:hover` after a tap.
 @media (hover: hover) {
   .event-card-action:hover .event-card {
-    background-color: var(--mat-sys-surface-container-high);
+    background-color: var(--app-card-hover-background);
   }
 }
 

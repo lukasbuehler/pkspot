@@ -201,9 +201,12 @@ mat-chip {
   box-shadow: var(--filter-chip-shadow, var(--mat-sys-level2));
 }
 
+// Nothing may clip a chip with an outline: chips rarely end on a whole pixel,
+// and the clip then cuts off the right part of the outline.
 .solid-chip {
   border-radius: 8px;
-  clip-path: inset(0 round 8px);
+  overflow: visible;
+  clip-path: none;
 }
 
 // Filters chip - standalone mat-chip for opening the filter dialog
@@ -295,8 +298,6 @@ mat-chip {
 
     background-color: var(--mat-sys-surface-container-high) !important;
     border-radius: 8px;
-    overflow: hidden;
-    clip-path: inset(0 round 8px);
   }
 
   .solid-chip.mat-mdc-standard-chip,
@@ -309,7 +310,6 @@ mat-chip {
       --mat-sys-surface-container-high
     );
     --mdc-chip-outline-color: var(--mat-sys-outline-variant);
-    overflow: hidden;
   }
 
   .solid-chip.mat-mdc-chip-selected .mdc-evolution-chip__action--primary {

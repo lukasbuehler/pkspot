@@ -66,7 +66,6 @@ const SF_SYMBOLS: Readonly<Record<string, string>> = {
   info: "info.circle",
   notifications: "bell",
   gavel: "hammer",
-  mobile_border: "iphone",
   person: "person.crop.circle",
   manage_accounts: "person.crop.circle",
   more_horiz: "ellipsis.circle",
