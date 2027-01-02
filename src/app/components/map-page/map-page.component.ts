@@ -1300,11 +1300,12 @@ export class MapPageComponent
     const circle = data && this._communityCircle(data);
     if (!circle) return null;
 
-    const outline =
-      this._communityOutline.value() ?? this._coarseCommunityOutline(data);
+    const coarse = this._coarseCommunityOutline(data);
+    const outline = this._communityOutline.value() ?? coarse;
     return {
       ...circle,
       outline,
+      overviewOutline: data.scope === "country" ? coarse : null,
       dimOutside: true,
       // Only the page of a town knows its border, so its preview waits for that.
       outlineLoading:
@@ -1409,6 +1410,18 @@ export class MapPageComponent
     };
   });
 
+  private readonly _countriesOnMap = computed<CommunitySearchPreview[]>(
+    () => {
+      const bbox = this._viewport()?.bbox;
+      if (!bbox || this.mapObjectMode() !== "communities") return [];
+      return this._countriesReachingInto(bbox);
+    },
+    {
+      equal: (a, b) =>
+        a.length === b.length && a.every((country, i) => country === b[i]),
+    },
+  );
+
   /**
    * All mode includes every loaded community as a compact map presence;
    * locality dots hand off to their geographic area as the map approaches.
@@ -1436,7 +1449,14 @@ export class MapPageComponent
       null;
     if (selectedKey) return [];
 
-    return this.visibleMapCommunities()
+    const listed = this.visibleMapCommunities();
+    const listedKeys = new Set(listed.map((c) => c.communityKey));
+    const alsoOnMap = this._filterCommunities(
+      this._countriesOnMap(),
+      this.selectedCommunityFilter(),
+    ).filter((c) => !listedKeys.has(c.communityKey));
+
+    return [...listed, ...alsoOnMap]
       .filter(
         (c) =>
           c.communityKey !== selectedKey &&
@@ -3247,6 +3267,21 @@ export class MapPageComponent
     return relevantMapCommunities([...visibleByKey.values()], viewport, spotEvidence, {
       everyCountryInView,
     });
+  }
+
+  /**
+   * Countries by their border. Their Spots can all be outside of the view, as in
+   * the south of Chile, and then the search by Spots does not find them.
+   */
+  private _countriesReachingInto(
+    bbox: MapViewportBbox,
+  ): CommunitySearchPreview[] {
+    return this._promotableCommunities().filter(
+      ({ scope, borderBox }) =>
+        scope === "country" &&
+        !!borderBox &&
+        this._bboxesIntersect(borderBox, bbox),
+    );
   }
 
   private _visibleCommunitiesFromLoadedList(

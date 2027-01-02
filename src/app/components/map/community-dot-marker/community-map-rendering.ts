@@ -1,3 +1,4 @@
+import type { VisibleViewport } from "../../maps/map-base";
 import type { CommunityMapMarker } from "./community-dot-marker.component";
 import {
   getTileCoordinatesForLocationAndZoom,
@@ -12,7 +13,12 @@ const TOWN_BORDER_MIN_PX = 24;
  * line is visibly off the real one.
  */
 const BORDER_MAX_PX = 2_000;
-/** An area up to this size can be tapped. Above it the tap belongs to the map. */
+/** Up to this size the coarse border of a country is as good as the pixels (COARSE_PX in geo/build/build.py). */
+const EXACT_BORDER_MIN_PX = 1_000;
+/**
+ * An area up to this size can be tapped. Above it the tap belongs to the map. A
+ * country may be as large as the map, or France would stop where Germany goes on.
+ */
 const COMMUNITY_AREA_CLICK_MAX_PX = 320;
 
 export function limitCommunityDotsPerTile(
@@ -114,20 +120,54 @@ export function communitiesWithArea(
   });
 }
 
+/** @param mapPx The shorter side of the map, see `shorterSidePx`. */
 export function isCommunityAreaClickable(
   community: CommunityMapMarker,
   zoom: number,
+  mapPx = 0,
 ): boolean {
-  return communityAreaPx(community, zoom) <= COMMUNITY_AREA_CLICK_MAX_PX;
+  const max =
+    community.scope === "country"
+      ? Math.max(COMMUNITY_AREA_CLICK_MAX_PX, mapPx)
+      : COMMUNITY_AREA_CLICK_MAX_PX;
+  return communityAreaPx(community, zoom) <= max;
+}
+
+/** The shorter side of the visible map in steps of 10 pixels. */
+export function shorterSidePx({ bbox, zoom }: VisibleViewport): number {
+  return Math.round(Math.min(...sidesPx(bbox, zoom)) / 10) * 10;
+}
+
+/** Width and height on the map, which draws the same distance longer near the poles. */
+function sidesPx(
+  box: google.maps.LatLngBoundsLiteral,
+  zoom: number,
+): [number, number] {
+  const worldPx = 256 * Math.pow(2, zoom);
+  const y = (lat: number) =>
+    Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
+  return [
+    (((box.east - box.west + 360) % 360) / 360 || 1) * worldPx,
+    (y(box.north) - y(box.south)) * worldPx,
+  ];
+}
+
+/**
+ * Whether the map needs the exact border of a country. Smaller than that, its
+ * islands and fjords are a tangle of lines.
+ */
+export function needsExactBorder(
+  box: google.maps.LatLngBoundsLiteral,
+  zoom: number,
+): boolean {
+  return Math.max(...sidesPx(box, zoom)) > EXACT_BORDER_MIN_PX;
 }
 
 /** The longer side of the border on the screen, or the width of the circle. */
 function communityAreaPx(community: CommunityMapMarker, zoom: number): number {
-  const box = community.borderBox;
-  if (!box) return communityCircleDiameterPx(community, zoom);
-  const width = (box.east - box.west + 360) % 360;
-  return (Math.max(box.north - box.south, width * Math.cos((community.center.lat * Math.PI) / 180)) * 111_320) /
-    metersPerPixelAtLatitude(community.center.lat, zoom);
+  return community.borderBox
+    ? Math.max(...sidesPx(community.borderBox, zoom))
+    : communityCircleDiameterPx(community, zoom);
 }
 
 export function communityCircleDiameterPx(

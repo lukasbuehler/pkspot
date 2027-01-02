@@ -675,7 +675,7 @@ describe("SearchService", () => {
           })),
         });
 
-      const communities = await service.listCommunities(300);
+      const communities = await service.listCommunities();
 
       expect(communities).toHaveLength(300);
       expect(typesenseSearchMock).toHaveBeenCalledTimes(2);
@@ -1744,6 +1744,8 @@ describe("SearchService", () => {
       });
       expect(searches[3].filter_by).toContain("scope:=[locality]");
       expect(searches[4].filter_by).toContain("scope:=[country]");
+      // Every country of a view: Europe alone has more than 40.
+      expect(searches[4].per_page).toBe(250);
       expect(searches[4].group_by).toBeUndefined();
       expect(result.counts.communities).toBe(3);
       expect(

@@ -492,12 +492,12 @@ export class SearchService {
   }
 
   /**
-   * List published communities from typesense, sorted by spot count desc.
+   * List all published communities from typesense, sorted by spot count desc.
    * Used by the map page to populate the "popular communities" SEO list and
    * the viewport-driven community detection in the map island.
    */
   public async listCommunities(
-    maxResults: number = 250,
+    maxResults: number = 1_000,
   ): Promise<CommunitySearchPreview[]> {
     try {
       const perPage = Math.min(250, Math.max(1, maxResults));
@@ -2106,7 +2106,6 @@ export class SearchService {
       1,
       Math.min(250, options.communityLimit ?? 80),
     );
-    const countryCommunityLimit = 20;
     const communityGroupBy = SearchService._tileGroupFieldsForZoom(
       options.viewportZoom,
     );
@@ -2222,7 +2221,8 @@ export class SearchService {
                 communityFilterBy,
               ]),
               sort_by: "counts.totalSpots:desc",
-              per_page: countryCommunityLimit,
+              // All of them: a view of Europe alone has more than 20.
+              per_page: 250,
               page: 1,
               include_fields: communityIncludeFields,
               highlight_fields: "none",

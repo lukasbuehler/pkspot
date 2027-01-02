@@ -54,6 +54,8 @@ import {
   communitiesWithArea,
   isCommunityAreaClickable,
   limitCommunityDotsPerTile,
+  needsExactBorder,
+  shorterSidePx,
   shouldShowCommunityArea,
   shouldShowCommunityAreaPresence,
   shouldShowCommunityDot,
@@ -124,6 +126,8 @@ export interface CommunityAreaOverlay {
   radiusM: number;
   /** The border of the community. Drawn in place of the circle. */
   outline?: CommunityOutline | null;
+  /** The border to draw while the community is small on the map. */
+  overviewOutline?: CommunityOutline | null;
   /** The border may still come, so the map draws no circle yet. */
   outlineLoading?: boolean;
   /** Greys out the map around the community, which shows that it is selected. */
@@ -445,8 +449,16 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     ];
   });
 
+  private readonly _openOutline = computed(() => {
+    const { outline, overviewOutline } = this.communityArea() ?? {};
+    return overviewOutline &&
+      !needsExactBorder(overviewOutline.bounds, this._mapView().zoom)
+      ? overviewOutline
+      : outline;
+  });
+
   readonly areaPolygonOverlays = computed<MapPolygonOverlay[]>(() => {
-    const paths = this.communityArea()?.outline?.paths;
+    const paths = this._openOutline()?.paths;
     return [
       ...this.polygonOverlays(),
       ...this.communityBorderOverlays(),
@@ -461,7 +473,7 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     const area = this.communityArea();
     if (!area?.dimOutside || (!area.outline && area.outlineLoading)) return [];
     const paths = ringsOutsideArea(
-      area.outline?.paths ?? [circleRing(area.center, area.radiusM)],
+      this._openOutline()?.paths ?? [circleRing(area.center, area.radiusM)],
     );
     if (!paths.length) return [];
     return [
@@ -498,9 +510,8 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
 
   private readonly _activeAreaStyle = computed<google.maps.PolygonOptions>(
     () => ({
-      fillColor: this._theme.colorAsHex("--mat-sys-primary-fixed", "#dbe1ff"),
       strokeColor: this._areaLineColor(),
-      fillOpacity: 0.04,
+      fillOpacity: 0,
       strokeOpacity: 0.8,
       strokeWeight: 2,
       clickable: false,
@@ -517,30 +528,30 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
 
   /**
    * The looks of borders on the overview. They only change with the colours, so
-   * that moving the map does not draw every border again.
+   * that moving the map does not draw every border again. A fill says "tap me":
+   * an area too large for taps is a line only.
    */
   private readonly _communityBorderStyles = computed(() => {
     const color = this._areaLineColor();
     const style = (
-      fillOpacity: number,
       strokeOpacity: number,
       zIndex: number,
-      clickable: boolean,
+      fillOpacity = 0,
     ): google.maps.PolygonOptions => ({
       fillColor: color,
       strokeColor: color,
       fillOpacity,
       strokeOpacity,
       strokeWeight: 1,
-      clickable,
+      clickable: fillOpacity > 0,
       draggable: false,
       zIndex,
     });
     return {
-      country: style(0.16, 0.6, 0, true),
-      countryClose: style(0.08, 0.6, 0, false),
-      town: style(0.2, 0.8, 1, true),
-      townClose: style(0.04, 0.5, 1, false),
+      country: style(0.6, 0, 0.16),
+      countryClose: style(0.6, 0),
+      town: style(0.8, 1, 0.2),
+      townClose: style(0.5, 1),
     };
   });
 
@@ -556,11 +567,25 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
     ),
   );
 
+  /** `mapZoom` is rounded down, which is up to half the size of an area. */
+  private readonly _mapView = signal(
+    { zoom: 0, shorterSidePx: 0 },
+    {
+      equal: (a, b) =>
+        a.zoom === b.zoom && a.shorterSidePx === b.shorterSidePx,
+    },
+  );
+
   readonly communityBorderOverlays = computed<MapPolygonOverlay[]>(() => {
     const styles = this._communityBorderStyles();
+    const view = this._mapView();
     return this._communityAreas().flatMap(({ community, outline }) => {
       if (!outline) return [];
-      const clickable = isCommunityAreaClickable(community, this.mapZoom());
+      const clickable = isCommunityAreaClickable(
+        community,
+        view.zoom,
+        view.shorterSidePx,
+      );
       return [
         {
           id: `community:${community.communityKey}`,
@@ -1110,6 +1135,10 @@ export class SpotMapComponent implements AfterViewInit, OnDestroy {
       },
       750,
     );
+    this._mapView.set({
+      zoom: Math.round(viewport.zoom * 10) / 10,
+      shorterSidePx: shorterSidePx(viewport),
+    });
     this._spotMapDataManager.setVisibleViewport(viewport);
     this._emitWhileAlive(this.visibleViewportChange, viewport);
   }

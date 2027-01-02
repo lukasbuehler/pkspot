@@ -8,6 +8,8 @@ import {
   communityCircleDiameterPx,
   isCommunityAreaClickable,
   limitCommunityDotsPerTile,
+  needsExactBorder,
+  shorterSidePx,
   shouldShowCommunityArea,
   shouldShowCommunityAreaPresence,
   shouldShowCommunityDot,
@@ -146,6 +148,39 @@ describe("communities with a border", () => {
   it("leaves the taps to the map where the area fills most of it", () => {
     expect(isCommunityAreaClickable(town, 10)).toBe(true);
     expect(isCommunityAreaClickable(town, 13)).toBe(false);
+  });
+
+  it("takes taps on a country as long as it fits the map", () => {
+    // About 820 pixels wide at zoom 8.
+    expect(isCommunityAreaClickable(country, 8, 850)).toBe(true);
+    expect(isCommunityAreaClickable(country, 8, 390)).toBe(false);
+    expect(isCommunityAreaClickable(country, 6, 200)).toBe(true);
+    // On a map zoomed in between, it is almost twice as wide.
+    expect(isCommunityAreaClickable(country, 8.9, 850)).toBe(false);
+    // Far north the map draws it longer: 963 pixels, whatever its centre is.
+    const north = { ...country, borderBox: { north: 83, south: 60, west: -20, east: 10 } };
+    expect(isCommunityAreaClickable(north, 4, 950)).toBe(false);
+    expect(isCommunityAreaClickable(north, 4, 970)).toBe(true);
+    // A town never covers the map with a tap target.
+    expect(isCommunityAreaClickable(town, 13, 2_000)).toBe(false);
+  });
+
+  it("draws the exact border of a country only once it is large", () => {
+    const long = { north: -17.5, south: -55.9, west: -75.7, east: -66.4 };
+    expect(needsExactBorder(long, 4.6)).toBe(false);
+    expect(needsExactBorder(long, 6)).toBe(true);
+    // Across the date line, 20 degrees wide.
+    const split = { north: -12, south: -21, west: 170, east: -170 };
+    expect(needsExactBorder(split, 5)).toBe(false);
+    expect(needsExactBorder(split, 7)).toBe(true);
+  });
+
+  it("measures the shorter side of the map from its bounds", () => {
+    // 851 by 900 pixels at zoom 4.
+    const europe = { north: 69.314, south: 18.051, west: -25.397, east: 49.397 };
+    expect(shorterSidePx({ bbox: europe, zoom: 4 })).toBe(850);
+    // Across the date line.
+    expect(shorterSidePx({ bbox: { north: 40, south: -40, west: 170, east: -170 }, zoom: 4 })).toBe(230);
   });
 
   it("shows a country as an area only together with its pin", () => {
