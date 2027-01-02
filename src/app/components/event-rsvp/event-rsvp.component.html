@@ -94,8 +94,13 @@
               (click)="toggleGoing()"
               [color]="activeRsvp === 'going' ? 'accent' : 'primary'"
             >
-              <!-- The same icon before and after; the button turns green once you are going. -->
-              <mat-icon>beenhere</mat-icon>
+              <!-- Outlined until chosen, like the bookmark. Then filled and green. -->
+              <mat-icon
+                [class.material-symbols-rounded-outline]="
+                  activeRsvp !== 'going'
+                "
+                >beenhere</mat-icon
+              >
               <span i18n="@@event_rsvp.going">Going</span>
             </button>
           } @else {
@@ -108,7 +113,9 @@
               aria-haspopup="dialog"
               (click)="openSignInToGo()"
             >
-              <mat-icon>add</mat-icon>
+              <mat-icon class="material-symbols-rounded-outline"
+                >beenhere</mat-icon
+              >
               <span i18n="@@event_rsvp.going">Going</span>
             </button>
           }

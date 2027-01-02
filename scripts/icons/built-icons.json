@@ -290,8 +290,9 @@
     ]
   },
   "outlined": {
-    "sha256": "c74722bd47dd02ffed64068d30353d9677137a62d42b25899bccc14b44e38f88",
+    "sha256": "05b4e431bbb099083f311293c1d8675f1a6cbda81260665463e014a99fee8cab",
     "icons": [
+      "beenhere",
       "block",
       "block_border",
       "bookmark",
