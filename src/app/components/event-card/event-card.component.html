@@ -73,19 +73,16 @@
 
     <mat-card-header>
       <mat-card-title>
-        <span class="title-line mat-title-medium">
-          <span class="title-text">{{ event().name }}</span>
-          @if (event().isSponsored) {
-            <mat-icon
-              inline
-              title="Promoted event"
-              i18n-title="@@event_card.sponsored_tooltip"
-              >handshake</mat-icon
-            >
-          }
-        </span>
+        <span class="title-text mat-title-medium">{{ event().name }}</span>
       </mat-card-title>
       <mat-card-subtitle>
+        @if (event().isSponsored) {
+          <!-- In words: an icon alone does not tell that this is an ad. -->
+          <span class="promoted-label">
+            <mat-icon inline aria-hidden="true">handshake</mat-icon>
+            <span>{{ promotedLabel }}</span>
+          </span>
+        }
         @if (event().isDraft) {
           <span class="draft-label">
             <mat-icon inline aria-hidden="true">visibility_off</mat-icon>

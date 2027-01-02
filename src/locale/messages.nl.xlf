@@ -21925,12 +21925,6 @@
         <target>Organisatie bewerken</target>
       </segment>
     </unit>
-    <unit id="event_card.sponsored_tooltip">
-      <segment state="initial">
-        <source>Promoted event</source>
-        <target>Advertentie</target>
-      </segment>
-    </unit>
     <unit id="6251586038459969294">
       <segment state="initial">
         <source>Both</source>

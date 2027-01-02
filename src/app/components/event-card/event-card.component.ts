@@ -21,6 +21,7 @@ import {
   eventCategoryIcon,
   eventImageDisplaySrc,
   eventStatusLabel,
+  promotedEventLabel,
 } from "../event-display/event-display.helpers";
 import { eventPriceLabel } from "../event-display/event-price";
 import { EventRsvpComponent } from "../event-rsvp/event-rsvp.component";
@@ -146,9 +147,12 @@ export class EventCardComponent {
       timeZone,
     );
   });
+  readonly promotedLabel = promotedEventLabel("short");
+
   /** The link's label replaces the text of the card, so it names all of it. */
   readonly accessibleLabel = computed(() =>
     [
+      this.event().isSponsored && this.promotedLabel,
       this.event().isDraft && $localize`:@@event_card.draft:Draft`,
       this.event().lifecycleStatus === "cancelled" && $localize`Cancelled`,
       this.liveLabel(),

@@ -167,18 +167,6 @@ mat-card-header ::ng-deep .mat-mdc-card-header-text {
   -webkit-line-clamp: 2;
 }
 
-.title-line {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.title-line mat-icon {
-  flex: 0 0 auto;
-  color: var(--mat-sys-tertiary);
-}
-
 mat-card-subtitle {
   display: flex;
   flex-direction: column;
@@ -186,7 +174,7 @@ mat-card-subtitle {
 }
 
 .cancelled-label,
-.is-cancelled .title-line {
+.is-cancelled .title-text {
   color: var(--mat-sys-error);
 }
 
@@ -233,7 +221,8 @@ mat-card-subtitle {
   color: var(--mat-sys-on-surface);
 }
 
-.draft-label {
+.draft-label,
+.promoted-label {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;

@@ -16238,11 +16238,6 @@
         <source>Unknown editor</source>
       </segment>
     </unit>
-    <unit id="event_card.sponsored_tooltip">
-      <segment>
-        <source>Promoted event</source>
-      </segment>
-    </unit>
     <unit id="6251586038459969294">
       <segment>
         <source>Both</source>

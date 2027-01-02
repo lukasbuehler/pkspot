@@ -131,6 +131,15 @@ describe("EventCardComponent", () => {
     expect(cancelled.link.getAttribute("aria-label")).toMatch(/^Cancelled, Swiss Jam/u);
   });
 
+  it("says in words that an event is promoted, also in the label of the link", async () => {
+    const promoted = await render(buildEvent({ is_promoted: true }));
+    expect(promoted.element.querySelector(".promoted-label")?.textContent).toContain("Promoted");
+    expect(promoted.link.getAttribute("aria-label")).toMatch(/^Promoted, Swiss Jam/u);
+    TestBed.resetTestingModule();
+
+    expect((await render(buildEvent())).text).not.toContain("Promoted");
+  });
+
   it("tells a free event from one without a price", async () => {
     const free = await render(buildEvent({ is_free: true }));
     expect(free.element.querySelector(".price")?.textContent).toContain("Free");
