@@ -115,6 +115,7 @@ import {
 
 import { calculateViewportTiles } from "./viewport-tiles";
 import { thinSpotPresenceDots } from "./spot-presence-thinning";
+import { hasSpotPhoto } from "../../shared/spot-images";
 
 interface SpotPreviewAreaOverlay {
   id: string;
@@ -1817,6 +1818,11 @@ export class GoogleMap2dComponent
   }
 
   selectedSpot = input<Spot | LocalSpot | null>(null);
+  /** With a photo, its preview is a narrow card; without one, a wider row. */
+  readonly selectedSpotHasPhoto = computed(() => {
+    const spot = this.selectedSpot();
+    return !!spot && hasSpotPhoto(spot);
+  });
   /**
    * A Spot the person just picked on the map and that is still loading. It
    * shows the selected marker at once, in place of its pill or pin.

@@ -210,3 +210,8 @@
 @media (prefers-reduced-motion: reduce) {
   .dropped-location-pin { animation: none; }
 }
+
+// Follows the round corners, like the previews of events and Spots on hover.
+.marker-info-card {
+  filter: drop-shadow(0 18px 28px rgb(0 0 0 / 34%));
+}

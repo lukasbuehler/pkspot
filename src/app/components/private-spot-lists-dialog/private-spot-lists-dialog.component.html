@@ -18,7 +18,7 @@
     i18n-aria-label
     [hideSingleSelectionIndicator]="true"
     [value]="selectedTab()"
-    (change)="selectTab($event.value)"
+    (change)="selectTab($event.value); content.scrollTop = 0"
   >
     <mat-button-toggle value="saved">
       <span class="tab-content">
@@ -37,7 +37,7 @@
   </mat-button-toggle-group>
 </header>
 
-<mat-dialog-content>
+<mat-dialog-content #content>
   @if (list().ids.length === 0) {
     @if (selectedTab() === "saved") {
       <p class="mat-body-medium empty-state" i18n>

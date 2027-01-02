@@ -50,7 +50,6 @@ import { getSpotMarkerPriority } from "../map/markers/spot-marker-priority";
                   class="spot-preview-marker__card"
                   [spotData]="spot()"
                   [mapZoom]="mapZoom()"
-                  [hasBorder]="false"
                   layout="row"
                   [loadingPriority]="effectivePreviewVisible()"
                 ></app-spot-preview-card>
@@ -173,10 +172,7 @@ import { getSpotMarkerPriority } from "../map/markers/spot-marker-priority";
 
     .spot-preview-marker__tail {
       margin-top: -7px;
-      fill: var(
-        --mat-card-elevated-container-color,
-        var(--mat-sys-surface-container-low)
-      );
+      fill: var(--app-card-background);
       filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.18));
     }
 

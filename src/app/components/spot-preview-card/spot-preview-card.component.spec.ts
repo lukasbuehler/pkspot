@@ -102,6 +102,20 @@ describe("SpotPreviewCardComponent", () => {
     expect(element.querySelector(".photo")).toBeNull();
   });
 
+  it("names a restriction instead of the type", () => {
+    const spot = { id: "roof" as SpotId, name: "Roof", locality: "London", imageSrc: "", isIconic: false, type: "parkour gym" };
+    const element = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput("spotData", { ...spot, access: "off-limits" });
+    fixture.detectChanges();
+    expect(element.querySelector(".access-off-limits .access-label")!.textContent).toBe("Off-Limits");
+    expect(element.textContent).not.toContain("Parkour Gym");
+
+    fixture.componentRef.setInput("spotData", { ...spot, access: "public" });
+    fixture.detectChanges();
+    expect(element.querySelector(".access-label")).toBeNull();
+    expect(element.textContent).toContain("Parkour Gym");
+  });
+
   it("becomes a row when its photo cannot be loaded", () => {
     fixture.componentRef.setInput("spotData", { id: "gym" as SpotId, name: "Gym", locality: "London", imageSrc: "https://example.com/gone.jpg", isIconic: false });
     fixture.detectChanges();

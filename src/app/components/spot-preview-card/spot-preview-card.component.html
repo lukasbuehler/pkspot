@@ -88,38 +88,36 @@
           [showEmptyStars]="false"
           [isCompact]="true"
         ></app-spot-rating>
-        @if (spotAmenitiesArray().length > 0 || knownType()) {
+        @if (spotAmenitiesArray().length > 0 || knownType() || restrictedAccess()) {
           <span aria-hidden="true">⸱</span>
         }
       }
-      @if (knownType(); as type) {
-        <!-- The row with a photo has no icon of the type in front. -->
-        @if (isRow() && !primaryMediaSrc()) {
-          <span class="text-truncate">{{ spotTypesNames[type] }}</span>
-        }
+      <!-- Named, not only coloured, so nobody heads to a private or off-limits
+           Spot by mistake. -->
+      @if (restrictedAccess(); as access) {
+        <span
+          class="restricted"
+          [class.access-off-limits]="access === SpotAccess.OffLimits"
+          [class.access-private]="access === SpotAccess.Private"
+        >
+          <mat-icon class="fact-icon">{{ spotAccessIcons[access] }}</mat-icon>
+          <span class="access-label mat-label-medium text-truncate">{{ spotAccessNames[access] }}</span>
+        </span>
+      } @else if (knownType() && isRow() && !primaryMediaSrc()) {
+        <span class="type text-truncate">{{ spotTypesNames[knownType()!] }}</span>
       }
       <div class="icons">
         @for (amenity of spotAmenitiesArray(); track $index) {
-          <mat-icon class="amenity-icon" [class.negative]="amenity.isNegative">{{
+          <mat-icon class="fact-icon" [class.negative]="amenity.isNegative">{{
             amenity.icon
           }}</mat-icon>
         }
+        <!-- Without a photo the tile has the icon of the type. -->
         @if (knownType() && primaryMediaSrc()) {
-          <mat-icon class="amenity-icon">{{ spotTypesIcons[knownType()!] }}</mat-icon>
+          <mat-icon class="fact-icon">{{ spotTypesIcons[knownType()!] }}</mat-icon>
         }
-
-        @if (spotAccess() && spotAccess() !== SpotAccess.Other) {
-          <mat-icon
-            class="amenity-icon"
-            [class.access-off-limits]="spotAccess() === SpotAccess.OffLimits"
-            [class.access-private]="spotAccess() === SpotAccess.Private"
-            >{{ spotAccessIcons[spotAccess()!] }}</mat-icon
-          >
-          <!-- Restricted access is named, not only coloured, so nobody heads
-               to a private or off-limits Spot by mistake. -->
-          @if (spotAccess() === SpotAccess.Private || spotAccess() === SpotAccess.OffLimits) {
-            <span class="access-label mat-label-medium">{{ spotAccessNames[spotAccess()!] }}</span>
-          }
+        @if (!restrictedAccess() && spotAccess() && spotAccess() !== SpotAccess.Other) {
+          <mat-icon class="fact-icon">{{ spotAccessIcons[spotAccess()!] }}</mat-icon>
         }
       </div>
     </div>

@@ -230,7 +230,7 @@
         <div
           #selectedSpotInfoWindow
           class="marker-info-window fade-in d-flex flex-column align-items-center"
-          style="width: 200px"
+          [style.width.px]="selectedSpotHasPhoto() ? 200 : 280"
         >
           <!-- Always on screen while shown, so load its photo right away: the
                card's visibility check does not fire inside the marker layer. -->
@@ -238,15 +238,14 @@
             [spotData]="selectedSpot()"
             [loadingPriority]="true"
             [mapZoom]="zoom"
-            [hasBorder]="false"
-            class="shadow-lg flex-grow-1 w-100"
+            class="marker-info-card flex-grow-1 w-100"
           >
           </app-spot-preview-card>
           <svg
             width="18"
             height="12"
             viewBox="0 0 18 12"
-            fill="var(--mat-card-elevated-container-color, var(--mat-sys-surface-container-low))"
+            fill="var(--app-card-background)"
             xmlns="http://www.w3.org/2000/svg"
             style="margin-top: -7px"
           >

@@ -364,6 +364,14 @@ export class SpotPreviewCardComponent
     }
   });
 
+  /** Set when a Spot is private or off limits. */
+  readonly restrictedAccess = computed(() => {
+    const access = this.spotAccess();
+    return access === SpotAccess.Private || access === SpotAccess.OffLimits
+      ? access
+      : undefined;
+  });
+
   constructor() {
     effect(() => {
       const spot = this.spotData();

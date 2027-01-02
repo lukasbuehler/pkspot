@@ -118,11 +118,34 @@ mat-card:not(.row-layout) .text {
 
 .facts,
 .icons,
+.restricted,
 .place {
   display: flex;
   gap: 0.25rem;
   align-items: center;
   min-width: 0;
+}
+
+// On a narrow card the name of the type gets shorter first, then the icons go,
+// and last the name of a restriction. Icons drop out whole: they wrap to a
+// second line that nobody sees. The empty first item lets the first icon wrap.
+.type {
+  flex-shrink: 1000000;
+  min-width: 3rem;
+}
+
+.icons {
+  flex-shrink: 1000;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+  height: 1lh;
+
+  &::before {
+    content: "";
+    height: 1lh;
+    margin-inline-end: -0.25rem;
+  }
 }
 
 .facts--place {
@@ -134,7 +157,7 @@ mat-card:not(.row-layout) .text {
   color: var(--mat-sys-on-surface-variant);
 }
 
-.amenity-icon {
+.fact-icon {
   flex-shrink: 0;
   height: 1rem;
   width: 1rem;
@@ -147,7 +170,8 @@ mat-card:not(.row-layout) .text {
 }
 
 .access-label {
-  white-space: nowrap;
+  line-height: 1lh;
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .flag-emoji {
