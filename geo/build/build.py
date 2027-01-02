@@ -395,25 +395,28 @@ def notice(only=None):
 
 # ---------------------------------------------------------------- 5. countries
 
-# Points per country: as many as a map that shows the whole country can use, and enough for a small picture of it.
-FINE, COARSE = 5000, 300
+# Points per country: as many as a map that shows the whole country can use.
+POINTS = 5000
+# The app draws the coarse border up to this length (EXACT_BORDER_MIN_PX), and up to twice of it on the overview. Its
+# lines are as exact as the pixels, whether the country is large or has many fjords.
+COARSE_PX = 1000
 # The view of a country holds its main part, what lies this close from island to island, and parts of at least half its
 # size. So France is not shown with Réunion, but Malaysia has both halves.
 CLOSE_M = 350_000
 EARTH_M = 6378137
 
 
-def drawn(shape, budget, digits):
+def drawn(shape, tolerance=60):
     """The answer of the Worker for one country, from a shape in Web Mercator metres."""
     shape = shapely.get_parts(shape)
     rings, of = shapely.get_rings(shape[shapely.get_type_id(shape) == 3], return_index=True); hole = np.r_[False, of[1:] == of[:-1]]
     # Holes run the other way round.
-    rings = np.where(hole, shapely.orient_polygons(shapely.polygons(rings)), shapely.orient_polygons(shapely.polygons(rings), exterior_cw=True)); tolerance = 60
+    rings = np.where(hole, shapely.orient_polygons(shapely.polygons(rings)), shapely.orient_polygons(shapely.polygons(rings), exterior_cw=True))
     while True:
         # Islands and enclaves that would only be a speck at this size go first.
         size = shapely.area(rings); keep = (size >= (5 * tolerance) ** 2) | (size == size.max()); rings, hole = rings[keep], hole[keep]
         rings = shapely.simplify(rings, tolerance)
-        if shapely.get_num_coordinates(rings).sum() <= budget: break
+        if shapely.get_num_coordinates(rings).sum() <= POINTS: break
         tolerance *= 1.4
     degrees = lambda c: np.c_[np.degrees(np.arctan(np.sinh(c[:, 1] / EARTH_M))), np.degrees(c[:, 0] / EARTH_M)]
 
@@ -429,8 +432,18 @@ def drawn(shape, budget, digits):
         view = near
     south, west, north, east = (round(float(v), 4) for v in degrees(shapely.total_bounds(parts[view]).reshape(2, 2)).reshape(-1))
     west, east = ((round((v + 180) % 360 - 180, 4) if abs(v) > 180 else v) for v in (west, east))
-    paths = [np.round(degrees(shapely.get_coordinates(r)), digits).reshape(-1).tolist() for r in rings]
+    paths = [np.round(degrees(shapely.get_coordinates(r)), 4).reshape(-1).tolist() for r in rings]
     return {"outline": {"box": {"north": north, "south": south, "east": east, "west": west}, "paths": paths, "sources": ["osm"]}}
+
+
+def drawn_small(shape, within, box):
+    """The same for an overview, where the box is COARSE_PX long at most. "within" is the country with its waters."""
+    y = lambda lat: np.arctanh(np.sin(np.radians(lat))) * EARTH_M
+    pixel = max((box["east"] - box["west"]) % 360 / 360 * 2 * np.pi * EARTH_M, y(box["north"]) - y(box["south"])) / COARSE_PX
+    # Inlets and straits too narrow for this size close first. Simplified as they are, fjords turn into splinters.
+    shape = shapely.make_valid(shapely.simplify(shape, pixel / 4))
+    closed = shapely.buffer(shapely.buffer(shape, 2 * pixel, quad_segs=2), -2 * pixel, quad_segs=2)
+    return drawn(shapely.union(shape, shapely.intersection(closed, within)), pixel)
 
 
 def countries():
@@ -460,7 +473,7 @@ def countries():
         mine = of == codes[cc]
         cut = shapely.intersection(shapes[codes[cc]], land[piece[mine & ~whole]])
         dry = shapely.union_all(np.r_[land[piece[mine & whole]], cut]) if mine.any() else shapes[codes[cc]]
-        fine, coarse = drawn(dry, FINE, 4), drawn(dry, COARSE, 3)
+        fine = drawn(dry); coarse = drawn_small(dry, shapes[codes[cc]], fine["outline"]["box"])
         # Small islands are missing in the coarse one, but the view stays the same.
         coarse["outline"]["box"] = fine["outline"]["box"]
         return [json.dumps(v, separators=(",", ":")).encode() + b"\n" for v in (fine, coarse)]
