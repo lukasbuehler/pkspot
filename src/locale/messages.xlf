@@ -14039,15 +14039,6 @@
         <source> Spot Access </source>
       </segment>
     </unit>
-    <unit id="address_title">
-      <notes>
-        <note category="description">The address subtitle in the spot details</note>
-        <note category="meaning">Address subtitle</note>
-      </notes>
-      <segment>
-        <source> Address </source>
-      </segment>
-    </unit>
     <unit id="adult_verification.app_only">
       <segment>
         <source>Age verification is available in the PK Spot app for Android and iPhone.</source>

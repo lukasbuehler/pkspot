@@ -58,6 +58,19 @@ describe("communityLinksFromPreviews", () => {
     ]);
   });
 
+  it("leads the key of a merged community to the page that took it over, once", () => {
+    const london = preview("locality:gb:england:london", {
+      slug: "london",
+      mergedCommunityKeys: ["locality:gb:england:croydon"],
+    });
+    expect(
+      communityLinksFromPreviews(["locality:gb:england:croydon"], [london]).map((link) => link.canonicalPath),
+    ).toEqual(["/map/communities/london"]);
+    expect(
+      communityLinksFromPreviews(["locality:gb:england:croydon", "locality:gb:england:london"], [london]),
+    ).toHaveLength(1);
+  });
+
   it("skips previews that have neither a slug nor a canonical path", () => {
     expect(
       communityLinksFromPreviews(["country:ch"], [preview("country:ch", { slug: "" })]),

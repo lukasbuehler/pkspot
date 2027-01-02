@@ -722,31 +722,18 @@
           </div>
         }
 
-        <!-- Spot Address or Location-->
         <div class="d-flex justify-start mb-3 flex-column">
-          @if (spot()?.address()?.formatted) {
-            <h4
-              class="mat-title-small"
-              i18n="
-                Address subtitle|The address subtitle in the spot
-                details@@address_title"
-            >
-              Address
-            </h4>
-            <p class="mat-body-medium">{{ spot()!.address()?.formatted }}</p>
-          } @else {
-            <h4
-              class="mat-title-small"
-              i18n="
-                location section header|Header for the location
-                section@@spot.location.header"
-            >
-              Location
-            </h4>
-            <p class="mat-body-medium">
-              {{ spot()!.locationString() }}
-            </p>
-          }
+          <h4
+            class="mat-title-small"
+            i18n="
+              location section header|Header for the location
+              section@@spot.location.header"
+          >
+            Location
+          </h4>
+          <p class="mat-body-medium">
+            {{ spot()!.formattedAddress() || spot()!.locationString() }}
+          </p>
         </div>
 
         <p

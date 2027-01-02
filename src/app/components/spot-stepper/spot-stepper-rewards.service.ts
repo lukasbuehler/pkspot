@@ -12,6 +12,7 @@ import {
   take,
   timeout,
 } from "rxjs";
+import type { CommunityMergeSchema } from "../../../db/schemas/CommunityMergeSchema";
 import type { CommunityPageSchema } from "../../../db/schemas/CommunityPageSchema";
 import type { SpotSchema } from "../../../db/schemas/SpotSchema";
 import type { UserSchema } from "../../../db/schemas/UserSchema";
@@ -20,6 +21,7 @@ import {
   type CommunityCandidate,
   getSpotCommunityCandidates,
 } from "../../../scripts/CommunityHelpers";
+import { currentPlaceLocalization, localizedPlaceName } from "../../../scripts/CommunityPlaceNames";
 import { FirestoreAdapterService } from "../../services/firebase/firestore-adapter.service";
 import {
   LeaderboardEntryLike,
@@ -52,6 +54,9 @@ export interface SpotStepperRewardsBaseline {
  * and place it in a town. Past that, it shows what it has.
  */
 const WAIT_MS = 60_000;
+
+/** Merges can point at each other by mistake, and the server stops there too. */
+const MAX_MERGE_DEPTH = 5;
 
 const CREATORS_LEADERBOARD = "leaderboards/spots_created";
 
@@ -160,17 +165,37 @@ export class SpotStepperRewardsService {
     if (candidates.length === 0) return of(null);
     return combineLatest(
       candidates.map((candidate) =>
-        this._firestore
-          .documentSnapshots<CommunityPageSchema>(`community_pages/${candidate.communityKey}`)
+        this._pageKey$(candidate.communityKey)
           .pipe(
+            switchMap((key) =>
+              this._firestore.documentSnapshots<CommunityPageSchema>(`community_pages/${key}`),
+            ),
             catchError(() => of(null)),
-            map((page) => ({ candidate, place: this._placeName(candidate), page })),
+            map((page) => ({ candidate, place: this._placeName(candidate, page), page })),
           ),
       ),
     ).pipe(map((pages) => pickArea(pages, spotId)));
   }
 
-  private _placeName(candidate: CommunityCandidate): string {
+  /** A merged town has no page of its own, its Spots are on the page of another one. */
+  private _pageKey$(communityKey: string, depth = 0): Observable<string> {
+    return this._firestore
+      .documentSnapshots<CommunityMergeSchema>(`community_merges/${communityKey}`)
+      .pipe(
+        take(1),
+        switchMap((merge) =>
+          merge?.status === "active" && depth < MAX_MERGE_DEPTH
+            ? this._pageKey$(merge.target_community_key, depth + 1)
+            : of(communityKey),
+        ),
+      );
+  }
+
+  private _placeName(candidate: CommunityCandidate, page: CommunityPageSchema | null): string {
+    // The Spots of a merged town count for another one, so that one is named.
+    if (page && page.communityKey !== candidate.communityKey) {
+      return localizedPlaceName(currentPlaceLocalization(page), page.place_name_overrides, this._locale, page.displayName);
+    }
     return candidate.scope === "country"
       ? countryDisplayName(candidate.geography.countryCode, this._locale, candidate.displayName)
       : candidate.displayName;

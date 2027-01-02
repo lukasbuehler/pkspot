@@ -18,9 +18,8 @@ import {
 } from "../../db/schemas/SpotTypeAndAccess";
 import type { CommunityLandingPageData } from "./firebase/firestore/landing-pages.service";
 import {
-  getDisplayFormattedAddress,
   getDisplayLocalityName,
-  getDisplaySublocalityName,
+  getDisplayRegionName,
 } from "../../scripts/AddressHelpers";
 import { buildSpotCanonicalPath } from "../../scripts/SpotRouteHelpers";
 import { communityLocalizedText } from "../../scripts/CommunityInfoCardHelpers";
@@ -339,20 +338,13 @@ export class StructuredDataService {
       const addressLocality =
         spotCopy(spot, this.locale).place.locality ||
         getDisplayLocalityName(address) ||
-        getDisplaySublocalityName(address) ||
         this.getSpotLocality(spot);
+      const addressRegion = getDisplayRegionName(spot.localizedAddress());
       placeData["address"] = {
         "@type": "PostalAddress",
-        streetAddress: this.withLocalityInStreetAddress(
-          getDisplayFormattedAddress(address),
-          addressLocality,
-        ),
-        addressLocality: addressLocality,
+        addressLocality,
         addressRegion:
-          getDisplaySublocalityName(address) &&
-          getDisplaySublocalityName(address) !== addressLocality
-            ? getDisplaySublocalityName(address)
-            : undefined,
+          addressRegion !== addressLocality ? addressRegion : undefined,
         addressCountry: address.country?.code,
       };
     } else {
@@ -430,30 +422,6 @@ export class StructuredDataService {
     }
 
     return parts[parts.length - 1];
-  }
-
-  private withLocalityInStreetAddress(
-    streetAddress?: string,
-    locality?: string,
-  ): string | undefined {
-    const cleanStreetAddress = streetAddress?.trim();
-    const cleanLocality = locality?.trim();
-
-    if (!cleanLocality) {
-      return cleanStreetAddress;
-    }
-
-    if (!cleanStreetAddress) {
-      return cleanLocality;
-    }
-
-    if (
-      cleanStreetAddress.toLowerCase().includes(cleanLocality.toLowerCase())
-    ) {
-      return cleanStreetAddress;
-    }
-
-    return `${cleanStreetAddress}, ${cleanLocality}`;
   }
 
   /**

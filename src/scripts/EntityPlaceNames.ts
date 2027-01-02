@@ -3,13 +3,15 @@ import type { CommunityPageSchema, CommunityPlaceLocalization } from "../db/sche
 import { localizedCountryName } from "./CommunityPlaceNames";
 import { SUPPORTED_UI_LOCALES } from "../app/config/ui-locales";
 
-export type PlaceNameSource = Pick<CommunityPageSchema, "communityKey" | "scope" | "published" | "displayName" | "geography" | "bounds_center" | "place_localization" | "redirect_to_community_key"> & Partial<Pick<CommunityPageSchema, "relationships" | "childCommunities">>;
+export type PlaceNameSource = Pick<CommunityPageSchema, "communityKey" | "scope" | "published" | "displayName" | "geography" | "bounds_center" | "place_localization" | "redirect_to_community_key"> & Partial<Pick<CommunityPageSchema, "relationships" | "childCommunities" | "towns">>;
 
 export interface EntityPlaceInput {
   countryCode?: string;
   locality?: string;
   lat?: number;
   lng?: number;
+  /** The town's number at GeoNames, where we know it. */
+  geonamesId?: number;
 }
 export interface EntityPlaceNames {
   key: string;
@@ -61,6 +63,7 @@ export function entityPlaceSource(input: EntityPlaceInput): PlaceNameSource | un
     displayName: singleLocality(input.locality, input.countryCode)!,
     geography: { countryCode: countryForLocality(input.countryCode, input.locality), localityName: singleLocality(input.locality, input.countryCode) },
     bounds_center: [input.lat!, input.lng!],
+    ...(input.geonamesId ? { towns: [{ geonames_id: input.geonamesId, near: [input.lat!, input.lng!] }] } : {}),
     relationships: { parentKeys: [], childKeys: [], relatedKeys: [] },
   };
 }
@@ -71,6 +74,8 @@ export function publicPlaceNames(key: string, localization: CommunityPlaceLocali
 
 export function placeNamesMatch(names: EntityPlaceNames, input: EntityPlaceInput): boolean {
   if (names.key !== entityPlaceKey(input) || !names.center) return false;
+  // Two towns with one name can lie close to each other, such as Pfäffikon ZH and SZ.
+  if (input.geonamesId && names.geonamesId !== input.geonamesId) return false;
   const rad = Math.PI / 180;
   const [lat, lng] = names.center;
   const h = Math.sin((lat - input.lat!) * rad / 2) ** 2 +

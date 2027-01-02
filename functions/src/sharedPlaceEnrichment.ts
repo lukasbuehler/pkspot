@@ -11,7 +11,8 @@ export async function enrichSharedPlace(db: Firestore, page: PlaceNameSource, us
     return result ? { ...result, version: 2 as const } : null;
   }
   const input = { countryCode: page.geography.countryCode, locality: page.geography.localityName,
-    lat: page.bounds_center?.[0], lng: page.bounds_center?.[1] };
+    lat: page.bounds_center?.[0], lng: page.bounds_center?.[1],
+    geonamesId: page.towns?.length === 1 ? page.towns[0].geonames_id : undefined };
   const key = entityPlaceKey(input);
   const ref = key ? db.doc(`place_names/${key}`) : undefined;
   const cached = (await ref?.get())?.data() as EntityPlaceNames | undefined;

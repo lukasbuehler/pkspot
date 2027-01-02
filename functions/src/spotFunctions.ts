@@ -24,7 +24,8 @@ import {
 import { computeTileCoordinates } from "../../src/scripts/TileCoordinateHelpers";
 
 import {
-  getAddressAndLocaleFromGeopoint,
+  getSpotAddress,
+  hasUsableAddress,
   spotAddressSecrets,
 } from "./spotAddressFunctions";
 import { calculateBoundsData } from "./boundsHelpers";
@@ -460,25 +461,6 @@ const _addTypesenseFields = (spotData: SpotSchema): Partial<SpotSchema> => {
   return _removeUndefinedValues(spotDataToUpdate);
 };
 
-const _hasUsableAddress = (address: SpotSchema["address"]): boolean => {
-  if (!address) return false;
-  return Boolean(
-    (typeof address.formatted === "string" && address.formatted.trim()) ||
-    (typeof address.formattedLocal === "string" &&
-      address.formattedLocal.trim()) ||
-    (typeof address.locality === "string" && address.locality.trim()) ||
-    (typeof address.localityLocal === "string" &&
-      address.localityLocal.trim()) ||
-    (typeof address.sublocality === "string" && address.sublocality.trim()) ||
-    (typeof address.sublocalityLocal === "string" &&
-      address.sublocalityLocal.trim()) ||
-    (typeof address.region?.name === "string" && address.region.name.trim()) ||
-    (typeof address.region?.localName === "string" &&
-      address.region.localName.trim()) ||
-    (address.country?.code && address.country?.name),
-  );
-};
-
 /**
  * Update the spot fields when a spot is written. This is needed for the
  * things like fetching the address of a spot from reverse geocoding and
@@ -517,7 +499,6 @@ export const updateSpotFieldsOnWrite = onDocumentWritten(
     let spotDataToUpdate: Partial<SpotSchema> = {};
 
     //// 1. Update the address if the location changed OR if there is no address yet.
-    // if the location of the spot has changed, call Googles reverse geocoding to get the address.
 
     // Helper to get a stable comparable string for location
     const getLocStr = (d: SpotSchema) => {
@@ -529,7 +510,7 @@ export const updateSpotFieldsOnWrite = onDocumentWritten(
     const afterLoc = getLocStr(afterData);
 
     const locationChanged = beforeLoc !== afterLoc;
-    const addressMissingOrIncomplete = !_hasUsableAddress(afterData.address);
+    const addressMissingOrIncomplete = !hasUsableAddress(afterData.address);
     const shouldCheckDuplicates =
       Boolean(afterLoc) && (locationChanged || !afterData.duplicate_check);
 
@@ -551,19 +532,8 @@ export const updateSpotFieldsOnWrite = onDocumentWritten(
       }
 
       try {
-        const [address, _] = await getAddressAndLocaleFromGeopoint(
-          location,
-        );
-        // Only write usable address data. Avoid storing empty maps because
-        // they block the "missing address" condition on future writes.
-        if (_hasUsableAddress(address as SpotSchema["address"])) {
-          spotDataToUpdate.address = address as SpotSchema["address"];
-        } else {
-          console.warn(
-            "Skipping empty/incomplete geocoded address for spot",
-            event.params.spotId,
-          );
-        }
+        const address = await getSpotAddress(location);
+        if (address) spotDataToUpdate.address = address;
       } catch (e) {
         console.error("Error fetching address for spot:", e);
         // Continue and still update derived Typesense fields even if geocoding fails.
@@ -594,7 +564,9 @@ export const updateSpotFieldsOnWrite = onDocumentWritten(
     const changedFields = _getChangedFields(afterData, spotDataToUpdate);
 
     // A first town number does not start a rebuild of its own (see
-    // `withoutFirstTownNumber`), so this one has to find it already stored.
+    // `withoutFirstTownNumber`), so this one has to find it already stored, and
+    // has to know it: a moved Spot also changes the pages of its new town. A new
+    // Spot rebuilds them with the write above.
     const getsFirstTownNumber =
       !afterData.address?.geonames_id &&
       !!spotDataToUpdate.address?.geonames_id;
@@ -608,7 +580,9 @@ export const updateSpotFieldsOnWrite = onDocumentWritten(
       admin.firestore(),
       spotId,
       beforeData ?? null,
-      afterData
+      getsFirstTownNumber && beforeData?.address?.country
+        ? ({ ...afterData, ...changedFields } as SpotSchema)
+        : afterData
     );
 
     if (!getsFirstTownNumber && Object.keys(changedFields).length > 0) {

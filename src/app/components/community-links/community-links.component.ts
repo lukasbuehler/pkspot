@@ -28,17 +28,23 @@ export function communityLinksFromPreviews(
   keys: readonly string[],
   previews: readonly CommunitySearchPreview[],
 ): CommunitySearchPreview[] {
-  const byKey = new Map(previews.map((preview) => [preview.communityKey, preview]));
+  const byKey = new Map(
+    previews.flatMap((preview) =>
+      [...(preview.mergedCommunityKeys ?? []), preview.communityKey].map(
+        (key) => [key, preview] as const,
+      ),
+    ),
+  );
   const seen = new Set<string>();
   const links: CommunitySearchPreview[] = [];
   for (const key of keys) {
     const preview = byKey.get(key);
-    if (!preview || seen.has(key)) continue;
+    if (!preview || seen.has(preview.communityKey)) continue;
     const path =
       preview.canonicalPath ||
       (preview.slug ? buildCommunityLandingPath(preview.slug) : "");
     if (!path || !preview.displayName) continue;
-    seen.add(key);
+    seen.add(preview.communityKey);
     links.push({ ...preview, canonicalPath: path });
   }
   const rank = (preview: CommunitySearchPreview) =>

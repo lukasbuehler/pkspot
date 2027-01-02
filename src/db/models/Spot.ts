@@ -411,7 +411,7 @@ export class LocalSpot {
 
     this.address = signal(data.address ?? null);
     this.formattedAddress = computed(
-      () => getDisplayFormattedAddress(this.address()) ?? ""
+      () => getDisplayFormattedAddress(this.localizedAddress()) ?? ""
     );
     this.localityString = computed(() => getDisplayLocalityString(this.localizedAddress()));
 

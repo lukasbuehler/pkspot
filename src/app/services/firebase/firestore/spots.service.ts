@@ -245,7 +245,7 @@ export class SpotsService extends ConsentAwareService {
   private async hydrateLocalizedSpot(id: SpotId, data: SpotSchema, locale: LocaleCode): Promise<Spot> {
     const spot = this.hydrateSpot(id, data, locale);
     spot.placeNames.set(await this.placeNames.get({ countryCode: data.address?.country?.code,
-      locality: data.address?.locality, lat: spot.location().lat, lng: spot.location().lng }));
+      locality: data.address?.locality, geonamesId: data.address?.geonames_id, lat: spot.location().lat, lng: spot.location().lng }));
     return spot;
   }
 

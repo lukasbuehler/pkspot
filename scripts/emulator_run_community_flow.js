@@ -1,5 +1,5 @@
 const admin = require("firebase-admin");
-const { backfill } = require("./backfill_spot_town_numbers.cjs");
+const { backfill } = require("./backfill_spot_addresses.cjs");
 
 process.env.FIRESTORE_EMULATOR_HOST =
   process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080";
@@ -202,7 +202,7 @@ async function assertZurichPlacesAndDirectory(page) {
     "Picks of Zurich"
   );
 
-  const town = await readDirectory("locality:ch:zh:zurich");
+  const town = await readDirectory("locality:ch:zh:zuerich");
   assertEqual(
     town.map(({ page, page_count, total, spots }) => [page, page_count, total, spots.map(({ name }) => name)]),
     [[1, 1, 5, [1, 2, 3, 4, 5].map((n) => `Zurich Spot ${n}`)]],
@@ -469,7 +469,7 @@ async function testLateImportedSpotFields() {
 async function testImportedSpotCommunityRebuild() {
   console.log("Testing deferred community rebuild for imported spots...");
   const importId = "community-import-regression";
-  const communityKey = "locality:ch:zh:zurich";
+  const communityKey = "locality:ch:zh:zuerich";
   const importRef = db.collection("imports").doc(importId);
   await importRef.set({
     status: "PROCESSING",
@@ -792,30 +792,71 @@ async function main() {
 
   console.log(`Localized spots after backfill: ${localizedSpotCount}`);
 
-  console.log("Adding the missing town numbers...");
-  // Spots of the other towns keep theirs: the lookup knows no town there.
-  const schwyzTown = 2659220;
-  const addTownNumbers = (limit) =>
+  console.log("Replacing the older addresses...");
+  // Spots from before 2027 have no town number, and their region can be spelled another way than GeoNames does.
+  const older = {
+    "fr-paris": { locality: "Paris", region: { code: "IDF", name: "Île-de-France" }, country: { code: "FR", name: "France" }, formatted: "1 Rue de Rivoli, 75004 Paris, France" },
+    "sz-": { locality: "Pfäffikon", region: { code: "SZ", name: "Schwyz" }, country: { code: "CH", name: "Switzerland" } },
+  };
+  const olderSpots = refreshedSpots.flatMap(({ id }) => {
+    const address = Object.entries(older).find(([prefix]) => String(id).startsWith(prefix))?.[1];
+    return address ? [{ id, address }] : [];
+  });
+  for (const { id, address } of olderSpots) await db.collection("spots").doc(id).update({ address });
+  await waitFor(async () => {
+    const page = (await db.collection("community_pages").doc("locality:fr:idf:paris").get()).data();
+    return page?.counts?.totalSpots === 5;
+  }, "the page of Paris under its older address");
+
+  // Paris has names in other languages, and they stay although the code of its region goes away.
+  const { communityPlaceFingerprint, currentPlaceLocalization } = require("../functions/lib/src/scripts/CommunityPlaceNames.js");
+  const parisRef = db.collection("community_pages").doc("locality:fr:idf:paris");
+  await parisRef.update({
+    place_localization: { source: "geonames", version: 2, geonamesId: 2988507, names: { it: "Parigi" }, center: [48.85, 2.35], updatedAtMs: 1, fingerprint: communityPlaceFingerprint((await parisRef.get()).data()) },
+  });
+
+  const schwyzTown = 2659218;
+  const towns = [
+    { at: [47.2018, 8.7785], geonamesId: schwyzTown, name: "Pfäffikon", nameEn: "Pfaeffikon", region: { name: "Schwyz", code: "SZ" }, countryCode: "CH" },
+    { at: [48.8566, 2.3522], geonamesId: 2988507, name: "Paris", nameEn: "Paris", region: { name: "Île-de-France", code: "11" }, countryCode: "FR" },
+  ];
+  const replaceAddresses = (apply) =>
     backfill({
       db,
-      limit,
-      lookUp: async ({ lat, lng }) =>
-        Math.hypot(lat - 47.2018, lng - 8.7785) < 0.05 ? schwyzTown : undefined,
-      apply: true,
+      // Outside of these two towns the lookup knows no border, so those Spots keep what they have.
+      lookUp: async ({ lat, lng }) => {
+        const town = towns.find(({ at }) => Math.hypot(lat - at[0], lng - at[1]) < 0.05);
+        return town ? { town, how: "inside" } : null;
+      },
+      apply,
     });
-  const limitedRun = await addTownNumbers(1);
-  const firstRun = await addTownNumbers();
-  const secondRun = await addTownNumbers();
+  const keysFirst = (await replaceAddresses("keys")).summary;
+  // A Spot that a Function is still updating is left out, so the script runs until nothing is missing.
+  const runs = [];
+  do runs.push((await replaceAddresses("all")).summary);
+  while (runs.at(-1).toWrite && runs.length < 5);
+  const total = (field) => runs.reduce((sum, run) => sum + run[field], 0);
+  const olderIds = new Set(olderSpots.map(({ id }) => id));
+  const replaced = (await fetchCollection("spots")).filter(({ id, address }) => olderIds.has(id) && address?.geonames_id).length;
   if (
-    limitedRun.written !== 1 ||
-    !firstRun.written ||
-    firstRun.failed ||
-    secondRun.toWrite
+    keysFirst.written || !keysFirst.mergeWrites || total("mergeWrites") || total("failed") ||
+    replaced !== olderSpots.length || runs.at(-1).toWrite
   ) {
     throw new Error(
-      `Expected the town number backfill to write every number once, got ${JSON.stringify([limitedRun, firstRun, secondRun])}.`
+      `Expected the backfill to replace ${olderSpots.length} addresses, not ${replaced}, got ${JSON.stringify([keysFirst, ...runs])}.`
     );
   }
+
+  console.log("Moving a Spot that has no town number yet...");
+  const pageSpots = async (key) => (await db.collection("community_pages").doc(key).get()).data()?.counts?.totalSpots ?? 0;
+  const movedRef = db.collection("spots").doc(olderSpots.find(({ id }) => id.startsWith("fr-paris")).id);
+  const atHome = (await movedRef.get()).data();
+  const newTown = "locality:ch:zh:zuerich", spotsThere = await pageSpots(newTown);
+  await movedRef.update({ address: older["fr-paris"] });
+  await movedRef.update({ location: new GeoPoint(47.3769, 8.5417), location_raw: { lat: 47.3769, lng: 8.5417 } });
+  await waitFor(async () => (await pageSpots(newTown)) === spotsThere + 1, "the moved Spot on the page of its new town");
+  await movedRef.update({ location: atHome.location, location_raw: atHome.location_raw });
+  await waitFor(async () => (await pageSpots(newTown)) === spotsThere && (await pageSpots("locality:fr:idf:paris")) === 5, "the moved Spot back on its own page");
 
   console.log("Triggering manual community rebuild...");
   await db.collection("maintenance").doc("run-rebuild-community-pages").set({
@@ -869,7 +910,7 @@ async function main() {
     );
   }
 
-  if (zhPreferredSlug.communityKey !== "locality:ch:zh:pfaffikon") {
+  if (zhPreferredSlug.communityKey !== "locality:ch:zh:pfaeffikon") {
     throw new Error("Expected pfaeffikon to point to the ZH community.");
   }
 
@@ -884,7 +925,7 @@ async function main() {
   }
 
   const schwyzPage = communityPages.find(
-    (page) => page.id === "locality:ch:sz:pfaffikon"
+    (page) => page.id === "locality:ch:sz:pfaeffikon"
   );
   if (schwyzPage?.towns?.[0]?.geonames_id !== schwyzTown) {
     throw new Error(
@@ -892,8 +933,21 @@ async function main() {
     );
   }
 
+  const parisPage = communityPages.find((page) => page.id === "locality:fr:idf:paris");
+  if (
+    !parisPage?.published ||
+    parisPage.geography?.regionCode ||
+    currentPlaceLocalization(parisPage)?.names?.it !== "Parigi" ||
+    parisPage.geography?.regionName !== "Île-de-France" ||
+    parisPage.towns?.[0]?.geonames_id !== 2988507 ||
+    !parisPage.merged_community_keys?.includes("locality:fr:ile-de-france:paris") ||
+    communityPages.some((page) => page.id === "locality:fr:ile-de-france:paris" && page.published)
+  ) {
+    throw new Error(`Expected the page of Paris to keep its address, got ${JSON.stringify(parisPage?.geography)}.`);
+  }
+
   const zurichPage = communityPages.find(
-    (page) => page.id === "locality:ch:zh:zurich"
+    (page) => page.id === "locality:ch:zh:zuerich"
   );
   if (!zurichPage) {
     throw new Error("Expected Zurich locality community page to exist.");
@@ -915,7 +969,7 @@ async function main() {
     page?.nearby_communities?.map(({ communityKey, distance_km, totalSpotCount }) => [communityKey, distance_km, totalSpotCount]);
   assertEqual(
     nearby(zurichPage),
-    [["locality:ch:zh:pfaffikon", 18, 5], ["locality:ch:sz:pfaffikon", 26, 5]],
+    [["locality:ch:zh:pfaeffikon", 18, 5], ["locality:ch:sz:pfaeffikon", 26, 5]],
     "Communities near Zurich"
   );
   assertEqual(
@@ -935,11 +989,11 @@ async function main() {
 
   console.log("Testing configurable community merge patching...");
   const zurichBeforeMerge = (
-    await db.collection("community_pages").doc("locality:ch:zh:zurich").get()
+    await db.collection("community_pages").doc("locality:ch:zh:zuerich").get()
   ).data();
   await db
     .collection("community_pages")
-    .doc("locality:ch:zh:pfaffikon")
+    .doc("locality:ch:zh:pfaeffikon")
     .set(
       {
         infoCards: [
@@ -951,7 +1005,7 @@ async function main() {
           },
         ],
         merge_into: {
-          target_community_key: "locality:ch:zh:zurich",
+          target_community_key: "locality:ch:zh:zuerich",
           info_cards: "move",
           status: "pending",
         },
@@ -962,7 +1016,7 @@ async function main() {
   await waitFor(async () => {
     const mergeDoc = await db
       .collection("community_merges")
-      .doc("locality:ch:zh:pfaffikon")
+      .doc("locality:ch:zh:pfaeffikon")
       .get();
     return mergeDoc.data()?.status === "active" ? mergeDoc.data() : null;
   }, "community merge patch completion", COMMUNITY_MERGE_WAIT_TIMEOUT_MS, 1000);
@@ -973,10 +1027,10 @@ async function main() {
   }, "community merge rebuild completion", COMMUNITY_MERGE_WAIT_TIMEOUT_MS, 1000);
 
   const mergedSourcePage = (
-    await db.collection("community_pages").doc("locality:ch:zh:pfaffikon").get()
+    await db.collection("community_pages").doc("locality:ch:zh:pfaeffikon").get()
   ).data();
   const mergedTargetPage = (
-    await db.collection("community_pages").doc("locality:ch:zh:zurich").get()
+    await db.collection("community_pages").doc("locality:ch:zh:zuerich").get()
   ).data();
   const forwardedPfaeffikonSlug = (
     await db.collection("community_slugs").doc("pfaeffikon").get()
@@ -987,7 +1041,7 @@ async function main() {
   }
 
   if (
-    mergedSourcePage?.redirect_to_community_key !== "locality:ch:zh:zurich" ||
+    mergedSourcePage?.redirect_to_community_key !== "locality:ch:zh:zuerich" ||
     mergedSourcePage?.merge_into?.status !== "active"
   ) {
     throw new Error("Expected merged source community to redirect to Zurich.");
@@ -1006,7 +1060,7 @@ async function main() {
   }
 
   assertEqual(
-    [(await readDirectory("locality:ch:zh:zurich"))[0]?.total, await readDirectory("locality:ch:zh:pfaffikon")],
+    [(await readDirectory("locality:ch:zh:zuerich"))[0]?.total, await readDirectory("locality:ch:zh:pfaeffikon")],
     [10, []],
     "Spot lists after the merge"
   );
@@ -1019,8 +1073,8 @@ async function main() {
   }
 
   if (
-    !mergedTargetPage?.merged_community_keys?.includes("locality:ch:zh:pfaffikon") ||
-    !mergedTargetPage?.search_aliases?.includes("Pfaffikon") ||
+    !mergedTargetPage?.merged_community_keys?.includes("locality:ch:zh:pfaeffikon") ||
+    !mergedTargetPage?.search_aliases?.includes("Pfäffikon") ||
     !mergedTargetPage?.redirected_from_slugs?.includes("pfaeffikon")
   ) {
     throw new Error("Expected Zurich target page to retain merge metadata.");
@@ -1029,7 +1083,7 @@ async function main() {
   if (
     !mergedTargetPage?.infoCards?.some(
       (card) =>
-        card.origin_community_key === "locality:ch:zh:pfaffikon" &&
+        card.origin_community_key === "locality:ch:zh:pfaeffikon" &&
         card.title?.en === "Pfaffikon chat"
     )
   ) {
@@ -1037,8 +1091,8 @@ async function main() {
   }
 
   if (
-    forwardedPfaeffikonSlug?.communityKey !== "locality:ch:zh:zurich" ||
-    forwardedPfaeffikonSlug?.alias_for_community_key !== "locality:ch:zh:pfaffikon"
+    forwardedPfaeffikonSlug?.communityKey !== "locality:ch:zh:zuerich" ||
+    forwardedPfaeffikonSlug?.alias_for_community_key !== "locality:ch:zh:pfaeffikon"
   ) {
     throw new Error("Expected source community slugs to forward to the target.");
   }
@@ -1059,10 +1113,10 @@ async function main() {
   }, "second community rebuild completion", 30000, 1000);
 
   const stableSourcePage = (
-    await db.collection("community_pages").doc("locality:ch:zh:pfaffikon").get()
+    await db.collection("community_pages").doc("locality:ch:zh:pfaeffikon").get()
   ).data();
   const stableTargetPage = (
-    await db.collection("community_pages").doc("locality:ch:zh:zurich").get()
+    await db.collection("community_pages").doc("locality:ch:zh:zuerich").get()
   ).data();
 
   if (stableSourcePage?.published !== false) {
@@ -1071,7 +1125,7 @@ async function main() {
 
   if (
     stableTargetPage?.counts?.totalSpots !== 10 ||
-    !stableTargetPage?.search_aliases?.includes("Pfaffikon")
+    !stableTargetPage?.search_aliases?.includes("Pfäffikon")
   ) {
     throw new Error("Expected target merge behavior to remain stable after rebuild.");
   }
@@ -1079,11 +1133,11 @@ async function main() {
   console.log("Testing rejected community merge inputs...");
   await db
     .collection("community_pages")
-    .doc("locality:ch:zh:zurich")
+    .doc("locality:ch:zh:zuerich")
     .set(
       {
         merge_into: {
-          target_community_key: "locality:ch:zh:zurich",
+          target_community_key: "locality:ch:zh:zuerich",
           info_cards: "move",
           status: "pending",
         },
@@ -1094,17 +1148,17 @@ async function main() {
   await waitFor(async () => {
     const page = await db
       .collection("community_pages")
-      .doc("locality:ch:zh:zurich")
+      .doc("locality:ch:zh:zuerich")
       .get();
     return page.data()?.merge_into?.status === "failed" ? page.data() : null;
   }, "self merge rejection", 30000, 1000);
 
   await db
     .collection("community_merges")
-    .doc("locality:ch:sz:pfaffikon")
+    .doc("locality:ch:sz:pfaeffikon")
     .set({
-      source_community_key: "locality:ch:sz:pfaffikon",
-      target_community_key: "locality:ch:zh:zurich",
+      source_community_key: "locality:ch:sz:pfaeffikon",
+      target_community_key: "locality:ch:zh:zuerich",
       status: "active",
       source_scope: "locality",
       target_scope: "locality",
@@ -1117,7 +1171,7 @@ async function main() {
         regionName: "Schwyz",
         regionSlug: "sz",
         localityName: "Pfaffikon",
-        localitySlug: "pfaffikon",
+        localitySlug: "pfaeffikon",
       },
       target_geography: {
         countryCode: "CH",
@@ -1126,7 +1180,7 @@ async function main() {
         regionName: "Zurich",
         regionSlug: "zh",
         localityName: "Zurich",
-        localitySlug: "zurich",
+        localitySlug: "zuerich",
       },
       source_slugs: ["pfaeffikon-sz"],
       source_search_aliases: ["Pfaffikon SZ"],
@@ -1135,11 +1189,11 @@ async function main() {
 
   await db
     .collection("community_pages")
-    .doc("locality:ch:zh:zurich")
+    .doc("locality:ch:zh:zuerich")
     .set(
       {
         merge_into: {
-          target_community_key: "locality:ch:sz:pfaffikon",
+          target_community_key: "locality:ch:sz:pfaeffikon",
           info_cards: "skip",
           status: "pending",
         },
@@ -1150,7 +1204,7 @@ async function main() {
   await waitFor(async () => {
     const page = await db
       .collection("community_pages")
-      .doc("locality:ch:zh:zurich")
+      .doc("locality:ch:zh:zuerich")
       .get();
     const merge_into = page.data()?.merge_into;
     return merge_into?.status === "failed" &&
@@ -1162,10 +1216,10 @@ async function main() {
   console.log("Testing rebuild resilience with corrupt active merge cycles...");
   await db
     .collection("community_merges")
-    .doc("locality:ch:zh:zurich")
+    .doc("locality:ch:zh:zuerich")
     .set({
-      source_community_key: "locality:ch:zh:zurich",
-      target_community_key: "locality:ch:sz:pfaffikon",
+      source_community_key: "locality:ch:zh:zuerich",
+      target_community_key: "locality:ch:sz:pfaeffikon",
       status: "active",
       source_scope: "locality",
       target_scope: "locality",
@@ -1178,7 +1232,7 @@ async function main() {
         regionName: "Zurich",
         regionSlug: "zh",
         localityName: "Zurich",
-        localitySlug: "zurich",
+        localitySlug: "zuerich",
       },
       target_geography: {
         countryCode: "CH",
@@ -1187,7 +1241,7 @@ async function main() {
         regionName: "Schwyz",
         regionSlug: "sz",
         localityName: "Pfaffikon",
-        localitySlug: "pfaffikon",
+        localitySlug: "pfaeffikon",
       },
       source_slugs: ["zurich"],
       source_search_aliases: ["Zurich"],

@@ -34,6 +34,30 @@ describe("GeoNames enrichment", () => {
     expect(await enrichPlaceNames(page, "fixture", request)).toBeNull();
     expect(request).toHaveBeenCalledTimes(1);
   });
+  it("asks for the town itself when its number is known", async () => {
+    const numbered = { ...page, towns: [{ geonames_id: 2867714, near: [48.1, 11.6] }] } as CommunityPageSchema;
+    const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json(feature));
+    expect((await enrichPlaceNames(numbered, "fixture", request))?.geonamesId).toBe(2867714);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(String(request.mock.calls[0][0])).toMatch(/^https:\/\/secure.geonames.org\/getJSON\?geonameId=2867714&/);
+  });
+  it("prefers the towns of the page's Spots among places of the same name", () => {
+    const merged = { ...page, towns: [{ geonames_id: 2, near: [48.1, 11.6] }, { geonames_id: 3, near: [48.1, 11.6] }] } as CommunityPageSchema;
+    expect(selectGeoNamesMatch({ geonames: [feature, { ...feature, geonameId: 2 }] }, merged)).toBe(2);
+  });
+  it("names the town, not its municipality", () => {
+    const names = (name: string, english: string) =>
+      extractPlaceNames({ name, toponymName: name, alternateNames: [{ lang: "en", name: english }] })["en"];
+    expect(names("Gentofte", "Gentofte Municipality")).toBe("Gentofte");
+    expect(names("Macerata", "Province of Macerata")).toBe("Macerata");
+    expect(names("Québec", "Quebec City")).toBe("Quebec City");
+  });
+  it("prefers the town's own name over others that the language also has", () => {
+    const names = (...german: object[]) =>
+      extractPlaceNames({ name: "Ostrava", toponymName: "Ostrava", alternateNames: german.map((entry) => ({ lang: "de", ...entry })) })["de"];
+    expect(names({ name: "Mährisch-Ostrau" }, { name: "Ostrava" })).toBe("Ostrava");
+    expect(names({ name: "Ostrava" }, { name: "Ostrau", isPreferredName: true })).toBe("Ostrau");
+  });
   it("classifies account, quota and malformed responses without raw provider errors", async () => {
     for (const [response, kind] of [[Response.json({ status: { value: 10, message: "private text" } }), "account"], [new Response("", { status: 429 }), "quota"], [new Response("not json"), "invalid-response"]] as const) {
       const request = vi.fn<typeof fetch>().mockResolvedValue(response);

@@ -43,22 +43,36 @@ export function selectGeoNamesMatch(payload: unknown, page: PlaceNameSource): nu
   // do not necessarily use the same subdivision-code system.
   const regionMatches = candidates.filter((item) => page.geography.regionName &&
     normalized(item!["adminName1"]) === normalized(page.geography.regionName));
-  const matches = regionMatches.length ? regionMatches : candidates;
+  // The Spots of a page know their towns. A merged page has several, so its name still decides.
+  const towns = new Set(page.towns?.map((town) => town.geonames_id));
+  const ownTowns = isRegion ? [] : candidates.filter((item) => towns.has(Number(item!["geonameId"])));
+  const matches = ownTowns.length ? ownTowns : regionMatches.length ? regionMatches : candidates;
   return matches.length === 1 ? Number(matches[0]!["geonameId"]) : null;
 }
+
+/** "Gentofte Municipality" is the town Gentofte. Names that only look like it ("Quebec City") stay. */
+const withoutOffice = (name: string, ownNames: readonly string[]): string => {
+  const short = name.replace(/^(?:Municipality|Province) of /u, "").replace(/ (?:Municipality|[Kk]ommune?)$/u, "");
+  return ownNames.includes(normalized(short)) ? short : name;
+};
 
 export function extractPlaceNames(payload: unknown): Record<string, string> {
   const entries = record(payload)?.["alternateNames"];
   if (!Array.isArray(entries)) return {};
   const names: Record<string, string> = {};
+  const ownNames = [record(payload)?.["name"], record(payload)?.["toponymName"]].map(normalized).filter(Boolean);
   const flag = (value: unknown) => value === true || value === "true";
-  const ordered = entries.map(record).filter((v) => !!v && !flag(v["isHistoric"]) && !flag(v["isColloquial"]))
-    .sort((a, b) => Number(flag(b!["isPreferredName"])) - Number(flag(a!["isPreferredName"])));
+  // Without a preferred name, the town's own name wins if the language uses it. The other ones are often
+  // out of use and not marked as such: "Mährisch-Ostrau" next to "Ostrava".
+  const rank = (entry: Record<string, unknown>) =>
+    flag(entry["isPreferredName"]) ? 2 : ownNames.includes(normalized(entry["name"])) ? 1 : 0;
+  const ordered = entries.map(record).filter((v): v is Record<string, unknown> => !!v && !flag(v["isHistoric"]) && !flag(v["isColloquial"]))
+    .sort((a, b) => rank(b) - rank(a));
   for (const entry of ordered) {
-    const raw = clean(entry!["lang"]).replace(/_/g, "-");
+    const raw = clean(entry["lang"]).replace(/_/g, "-");
     const language = COMMUNITY_NAME_LOCALES.find((l) => l.toLowerCase() === raw.toLowerCase());
-    const name = clean(entry!["name"]);
-    if (language && name && !names[language]) names[language] = name;
+    const name = clean(entry["name"]);
+    if (language && name && !names[language]) names[language] = withoutOffice(name, ownNames);
   }
   return names;
 }
@@ -91,13 +105,16 @@ export async function enrichPlaceNames(
   request: typeof fetch = fetch,
 ): Promise<CommunityPlaceLocalization | null> {
   const get = geoNamesClient(username, request);
-  const results = await get("searchJSON", {
-    name_equals: (page.scope === "region" ? page.geography.regionName : page.geography.localityName)!, country: page.geography.countryCode!.toUpperCase(),
-    ...(page.scope === "region" ? { featureCode: "ADM1" } : { featureClass: "P" }), maxRows: "20",
-  });
-  // A truncated result set cannot prove uniqueness.
-  if (Number(record(results)?.["totalResultsCount"]) > 20) return null;
-  const geonamesId = selectGeoNamesMatch(results, page);
+  let geonamesId = page.scope === "locality" && page.towns?.length === 1 ? page.towns[0].geonames_id : null;
+  if (!geonamesId) {
+    const results = await get("searchJSON", {
+      name_equals: (page.scope === "region" ? page.geography.regionName : page.geography.localityName)!, country: page.geography.countryCode!.toUpperCase(),
+      ...(page.scope === "region" ? { featureCode: "ADM1" } : { featureClass: "P" }), maxRows: "20",
+    });
+    // A truncated result set cannot prove uniqueness.
+    if (Number(record(results)?.["totalResultsCount"]) > 20) return null;
+    geonamesId = selectGeoNamesMatch(results, page);
+  }
   if (!geonamesId) return null;
   const feature = await get("getJSON", { geonameId: String(geonamesId) });
   if (record(feature)?.["geonameId"] !== geonamesId || record(feature)?.["countryCode"] !== page.geography.countryCode!.toUpperCase()) {

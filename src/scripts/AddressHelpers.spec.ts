@@ -33,10 +33,15 @@ describe("AddressHelpers", () => {
     expect(getDisplayLocalityString(address as any)).toBe("渋谷区, 東京, JP");
   });
 
-  it("should prefer local formatted addresses", () => {
-    expect(getDisplayFormattedAddress(address as any)).toBe(
-      "日本、〒150-0002 東京都渋谷区"
-    );
+  it("shows town, region and country, never the street of an older address", () => {
+    expect(getDisplayFormattedAddress({ ...address, region: { name: "Tokyo", localName: "東京" } } as any)).toBe("東京, 日本");
+    const country = { code: "IT", name: "Italy" };
+    expect(getDisplayFormattedAddress({ locality: "Torino", region: { name: "Piedmont" }, country, formatted: "Via Roma 1, Torino" })).toBe("Torino, Piedmont, Italy");
+    expect(getDisplayFormattedAddress({ locality: "Zürich", region: { name: "Zurich" }, country: { code: "CH", name: "Switzerland" } })).toBe("Zürich, Switzerland");
+    expect(getDisplayFormattedAddress({ locality: "Basel", region: { name: "Basel-City" }, country: { code: "CH", name: "Switzerland" } })).toBe("Basel, Switzerland");
+    expect(getDisplayFormattedAddress({ locality: "Lincoln", region: { name: "Lincolnshire" }, country: { code: "GB", name: "United Kingdom" } })).toBe("Lincoln, Lincolnshire, United Kingdom");
+    expect(getDisplayFormattedAddress({ country })).toBe("Italy");
+    expect(getDisplayFormattedAddress(null)).toBeUndefined();
   });
 
   it("falls back to the country name when no locality is available", () => {

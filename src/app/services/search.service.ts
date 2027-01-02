@@ -617,6 +617,7 @@ export class SearchService {
     );
   }
 
+  /** The pages of these communities. A merged community gives the page it is part of now. */
   public async getCommunityPreviewsByKeys(
     communityKeys: readonly string[],
     abortSignal?: AbortSignal,
@@ -645,7 +646,7 @@ export class SearchService {
           query_by: "displayName",
           filter_by: SearchService._joinFilters([
             "published:!=false",
-            SearchService._arrayFilter("communityKey", keys),
+            `(${SearchService._arrayFilter("communityKey", keys)} || ${SearchService._arrayFilter("merged_community_keys", keys)})`,
           ]),
           per_page: Math.min(keys.length, 250),
           page: 1,
@@ -658,11 +659,13 @@ export class SearchService {
       this.getCommunityPreviewFromHit(hit),
     );
     const order = new Map(keys.map((key, index) => [key, index]));
-    return previews.sort(
-      (left, right) =>
-        (order.get(left.communityKey) ?? Number.MAX_SAFE_INTEGER) -
-        (order.get(right.communityKey) ?? Number.MAX_SAFE_INTEGER),
-    );
+    const position = (preview: CommunitySearchPreview) =>
+      Math.min(
+        ...[preview.communityKey, ...(preview.mergedCommunityKeys ?? [])].map(
+          (key) => order.get(key) ?? Number.MAX_SAFE_INTEGER,
+        ),
+      );
+    return previews.sort((left, right) => position(left) - position(right));
   }
 
   public async searchSpots(query: string) {

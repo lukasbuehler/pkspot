@@ -1807,7 +1807,7 @@ describe("SearchService", () => {
           q: "*",
           query_by: "displayName",
           filter_by:
-            "published:!=false && communityKey:=[`locality:ch:zh:zurich`]",
+            "published:!=false && (communityKey:=[`locality:ch:zh:zurich`] || merged_community_keys:=[`locality:ch:zh:zurich`])",
           per_page: 1,
           page: 1,
         }),

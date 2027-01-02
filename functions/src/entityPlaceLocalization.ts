@@ -9,7 +9,7 @@ import { info } from "firebase-functions/logger";
 import type { SpotSchema } from "../../src/db/schemas/SpotSchema";
 import type { EventSchema } from "../../src/db/schemas/EventSchema";
 import type { CommunityPageSchema } from "../../src/db/schemas/CommunityPageSchema";
-import { entityPlaceKey, entityPlaceSource, placeNamesMatch, publicPlaceNames, type EntityPlaceInput, type EntityPlaceNames } from "../../src/scripts/EntityPlaceNames";
+import { entityPlaceKey, entityPlaceSource, placeNamesMatch, publicPlaceNames, type EntityPlaceInput, type EntityPlaceNames, type PlaceNameSource } from "../../src/scripts/EntityPlaceNames";
 import { localizedSearchNames, placeLabelNames, samePlaceFields, type PlaceLabelNames } from "../../src/scripts/LocalizedPlaceLabels";
 import { enqueueCommunityPlace, processCommunityPlaces } from "./communityPlaceLocalizationStore";
 
@@ -18,6 +18,7 @@ const username = defineString("GEONAMES_USERNAME", { default: "" });
 
 export function spotPlaceInput(spot: SpotSchema): EntityPlaceInput {
   return { countryCode: spot.address?.country?.code, locality: spot.address?.locality,
+    geonamesId: spot.address?.geonames_id,
     lat: spot.location_raw?.lat ?? spot.location?.latitude,
     lng: spot.location_raw?.lng ?? spot.location?.longitude };
 }
@@ -35,10 +36,18 @@ export async function queueEntityPlace(db: admin.firestore.Firestore, input: Ent
   if (!source) return false;
   const ref = db.collection(store.pages).doc(source.communityKey);
   // One source and job per lookup key, regardless of how many entities use it.
-  await db.runTransaction(async (tx) => {
-    if (!(await tx.get(ref)).exists) tx.create(ref, source);
+  const again = await db.runTransaction(async (tx) => {
+    const stored = (await tx.get(ref)).data() as PlaceNameSource | undefined;
+    if (!stored) {
+      tx.create(ref, source);
+      return false;
+    }
+    // Its name alone found no town, or another one: try once more with the number.
+    if (!source.towns || stored.towns) return false;
+    tx.update(ref, { towns: source.towns });
+    return stored.place_localization?.geonamesId !== source.towns[0].geonames_id;
   });
-  return enqueueCommunityPlace(db, source.communityKey, false, store);
+  return enqueueCommunityPlace(db, source.communityKey, again, store);
 }
 
 type PlacedEntity = Pick<SpotSchema, "place_key" | "place_names" | "localized_search_names">;
@@ -108,8 +117,11 @@ async function onPlacedEntityWritten(collection: PlaceCollection, event: Paramet
   const input = placeInputFor(collection, data);
   const key = input ? entityPlaceKey(input) : undefined;
   // An unchanged place gets new names through `applyEntityPlaceNames` instead,
-  // so most writes (ratings, activity, media) cost nothing here.
-  if (stored.place_key === key && (key || (!stored.place_names && !stored.localized_search_names))) return;
+  // so most writes (ratings, activity, media) cost nothing here. Another number is
+  // another town of the same name, or the first one, which can find missing names.
+  const before = event.data.before.data();
+  const sameTown = !before || placeInputFor(collection, before)?.geonamesId === input?.geonamesId;
+  if (sameTown && stored.place_key === key && (key || (!stored.place_names && !stored.localized_search_names))) return;
   const { missingNames } = await syncEntityPlace(admin.firestore(), event.data.after.ref, collection, data);
   if (missingNames) await queueEntityPlace(admin.firestore(), input);
 }

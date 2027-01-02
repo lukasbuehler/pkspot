@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { createRequire } = require("node:module");
 const functionsRequire = createRequire(require.resolve("../functions/package.json"));
 const admin = functionsRequire("firebase-admin");
-const { queueEntityPlace, eventPlaceInput, syncEntityPlace, applyPlaceNamesToEntities } = require("../functions/lib/functions/src/entityPlaceLocalization");
+const { queueEntityPlace, queueSpotPlaceNames, eventPlaceInput, syncEntityPlace, applyPlaceNamesToEntities } = require("../functions/lib/functions/src/entityPlaceLocalization");
 const { processCommunityPlaces } = require("../functions/lib/functions/src/communityPlaceLocalizationStore");
 const { placeFingerprint } = require("../functions/lib/functions/src/communityPlaceNames");
 const { publicPlaceNames, entityPlaceKey } = require("../functions/lib/src/scripts/EntityPlaceNames");
@@ -73,6 +73,15 @@ async function run() {
   assert.equal(await applyPlaceNamesToEntities(db, source.communityKey, updated), 2);
   assert.equal((await spotRef.get()).data().place_names.locality.de, "München");
   assert.ok((await publicEvent.get()).data().localized_search_names.includes("München"));
+
+  // A town number that belongs to another town of the same name drops the names and asks for its own.
+  const named = await spotRef.get();
+  const numbered = { ...named.data(), address: { ...named.data().address, geonames_id: 1 } };
+  await spotRef.set(numbered);
+  await queueSpotPlaceNames.run({ params: { id: "munich-steps" }, data: { before: named, after: await spotRef.get() } });
+  assert.equal((await spotRef.get()).data().place_names, undefined, "names of another town are removed");
+  assert.equal((await db.doc(`place_name_sources/${source.communityKey}`).get()).data().towns[0].geonames_id, 1);
+  await spotRef.set(named.data());
 
   // Moving the Spot to another town removes the stale aliases.
   const moved = { ...(await spotRef.get()).data(), address: { locality: "Augsburg", country: { code: "DE", name: "Germany" } }, location_raw: { lat: 48.37, lng: 10.9 } };

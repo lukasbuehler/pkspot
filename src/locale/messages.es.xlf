@@ -9062,16 +9062,6 @@
         <target>Visitado – toca para deshacer</target>
       </segment>
     </unit>
-    <unit id="address_title">
-      <notes>
-        <note category="description">The address subtitle in the spot details</note>
-        <note category="meaning">Address subtitle</note>
-      </notes>
-      <segment state="initial">
-        <source> Address </source>
-        <target> Dirección </target>
-      </segment>
-    </unit>
     <unit id="adult_verification.app_only">
       <segment state="translated">
         <source>Age verification is available in the PK Spot app for Android and iPhone.</source>

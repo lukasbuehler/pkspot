@@ -83,10 +83,32 @@ export function getDisplaySublocalityName(
   return address?.sublocalityLocal?.trim() || address?.sublocality?.trim() || undefined;
 }
 
+/**
+ * Town, region and country in one line. Leaves the region out where it only
+ * repeats the town: "Zürich, Zurich", "Berlin, State of Berlin".
+ */
+export function joinTownRegionCountry(
+  town: string | undefined,
+  region: string | undefined,
+  country: string | undefined
+): string {
+  const words = (name: string) =>
+    ` ${name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ")} `;
+  const repeats = !!town && !!region && words(region).includes(words(town));
+  return [town, repeats ? undefined : region, country].filter(Boolean).join(", ");
+}
+
+/** Never `address.formatted`: on Spots from before 2027 it may still hold a street. */
 export function getDisplayFormattedAddress(
   address: SpotAddress
 ): string | undefined {
-  return address?.formattedLocal?.trim() || address?.formatted?.trim() || undefined;
+  return (
+    joinTownRegionCountry(
+      getDisplayLocalityName(address),
+      getDisplayRegionName(address),
+      getDisplayCountryName(address)
+    ) || undefined
+  );
 }
 
 export function getDisplayLocalityString(address: SpotAddress): string {

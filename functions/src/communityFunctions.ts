@@ -1,4 +1,4 @@
-import { currentPlaceLocalization } from "../../src/scripts/CommunityPlaceNames";
+import { communityPlaceFingerprint, currentPlaceLocalization } from "../../src/scripts/CommunityPlaceNames";
 import * as admin from "firebase-admin";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import {
@@ -336,7 +336,7 @@ const areValuesEqual = (left: unknown, right: unknown): boolean =>
   JSON.stringify(normalizeComparableValue(right));
 
 /**
- * Pages are written with `{ merge: true }`, so only the fields the new page
+ * Pages are written field by field, so only the fields the new page
  * carries can change. Every page write starts four triggers (page patch,
  * Typesense, share card, place names), and a full rebuild touches every page,
  * so a page whose fields are the same apart from `generatedAt` is left alone.
@@ -365,19 +365,26 @@ const didAnyFieldChange = <T extends Record<string, unknown>>(
 };
 
 /**
- * The Spot without a town number that it just got. The backfill gives every Spot
- * its first number and asks for one rebuild of all pages at the end. A rebuild
- * per Spot would read all Spots of its country each time.
+ * The Spot as it was before it got its town number. The backfill gives every
+ * older Spot its number together with the new names, and asks for one rebuild of
+ * all pages at the end. A rebuild per Spot would read all Spots of its country
+ * each time. A new Spot has no address before, and a moved one another position,
+ * so those still rebuild their pages.
  */
 const withoutFirstTownNumber = (
   beforeData: SpotSchema | null,
   afterData: SpotSchema | null
 ): SpotSchema | null => {
-  if (!afterData?.address || !beforeData || beforeData.address?.geonames_id) {
+  if (
+    !afterData?.address?.geonames_id ||
+    !beforeData?.address?.country ||
+    beforeData.address.geonames_id ||
+    !areValuesEqual(beforeData.location, afterData.location) ||
+    !areValuesEqual(beforeData.location_raw, afterData.location_raw)
+  ) {
     return afterData;
   }
-  const { geonames_id: _first, ...address } = afterData.address;
-  return { ...afterData, address };
+  return { ...afterData, address: beforeData.address, landing: beforeData.landing };
 };
 
 const isDeferredCommunityRebuildSpotWrite = (
@@ -1326,10 +1333,22 @@ const buildCommunityPageDoc = async (
     candidate.communityKey
   );
 
+  // The names in other languages belong to the town's number. They stay when only
+  // the spelling of the town or its region changes.
+  const localization = existingPage ? currentPlaceLocalization(existingPage) : undefined;
+  const fingerprint = communityPlaceFingerprint(candidate);
+  const place_localization =
+    localization &&
+    localization.fingerprint !== fingerprint &&
+    towns?.some((town) => town.geonames_id === localization.geonamesId)
+      ? { ...localization, fingerprint }
+      : undefined;
+
   return removeUndefinedValues({
     communityKey: candidate.communityKey,
     scope: candidate.scope,
     displayName: candidate.displayName,
+    place_localization,
     preferredSlug,
     allSlugs,
     canonicalPath,
@@ -1560,7 +1579,9 @@ const writeOrDeactivateCommunityPageFromSpots = async (
     | CommunityPageSchema
     | undefined;
   if (shouldWriteCommunityPage(existingPage, pageDoc)) {
-    await pageRef.set(pageDoc, { merge: true });
+    // Replaces each field as a whole. A plain merge would keep an old region code
+    // in `geography`, and the names in other languages would no longer fit the page.
+    await pageRef.set(pageDoc, { mergeFields: Object.keys(pageDoc) });
   }
   return true;
 };
