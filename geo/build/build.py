@@ -13,14 +13,14 @@ import collections, concurrent.futures, glob, gzip, hashlib, json, math, multipr
 import duckdb, numpy as np, pyarrow as pa, pyarrow.parquet as pq, shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from rules import CONTESTED, EXTRA_LAYERS, EXTRA_LEVELS, LOCAL_NAMES, REGION_LEVEL, TOWN_LEVELS, WHOLE_CITIES, clean
+from rules import AU_STATES, CONTESTED, EXTRA_LAYERS, EXTRA_LEVELS, GEONAMES_SPELLING, LAST_RESORT, LATIN, LOCAL_NAMES, REGION_LEVEL, TOWN_LEVELS, WHOLE_CITIES, clean
 
 RAW, WORK, OUT = sys.argv[1:4] if len(sys.argv) > 3 else ("", "", "")
 TOLERANCE_M = 30
 NAME_REACH = 0.03  # degrees, about 2 to 3 km
 ZOOM = int(os.environ.get("GEO_ZOOM", "10"))
 EXTENT = 16384
-WORKERS = 7
+WORKERS = int(os.environ.get("GEO_WORKERS", "7"))
 T0 = time.time()
 
 
@@ -62,7 +62,7 @@ def extra_layers():
     return {
         "ucl": f"""select 'au' || UCL_CODE21 uid, UCL_NAME21 as name, null::varchar en, geom g from st_read('/vsizip/{RAW}/ucl.zip')
             where geom is not null and not regexp_matches(UCL_NAME21, '^(Remainder|Migratory|No usual|Outside)')""",
-        "bua": f"select gsscode uid, coalesce(name1_text, name2_text) as name, name2_text en, ST_Transform(geometry, 'EPSG:27700', 'OGC:CRS84') g from st_read('{RAW}/bua.gpkg')",
+        "bua": f"select gsscode uid, concat_ws('/', name1_text, name2_text) as name, null::varchar en, ST_Transform(geometry, 'EPSG:27700', 'OGC:CRS84') g from st_read('{RAW}/bua.gpkg')",
         "usplace": f"select 'us' || GEOID uid, NAME as name, null::varchar en, geom g from ({places})",
     }
 
@@ -149,9 +149,11 @@ def geonames():
     c = db(); csv = "delim='\t', header=false, quote='', escape='', all_varchar=true, null_padding=true"
     c.execute(f"""create table a as select column1::bigint id, column2 lang, column3 v, coalesce(column4, '') = '1' pref from read_csv('{WORK}/alt.tsv', {csv})""")
     shutil.rmtree(f"{WORK}/places", ignore_errors=True)
+    c.execute(f"create table p as select * from read_csv('{WORK}/places.tsv', {csv})")
+    # Without a preferred English name, the main name wins if it is one of them: "Tiberias", not "Teverya".
     c.execute(f"""copy (select column00::bigint id, column01 as name, column03 alts, column04::double lat, column05::double lng, column07 code, column08 cc, column10 a1, coalesce(try_cast(column14 as bigint), 0) pop, e.v en, w.v wd
-        from read_csv('{WORK}/places.tsv', {csv}) p
-        left join (select id, arg_max(v, pref::int) v from a where lang = 'en' group by id) e on e.id = column00::bigint
+        from p
+        left join (select a.id, arg_max(v, 2 * pref::int + (v = column01)::int) v from a join p on a.id = column00::bigint where lang = 'en' group by a.id) e on e.id = column00::bigint
         left join (select id, any_value(v) v from a where lang = 'wkdt' group by id) w on w.id = column00::bigint
         where column07 not in ('PPLH', 'PPLQ', 'PPLW', 'PPLCH')) to '{WORK}/places' (format parquet, partition_by (cc))""")
     log("GeoNames places", c.execute(f"select count(*), count(wd), count(en) from '{WORK}/places/*/*.parquet'").fetchone())
@@ -162,8 +164,12 @@ def geonames():
 
 def ashore(g, simple):
     """Cuts the sea off, so a border follows the coast and does not cross the bay. Towns that lie only on water stay."""
-    sea = pq.read_table(f"{WORK}/sea.parquet"); x0, y0, x1, y1 = shapely.total_bounds(g); v = {k: sea[k].to_numpy() for k in ("x0", "y0", "x1", "y1")}
-    sea = shapely.from_wkb(sea.filter((v["x0"] < x1) & (v["x1"] > x0) & (v["y0"] < y1) & (v["y1"] > y0))["g"].to_numpy(zero_copy_only=False))
+    # Read in pieces: the whole sea takes more than 1 GB, once per worker.
+    x0, y0, x1, y1 = shapely.total_bounds(g); near = []
+    for part in pq.ParquetFile(f"{WORK}/sea.parquet").iter_batches(batch_size=2000):
+        v = {k: part[k].to_numpy() for k in ("x0", "y0", "x1", "y1")}
+        near += part.filter(pa.array((v["x0"] < x1) & (v["x1"] > x0) & (v["y0"] < y1) & (v["y1"] > y0)))["g"].to_pylist()
+    sea = shapely.from_wkb(near)
     if not len(sea): return g
     town, piece = shapely.STRtree(sea).query(g, predicate="intersects")
     used, piece = np.unique(piece, return_inverse=True); sea = simple(sea[used]); g = g.copy()
@@ -173,7 +179,31 @@ def ashore(g, simple):
     return g
 
 
+def english(cc, local, main, en, alts):
+    """The English name, or the best one in Latin letters where GeoNames has none."""
+    if en: return clean(cc, en)[0]
+    if LATIN.search(local): return local
+    # Without the accents of the transcription, if people write it like that: "Naxos", not "Náxos".
+    main = clean(cc, main)[0]; plain = "".join(ch for ch in unicodedata.normalize("NFKD", main) if not unicodedata.combining(ch))
+    return plain if plain in (alts or "").split(",") else main
+
+
+def spelling(cc, own, spell, name, alts):
+    """How we write a town: as on its border if GeoNames knows that spelling, else as GeoNames writes it."""
+    # "Halle (Saale)" is called that.
+    if "(" in name and name in own: return name
+    alts = (alts or "").split(","); short = clean(cc, name); short = short[:-1] or short
+    # "Tjörns kommun" is the municipality of Tjörn, but "Stevns Kommune" that of Stevns.
+    short.sort(key=lambda v: v not in alts and v not in spell[len(own):])
+    if cc in GEONAMES_SPELLING: return short[0]
+    known = [*short, *alts]; keys = {norm(v) for v in spell}
+    # Borders with names in two languages ("Casteddu/Cagliari"): the one that GeoNames puts first.
+    first = sorted((v for v in own if norm(v) == norm(short[0])), key=lambda v: v != short[0])
+    return next((v for v in first or spell if v in known), None) or next((v for v in known if norm(v) in keys), short[0])
+
+
 def country_job(cc):
+    """Simplifies the borders of a country and gives each its town at GeoNames."""
     t = time.time(); T = collections.defaultdict(list)
     files = [os.path.join(d, f) for d, _, fs in os.walk(f"{WORK}/borders/cc={cc}") for f in fs]
     by = collections.defaultdict(list)
@@ -200,7 +230,18 @@ def country_job(cc):
     if R["g"]:
         k = assign(shapely.from_wkb([bytes(b) for b in R["g"]]), np.array(T["x"]), np.array(T["y"]))
         region = [R["iso2"][v].split("-", 1)[-1] if v >= 0 else None for v in k]
+    # The ABS says itself which state a town is in, so nothing from OpenStreetMap touches its borders.
+    if cc == "AU": region = [AU_STATES.get(v[2]) for v in T["uid"]]
 
+    out = link(cc, T, g, region)
+    out["g"] = shapely.to_wkb(g).tolist()
+    types = {"id": pa.int64(), "rank": pa.int32(), "g": pa.binary()}
+    pq.write_table(pa.table({k: pa.array(v, types.get(k, pa.string())) for k, v in out.items()}), f"{WORK}/towns/{cc}.parquet")
+    return cc, n, dict(collections.Counter(out["how"])), round(time.time() - t, 1)
+
+
+def link(cc, T, g, region):
+    """The town of every border, and what we write about it."""
     P = {k: [] for k in ("id", "name", "alts", "lat", "lng", "code", "a1", "pop", "en", "wd")}
     if os.path.isdir(f"{WORK}/places/cc={cc}"):
         P = pa.concat_tables([pq.ParquetFile(f"{WORK}/places/cc={cc}/{f}").read() for f in os.listdir(f"{WORK}/places/cc={cc}")]).to_pydict()
@@ -215,54 +256,49 @@ def country_job(cc):
     main = [norm(v or "") for v in P["name"]]
     admin = [v.startswith("ADM") for v in P["code"]]
     # A few cities have a second, empty entry in local script ("姫路" next to Himeji). Never the one we want.
-    stray = {p for p, v in enumerate(P["name"]) if not P["pop"][p] and not re.search("[A-Za-zÀ-ɏḀ-ỿ]", v or "")}
+    stray = {p for p, v in enumerate(P["name"]) if not P["pop"][p] and not LATIN.search(v or "")}
     # Districts (PPLX) only win when no real town has the name.
     key = lambda p: (P["code"][p] == "PPLX", -P["pop"][p])
 
     def named(cand, spell):
-        """The first place with one of the spellings, and how GeoNames writes that spelling."""
+        """The first place with one of the spellings."""
         for w in dict.fromkeys(filter(None, map(norm, spell))):
             for p in cand:
-                if main[p] == w and p not in stray:
-                    return p, P["name"][p]
+                if main[p] == w and p not in stray: return p
             for p in cand:
-                if P["alts"][p] and (P["pop"][p] or P["code"][p].startswith("PPLA")):
-                    same = [v for v in P["alts"][p].split(",") if norm(v) == w]
-                    # The list also holds spellings without accents ("Munchen").
-                    if same:
-                        return p, next((v for v in same if v in spell), same[0])
-        return None, None
+                if P["alts"][p] and (P["pop"][p] or P["code"][p].startswith("PPLA")) and w in map(norm, P["alts"][p].split(",")): return p
 
     out = collections.defaultdict(list)
-    for i in range(n):
-        spell = clean(cc, T["name"][i]) + clean(cc, T["en"][i])
+    for i in range(len(g)):
+        own = clean(cc, T["name"][i]); spell = own + clean(cc, T["en"][i])
         cand = sorted((p for p in inside.get(i, ()) if not admin[p]), key=key)
         if T["city"][i]:
-            hit, how = by_id[T["city"][i]], "whole city"; local = named([hit], spell + LOCAL_NAMES.get(T["city"][i], []))[1]
+            hit, how = by_id[T["city"][i]], "whole city"; spell += LOCAL_NAMES.get(T["city"][i], [])
         else:
-            hit, local = named(cand, spell); how = "name"
+            hit, how = named(cand, spell), "name"
         if hit is None:
             # The point of a town can sit just outside its border, in a park or on the river.
-            hit, local = named(sorted((p for p in close.get(i, ()) if not admin[p]), key=key), spell); how = "name nearby"
+            hit, how = named(sorted((p for p in close.get(i, ()) if not admin[p]), key=key), spell), "name nearby"
         if hit is None:
             # Municipalities that carry no town's name, such as merged ones.
-            towns_of = {norm(v): v for v in reversed(spell)}
+            towns_of = set(map(norm, spell))
             hit = next((p for p in close.get(i, ()) if admin[p] and any(norm(v) in towns_of for v in clean(cc, P["name"][p]))), None); how = "municipality"
-            if hit is not None:
-                local = next(v for v in clean(cc, P["name"][hit]) if norm(v) in towns_of)
         if hit is None and T["wd"][i] in wd: hit, how = wd[T["wd"][i]], "wikidata"
         if hit is None and cand and P["pop"][cand[0]] > 0: hit, how = cand[0], "largest"
         if hit is None and cand: hit, how = min(cand, key=lambda p: (P["lat"][p] - T["y"][i]) ** 2 + (P["lng"][p] - T["x"][i]) ** 2), "central"
         if hit is None: how = "none"
-        out["uid"].append(T["uid"][i]); out["cc"].append(cc); out["rank"].append(T["rank"][i]); out["border"].append(T["name"][i]); out["how"].append(how); out["source"].append(T["source"][i])
+        local = spelling(cc, own, spell, P["name"][hit], P["alts"][hit]) if hit is not None else None
+        # The built-up areas of the Ordnance Survey leave out Northern Ireland. There a district with the name of a
+        # town is that town ("Belfast City District"); the others hold several ("Derry and Strabane District").
+        rank = LAST_RESORT - 1 if region[i] == "NIR" and how == "name" else T["rank"][i]
+        # Ireland has borders for "County Galway" on the level of its cities.
+        if cc == "IE" and (local or "").startswith("County "): rank = LAST_RESORT
+        out["uid"].append(T["uid"][i]); out["cc"].append(cc); out["rank"].append(rank); out["border"].append(T["name"][i]); out["how"].append(how); out["source"].append(T["source"][i])
         out["id"].append(P["id"][hit] if hit is not None else None)
-        out["name"].append((local or P["name"][hit]) if hit is not None else None)
-        out["en"].append((clean(cc, P["en"][hit] or P["name"][hit])[0] if admin[hit] else P["en"][hit] or P["name"][hit]) if hit is not None else None)
+        out["name"].append(local)
+        out["en"].append(english(cc, local, P["name"][hit], P["en"][hit], P["alts"][hit]) if hit is not None else None)
         out["a1"].append(f"{cc}.{P['a1'][hit]}" if hit is not None else None); out["region"].append(region[i])
-    out["g"] = shapely.to_wkb(g).tolist()
-    types = {"id": pa.int64(), "rank": pa.int32(), "g": pa.binary()}
-    pq.write_table(pa.table({k: pa.array(v, types.get(k, pa.string())) for k, v in out.items()}), f"{WORK}/towns/{cc}.parquet")
-    return cc, n, dict(collections.Counter(out["how"])), round(time.time() - t, 1)
+    return out
 
 
 def towns():
@@ -498,7 +534,8 @@ def tiles():
     from pmtiles.tile import Compression, TileType, zxy_to_tileid
     from pmtiles.writer import Writer
 
-    regions = {l.split("\t")[0]: l.split("\t")[1] for l in open(f"{RAW}/admin1CodesASCII.txt", encoding="utf-8")}
+    # "State of Berlin" is Berlin.
+    regions = {l.split("\t")[0]: re.sub("^(State|Region|Republic|County|City) of ", "", l.split("\t")[1]) for l in open(f"{RAW}/admin1CodesASCII.txt", encoding="utf-8")}
     props, jobs, merged = {}, [], collections.defaultdict(list)
     for f in sorted(os.listdir(f"{WORK}/towns")):
         cc = f[:-8]; t = pq.read_table(f"{WORK}/towns/{f}", columns=["id", "name", "en", "a1", "region", "rank", "source"]).to_pydict()

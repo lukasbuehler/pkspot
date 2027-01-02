@@ -70,9 +70,75 @@ TOWN_LEVELS = {
     "TW": [8, 4],     # 88 %, city or township of a county, then municipality
     "VN": [4],        # 42 %, city or province. Commune and ward (6): under 1 %
     # Municipal borders do not describe towns here, see EXTRA_LAYERS.
-    "AU": [],         # localities (9) have 85 %, but split every city into suburbs. The urban centres have 92 %
+    "AU": [],         # only the urban centres of the ABS, 92 %. Never add a border from OpenStreetMap here (licence)
     "GB": [],         # districts (8) have 20 %, parishes (10) 23 %
     "US": [8],        # 72 %, municipality. The Census places have 89 %
+    # No Spots there yet. Levels as levels.py measures them, or as the wiki names the municipality.
+    # Left out: countries where no level carries the names of towns. A Spot there gets its country only.
+    "AD": [7],        # 65 %
+    "AL": [8, 7],     # 95 %
+    "AS": [8],        # 65 %
+    "BA": [9, 6],     # 84 %
+    "BG": [8, 5],     # 99 %
+    "BJ": [6],        # 84 %
+    "BY": [8, 6, 4],  # 95 %
+    "BZ": [8, 9, 7],  # 73 %
+    "CK": [8],        # 100 %
+    "CN": [5, 4],     # 75 %
+    "CR": [6],        # 100 %
+    "CU": [8, 4],     # 87 %
+    "CY": [8, 6],     # 89 %
+    "DO": [6],        # 96 %
+    "EC": [6],        # 97 %
+    "EE": [7],        # 100 %
+    "FK": [10],       # 100 %
+    "FO": [9],        # 83 %
+    "GE": [8, 6, 4],  # 88 %
+    "GF": [8],        # 98 %
+    "GG": [8],        # 66 %
+    "GP": [8],        # 100 %
+    "GT": [6],        # 97 %
+    "GY": [6],        # 92 %
+    "HK": [4],        # one town, see WHOLE_CITIES
+    "HN": [7, 6],     # 89 %
+    "HU": [8],        # 100 %
+    "ID": [5],        # 67 %
+    "IM": [8],        # 100 %
+    "IR": [8, 7],     # 76 %
+    "JE": [8],        # 100 %
+    "LT": [8],        # 99 %
+    "MA": [8],        # 70 %
+    "MC": [8],        # 100 %
+    "MD": [9, 8],     # 94 %
+    "ME": [8, 6],     # 87 %
+    "MK": [8],        # 90 %
+    "MO": [6],        # one town, see WHOLE_CITIES
+    "MP": [8, 6],     # 95 %
+    "MQ": [8],        # 100 %
+    "MT": [8],        # 87 %
+    "MV": [8, 4],     # 63 %
+    "MW": [5, 4],     # 88 %
+    "NC": [8],        # 89 %
+    "NI": [6],        # 98 %
+    "NP": [7],        # 88 %
+    "NZ": [6],        # 97 %
+    "PH": [6],        # 66 %
+    "PM": [8],        # 84 %
+    "PR": [6],        # 83 %
+    "PY": [8, 4],     # 84 %
+    "RO": [8, 4],     # 89 %
+    "RW": [8, 4],     # 66 %
+    "SG": [5],        # one town, see WHOLE_CITIES
+    "SI": [10, 8],    # 87 %
+    "SM": [8],        # 100 %
+    "SV": [6],        # 96 %
+    "TG": [8, 6],     # 72 %
+    "TM": [8, 6, 5],  # 61 %
+    "TV": [8],        # 100 %
+    "UY": [8],        # 97 %
+    "XK": [9, 6],     # 95 %
+    "ZA": [6],        # 79 %, municipality, often named after a person
+    "ZW": [8, 6],     # 79 %
 }
 
 # Official files that come before the levels above: country -> layer. They only draw towns, so the
@@ -81,7 +147,6 @@ EXTRA_LAYERS = {"AU": "ucl", "GB": "bua", "US": "usplace"}
 
 # Further OpenStreetMap levels with a fixed rank: country -> {level: rank}.
 EXTRA_LEVELS = {
-    "AU": {9: LAST_RESORT},
     "GB": {8: LAST_RESORT, 6: LAST_RESORT + 1, 7: LAST_RESORT + 2},
     "IE": {6: LAST_RESORT},
     "US": {6: LAST_RESORT},
@@ -92,8 +157,11 @@ EXTRA_LEVELS = {
 WHOLE_CITIES = {
     ("BR", 4, "Distrito Federal"): 3469058,  # Brasília
     ("CA", 6, "Edmonton"): 5946768,
+    ("CA", 6, "Toronto"): 6167865,
     ("DZ", 4, ".*الجزائر.*"): 2507480,  # Algiers
     ("GB", 5, "Greater London"): 2643743,
+    ("HK", 4, ".*"): 1819729,
+    ("ID", 4, "Daerah Khusus Ibukota Jakarta"): 1642911,
     ("IN", 6, "Guwahati"): 1271476,
     ("IN", 6, "Kanpur"): 1267995,
     ("IN", 6, "Tiruchirappalli"): 1254388,
@@ -105,9 +173,11 @@ WHOLE_CITIES = {
     ("KR", 4, "서울특별시"): 1835848,  # Seoul
     ("KR", 4, "울산광역시"): 1833747,  # Ulsan
     ("KR", 4, "인천광역시"): 1843564,  # Incheon
+    ("MO", 6, ".*"): 1821274,  # Macao
     ("MX", 4, "Ciudad de México"): 3530597,
     ("RU", 4, "Москва"): 524901,
     ("RU", 4, "Санкт-Петербург"): 498817,
+    ("SG", 5, ".*"): 1880252,  # Singapore
     ("TH", 4, "กรุงเทพมหานคร"): 1609350,  # Bangkok
     ("UA", 4, "Київ"): 703448,
     ("UA", 4, "Севастополь"): 694423,
@@ -124,17 +194,43 @@ CONTESTED = {
     "RU": ["r60199"],     # Crimea, which the outlines of Russia and Ukraine both contain
 }
 
+# Countries whose borders carry names that are not the town's: in the north of Cyprus one that only one side uses, in
+# Iceland and South Africa that of the municipality ("Akureyrarbær", "eThekwini"). GeoNames has Akureyri and Durban.
+GEONAMES_SPELLING = {"CY", "IS", "ZA"}
+
+# Australia's regions, by the first digit of the code of an urban centre.
+AU_STATES = dict(zip("12345678", ("NSW", "VIC", "QLD", "SA", "WA", "TAS", "NT", "ACT")))
+
 # Level that holds the region (state, canton, province). Everywhere else: 4.
 REGION_LEVEL = {"PT": 6, "LU": 6, "LI": 6, "IE": 5, "IS": 5, "LV": 5}
 
+# "Casteddu" and "Cagliari", but not "東京".
+LATIN = re.compile("[A-Za-zÀ-ɏḀ-ỿ]")
+
 _LEAD = re.compile(
-    r"^(Municipality of |Partido de |Departamento (de )?|Municipio de |Grad |Град |Δήμος |городской округ |"
+    r"^(Municipality of |Gmina |Province of |Partido de |Departamento (de )?|Municipio de |Grad |Град |Δήμος |городской округ |"
     r"городское поселение |Royal Borough of |London Borough of |City of |Горад |Ville de )"
 )
 _TAIL = re.compile(
-    r"( \([A-Z]{2,3}\)| \([A-Z][a-z][A-Za-z -]+\.?\)| Stad| Urban Okrug| Municipal Okrug| Municipality| City District|"
-    r" Regionskommune| [Kk]ommune?| City Council| Municipal Corporation| район|市)$"
+    r"( \([A-Z]{2,3}\)| \([A-Z][a-z][A-Za-z -]+\.?\)| [Ss]tad| Urban Okrug| Municipal Okrug| Municipality| City District|"
+    r" Regionskommune| [Kk]ommune?| City Council| Municipal Corporation| район|市|-shi)$"
 )
+# Words that are part of a name elsewhere ("Ciudad de México", "Kansas City").
+_LEADS = {
+    "AR": re.compile("^Ciudad de "),
+    "CA": re.compile("^(District|Town|Township|Village|Summer Village|Hamlet|Community|Rural Municipality|Paroisse) (of|de) "),
+    "ID": re.compile("^(Kota|Kabupaten) "),
+    "US": re.compile("^(Town|Village|Borough) of "),
+    "VN": re.compile("^(Thành phố|Tỉnh) "),
+    "XK": re.compile("^Komuna e "),
+}
+_TAILS = {
+    "AU": re.compile(r"( \(L\)| \((NSW|Vic\.?|Qld|SA|WA|Tas\.?|NT|ACT)\))+$"),  # (L) marks a small place
+    "CA": re.compile(" Regional$"),
+    "EE": re.compile(" (linn|vald)$"),
+    "NZ": re.compile(" (City|District)$"),
+    "ZA": re.compile(" (Metropolitan|District)$"),
+}
 
 
 def clean(country: str, name: str | None) -> list[str]:
@@ -142,9 +238,13 @@ def clean(country: str, name: str | None) -> list[str]:
     if not name:
         return []
     base = _TAIL.sub("", _LEAD.sub("", name)).strip()
+    if country in _LEADS: base = _LEADS[country].sub("", base)
+    if country in _TAILS: base = _TAILS[country].sub("", base)
+    # GeoNames says "Township of Scio".
+    if country == "US": base = re.sub("^(Charter )?Township of (.+)$", r"\2 Township", base)
     out = [base]
-    # Swedish and Danish municipalities use the genitive: "Göteborgs kommun".
-    if country in ("SE", "DK") and base != name and base.endswith("s"):
+    # Swedish and Danish municipalities use the genitive: "Tjörns kommun", "Göteborgs stad".
+    if country in ("SE", "DK") and base.endswith("s") and re.search("(kommune?| stad)$", name.lower()):
         out.insert(0, base[:-1])
     for sep in (" - ", "/", " / "):
         if sep in base:
