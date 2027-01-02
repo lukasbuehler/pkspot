@@ -3106,9 +3106,10 @@ const buildUnpublishedLocalityPlaceholder = (
   )?.path;
   const bounds = computeCommunityBounds(spots.map(({ data }) => data));
 
-  return {
+  // A region without a code leaves `undefined` behind, which Firestore refuses.
+  const placeholder = removeUndefinedValues({
     communityKey: candidate.communityKey,
-    scope: "locality",
+    scope: "locality" as const,
     displayName: candidate.displayName,
     preferredSlug,
     allSlugs,
@@ -3148,12 +3149,12 @@ const buildUnpublishedLocalityPlaceholder = (
     organisations: [],
     athletes: [],
     events: [],
-    image: { type: "default", url: COMMUNITY_DEFAULT_IMAGE_PATH },
+    image: { type: "default" as const, url: COMMUNITY_DEFAULT_IMAGE_PATH },
     published: false,
-    generatedAt: Timestamp.now(),
     bounds_center: bounds?.bounds_center,
     bounds_radius_m: bounds?.bounds_radius_m,
-  };
+  });
+  return { ...placeholder, generatedAt: Timestamp.now() };
 };
 
 // ---------------------------------------------------------------------------

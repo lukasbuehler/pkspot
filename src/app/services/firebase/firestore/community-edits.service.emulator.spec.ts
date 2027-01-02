@@ -310,7 +310,7 @@ runWithEmulator("CommunityEditsService emulator integration", () => {
     const uid = auth.currentUser?.uid;
     expect(uid).toBeTruthy();
     const targetKey = "locality:dk:84:copenhagen";
-    const sourceKey = "locality:dk:84:frederiksberg";
+    const sourceKey = "locality:dk:capital-region-of-denmark:frederiksberg";
     const spotDocument = (
       locality: string,
       index: number,
@@ -394,6 +394,17 @@ runWithEmulator("CommunityEditsService emulator integration", () => {
       ),
       adminDb().doc(`community_pages/${sourceKey}`).delete(),
     ]);
+    // GeoNames knows many regions only by their name.
+    await Promise.all(
+      Array.from({ length: 3 }, (_, index) =>
+        adminDb()
+          .doc(`spots/dk-frederiksberg-${uid}-${index}`)
+          .update({
+            "address.region": { name: "Capital Region of Denmark" },
+            landing: admin.firestore.FieldValue.delete(),
+          }),
+      ),
+    );
     await adminDb().doc(`community_pages/${targetKey}`).set({
       communityKey: targetKey,
       scope: "locality",
