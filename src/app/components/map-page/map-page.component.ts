@@ -2120,7 +2120,7 @@ export class MapPageComponent
    * click opens the event's page. A touch screen has no hover: there the first
    * tap shows the card in the panel, like a tap on a Spot.
    */
-  onEventMarkerClick(eventIdOrSlug: string): void {
+  async onEventMarkerClick(eventIdOrSlug: string): Promise<void> {
     if (this.responsiveService.isDesktop() && googleHandlesMarkerClicks()) {
       void this.router.navigate(["/events", eventIdOrSlug]);
       return;
@@ -2132,6 +2132,8 @@ export class MapPageComponent
       if (this.bottomSheetStop() === "closed") this.bottomSheet?.snapTo("half");
       return;
     }
+    // The panel changes without the router, so its leave guard does not ask.
+    if (this.isEditing() && !(await this._confirmLeaveSpotEdit())) return;
 
     const event = this._visibleMapEvents().find(isThisEvent) ?? null;
     this._analytics.trackEvent("map_event_selected", {
@@ -5430,7 +5432,11 @@ export class MapPageComponent
 
   private async _syncFullMapStateFromUrl(url: string): Promise<void> {
     this.panelBackTarget.set(null);
+    const path = () => this._location.path().split("?")[0];
+    const pathBefore = path();
     await this._syncMapPanelStateFromUrl(url);
+    // Something else was opened while the event or community was loading.
+    if (path() !== pathBefore) return;
     const routeState = parseMapSpotRouteState(url);
     await this._handleURLParamsChange(
       routeState.spotIdOrSlug,

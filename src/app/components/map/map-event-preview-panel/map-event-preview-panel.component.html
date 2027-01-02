@@ -72,11 +72,14 @@
   @if (event(); as event) {
     <div class="event-preview__actions">
       @if (canRespond()) {
-        <app-event-rsvp
-          [eventId]="event.id"
-          [defaultNotificationLevel]="event.notificationPolicy"
-          [single]="true"
-        />
+        <!-- A new one per event, so no answer carries over to the next pin. -->
+        @for (eventId of [event.id]; track eventId) {
+          <app-event-rsvp
+            [eventId]="eventId"
+            [defaultNotificationLevel]="event.notificationPolicy"
+            [single]="true"
+          />
+        }
       }
       <a
         matButton="filled"

@@ -26,6 +26,10 @@ function mapPage(address = "/map?type=events") {
     bottomSheetStop: signal("closed"),
     bottomSheet: { snapTo: vi.fn() },
     spotMap: { panToPicked: vi.fn() },
+    isEditing: signal(false),
+    _confirmLeaveSpotEdit: vi.fn(async () => true),
+    _syncMapPanelStateFromUrl: vi.fn(async (_url: string) => {}),
+    _handleURLParamsChange: vi.fn(async () => {}),
     resetPanelContentToTop: vi.fn(),
     _visibleMapEvents: signal([jam, camp]),
     _analytics: { trackEvent: vi.fn() },
@@ -110,5 +114,35 @@ describe("event pins on the map", () => {
     close(page);
     expect(page.selectedEvent()).toBeNull();
     expect(page.address).toBe("/map?type=events");
+  });
+
+  it("asks about unsaved Spot edits before it replaces the editor", async () => {
+    const page = mapPage("/map/spots/wall");
+    page.isEditing.set(true);
+    page._confirmLeaveSpotEdit.mockResolvedValueOnce(false);
+    await tap(page, "city-jam");
+    expect(page.selectedEvent()).toBeNull();
+    expect(page.address).toBe("/map/spots/wall");
+
+    await tap(page, "city-jam");
+    expect(page._confirmLeaveSpotEdit).toHaveBeenCalledTimes(2);
+    expect(page.selectedEvent()).toBe(jam);
+  });
+
+  it("leaves a Spot alone that was opened while going back to an event", async () => {
+    const page = mapPage("/map/events/city-jam");
+    const goBack = (page as unknown as { _syncFullMapStateFromUrl(url: string): Promise<void> });
+    goBack._syncFullMapStateFromUrl = (
+      MapPageComponent.prototype as unknown as typeof goBack
+    )._syncFullMapStateFromUrl;
+
+    await goBack._syncFullMapStateFromUrl("/map/events/city-jam");
+    expect(page._handleURLParamsChange).toHaveBeenCalledTimes(1);
+
+    page._syncMapPanelStateFromUrl.mockImplementationOnce(async () => {
+      page.address = "/map/spots/wall";
+    });
+    await goBack._syncFullMapStateFromUrl("/map/events/city-jam");
+    expect(page._handleURLParamsChange).toHaveBeenCalledTimes(1);
   });
 });
