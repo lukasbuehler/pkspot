@@ -15,24 +15,21 @@ import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
 import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
 import type { LocaleCode } from "../../../db/models/Interfaces";
+import { Spot } from "../../../db/models/Spot";
 import type { LogEntryDocument } from "../../../db/schemas/LogEntrySchema";
 import type {
   SessionPersonReference,
   SessionRecordDocument,
 } from "../../../db/schemas/SessionRecordSchema";
+import type { SpotPreviewData } from "../../../db/schemas/SpotPreviewData";
+import type { SpotId } from "../../../db/schemas/SpotSchema";
 import { formatDuration } from "../../features/training-log-activity";
 import { SystemDatePipe } from "../../pipes/system-date.pipe";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { LogEntriesService } from "../../services/firebase/firestore/log-entries.service";
 import { SessionRecordsService } from "../../services/firebase/firestore/session-records.service";
 import { SpotSelectionDataService } from "../../services/spot-selection-data.service";
-
-interface TrainingSpot {
-  id: string;
-  name: string;
-  slug?: string;
-  imageSrc?: string;
-}
+import { SpotPreviewCardComponent } from "../spot-preview-card/spot-preview-card.component";
 
 interface TrainingPartner extends SessionPersonReference {
   initials: string;
@@ -54,6 +51,7 @@ interface SessionDetailSummary {
     MatExpansionModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    SpotPreviewCardComponent,
   ],
   templateUrl: "./training-session-detail.component.html",
   styleUrl: "./training-session-detail.component.scss",
@@ -75,8 +73,8 @@ export class TrainingSessionDetailComponent {
   readonly signedIn = signal(!!this.auth.user.uid);
   readonly entry = signal<LogEntryDocument | null>(null);
   readonly sessions = signal<SessionRecordDocument[]>([]);
-  readonly spots = signal<TrainingSpot[]>([]);
-  readonly sessionTitle = computed(() => this.spots().map(spot => spot.name).join(' · ') ||
+  readonly spots = signal<(Spot | SpotPreviewData)[]>([]);
+  readonly sessionTitle = computed(() => this.spots().map((spot) => spot instanceof Spot ? spot.name() : spot.name).join(' · ') ||
     $localize`:@@trainingSessionDetail.eyebrow:Training session`);
   readonly error = signal("");
   readonly deleting = signal(false);
@@ -197,28 +195,24 @@ export class TrainingSessionDetailComponent {
 
   private async resolveSpots(
     sessions: readonly SessionRecordDocument[],
-  ): Promise<TrainingSpot[]> {
-    const visitsById = new Map<string, { spot_name?: string }>();
+  ): Promise<(Spot | SpotPreviewData)[]> {
+    const namesById = new Map<string, string | undefined>();
     for (const session of sessions) {
       for (const visit of session.spot_visits) {
-        if (!visitsById.has(visit.spot_id)) visitsById.set(visit.spot_id, visit);
+        if (!namesById.has(visit.spot_id)) namesById.set(visit.spot_id, visit.spot_name);
       }
     }
     return Promise.all(
-      [...visitsById.entries()].map(async ([id, visit]) => {
-        if (visit.spot_name) return { id, name: visit.spot_name };
-        try {
-          const spot = await this.spotData.resolve(id, this.locale);
-          return {
-            id,
-            name: spot.name(),
-            ...(spot.slug ? { slug: spot.slug } : {}),
-            ...(spot.previewImageSrc() ? { imageSrc: spot.previewImageSrc() } : {}),
-          } satisfies TrainingSpot;
-        } catch {
-          return { id, name: visit.spot_name || $localize`:@@training.spotUnavailable:Unavailable Spot` } satisfies TrainingSpot;
-        }
-      }),
+      [...namesById].map(([id, savedName]) =>
+        // A Spot that is gone keeps the name from the session.
+        this.spotData.resolve(id, this.locale).catch((): SpotPreviewData => ({
+          id: id as SpotId,
+          name: savedName || $localize`:@@training.spotUnavailable:Unavailable Spot`,
+          locality: "",
+          imageSrc: "",
+          isIconic: false,
+        })),
+      ),
     );
   }
 }

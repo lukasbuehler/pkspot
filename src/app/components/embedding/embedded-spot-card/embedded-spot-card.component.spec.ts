@@ -10,7 +10,7 @@ import { EmbeddedSpotCardComponent } from "./embedded-spot-card.component";
 class CardStubComponent {
   readonly spotData = input<SpotPreviewData | null>(null);
   readonly hasBorder = input(true);
-  readonly isCompact = input(false);
+  readonly layout = input<"card" | "row">("card");
   readonly loadingPriority = input(false);
 }
 

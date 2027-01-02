@@ -1,8 +1,6 @@
 import {
   AfterViewInit,
   Component,
-  Input,
-  Inject,
   LOCALE_ID,
   ElementRef,
   inject,
@@ -12,21 +10,17 @@ import {
   OnDestroy,
   effect,
   ChangeDetectionStrategy,
-  output
 } from "@angular/core";
 import { formatDistanceKm } from "../../shared/distance-format";
-import { Router } from "@angular/router";
 import { MapsApiService } from "../../services/maps-api.service";
 import { LocalSpot, Spot } from "../../../db/models/Spot";
 import { SpotPreviewData } from "../../../db/schemas/SpotPreviewData";
-import { StorageService } from "../../services/firebase/storage.service";
 import { MatCardModule } from "@angular/material/card";
 import { MatRippleModule } from "@angular/material/core";
 import { MatIconModule } from "@angular/material/icon";
 import { NgOptimizedImage } from "@angular/common";
 import { SpotRatingComponent } from "../spot-rating/spot-rating.component";
 import { LocaleCode, MediaType } from "../../../db/models/Interfaces";
-import { MatButtonModule } from "@angular/material/button";
 import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
 import { getImportantAmenities } from "../../../db/models/Amenities";
 import { isStreetViewUrl, spotImageSources } from "../../shared/spot-images";
@@ -62,10 +56,9 @@ type SpotPreviewCardData = SpotPreviewData & {
   templateUrl: "./spot-preview-card.component.html",
   styleUrls: ["./spot-preview-card.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // Host and card classes replace `:has()` rules. Blink re-styles every
-  // element of every card when a node is inserted under a `:has()` subject,
-  // which cost several ms per frame while the map list scrolled.
-  host: { "[class.fill-height-host]": "compactMissingMedia()" },
+  // No `:has()` rules in the styles. Blink re-styles every element of every
+  // card when a node is inserted under a `:has()` subject, which cost several
+  // ms per frame while the map list scrolled.
   imports: [
     MatCardModule,
     MatRippleModule,
@@ -74,8 +67,6 @@ type SpotPreviewCardData = SpotPreviewData & {
     SpotRatingComponent,
     MediaPlaceholderComponent,
     SpotActivitySummaryComponent,
-    MatButtonModule,
-    MatIconModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
   ],
@@ -83,23 +74,25 @@ type SpotPreviewCardData = SpotPreviewData & {
 export class SpotPreviewCardComponent
   implements AfterViewInit, OnDestroy
 {
-  public elementRef = inject(ElementRef);
+  readonly locale = inject<LocaleCode>(LOCALE_ID);
+  readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly mapsApiService = inject(MapsApiService);
 
   // Spot Types and Access
-  SpotTypes = SpotTypes;
   SpotAccess = SpotAccess;
   spotTypesIcons = SpotTypesIcons;
   spotTypesNames = SpotTypesNames;
   spotAccessIcons = SpotAccessIcons;
   spotAccessNames = SpotAccessNames;
 
-  hasBorder = input<boolean>(true);
-  imgSize = input<200 | 400 | 800>(200);
-  loadingPriority = input<boolean>(false);
-  mapZoom = input<number | null>(null);
-  forcePlaceholderContainer = input<boolean>(false);
-  /** Shows a Spot without a photo as a flat card instead of with an empty image slot. */
-  compactMissingMedia = input<boolean>(false);
+  /**
+   * `card` has the photo on top, `row` is one line with a small tile in front.
+   * A Spot without a photo is always a row, so no card has an empty image slot.
+   */
+  readonly layout = input<"card" | "row">("card");
+  readonly hasBorder = input(true);
+  readonly loadingPriority = input(false);
+  readonly mapZoom = input<number | null>(null);
   /** The place that the list around the card is about. The card does not repeat it. */
   readonly place = input<string>("");
 
@@ -138,20 +131,13 @@ export class SpotPreviewCardComponent
       ? getImportantAmenities(spot.amenities, spotType, this.spotAccess())
       : [];
   });
-  showInfoButton = input<boolean>(true);
-  showRating = input<boolean>(true);
-  readonly infoOnly = input<boolean>(false);
-  readonly clickable = input<boolean>(false);
-  readonly isCompact = input(false);
+  readonly showRating = input(true);
+  readonly clickable = input(false);
   /** Straight-line distance from the viewer's area, shown beside the place. */
   readonly distanceKm = input<number | null | undefined>(null);
   readonly distanceLabel = computed(() =>
     formatDistanceKm(this.distanceKm(), this.locale),
   );
-
-  readonly spotClick = output<Spot | LocalSpot>();
-  readonly dismiss = output<boolean>();
-  readonly edit = output<void>();
 
   private _intersectionObserver: IntersectionObserver | null = null;
   private _isViewportSettled = signal(false);
@@ -160,7 +146,6 @@ export class SpotPreviewCardComponent
   private readonly _mediaLoadDelayMs = 350;
   private _hasLoadedMedia = signal(false);
   private _streetViewPreviewSrc = signal<string | null>(null);
-  private _knownNoStreetViewForSpot = signal(false);
   private _streetViewPreviewEnabled = computed(() =>
     this.mapsApiService.isStreetViewPreviewEnabled()
   );
@@ -168,8 +153,7 @@ export class SpotPreviewCardComponent
     () =>
       this.loadingPriority() ||
       this._isViewportSettled() ||
-      this._hasLoadedMedia() ||
-      this._knownNoStreetViewForSpot()
+      this._hasLoadedMedia()
   );
   private _shouldAttemptStreetViewPreview = computed(
     () => this._isViewportSettled() || this._hasLoadedMedia()
@@ -186,8 +170,13 @@ export class SpotPreviewCardComponent
     return this.mapsApiService.isStreetViewPreviewAllowedAtZoom(this.mapZoom());
   });
 
-  spotName?: string;
-  spotLocality?: string;
+  readonly spotName = computed(() => {
+    const spot = this.spotData();
+    if (!spot) return "";
+    return spot instanceof Spot || spot instanceof LocalSpot
+      ? spot.name()
+      : spot.name;
+  });
   media = computed<string[]>(() => {
     const spot = this.spotData();
 
@@ -244,10 +233,8 @@ export class SpotPreviewCardComponent
     }
     return null;
   });
-  /** Without a photo: one line of the height of a community card. */
-  readonly isFlat = computed(
-    () =>
-      this.compactMissingMedia() && !this.isCompact() && !this.primaryMediaSrc(),
+  readonly isRow = computed(
+    () => this.layout() === "row" || !this.primaryMediaSrc(),
   );
   /** Undefined for Spots that say nothing about their type. */
   readonly knownType = computed(() => {
@@ -260,14 +247,6 @@ export class SpotPreviewCardComponent
       ? this._loadedMediaSrcs().includes(primaryMediaSrc)
       : false;
   });
-  showNoMediaLabel = computed(
-    () =>
-      this.shouldLoadMedia() &&
-      !this.primaryMediaSrc() &&
-      this.media().length === 0 &&
-      this._shouldShowNoMediaLabel()
-  );
-
   countryCode = computed(() => {
     const spot = this.spotData();
     let code: string | undefined;
@@ -385,15 +364,7 @@ export class SpotPreviewCardComponent
     }
   });
 
-  bookmarked = false;
-  visited = false;
-
-  constructor(
-    @Inject(LOCALE_ID) public locale: LocaleCode,
-    private _router: Router,
-    public storageService: StorageService,
-    public mapsApiService: MapsApiService
-  ) {
+  constructor() {
     effect(() => {
       const spot = this.spotData();
       const currentCacheKey = this._getSpotCacheKey(spot);
@@ -404,23 +375,7 @@ export class SpotPreviewCardComponent
         this._loadedMediaSrcs.set([]);
         this._hasLoadedMedia.set(false);
         this._streetViewPreviewSrc.set(null);
-        this._knownNoStreetViewForSpot.set(false);
       }
-
-      if (!spot) {
-        this.spotName = undefined;
-        this.spotLocality = undefined;
-        return;
-      }
-
-      if (spot instanceof Spot || spot instanceof LocalSpot) {
-        this.spotName = spot.name();
-        this.spotLocality = spot.localityString();
-        return;
-      }
-
-      this.spotName = spot.name;
-      this.spotLocality = spot.locality;
     });
 
     effect((onCleanup) => {
@@ -439,7 +394,6 @@ export class SpotPreviewCardComponent
 
       if (!location || hasImageMedia || isStreetViewHidden) {
         this._streetViewPreviewSrc.set(null);
-        this._knownNoStreetViewForSpot.set(false);
         return;
       }
 
@@ -450,12 +404,10 @@ export class SpotPreviewCardComponent
         );
       if (cachedAvailability === false) {
         this._streetViewPreviewSrc.set(null);
-        this._knownNoStreetViewForSpot.set(true);
         return;
       }
 
       if (cachedAvailability === true) {
-        this._knownNoStreetViewForSpot.set(false);
         this._streetViewPreviewSrc.set(
           this.mapsApiService.getStaticStreetViewImageForLocation(
             location,
@@ -476,11 +428,9 @@ export class SpotPreviewCardComponent
 
           if (!hasPanorama) {
             this._streetViewPreviewSrc.set(null);
-            this._knownNoStreetViewForSpot.set(true);
             return;
           }
 
-          this._knownNoStreetViewForSpot.set(false);
           this._streetViewPreviewSrc.set(
             this.mapsApiService.getStaticStreetViewImageForLocation(
               location,
@@ -559,50 +509,23 @@ export class SpotPreviewCardComponent
     this._intersectionObserver = null;
   }
 
-  capitalize(s: string) {
-    return s && s[0].toUpperCase() + s.slice(1);
+  onImageError(src: string) {
+    this.failedMediaSrcs.update((current) =>
+      current.includes(src) ? current : [...current, src]
+    );
+    this._loadedMediaSrcs.update((current) =>
+      current.filter((loaded) => loaded !== src)
+    );
   }
 
-  // onClick() {
-  //   if (this.clickable && this.spot && this.spot instanceof Spot) {
-  //     // open the spot in the spot map
-  //     this.spotClick.emit(this.spot);
-  //   }
-  // }
-
-  onImageError(expectedSrc: string, event?: Event) {
-    const target = event?.target as HTMLImageElement | null;
-    const failedSrc = target?.currentSrc || target?.src || expectedSrc;
-    if (failedSrc) {
-      this.failedMediaSrcs.update((current) =>
-        current.includes(expectedSrc) ? current : [...current, expectedSrc]
-      );
-      this._loadedMediaSrcs.update((current) =>
-        current.filter((src) => src !== expectedSrc)
-      );
-    }
-
-    if (!failedSrc || !this._isStreetViewSrc(failedSrc)) {
-      return;
-    }
-  }
-
-  onImageLoad(expectedSrc: string, event?: Event) {
-    const target = event?.target as HTMLImageElement | null;
-    const loadedSrc = target?.currentSrc || target?.src || expectedSrc;
-    if (!loadedSrc) return;
-
+  onImageLoad(src: string) {
     this._hasLoadedMedia.set(true);
     this._loadedMediaSrcs.update((current) =>
-      current.includes(expectedSrc) ? current : [...current, expectedSrc]
+      current.includes(src) ? current : [...current, src]
     );
     this.failedMediaSrcs.update((current) =>
-      current.filter((src) => src !== expectedSrc)
+      current.filter((failed) => failed !== src)
     );
-  }
-
-  private _isStreetViewSrc(src: string): boolean {
-    return isStreetViewUrl(src) || src === this._streetViewPreviewSrc();
   }
 
   private _getSpotId(
@@ -703,42 +626,7 @@ export class SpotPreviewCardComponent
     return !!spot.hideStreetview;
   }
 
-  private _shouldShowNoMediaLabel(): boolean {
-    const spot = this.spotData();
-    if (!spot) return false;
-
-    if (this._spotHasImageMedia(spot)) {
-      return false;
-    }
-
-    if (this._isStreetViewHidden(spot)) {
-      return true;
-    }
-
-    if (!this._streetViewPreviewEnabled()) {
-      return true;
-    }
-
-    // If preview loading is currently disabled (e.g. zoomed out), treat this
-    // as no media for the card to avoid unlabeled placeholder states.
-    if (!this._allowStreetViewPreview()) {
-      return true;
-    }
-
-    const location = this._getSpotLocation(spot);
-    if (!location) {
-      return true;
-    }
-
-    return this._knownNoStreetViewForSpot();
-  }
-
-  getReferrerPolicyForSrc(src: string | null): "no-referrer" | null {
-    if (!src) return "no-referrer";
+  getReferrerPolicyForSrc(src: string): "no-referrer" | null {
     return isStreetViewUrl(src) ? null : "no-referrer";
-  }
-
-  shareSpot() {
-    // TODO
   }
 }

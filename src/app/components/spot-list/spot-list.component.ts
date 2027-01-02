@@ -120,17 +120,17 @@ export class SpotListComponent {
 
   /**
    * Spots with a photo first, as big cards side by side. The others follow as
-   * flat cards, which need the whole width of a phone.
+   * rows, which need the whole width of a phone. The list view has rows only.
    */
   private _arrange(spots: readonly ListedSpot[]): {
-    withPhoto: SpotCard[];
-    flat: SpotCard[];
+    photoCards: SpotCard[];
+    rows: SpotCard[];
   } {
     const cards = spots.map((spot, index) => ({ spot, index }));
-    if (this.viewMode() === "compact") return { withPhoto: cards, flat: [] };
+    if (this.viewMode() === "compact") return { photoCards: [], rows: cards };
     return {
-      withPhoto: cards.filter(({ spot }) => hasSpotPhoto(spot)),
-      flat: cards.filter(({ spot }) => !hasSpotPhoto(spot)),
+      photoCards: cards.filter(({ spot }) => hasSpotPhoto(spot)),
+      rows: cards.filter(({ spot }) => !hasSpotPhoto(spot)),
     };
   }
 

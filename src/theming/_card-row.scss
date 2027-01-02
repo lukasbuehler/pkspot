@@ -1,0 +1,29 @@
+// The small card of one thing: a tile with its photo or icon, the text, and
+// what a tap does. Spots and communities use it, so their lists line up.
+@mixin row {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: 74px;
+  padding: 0.5rem 0.75rem 0.5rem 0.5rem;
+}
+
+@mixin tile {
+  position: relative;
+  overflow: hidden;
+  width: 56px;
+  height: 56px;
+  // The corner of the card less the space around the tile.
+  border-radius: calc(var(--app-card-radius) - 0.5rem);
+}
+
+@mixin icon-tile {
+  @include tile;
+
+  display: grid;
+  place-items: center;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}

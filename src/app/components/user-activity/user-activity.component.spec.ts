@@ -16,8 +16,7 @@ import { UserActivityComponent } from "./user-activity.component";
 class StubSpotPreviewCardComponent {
   spotData = input<unknown>(null);
   clickable = input(false);
-  imgSize = input(200);
-  isCompact = input(false);
+  layout = input<"card" | "row">("card");
 }
 
 @Component({

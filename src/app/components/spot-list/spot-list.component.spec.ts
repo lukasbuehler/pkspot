@@ -67,15 +67,15 @@ describe("Spots with and without a photo", () => {
     const index = vi.fn();
     fixture.componentInstance.spotClickIndexEvent.subscribe(index);
 
-    expect(hrefs(".spot-container")).toEqual(["/map/spots/photo"]);
-    expect(hrefs(".flat-spots")).toEqual(["/map/spots/plain"]);
-    element.querySelector<HTMLAnchorElement>(".flat-spots a")!.click();
+    expect(hrefs(".photo-cards")).toEqual(["/map/spots/photo"]);
+    expect(hrefs(".rows")).toEqual(["/map/spots/plain"]);
+    element.querySelector<HTMLAnchorElement>(".rows a")!.click();
     expect(index).toHaveBeenCalledWith(0);
 
     fixture.componentInstance.viewMode.set("compact");
     fixture.detectChanges();
-    expect(hrefs(".spot-container")).toEqual(["/map/spots/plain", "/map/spots/photo"]);
-    expect(element.querySelector(".flat-spots")).toBeNull();
+    expect(hrefs(".rows")).toEqual(["/map/spots/plain", "/map/spots/photo"]);
+    expect(element.querySelector(".photo-cards")).toBeNull();
     fixture.destroy();
   });
 });

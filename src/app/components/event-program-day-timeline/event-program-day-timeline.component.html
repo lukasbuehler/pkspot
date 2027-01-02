@@ -83,12 +83,9 @@
                 >
                   <app-spot-preview-card
                     [spotData]="spot.binding.spot"
-                    [isCompact]="true"
-                    [hasBorder]="true"
-                    [showInfoButton]="false"
+                    layout="row"
                     [showRating]="false"
                     [clickable]="true"
-                    [imgSize]="200"
                   />
                 </button>
               } @else {
@@ -102,11 +99,9 @@
                 >
                   <app-spot-preview-card
                     [spotData]="spot.binding.spot"
-                    [isCompact]="true"
-                    [hasBorder]="true"
-                    [showInfoButton]="false"
+                    layout="row"
                     [showRating]="false"
-                    [imgSize]="200"
+                    [clickable]="true"
                   />
                 </a>
               }

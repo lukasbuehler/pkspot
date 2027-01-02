@@ -4022,11 +4022,6 @@ export class GoogleMap2dComponent
     return result;
   });
 
-  closeSelectedSpot() {
-    // Emit null to parent component to close the selected spot
-    this.spotClick.emit(null as any);
-  }
-
   trackSpot(index: number, spot: LocalSpot | Spot): string {
     if ("id" in spot && spot.id) {
       return spot.id as string;

@@ -139,12 +139,6 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-.organization-spots-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 16px;
-}
-
 .organization-events-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
@@ -157,7 +151,6 @@
   min-height: 72px;
 }
 
-.organization-spot-link,
 .organization-member {
   color: inherit;
   text-decoration: none;

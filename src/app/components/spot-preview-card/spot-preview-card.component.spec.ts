@@ -69,27 +69,48 @@ describe("SpotPreviewCardComponent", () => {
     expect(card.nativeElement.classList.contains("app-card")).toBe(false);
   });
 
-  it("shows a Spot without a photo as a flat card with the name of its type", () => {
+  it("is a card with the photo on top, or a row with a tile in front", () => {
     const spot = { id: "gym" as SpotId, name: "Gym", locality: "London", countryCode: "GB", imageSrc: "", isIconic: false, type: "parkour gym" };
+    const withPhoto = { ...spot, imageSrc: "https://example.com/gym.jpg" };
     const element = fixture.nativeElement as HTMLElement;
+    const card = () => element.querySelector("mat-card")!;
     const show = (inputs: Record<string, unknown>) => {
       Object.entries(inputs).forEach(([name, value]) => fixture.componentRef.setInput(name, value));
       fixture.detectChanges();
     };
-    show({ spotData: spot, compactMissingMedia: true });
 
-    expect(element.querySelector("mat-card")!.classList).toContain("flat");
-    expect(element.querySelector(".flat-icon")!.textContent).toContain("fitness_center");
-    expect(element.querySelector(".img-container")).toBeNull();
+    // Without a photo it is always a row, so there is no empty image slot.
+    show({ spotData: spot });
+    expect(card().classList).toContain("row-layout");
+    expect(element.querySelector(".tile--icon")!.textContent).toContain("fitness_center");
+    expect(element.querySelector(".photo")).toBeNull();
     expect(element.textContent).toContain("Parkour Gym");
     expect(element.textContent).toContain("London");
 
     show({ place: "London" });
     expect(element.textContent).not.toContain("London");
 
-    show({ spotData: { ...spot, imageSrc: "https://example.com/gym.jpg" } });
-    expect(element.querySelector("mat-card")!.classList).not.toContain("flat");
-    expect(element.querySelector(".img-container")).not.toBeNull();
+    show({ spotData: withPhoto });
+    expect(card().classList).not.toContain("row-layout");
+    expect(element.querySelector(".photo")).not.toBeNull();
+    expect(element.querySelector(".tile")).toBeNull();
+
+    show({ layout: "row" });
+    expect(card().classList).toContain("row-layout");
+    expect(element.querySelector(".tile")).not.toBeNull();
+    expect(element.querySelector(".tile--icon")).toBeNull();
+    expect(element.querySelector(".photo")).toBeNull();
+  });
+
+  it("becomes a row when its photo cannot be loaded", () => {
+    fixture.componentRef.setInput("spotData", { id: "gym" as SpotId, name: "Gym", locality: "London", imageSrc: "https://example.com/gone.jpg", isIconic: false });
+    fixture.detectChanges();
+    const card = (fixture.nativeElement as HTMLElement).querySelector("mat-card")!;
+    expect(card.classList).not.toContain("row-layout");
+
+    fixture.componentInstance.onImageError("https://example.com/gone.jpg");
+    fixture.detectChanges();
+    expect(card.classList).toContain("row-layout");
   });
 
   it("shows the iconic icon for legacy is_iconic preview data", () => {

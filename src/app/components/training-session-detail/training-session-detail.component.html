@@ -46,14 +46,8 @@
       @if (spots().length) {
         <div class="spot-list">
           @for (spot of spots(); track spot.id) {
-            <a class="spot-card" [routerLink]="['/map/spots', spot.slug || spot.id]">
-              @if (spot.imageSrc) {
-                <img [src]="spot.imageSrc" alt="" />
-              } @else {
-                <div class="spot-card__placeholder"><mat-icon>location_on</mat-icon></div>
-              }
-              <span>{{ spot.name }}</span>
-              <mat-icon>chevron_right</mat-icon>
+            <a [routerLink]="['/map/spots', spot.slug || spot.id]">
+              <app-spot-preview-card [spotData]="spot" layout="row" [clickable]="true" />
             </a>
           }
         </div>

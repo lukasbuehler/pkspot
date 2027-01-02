@@ -29,14 +29,10 @@
   ></ng-container>
 }
 
-<ng-template #cards let-withPhoto="withPhoto" let-flat="flat">
-  @if (withPhoto.length > 0) {
-    <div
-      [class.compact]="viewMode() === 'compact'"
-      class="spot-container pb-3"
-      [appAutoAnimate]="enableAnimation()"
-    >
-      @for (item of withPhoto; track trackSpot(item.index, item.spot)) {
+<ng-template #cards let-photoCards="photoCards" let-rows="rows">
+  @if (photoCards.length > 0) {
+    <div class="photo-cards pb-3" [appAutoAnimate]="enableAnimation()">
+      @for (item of photoCards; track trackSpot(item.index, item.spot)) {
         <div>
           <ng-container
             [ngTemplateOutlet]="card"
@@ -46,9 +42,9 @@
       }
     </div>
   }
-  @if (flat.length > 0) {
-    <div class="flat-spots pb-3" [appAutoAnimate]="enableAnimation()">
-      @for (item of flat; track trackSpot(item.index, item.spot)) {
+  @if (rows.length > 0) {
+    <div class="rows pb-3" [appAutoAnimate]="enableAnimation()">
+      @for (item of rows; track trackSpot(item.index, item.spot)) {
         <div>
           <ng-container
             [ngTemplateOutlet]="card"
@@ -62,7 +58,10 @@
 
 <ng-template #card let-item="item" let-priority="priority">
   @if (withHrefLink()) {
-    <a [routerLink]="['/map', 'spots', spotPathSegment(item.spot)]">
+    <a
+      [routerLink]="['/map', 'spots', spotPathSegment(item.spot)]"
+      (click)="onSpotClick(item.spot, item.index)"
+    >
       <ng-container
         [ngTemplateOutlet]="preview"
         [ngTemplateOutletContext]="{ item, priority }"
@@ -85,17 +84,12 @@
   <app-spot-preview-card
     [spotData]="item.spot"
     [mapZoom]="mapZoom()"
-    [forcePlaceholderContainer]="true"
-    [compactMissingMedia]="viewMode() !== 'compact'"
-    [infoOnly]="true"
+    [layout]="viewMode() === 'compact' ? 'row' : 'card'"
     [showRating]="showRatings()"
     [clickable]="true"
-    [isCompact]="viewMode() === 'compact'"
     [loadingPriority]="priority"
     [place]="place()"
-    class="w-100"
-  >
-  </app-spot-preview-card>
+  ></app-spot-preview-card>
 </ng-template>
 
 <!-- No spots and no highlights text -->

@@ -51,8 +51,7 @@ import { getSpotMarkerPriority } from "../map/markers/spot-marker-priority";
                   [spotData]="spot()"
                   [mapZoom]="mapZoom()"
                   [hasBorder]="false"
-                  [isCompact]="true"
-                  [imgSize]="200"
+                  layout="row"
                   [loadingPriority]="effectivePreviewVisible()"
                 ></app-spot-preview-card>
                 <svg

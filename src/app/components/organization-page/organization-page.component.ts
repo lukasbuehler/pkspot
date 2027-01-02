@@ -19,7 +19,8 @@ import { MatCardModule } from "@angular/material/card";
 import { MatChipsModule } from "@angular/material/chips";
 import { MatIconModule } from "@angular/material/icon";
 import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
-import { Spot } from "../../../db/models/Spot";
+import { LocalSpot, Spot } from "../../../db/models/Spot";
+import { SpotPreviewData } from "../../../db/schemas/SpotPreviewData";
 import { Event as PkEvent } from "../../../db/models/Event";
 import { LocaleCode } from "../../../db/models/Interfaces";
 import { OrganizationMemberSchema } from "../../../db/schemas/OrganizationSchema";
@@ -27,7 +28,7 @@ import {
   OrganizationDocument,
   OrganizationsService,
 } from "../../services/firebase/firestore/organizations.service";
-import { SpotPreviewCardComponent } from "../spot-preview-card/spot-preview-card.component";
+import { SpotListComponent } from "../spot-list/spot-list.component";
 import { AnalyticsService } from "../../services/analytics.service";
 import { AuthenticationService } from "../../services/firebase/authentication.service";
 import { EventsService } from "../../services/firebase/firestore/events.service";
@@ -45,7 +46,7 @@ import { MetaTagService } from "../../services/meta-tag.service";
     MatIconModule,
     MatProgressSpinnerModule,
     EventCardComponent,
-    SpotPreviewCardComponent,
+    SpotListComponent,
   ],
   templateUrl: "./organization-page.component.html",
   styleUrl: "./organization-page.component.scss",
@@ -254,9 +255,10 @@ export class OrganizationPageComponent implements OnInit {
   }
 
   trackOrganizationSpotClick(
-    spot: Spot,
+    spot: SpotPreviewData | Spot | LocalSpot,
     relationship: "stewarded" | "managed" | "used",
   ): void {
+    if (!(spot instanceof Spot)) return;
     this._analytics.trackEvent("organization_spot_clicked", {
       ...this._organizationAnalyticsProperties(),
       relationship,

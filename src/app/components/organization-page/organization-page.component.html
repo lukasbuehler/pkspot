@@ -134,21 +134,12 @@
           </mat-card-header>
           <mat-card-content class="organization-section__content">
             @if (stewardedSpots().length > 0) {
-              <div class="organization-spots-grid">
-                @for (spot of stewardedSpots(); track spot.id) {
-                  <a
-                    [routerLink]="['/map', 'spots', spot.slug ?? spot.id]"
-                    class="organization-spot-link"
-                    (click)="trackOrganizationSpotClick(spot, 'stewarded')"
-                  >
-                    <app-spot-preview-card
-                      [spotData]="spot"
-                      [imgSize]="200"
-                      [clickable]="true"
-                    ></app-spot-preview-card>
-                  </a>
-                }
-              </div>
+              <app-spot-list
+                [spots]="stewardedSpots()"
+                [hideHeader]="true"
+                [enableAnimation]="false"
+                (spotClick)="trackOrganizationSpotClick($event, 'stewarded')"
+              ></app-spot-list>
             } @else {
               <p class="mat-body-medium organization-section__placeholder" i18n>
                 No verified spots yet.
@@ -165,21 +156,12 @@
           </mat-card-header>
           <mat-card-content class="organization-section__content">
             @if (managedSpots().length > 0) {
-              <div class="organization-spots-grid">
-                @for (spot of managedSpots(); track spot.id) {
-                  <a
-                    [routerLink]="['/map', 'spots', spot.slug ?? spot.id]"
-                    class="organization-spot-link"
-                    (click)="trackOrganizationSpotClick(spot, 'managed')"
-                  >
-                    <app-spot-preview-card
-                      [spotData]="spot"
-                      [imgSize]="200"
-                      [clickable]="true"
-                    ></app-spot-preview-card>
-                  </a>
-                }
-              </div>
+              <app-spot-list
+                [spots]="managedSpots()"
+                [hideHeader]="true"
+                [enableAnimation]="false"
+                (spotClick)="trackOrganizationSpotClick($event, 'managed')"
+              ></app-spot-list>
             } @else {
               <p class="mat-body-medium organization-section__placeholder" i18n>
                 No managed spots yet.
@@ -196,21 +178,12 @@
           </mat-card-header>
           <mat-card-content class="organization-section__content">
             @if (usedSpots().length > 0) {
-              <div class="organization-spots-grid">
-                @for (spot of usedSpots(); track spot.id) {
-                  <a
-                    [routerLink]="['/map', 'spots', spot.slug ?? spot.id]"
-                    class="organization-spot-link"
-                    (click)="trackOrganizationSpotClick(spot, 'used')"
-                  >
-                    <app-spot-preview-card
-                      [spotData]="spot"
-                      [imgSize]="200"
-                      [clickable]="true"
-                    ></app-spot-preview-card>
-                  </a>
-                }
-              </div>
+              <app-spot-list
+                [spots]="usedSpots()"
+                [hideHeader]="true"
+                [enableAnimation]="false"
+                (spotClick)="trackOrganizationSpotClick($event, 'used')"
+              ></app-spot-list>
             } @else {
               <p class="mat-body-medium organization-section__placeholder" i18n>
                 No used spots yet.

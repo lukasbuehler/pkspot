@@ -4,10 +4,7 @@
       @if (selection.spotPreview; as spot) {
         <app-spot-preview-card
           [spotData]="spot"
-          [isCompact]="true"
-          [clickable]="false"
-          [showInfoButton]="false"
-          [hasBorder]="true"
+          layout="row"
         />
       } @else {
         <app-entity-preview-card

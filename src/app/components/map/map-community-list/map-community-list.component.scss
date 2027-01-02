@@ -1,3 +1,5 @@
+@use "../../../../theming/card-row";
+
 :host {
   display: block;
 }
@@ -12,31 +14,26 @@
 }
 
 .community-row {
-  display: grid;
-  grid-template-columns: 44px 1fr auto;
-  gap: 0.75rem;
-  align-items: center;
+  @include card-row.row;
+
   width: 100%;
   min-width: 0;
-  padding: 0.75rem;
   text-align: left;
   text-decoration: none;
 }
 
-.community-row:hover,
 .community-row:focus-visible {
-  background: var(--mat-sys-surface-container-high);
+  background: var(--app-card-hover-background);
+}
+
+@media (hover: hover) {
+  .community-row:hover {
+    background: var(--app-card-hover-background);
+  }
 }
 
 .community-avatar {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  @include card-row.icon-tile;
 }
 
 .community-flag {
