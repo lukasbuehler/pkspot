@@ -61,14 +61,21 @@
             class="rsvp-action"
             data-rsvp="interested"
             type="button"
-            [matButton]="activeRsvp === 'interested' && !single() ? 'filled' : 'outlined'"
+            [matButton]="
+              activeRsvp === 'interested' && !single() ? 'filled' : 'outlined'
+            "
             [class.is-active]="activeRsvp === 'interested'"
             [disabled]="isLoading() || isSaving()"
             [attr.aria-pressed]="activeRsvp === 'interested'"
             (click)="toggleInterested()"
           >
             <!-- Outlined until chosen, so the prominent button never reads as selected. -->
-            <mat-icon [class.material-symbols-rounded-outline]="activeRsvp !== 'interested'">bookmark</mat-icon>
+            <mat-icon
+              [class.material-symbols-rounded-outline]="
+                activeRsvp !== 'interested'
+              "
+              >bookmark</mat-icon
+            >
             <span i18n="@@event_rsvp.interested">Interested</span>
           </button>
         }
@@ -85,9 +92,10 @@
               [matTooltip]="activeRsvp === 'going' ? leaveGoingHint : ''"
               [matTooltipDisabled]="activeRsvp !== 'going'"
               (click)="toggleGoing()"
+              [color]="activeRsvp === 'going' ? 'accent' : 'primary'"
             >
-              <!-- A check only once you are going; before that, "+" invites joining. -->
-              <mat-icon>{{ activeRsvp === "going" ? "check_circle" : "add" }}</mat-icon>
+              <!-- The same icon before and after; the button turns green once you are going. -->
+              <mat-icon>beenhere</mat-icon>
               <span i18n="@@event_rsvp.going">Going</span>
             </button>
           } @else {
@@ -114,7 +122,12 @@
       <mat-icon aria-hidden="true">error</mat-icon>
       <span class="rsvp-error__text">{{ errorMessage() }}</span>
       @if (loadFailed()) {
-        <button matButton type="button" (click)="retryLoad()" i18n="@@common.retry">
+        <button
+          matButton
+          type="button"
+          (click)="retryLoad()"
+          i18n="@@common.retry"
+        >
           Try again
         </button>
       }
