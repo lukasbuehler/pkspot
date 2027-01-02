@@ -60,6 +60,8 @@ describe("CachedSsrAppCheckTokenMinter", () => {
   it.each([
     { token: "", expireTimeMillis: 3_600_000 },
     { token: "expired", expireTimeMillis: 0 },
+    { token: "bad\u0000token", expireTimeMillis: 3_600_000 },
+    { token: "bad-\u2603-token", expireTimeMillis: 3_600_000 },
   ])("rejects invalid tokens returned by an adapter", async (token) => {
     const minter = new CachedSsrAppCheckTokenMinter(
       { mintToken: vi.fn(async () => token) },
@@ -84,5 +86,56 @@ describe("CachedSsrAppCheckTokenMinter", () => {
     await expect(minter.mintToken(appId)).resolves.toMatchObject({
       token: "recovered",
     });
+  });
+
+  it("isolates cached tokens by app ID", async () => {
+    const delegate = {
+      mintToken: vi.fn(async (requestedAppId: string) => ({
+        token: `token-for-${requestedAppId}`,
+        expireTimeMillis: 3_600_000,
+      })),
+    };
+    const minter = new CachedSsrAppCheckTokenMinter(delegate, () => 0);
+
+    await expect(minter.mintToken("app-a")).resolves.toMatchObject({
+      token: "token-for-app-a",
+    });
+    await expect(minter.mintToken("app-b")).resolves.toMatchObject({
+      token: "token-for-app-b",
+    });
+    expect(delegate.mintToken).toHaveBeenCalledTimes(2);
+  });
+
+  it("bounds stalled mints with a timeout and clears pending state for subsequent renders", async () => {
+    vi.useFakeTimers();
+    try {
+      const delegate = {
+        mintToken: vi
+          .fn()
+          .mockImplementationOnce(() => new Promise(() => undefined))
+          .mockResolvedValueOnce({
+            token: "recovered-after-timeout",
+            expireTimeMillis: 3_600_000,
+          }),
+      };
+      const minter = new CachedSsrAppCheckTokenMinter(
+        delegate,
+        () => 0,
+        300_000,
+        50,
+      );
+
+      const stalled = minter.mintToken(appId);
+      const rejection = expect(stalled).rejects.toThrow("timed out after 50ms");
+      await vi.advanceTimersByTimeAsync(50);
+      await rejection;
+
+      await expect(minter.mintToken(appId)).resolves.toMatchObject({
+        token: "recovered-after-timeout",
+      });
+      expect(delegate.mintToken).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -5,7 +5,12 @@ import {
   SSR_APP_CHECK_TOKEN_MINTER,
   provideFirebaseServerClient,
 } from "./firebase-server.providers";
-import type { SsrAppCheckTokenMinter } from "./ssr-app-check-token";
+import {
+  CachedSsrAppCheckTokenMinter,
+  type SsrAppCheckTokenMinter,
+} from "./ssr-app-check-token";
+
+const cachedMinters = new Map<string, SsrAppCheckTokenMinter>();
 
 export function provideFirebaseAppHostingClient(): EnvironmentProviders {
   return provideFirebaseServerClient({
@@ -19,5 +24,12 @@ function initializeAppHostingTokenMinter(): SsrAppCheckTokenMinter {
   if (!projectId) {
     throw new Error("SSR App Check requires a Firebase project ID");
   }
-  return createFirebaseAdminAppCheckTokenMinter(projectId);
+  let minter = cachedMinters.get(projectId);
+  if (!minter) {
+    minter = new CachedSsrAppCheckTokenMinter(
+      createFirebaseAdminAppCheckTokenMinter(projectId),
+    );
+    cachedMinters.set(projectId, minter);
+  }
+  return minter;
 }

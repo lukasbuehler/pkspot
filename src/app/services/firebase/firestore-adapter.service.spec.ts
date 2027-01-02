@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi, Mock } from "vitest";
-import { PLATFORM_ID } from "@angular/core";
+import { PLATFORM_ID, TransferState, makeStateKey } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import {
   GeoPoint,
@@ -9,6 +9,7 @@ import {
 } from "firebase/firestore";
 import { of } from "rxjs";
 import { FIREBASE_FIRESTORE } from "./firebase-client.providers";
+import { SSR_APP_CHECK_TOKEN_PROVIDER } from "./ssr-app-check-token";
 
 // Note: vi.mock calls are hoisted, so we need inline mocks
 vi.mock("firebase/firestore", async (importOriginal) => {
@@ -309,6 +310,203 @@ describe("FirestoreAdapterService", () => {
         code: "unknown",
         message: expect.stringContaining("502"),
       });
+    });
+
+    it("omits X-Firebase-AppCheck when no SSR App Check provider is registered", async () => {
+      await service.getDocument("spots/abc");
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][1]).toBeUndefined();
+    });
+
+    it("attaches X-Firebase-AppCheck without initializing Firebase SDK when a token is available", async () => {
+      const tokenProvider = vi.fn(async () => "ssr-app-check-token-123");
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          FirestoreAdapterService,
+          { provide: PLATFORM_ID, useValue: "server" },
+          { provide: FIREBASE_FIRESTORE, useFactory: firestoreFactory },
+          { provide: PlatformService, useValue: mockPlatformService },
+          { provide: FirebaseAppCheckService, useValue: mockAppCheckService },
+          { provide: SSR_APP_CHECK_TOKEN_PROVIDER, useValue: tokenProvider },
+        ],
+      });
+      service = TestBed.inject(FirestoreAdapterService);
+
+      const result = await service.getDocument<Record<string, unknown>>(
+        "spots/abc",
+      );
+
+      expect(result).toEqual({
+        id: "abc",
+        name: "Spot",
+        location: new GeoPoint(47, 8),
+      });
+      expect(tokenProvider).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/databases\/\(default\)\/documents\/spots\/abc$/),
+        { headers: { "X-Firebase-AppCheck": "ssr-app-check-token-123" } },
+      );
+      expect(firestoreFactory).not.toHaveBeenCalled();
+    });
+
+    it("deduplicates concurrent SSR App Check token lookups within one render", async () => {
+      const tokenProvider = vi.fn(async () => "shared-render-token");
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          FirestoreAdapterService,
+          { provide: PLATFORM_ID, useValue: "server" },
+          { provide: FIREBASE_FIRESTORE, useFactory: firestoreFactory },
+          { provide: PlatformService, useValue: mockPlatformService },
+          { provide: FirebaseAppCheckService, useValue: mockAppCheckService },
+          { provide: SSR_APP_CHECK_TOKEN_PROVIDER, useValue: tokenProvider },
+        ],
+      });
+      service = TestBed.inject(FirestoreAdapterService);
+
+      await Promise.all([
+        service.getDocument("spots/one"),
+        service.getDocument("spots/two"),
+      ]);
+
+      expect(tokenProvider).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      for (const call of fetchMock.mock.calls) {
+        expect(call[1]).toEqual({
+          headers: { "X-Firebase-AppCheck": "shared-render-token" },
+        });
+      }
+    });
+
+    it.each([null, "", "   ", "bad\r\ntoken", "bad\u0000token", "bad-\u2603-token", "has space"])(
+      "omits X-Firebase-AppCheck when the SSR provider returns %j",
+      async (returnedToken) => {
+        const tokenProvider = vi.fn(async () => returnedToken);
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          providers: [
+            FirestoreAdapterService,
+            { provide: PLATFORM_ID, useValue: "server" },
+            { provide: FIREBASE_FIRESTORE, useFactory: firestoreFactory },
+            { provide: PlatformService, useValue: mockPlatformService },
+            { provide: FirebaseAppCheckService, useValue: mockAppCheckService },
+            { provide: SSR_APP_CHECK_TOKEN_PROVIDER, useValue: tokenProvider },
+          ],
+        });
+        service = TestBed.inject(FirestoreAdapterService);
+
+        const result = await service.getDocument("spots/abc");
+
+        expect(result).toMatchObject({ id: "abc", name: "Spot" });
+        expect(fetchMock.mock.calls[0][1]).toBeUndefined();
+      },
+    );
+
+    it("fails open cleanly without logging token or secret when the SSR provider throws", async () => {
+      const secret = "super-secret-broker-credential";
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const tokenProvider = vi.fn(async () => {
+        throw new Error(`broker rejected ${secret}`);
+      });
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          FirestoreAdapterService,
+          { provide: PLATFORM_ID, useValue: "server" },
+          { provide: FIREBASE_FIRESTORE, useFactory: firestoreFactory },
+          { provide: PlatformService, useValue: mockPlatformService },
+          { provide: FirebaseAppCheckService, useValue: mockAppCheckService },
+          { provide: SSR_APP_CHECK_TOKEN_PROVIDER, useValue: tokenProvider },
+        ],
+      });
+      service = TestBed.inject(FirestoreAdapterService);
+
+      try {
+        const result = await service.getDocument("spots/abc");
+
+        expect(result).toMatchObject({ id: "abc", name: "Spot" });
+        expect(fetchMock.mock.calls[0][1]).toBeUndefined();
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(warnSpy.mock.calls)).not.toContain(secret);
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    it("never leaks the SSR App Check token into returned document data or TransferState", async () => {
+      const token = "eyJhbGciOiJSUzI1NiJ9.sensitive-ssr-payload.signature";
+      const tokenProvider = vi.fn(async () => token);
+      const transferState = new TransferState();
+      const key = makeStateKey<Record<string, unknown> | null>("spot:abc");
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          FirestoreAdapterService,
+          { provide: PLATFORM_ID, useValue: "server" },
+          { provide: FIREBASE_FIRESTORE, useFactory: firestoreFactory },
+          { provide: PlatformService, useValue: mockPlatformService },
+          { provide: FirebaseAppCheckService, useValue: mockAppCheckService },
+          { provide: SSR_APP_CHECK_TOKEN_PROVIDER, useValue: tokenProvider },
+        ],
+      });
+      service = TestBed.inject(FirestoreAdapterService);
+
+      const result = await service.getDocument<Record<string, unknown>>(
+        "spots/abc",
+      );
+      transferState.set(key, result);
+
+      expect(JSON.stringify(result)).not.toContain(token);
+      expect(transferState.toJson()).not.toContain(token);
+    });
+
+    it("attaches X-Firebase-AppCheck on sibling SSR REST runQuery requests", async () => {
+      const token = "ssr-query-app-check-token";
+      const tokenProvider = vi.fn(async () => token);
+      fetchMock.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              document: {
+                name: "projects/p/databases/(default)/documents/spots/s1",
+                fields: { name: { stringValue: "Spot 1" } },
+              },
+            },
+          ]),
+        ),
+      );
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          FirestoreAdapterService,
+          { provide: PLATFORM_ID, useValue: "server" },
+          { provide: FIREBASE_FIRESTORE, useFactory: firestoreFactory },
+          { provide: PlatformService, useValue: mockPlatformService },
+          { provide: FirebaseAppCheckService, useValue: mockAppCheckService },
+          { provide: SSR_APP_CHECK_TOKEN_PROVIDER, useValue: tokenProvider },
+        ],
+      });
+      service = TestBed.inject(FirestoreAdapterService);
+
+      const docs = await (
+        service as unknown as {
+          getCollectionHttp: <T>(path: string) => Promise<T[]>;
+        }
+      ).getCollectionHttp<{ id: string; name: string }>("spots");
+
+      expect(docs).toEqual([{ id: "s1", name: "Spot 1" }]);
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/databases\/\(default\)\/documents:runQuery$/),
+        expect.objectContaining({
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Firebase-AppCheck": token,
+          },
+        }),
+      );
     });
   });
 
